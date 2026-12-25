@@ -33,7 +33,7 @@ function lienzo(n, dibujar) {
 /**
  * createEnvironment(renderer, scene, camera, opts) → env
  * opts: { calidad, planeta ('thalassa'|… ids de universo-3d | null), universoUrl, hull (para la sombra y la adaptación del ojo), sunDir, resolucion: { cielo, planeta }, adaptar (false: resolución fija),
- *         luces: { SpotLight: 2, … } (las que tendrá la escena entera, para ir pidiendo programas antes de que lleguen) }
+ *         luces: { SpotLight: 2, … } (las que tendrá la escena entera, para ir pidiendo programas antes de que lleguen), alCompilar() (aviso: programas listos; faltan los ensayos) }
  * env: { ready (Promise), casco(hull), *adelanta(objeto), compilar() (Promise), turno() (Promise), avance, ritmo, bgScene, bgCamera, sun, sunDir, planetInfo, update(dt, t), render(), dispose() }
  */
 export const createEnvironment = (...cosas) => deUnaVez(prepararEntorno(...cosas));
@@ -188,7 +188,7 @@ export function* prepararEntorno(renderer, scene, camera, opts = {}) {
     const fondo = d => [[skyScene, bgCamera, d], [bgScene, bgCamera, d]];
     await compilarSinParar(renderer, [[scene, camera], ...(sun.castShadow ? [[con(mSombra), camera, mini, scene]] : []), ...fondo(mini), [reflejos, bgCamera, mini],
       ...(composer ? [[enDestino, bgCamera, mini], [enLienzo, bgCamera, null], [flare.fScene, flare.fCam, mini]] : fondo(null))], { rt: sitio, vivo: seguir }); marca('compilado');
-    await preguntar(renderer, seguir); marca('preguntado');
+    await preguntar(renderer, seguir); marca('preguntado'); opts.alCompilar?.();
     await sky.horno.listo(); marca('ruido'); if (!vivo) return;   // la luna y el planeta leen el ruido, y los programas que hornean se estrenan también ahora
     const estrena = async L => { for (const [escena, camara, destino] of L) { await estrenar(renderer, escena, camara, { destino, turno, tapado: true, vivo: seguir, sombra: escena === scene && sun.castShadow ? sun : null }); if (!vivo) return; } };
     await sky.horno.primero(async () => {   // el cielo y el planeta se siguen horneando después
@@ -199,7 +199,7 @@ export function* prepararEntorno(renderer, scene, camera, opts = {}) {
     mSombra.dispose(); g.dispose();
   }
   /** Con la escena ya montada: prepara todos los programas sin parar la página. Hasta que se resuelve no conviene pintar. */
-  const compilar = () => pedido ||= sky.horno.deprisa(preparar()).catch(e => console.warn('[paseo] preparar', e)).then(avisar);
+  const compilar = () => pedido ||= sky.horno.deprisa(preparar()).catch(e => { console.warn('[paseo] preparar', e); opts.alCompilar?.(); }).then(avisar);
   /** Las luces que aún no han llegado a la escena; su número entra en la clave de cada programa. */
   function faltan() {
     const hay = {}; scene.traverseVisible(o => { if (o.isLight) hay[o.type] = (hay[o.type] || 0) + 1; });

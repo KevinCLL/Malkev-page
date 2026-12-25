@@ -19,13 +19,14 @@
 
 /* ---------- 0 · Tokens y escala de capas ---------- */
 :where(:root){
-  --void:#07050f; --hull:#151026; --panel:rgba(18,12,36,.72); --line:rgba(170,140,255,.28);
+  --void:#07050f; --hull:#151026; --panel:rgba(18,12,36,.72); --line:#46386f;
   --text:#e9e2ff; --muted:#a99cd6; --accent:#b59bff; --glow:#7fd6ff;
   --f-display:"Orbitron","Exo 2",system-ui,sans-serif; --f-body:"Exo 2",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
 
   /* derivados (solo los usa esta hoja) */
+  --panel-hud:rgba(18,12,36,.8);         /* lo que va siempre encima del 3D: sala, plano, sonido */
   --panel-denso:rgba(18,12,36,.9);        /* fichas, lectores y paneles largos: legibles sobre el 3D */
-  --line-suave:rgba(170,140,255,.16);
+  --line-suave:#30264f; --line-fuerte:#5b4a8f;
   --accent-suave:rgba(181,155,255,.14);
   --accent-claro:#c7b4ff;                 /* hover del botón principal */
   --sombra:0 18px 50px rgba(4,2,12,.55),0 0 36px rgba(127,90,255,.12);
@@ -47,6 +48,27 @@
   --cm-color:var(--accent); --cm-fill:rgba(18,12,36,.45); --cm-text:var(--text);
 }
 
+/* ---------- 0b · Paneles que no le cuestan a la tarjeta ----------
+   Cristal: cada panel con backdrop-filter le pide a Chrome de cuatro a ocho programas la primera vez que sale, y mientras los prepara no hay imagen. Después, la
+   tarjeta repasa lo que tiene detrás en todos los fotogramas. Van con el fondo algo más denso, como los del vuelo y el paseo.
+   Filetes: un borde translúcido alrededor de un fondo con esquinas redondas le cuesta cuatro programas y pintar ese panel con cuatro muestras cada vez que
+   cambia algo de dentro. Con un color opaco, el que se veía sobre el panel, no le cuesta nada. (herramientas/costes-de-css, en la carpeta del proyecto) */
+html .mkv-carto{--line:#46386f;--line-strong:#6d5b9e;--panel:var(--panel-hud)}
+html .mx-visor{--mx-linea:var(--line);--mx-linea2:var(--line-fuerte)}
+html :is(.lib3d-ficha,.kx-tip,.kx-card,.kx-search,.kx-center,.cf-reloj,.cmr-ficha,.cmr-aviso,.cmr-pildora,.cmr-pista,.mk-rend,.smq-modo,.mn-frame,.mki-btn,.cm-btn,.uv-glass,.mx-lab,.mx-ficha,.mx-consola){
+  -webkit-backdrop-filter:none;backdrop-filter:none}
+html :is(.mkv-carto button,.mkv-carto .panel,.mkv-carto .time,#surf .s-card){-webkit-backdrop-filter:none;backdrop-filter:none}
+html :is(.cmr-ui,.cmr-sueno){--cp:var(--panel-hud)}
+html .cf-reloj{background:var(--panel-hud)}
+/* los que llevan su color, mezclado con el del casco en vez de con lo que haya detrás */
+html :is(.lg-ico,.lg-aviso,.lg-logro.is-ok,.mx-marca span){border-color:color-mix(in srgb,var(--c) 45%,var(--hull))}
+html :is(.mkv-carto .tag.civ,.mkor .av,.kx-chip.pos){border-color:#7e674c}
+html .mkv-carto .tag.anom{border-color:#7e4760}
+html .kx-chip{border-color:var(--line)}
+html :is(.kx-chip.q,.kx-doubt,.kx-answer input){border-color:#265f7d}
+html .kx-answer input:focus{border-color:#7fe6ff}
+html .smq{--smq-linea:var(--line)}
+
 /* ---------- 1 · La nave (base/index.html) ---------- */
 html #c{z-index:var(--z-lienzo);transition:opacity 1.2s ease}
 html.mk-telon #c{opacity:0}                       /* telón echado hasta que las salas están preparadas (arranque.js) */
@@ -59,6 +81,7 @@ html #fade{z-index:var(--z-fundido)}              /* antes 40: quedaba por debaj
 html #fade[style*="opacity: 1"]{transition-duration:.35s}   /* a negro, deprisa: al otro lado hay un viaje esperando (fundido.js) */
 html.mk-negro #fade{opacity:1!important}          /* universo → museo en un solo fundido (capa.js, descender) */
 /* portada › (la pantalla de inicio. construir.py copia lo de entre estas dos marcas dentro de la página: así el primer fotograma ya sale como se queda, sin esperar a esta hoja) */
+html:root{--line:#46386f}   /* el filete de todos los paneles, opaco: por qué, en 0b */
 /* pantallas: que el contenido no quede bajo la cámara ni la barra de gestos */
 html .screen{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 /* El filo del botón cuando se ha pulsado a media carga. Está desde el principio, casi transparente, para que Chrome tenga ya preparado con qué pintarlo:
@@ -104,12 +127,12 @@ html #pause{padding-block:max(24px,5vh,calc(12px + env(safe-area-inset-top,0px))
 /* .card es width:100% y el panel le suma padding:24px: sin esto se sale 48 px de la pantalla en móvil */
 html #panel .card{box-sizing:border-box}
 /* el plano compacto va sin marco propio (--bare): el marco es el de #mini, igual que la ficha de la sala */
-html #mini:has(> .mapa){background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px 6px!important;backdrop-filter:blur(6px)}
+html #mini:has(> .mapa){background:var(--panel-hud);border:1px solid var(--line);border-radius:14px;padding:8px 10px 6px!important}
 @media (min-width:641px){html #mini .mapa{width:clamp(340px,20vw,520px)}}   /* crece con la pantalla: con 340 px fijos, en una grande no se leían los nombres */
 html #prompt kbd{font-family:var(--f-mono)}      /* la nave no dice con qué letra, y la tecla salía con la del navegador */
-html #room{border-radius:14px}
+html #room{border-radius:14px;background:var(--panel-hud);backdrop-filter:none}
 /* «Sonido» y la ayuda van sobre el 3D: con fondo de panel se leen también con un sol detrás */
-html #sound{background:var(--panel);border-color:var(--line);font:600 12px var(--f-mono);letter-spacing:.06em;backdrop-filter:blur(6px)}
+html #sound{background:var(--panel-hud);border-color:var(--line);font:600 12px var(--f-mono);letter-spacing:.06em}
 html #sound:hover{border-color:var(--accent);color:var(--glow)}
 html #help{max-width:calc(100vw - 210px);box-sizing:border-box;border-radius:14px;transition:opacity .8s,visibility .8s}
 html #help.mk-fuera{opacity:0;visibility:hidden}  /* acompaña al principio y se retira (capa.js); los mandos siguen en Pausa · Controles */
@@ -136,7 +159,7 @@ html.mk-fuera #mini *{animation:none!important}     /* de viaje no se ve, y Chro
 
 /* ---------- 2 · Universo 3D (.uv-*) ---------- */
 html .uv-root{
-  --uv-glass:var(--panel); --uv-edge:var(--line); --uv-ink:var(--text); --uv-dim:var(--muted);
+  --uv-glass:var(--panel-hud); --uv-edge:var(--line); --uv-ink:var(--text); --uv-dim:var(--muted);
   --uv-lilac:var(--accent); --uv-cyan:var(--glow); --uv-display:var(--f-display); --uv-data:var(--f-mono);
   font-family:var(--f-body);color:var(--text)}
 /* Michroma solo existía en 400; Orbitron va en 700 como el resto de titulares de la nave */
@@ -202,7 +225,7 @@ html .kx-ui.picking{z-index:var(--z-ficha)}       /* con la ficha abierta sube a
 html .kx-tip{border-radius:10px;background:var(--panel-denso);border-color:var(--line)}
 /* el nombre bajo la mirilla se ve como el aviso #prompt de la nave */
 html .kx-center{font:600 13px var(--f-mono);letter-spacing:.06em;padding:9px 16px;background:var(--panel);border-color:var(--accent);
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
+  white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
 /* ficha */
 html .kx-card{top:calc(16px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));
   border-radius:14px;background:var(--panel-denso);border-color:var(--line);box-shadow:var(--sombra)}
@@ -345,7 +368,7 @@ html #surf .s-hitos button:focus-visible,html #surf .s-back:focus-visible{outlin
 html .mk-salir,html .sp-salir,html #surf .s-back,html .mx-visor .mx-volver,html .pe-exit{
   box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 16px;border-radius:999px;
   border:1px solid var(--line);background:var(--panel-denso);color:var(--text);box-shadow:none;text-shadow:none;text-transform:none;
-  font:600 12px/1 var(--f-mono);letter-spacing:.06em;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);cursor:pointer}
+  font:600 12px/1 var(--f-mono);letter-spacing:.06em;-webkit-backdrop-filter:none;backdrop-filter:none;cursor:pointer}
 html .mk-salir:hover,html .sp-salir:hover,html #surf .s-back:hover,html .mx-visor .mx-volver:hover,html .pe-exit:hover{border-color:var(--accent);color:var(--glow)}
 html .mk-salir:focus-visible,html .sp-salir:focus-visible,html .mx-visor .mx-volver:focus-visible,html .pe-exit:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 @media (pointer:coarse){html .mk-salir,html .sp-salir,html #surf .s-back,html .mx-visor .mx-volver,html .pe-exit{min-height:var(--toque)}}

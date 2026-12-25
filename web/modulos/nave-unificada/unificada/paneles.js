@@ -45,7 +45,9 @@ const sabido = que => vistos.has(que) || Date.now() - memoria()[que] < SEMANA;
 const recordar = que => { vistos.add(que); try { localStorage.setItem(CLAVE, JSON.stringify({ ...memoria(), version: version(), [que]: Date.now() })); } catch { /* sin memoria: se ensaya siempre */ } };
 
 let hoja = null, cajas = 0;
-const SOLOS = new Set(['atlas']);   // viajes que ya ensayan lo suyo antes de darse por abiertos: aquí, solo los avisos de la nave
+// Viajes a los que les sobra: sus paneles ya no piden programas, o los ensayan por su cuenta (el atlas). De ellos, aquí solo los avisos de la nave, si al embarcar no dio tiempo.
+// Se comprueba con herramientas/costes-de-css/sobra-el-ensayo.cjs. Un panel con cristal esmerilado sí lo necesita: sin ensayo, sus programas saldrían a la vista.
+const SOLOS = new Set(['atlas', 'paseo', 'vuelo', 'orbitas', 'museo', 'universo', 'superficie', 'sistema']);
 
 /**
  * Una caja con muestras, que ni se toca ni se lee, y sus testigos: textos recién puestos, uno por paso, que avisan cuando han llegado a la
@@ -115,12 +117,19 @@ async function alUno(html, tope, sigue, lienzos = []) {
  * Lo que sale nada más embarcar. La carga lo espera, `tope` ms como mucho y solo la primera vez.
  * Quien ya ha pulsado EMBARCAR no va a estar en la pantalla de inicio, que es donde se ensaya lo que se abre a mano. Para él va detrás, todo de una vez
  * y con otro tope igual, pero solo si lo primero ha salido a tiempo: a una tarjeta que no llega a eso no se le pide más, ni se hace esperar a nadie.
+ * Y si va a salir la cinemática, la carga no espera a nada de esto: lo que falte al embarcar se ensaya en su primer segundo, que es negro, o detrás de su
+ * propia pantalla de carga si aún no está lista.
  */
 export async function ensayarAbordo({ sigue = () => true, tope = 600 } = {}) {
   if (document.hidden || !sigue() || sabido('abordo')) return;
-  const aTiempo = await alUno(alEmbarcar(), tope, sigue, (await recreativas)?.()); recordar('abordo');
-  const faltan = aTiempo && document.querySelector('#go[aria-busy]') ? aMano().filter(([que]) => !sabido(que)) : [];
-  if (faltan.length && await alUno(faltan.map(([, html]) => html).join(''), tope, sigue)) for (const [que] of faltan) recordar(que);
+  const todo = async (sigue, prisa) => {
+    const aTiempo = sabido('abordo') || await alUno(alEmbarcar(), tope, sigue, (await recreativas)?.()); recordar('abordo');
+    const faltan = aTiempo && prisa ? aMano().filter(([que]) => !sabido(que)) : [];
+    if (faltan.length && await alUno(faltan.map(([, html]) => html).join(''), tope, sigue)) for (const [que] of faltan) recordar(que);
+  };
+  const cine = await Promise.race([window.MALKEVNIA_APERTURA, null]);   // si aún no ha llegado, no se espera
+  if (!cine?.saldra?.()) return todo(sigue, !!document.querySelector('#go[aria-busy]'));
+  addEventListener('malkevnia:start', async () => { for (let n = 0; n < 3; n++) await cuadro(); await todo(() => true, true).catch(e => console.warn('paneles', e)); }, { once: true });
 }
 
 /** Lo que se abre a mano, de uno en uno, en los ratos libres de la pantalla de inicio y sin que lo espere nadie. Se deja al pulsar EMBARCAR. */
@@ -129,7 +138,7 @@ export async function ensayarAMano({ sigue = () => true } = {}) {
   const alVolver = () => new Promise(r => (document.hidden ? document.addEventListener('visibilitychange', r, { once: true }) : r()));   // en otra pestaña no se pinta nada
   const rato = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 5000 }) : setTimeout(r, 200)));
   addEventListener('pointerdown', alPulsar, true);
-  for (const [que, html] of [['abordo', alEmbarcar()], ...aMano()]) {   // el primero, solo si la carga acabó con la pestaña escondida
+  for (const [que, html] of [['abordo', alEmbarcar()], ...aMano()]) {   // el primero, si la carga no lo ha esperado
     if (sabido(que)) continue;
     await alVolver(); await rato(); if (!aqui()) break;
     if (await alUno(html, 10000, aqui, que === 'abordo' ? (await recreativas)?.() : [])) recordar(que);

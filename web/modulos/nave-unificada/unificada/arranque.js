@@ -36,11 +36,14 @@ export function echarTelon(M) {
   import(new URL('modulos/rendimiento/rendimiento.js', document.baseURI).href).then(m => {
     RP = m;
     // se empieza en el nivel que aguantó este equipo la última vez: ahora que no hay nada compilado, cambiarlo no cuesta
-    if (!enAuto(RP) || abierto) return;
-    const info = RP.detect(M.renderer), r = recordado(info.gpu);
-    if (r && RP.ajustes()?.nombre !== r.nivel) RP.applyPreset(null, null, r.nivel);
-    RP.setEscala(r?.escala || escalaInicial(info, RP.ajustes()));
-  }, () => {});
+    if (enAuto(RP) && !abierto) {
+      const info = RP.detect(M.renderer), r = recordado(info.gpu);
+      if (r && RP.ajustes()?.nombre !== r.nivel) RP.applyPreset(null, null, r.nivel);
+      RP.setEscala(r?.escala || escalaInicial(info, RP.ajustes()));
+    }
+    // y con el nivel decidido ya se pueden hacer las paredes y los suelos, en otros hilos: si se piden al vestir la nave, la carga acaba esperándolos
+    return import(new URL('modulos/iluminacion/materiales.js', document.baseURI).href).then(m => m.materiales.adelantar?.(RP.ajustes()?.nombre));
+  }).catch(() => {});
   const pintar = (dt = 1 / 60, t = tiempo) => {
     if (propio) { try { propio(dt, t); return; } catch (e) { console.error('setRender', e); propio = null; } }
     const c = M.composer;
@@ -126,6 +129,13 @@ export async function preparar({ M, RP, adelanto = null, jugando = () => false, 
     }
   }
 
+  // La primera vez que dibuja con un sombreador, Three le pregunta a la tarjeta qué variables tiene, y ella contesta cuando acaba lo que tenga
+  // delante: entre dibujo y dibujo, la página los esperaba uno a uno. Con la cola recién vaciada no hay nada delante, y se pregunta por todos.
+  async function conocer() {
+    const l = [...(renderer.info.programs || [])];
+    while (l.length && !jugando()) { const t1 = performance.now(); do { const p = l.pop(); p.getUniforms?.(); p.getAttributes?.(); } while (l.length && performance.now() - t1 < 8); await respiro(); }
+  }
+
   /* --- shaders: el programa depende de a dónde se pinte (búfer lineal con postproceso, pantalla sin él) --- */
   async function compilar() {
     try {
@@ -206,12 +216,12 @@ export async function preparar({ M, RP, adelanto = null, jugando = () => false, 
     return peor;
   }
 
-  /** Las texturas de paredes y suelos las genera la iluminación en otro hilo. Si llegaran a bordo, cada una sería un tirón. */
-  async function obra(tope = 9000) { const m = M.extensiones?.iluminacion?.materiales; if (m?.pendientes) await Promise.race([m.listas(), espera(tope)]); }
+  /** Las texturas de paredes y suelos las genera la iluminación en otro hilo, y los rótulos y pantallas los pinta el suyo (grabadora.js). Si llegaran a bordo, cada una sería un tirón. */
+  async function obra(tope = 9000) { const m = M.extensiones?.iluminacion?.materiales; await Promise.race([Promise.all([m?.pendientes ? m.listas() : null, window.MALKEVNIA_GRABADORA?.acabar()]), espera(tope)]); }
   const fase = (nombre, promesa) => { empieza(nombre); return Promise.resolve(promesa).catch(e => console.warn('preparar:', nombre, e)).then(() => acaba(nombre)); };
 
   // mientras la tarjeta compila, el procesador calcula la luz y manda la geometría
-  const sombreadores = fase('sombreadores', (luz() && adelanto ? Promise.resolve() : compilar()).then(() => adelanto?.terminar({ listos, acabe })).catch(e => { console.warn('adelanto', e); return compilar(); }));
+  const sombreadores = fase('sombreadores', (luz() && adelanto ? Promise.resolve() : compilar()).then(() => adelanto?.terminar({ listos, acabe })).catch(e => { console.warn('adelanto', e); return compilar(); }).then(conocer));
   await Promise.all([
     sombreadores,
     fase('luz', rehacerLuz().then(() => fase('geometría', jugando() ? null : estreno.geometrias().then(n => { res.geometrias = n; })))),

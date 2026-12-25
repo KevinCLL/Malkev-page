@@ -881,6 +881,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   if (!fixedHUD && getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
   const H = buildHUD(parent, fixedHUD);
   if (!st.hud) H.root.style.display = 'none';
+  const sinPintar = b => { H.root.style.visibility = b ? 'hidden' : ''; }; sinPintar(true);   // los paneles no se pintan hasta que la tarjeta acaba con la escena: los programas que Chrome les prepara harían cola detrás de todos los demás
   if (typeof opts.onExit === 'function') { H.q('[data-a="exit"]').hidden = false; H.root.classList.add('vl-con-salida'); }
   const isTouch = matchMedia('(pointer:coarse)').matches; H.root.classList.toggle('vl-tactil', isTouch);
   const markEls = planets.map((p, i) => { const d = document.createElement('div'); d.className = 'vl-mk'; d.innerHTML = `<div class="vl-d"></div><div class="vl-n">${p.def.nombre}</div><div class="vl-n vl-dd"></div>`; H.marks.appendChild(d); return { i, el: d, dd: d.querySelector('.vl-dd'), last: '', cl: {}, x: 0, y: 0, rx: 0, ry: 0, an: 0, r: 0, d: 0, ve: false, rot: false }; });
@@ -1449,7 +1450,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     const [enDestino, enLienzo] = revelado.escenas(), aparte = new THREE.Scene(), plano = new THREE.PlaneGeometry();   // lo que usa el generador de reflejos
     aparte.add(new THREE.Mesh(plano, pmrem._blurMaterial), new THREE.Mesh(plano, new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false })));
     await compilarSinParar(renderer, [[scene, camera], [skyScene, skyCam], [envScene, envCam], [aparte, camera], [enDestino, camera], [enLienzo, camera, null]], { rt: composer.readBuffer, vivo: seguir });
-    hito('compilado'); await preguntar(renderer, seguir); hito('preguntado'); await cielo.horno.listo(); hito('ruido'); if (!vivo) return;   // la luna lee el ruido, y el programa que hornea se estrena también ahora
+    hito('compilado'); await preguntar(renderer, seguir); hito('preguntado'); sinPintar(false); await cielo.horno.listo(); hito('ruido'); if (!vivo) return;   // la luna lee el ruido, y el programa que hornea se estrena también ahora
     await cielo.horno.primero(async () => {   // el cielo se sigue horneando después
       const hueco = envRT; envRT = pmrem.fromScene(envScene, .02); scene.environment = envRT.texture; hueco.dispose(); plano.dispose();
       await cielo.horno.turno(true); if (!vivo) return;
@@ -1458,10 +1459,11 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     });
     hito('estrenado'); if (!vivo) return;
     await Promise.race([cielo.listo, new Promise(ok => setTimeout(ok, 4000))]); hito('cielo'); if (!vivo) return;   // la Vía Láctea ya hecha; si tarda, aparece poco a poco
+    await Promise.all([...encargos]); if (!vivo) return;   // lo que ya hayan traído otros módulos (createFlight, abajo): pintarlo a medio compilar pararía la página
     cielo.enciende();
     listo = true; update(0); await cielo.horno.turno(); hito('primer fotograma');
   }
-  let preparado = cielo.horno.deprisa(prepararTodo()).catch(e => { console.warn('vuelo: preparar', e); listo = true; });
+  let preparado = cielo.horno.deprisa(prepararTodo()).catch(e => { console.warn('vuelo: preparar', e); sinPintar(false); listo = true; });
 
   /* --- bucle --- */
   let raf = 0, last = 0;
@@ -1522,6 +1524,9 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
 
 /** Para la nave: como init, pero espera a que esté todo listo para verse. El lienzo tiene que ser nuevo; al cerrar no se puede volver a usar. */
 export async function createFlight({ canvas, onExit, ...rest } = {}) {
-  const v = init(canvas, { propio: true, onExit, ...rest }); await v.preparado; return v;
+  const v = init(canvas, { propio: true, onExit, ...rest });
+  // Quien vaya a meter algo en la escena, como los fenómenos, lo hace ya y se compila a la vez que el vuelo. Si espera a `modeready` se compila después, y es lo último que se espera.
+  dispatchEvent(new CustomEvent('malkevnia:modomontado', { detail: { mode: 'vuelo', instancia: v } }));
+  await v.preparado; return v;
 }
 export default init;

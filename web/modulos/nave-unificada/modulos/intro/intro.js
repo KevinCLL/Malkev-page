@@ -759,31 +759,49 @@ const CSS = `
 .mki-banda.arriba{top:0}.mki-banda.abajo{bottom:0}
 .mki.mki-cine .mki-banda{height:var(--mki-banda)}
 .mki-tarjeta{position:absolute;left:50%;bottom:calc(var(--mki-banda) + 10vh);width:min(900px,88vw);transform:translate(-50%,10px);text-align:center;
-  opacity:0;filter:blur(7px);transition:opacity 1.5s ease,filter 1.5s ease,transform 2.2s cubic-bezier(.2,.6,.2,1)}
-.mki-tarjeta.mki-on{opacity:1;filter:blur(0);transform:translate(-50%,0)}
-.mki-tarjeta::before{content:"";position:absolute;inset:-34px -60px;z-index:-1;border-radius:50%;
-  background:radial-gradient(closest-side,rgba(7,5,15,.55),rgba(7,5,15,.28) 55%,transparent);pointer-events:none}
+  transition:transform 2.2s cubic-bezier(.2,.6,.2,1)}
+.mki-tarjeta.mki-on{transform:translate(-50%,0)}
+.mki-tarjeta::before{content:"";position:absolute;inset:-34px -60px;z-index:-1;
+  background:radial-gradient(closest-side,rgba(7,5,15,.55),rgba(7,5,15,.28) 55%,transparent);pointer-events:none;opacity:0;transition:opacity 1.5s ease}
+.mki-tarjeta.mki-on::before{opacity:1}
 .mki-tarjeta.mki-izq{left:max(6vw,24px);transform:translate(0,10px);text-align:left;width:min(560px,80vw)}
 .mki-tarjeta.mki-izq.mki-on{transform:translate(0,0)}
-.mki-eb{font:500 11px/1.4 var(--mki-mono);letter-spacing:.34em;text-transform:uppercase;color:#d9cffa;margin-bottom:14px;text-shadow:0 0 3px rgba(7,5,15,.95),0 0 12px rgba(7,5,15,.9);text-wrap:balance}
+.mki-tarjeta.mki-sale{transform:translate(-50%,10px)}.mki-tarjeta.mki-izq.mki-sale{transform:translate(0,10px)}.mki-tarjeta.mki-sale::before{opacity:0}
+/* Los textos entran y salen como al enfocar, pero sin animar filter:blur(): cada tamaño de desenfoque es otro programa que Chrome compila con la película en marcha.
+   Son dos copias quietas, una borrosa y otra nítida, y solo cambia su opacidad. Las curvas imitan el desenfoque de verdad, comparado imagen a imagen. */
+.mki-foco{position:relative}
+.mki-foco span,.mki-foco::after{opacity:0;animation:1.5s linear both}
+.mki-foco::after{content:attr(data-t);position:absolute;inset:0;color:transparent;text-shadow:0 0 7px var(--mki-luz,#f1ecff)}
+.mki-on .mki-foco span{animation-name:mki-nitido}.mki-on .mki-foco::after{animation-name:mki-borroso}
+.mki-sale .mki-foco span{animation-name:mki-nitido-va}.mki-sale .mki-foco::after{animation-name:mki-borroso-va}
+@keyframes mki-nitido{0%,25%{opacity:0}30%{opacity:.07}40%{opacity:.28}50%{opacity:.56}60%{opacity:.77}70%{opacity:.9}80%{opacity:.96}to{opacity:1}}
+@keyframes mki-borroso{0%,to{opacity:0}10%{opacity:.07}20%{opacity:.27}30%{opacity:.5}40%{opacity:.63}50%{opacity:.58}60%{opacity:.44}70%{opacity:.12}80%{opacity:.03}}
+@keyframes mki-nitido-va{0%{opacity:1}5%{opacity:.95}10%{opacity:.8}20%{opacity:.32}30%{opacity:.06}38%,to{opacity:0}}
+@keyframes mki-borroso-va{0%,85%,to{opacity:0}5%{opacity:.06}10%{opacity:.35}20%{opacity:.62}30%{opacity:.49}40%{opacity:.31}50%{opacity:.19}60%{opacity:.1}70%{opacity:.05}}
+.mki-eb{--mki-luz:#d9cffa;font:500 11px/1.4 var(--mki-mono);letter-spacing:.34em;text-transform:uppercase;color:#d9cffa;margin-bottom:14px;text-shadow:0 0 3px rgba(7,5,15,.95),0 0 12px rgba(7,5,15,.9);text-wrap:balance}
 .mki-tarjeta p{margin:0;font:300 clamp(19px,2.35vw,32px)/1.38 var(--mki-body);letter-spacing:.02em;text-wrap:balance;
   text-shadow:0 1px 2px rgba(0,0,0,.65),0 0 26px rgba(7,5,15,.9),0 0 46px rgba(110,70,230,.25)}
 .mki-logo{position:absolute;left:50%;top:calc(var(--mki-banda) + 13vh);transform:translateX(-50%);width:min(1200px,94vw);text-align:center;
-  opacity:0;transition:opacity 1.6s ease,filter 1.6s ease}
+  opacity:0;transition:opacity 1.6s ease}
 .mki-logo.mki-on{opacity:1}
 .mki-logo::before{content:"";position:absolute;inset:-12% -6%;z-index:-1;pointer-events:none;
   background:radial-gradient(closest-side,rgba(7,5,15,.5),rgba(7,5,15,.22) 60%,transparent)}
-.mki-logo.mki-sale{opacity:0;filter:blur(6px)}
+.mki-logo.mki-sale{opacity:0}
 .mki-logo-eb{font:500 clamp(10px,1vw,12px)/1 var(--mki-mono);letter-spacing:.5em;text-transform:uppercase;color:#efe8ff;opacity:0;
   transition:opacity 1.2s ease 1.6s;margin-bottom:clamp(14px,2vh,22px);text-shadow:0 0 3px rgba(7,5,15,.95),0 0 12px rgba(7,5,15,.85)}
 .mki-logo.mki-on .mki-logo-eb{opacity:1}
 .mki-nombre{position:relative;margin:0;font:700 clamp(25px,6.4vw,100px)/1.05 var(--mki-display);letter-spacing:.5em;white-space:nowrap;
   margin-right:-.18em;transition:letter-spacing 5.5s cubic-bezier(.12,.7,.2,1)}
 .mki-logo.mki-on .mki-nombre{letter-spacing:.18em}
-.mki-nombre .mki-l{display:inline-block;opacity:0;color:#f3efff;filter:blur(14px);transform:translateY(.1em) scale(1.06);
-  text-shadow:0 0 18px rgba(181,155,255,.75),0 0 54px rgba(120,80,255,.55),0 0 2px rgba(255,255,255,.8)}
+.mki-nombre .mki-l{position:relative;display:inline-block;color:#f3efff;transform:translateY(.1em) scale(1.06)}
+.mki-l span,.mki-l::after{opacity:0;animation:1.7s linear calc(var(--i) * 75ms) both}
+.mki-l span{text-shadow:0 0 18px rgba(181,155,255,.75),0 0 54px rgba(120,80,255,.55),0 0 2px rgba(255,255,255,.8)}
+.mki-l::after{content:attr(data-t);position:absolute;left:0;top:0;color:transparent;text-shadow:0 0 16px #f3efff}
 .mki-logo.mki-on .mki-nombre .mki-l{animation:mki-letra 1.7s cubic-bezier(.2,.7,.2,1) calc(var(--i) * 75ms) both}
-@keyframes mki-letra{to{opacity:1;filter:blur(0);transform:none}}
+.mki-logo.mki-on .mki-l span{animation-name:mki-letra-nitida}.mki-logo.mki-on .mki-l::after{animation-name:mki-letra-borrosa}
+@keyframes mki-letra{to{transform:none}}
+@keyframes mki-letra-nitida{0%,12%{opacity:0}20%{opacity:.2}25%{opacity:.42}30%{opacity:.6}35%{opacity:.71}40%{opacity:.8}50%{opacity:.9}60%{opacity:.96}to{opacity:1}}
+@keyframes mki-letra-borrosa{0%,62%,to{opacity:0}5%{opacity:.2}10%{opacity:.45}15%{opacity:.65}20%{opacity:.72}25%{opacity:.62}30%{opacity:.49}35%{opacity:.42}40%{opacity:.29}50%{opacity:.16}}
 .mki-nombre .mki-brillo{position:absolute;inset:0;color:transparent;pointer-events:none;white-space:nowrap;letter-spacing:inherit;
   background:linear-gradient(104deg,transparent 42%,rgba(255,255,255,.95) 50%,transparent 58%) no-repeat;background-size:250% 100%;background-position:130% 0;
   -webkit-background-clip:text;background-clip:text}
@@ -800,7 +818,7 @@ const CSS = `
 .mki.mki-quieto .mki-ui.mki-on:not(:focus-within){opacity:.34}
 .mki-btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;
   font:600 12px/1 var(--mki-mono);letter-spacing:.08em;color:#e9e2ff;background:rgba(18,12,36,.55);border:1px solid rgba(181,155,255,.3);
-  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .25s,border-color .25s,color .25s}
+  transition:background .25s,border-color .25s,color .25s}
 .mki-btn:hover{background:rgba(70,45,140,.6);border-color:rgba(181,155,255,.6)}
 .mki-btn:focus-visible{outline:2px solid var(--mki-cian);outline-offset:2px}
 .mki-btn kbd{font:500 10px/1 var(--mki-mono);padding:3px 5px;border:1px solid rgba(181,155,255,.45);border-radius:4px;color:var(--mki-tenue)}
@@ -808,11 +826,11 @@ const CSS = `
 @keyframes mki-pide{50%{box-shadow:0 0 18px rgba(127,214,255,.55)}}
 .mki-tactil .mki-btn kbd{display:none}
 .mki-fundido{position:fixed;inset:0;z-index:var(--mki-zf,80);pointer-events:none;opacity:1;background:var(--mki-color,#07050f)}
-.mki-instante,.mki-instante *{transition:none!important;animation-duration:1ms!important;animation-delay:0s!important}
+.mki-instante,.mki-instante *,.mki-instante *::before,.mki-instante *::after{transition:none!important;animation-duration:1ms!important;animation-delay:0s!important}
 @media (max-width:640px){.mki-tarjeta.mki-izq{left:50%;transform:translate(-50%,10px);text-align:center;width:88vw}.mki-tarjeta.mki-izq.mki-on{transform:translate(-50%,0)}
   .mki-tarjeta{bottom:calc(var(--mki-banda) + 76px)}.mki-logo-eb{letter-spacing:.3em}
   .mki-nombre{font-size:8vw;letter-spacing:.32em}.mki-logo.mki-on .mki-nombre{letter-spacing:.16em}}
-@media (prefers-reduced-motion:reduce){.mki-tarjeta,.mki-logo,.mki-nombre{transition-duration:.6s}.mki-nombre .mki-l{filter:none;transform:none}}
+@media (prefers-reduced-motion:reduce){.mki-tarjeta,.mki-tarjeta::before,.mki-logo,.mki-nombre{transition-duration:.6s}.mki-foco span,.mki-foco::after{animation-duration:.6s}.mki-nombre .mki-l{transform:none}.mki-l::after{display:none}}
 `;
 
 function cargarFuentes() {
@@ -834,28 +852,27 @@ function crearCapa(contenedor, txt, { saltar, zIndex, color, tactil, corta }) {
   raiz.setAttribute('role', 'region');
   raiz.setAttribute('aria-label', txt('intro.aria'));
   if (zIndex != null) raiz.style.setProperty('--mki-z', String(zIndex));
-  const letras = [...txt('intro.logo').toUpperCase()].map((ch, i) => ch === ' ' ? '<span class="mki-l" style="--i:' + i + '">&nbsp;</span>' : `<span class="mki-l" style="--i:${i}">${ch.replace(/[<>&]/g, '')}</span>`).join('');
+  const letras = [...txt('intro.logo').toUpperCase()].map((ch, i) => (ch = ch === ' ' ? '&nbsp;' : ch.replace(/[<>&"]/g, ''), `<span class="mki-l" style="--i:${i}" data-t="${ch}"><span>${ch}</span></span>`)).join('');
   raiz.innerHTML = `
     <div class="mki-banda arriba"></div><div class="mki-banda abajo"></div>
-    <div class="mki-tarjeta" data-k="tarjeta1" aria-hidden="true"><div class="mki-eb" data-k="fecha"></div><p data-k="t1"></p></div>
-    ${corta ? '' : '<div class="mki-tarjeta" data-k="tarjeta2" aria-hidden="true"><p data-k="t2"></p></div>'}
-    ${corta ? '' : '<div class="mki-tarjeta mki-izq" data-k="tarjeta3" aria-hidden="true"><p data-k="t3"></p></div>'}
+    <div class="mki-tarjeta" data-k="tarjeta1" aria-hidden="true"><div class="mki-eb mki-foco" data-k="fecha"></div><p class="mki-foco" data-k="t1"></p></div>
+    ${corta ? '' : '<div class="mki-tarjeta" data-k="tarjeta2" aria-hidden="true"><p class="mki-foco" data-k="t2"></p></div>'}
+    ${corta ? '' : '<div class="mki-tarjeta mki-izq" data-k="tarjeta3" aria-hidden="true"><p class="mki-foco" data-k="t3"></p></div>'}
     <div class="mki-logo" data-k="logo" aria-hidden="true">
       <div class="mki-logo-eb" data-k="logoEb"></div>
       <h1 class="mki-nombre" data-k="nombre"><span aria-hidden="true">${letras}</span><span class="mki-brillo" aria-hidden="true" data-k="brillo"></span></h1>
       <div class="mki-logo-pie"><i></i><span data-k="url"></span><i></i></div>
     </div>
-    <div class="mki-tarjeta" data-k="tarjeta4" aria-hidden="true"><p data-k="t4"></p></div>
+    <div class="mki-tarjeta" data-k="tarjeta4" aria-hidden="true"><p class="mki-foco" data-k="t4"></p></div>
     <div class="mki-ui" data-k="ui">
       <button type="button" class="mki-btn" data-k="snd" aria-pressed="true"></button>
       ${saltar ? '<button type="button" class="mki-btn" data-k="saltar"></button>' : ''}
     </div>`;
   const $ = (k) => raiz.querySelector(`[data-k="${k}"]`);
   const fecha = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
-  $('fecha').textContent = txt('intro.bitacora', { fecha });
-  $('t1').textContent = txt('intro.t1');
-  if (!corta) { $('t2').textContent = txt('intro.t2'); $('t3').textContent = txt('intro.t3'); }
-  $('t4').textContent = txt('intro.t4');
+  const enfoca = (k, t) => { const e = $(k); if (e) e.dataset.t = e.appendChild(document.createElement('span')).textContent = t; };
+  enfoca('fecha', txt('intro.bitacora', { fecha }));
+  for (const k of ['t1', 't2', 't3', 't4']) enfoca(k, txt('intro.' + k));
   $('logoEb').textContent = txt('intro.logo.eb');
   $('url').textContent = txt('intro.url');
   $('brillo').textContent = txt('intro.logo').toUpperCase();
@@ -956,7 +973,7 @@ export function playIntro(canvas, opciones = {}) {
   let escena = null, camara = null, fondo = null, camFondo = null, cielo = null, nebulosa = null, polvo = null, nave = null, sol = null, entorno = null, texNubes = null;
   let capa = null, musica = null, coreo = null, ro = null;
   let raf = 0, tAnterior = 0, T = 0, pausado = false, saliendo = false, enSalto = false, ultimoCue = '', terminado = false;
-  let escalaRes = 1, techoRes = 1, subida = 0, costePlano = 0, muestrasFrame = 0, sumaFrame = 0, tMueve = 0, offSonido = null;
+  let escalaRes = 1, techoRes = 1, subida = 0, costePlano = 0, muestrasFrame = 0, sumaFrame = 0, atraso = 0, tMueve = 0, offSonido = null;
   const estadoRenderer = {};
   const vPos = new THREE.Vector3(), vObj = new THREE.Vector3(), vTmp = new THREE.Vector3(), vMotor = new THREE.Vector3(0, 0, 6.2), eNave = new THREE.Euler();
 
@@ -1282,11 +1299,8 @@ export function playIntro(canvas, opciones = {}) {
       const el = capa.$(k);
       if (!el) continue;
       const on = t >= a && t < b;
-      if (k === 'logo') {
-        if (on && !el.classList.contains('mki-on')) el.classList.add('mki-on');
-        el.classList.toggle('mki-sale', t >= b);
-        if (t < a) el.classList.remove('mki-on', 'mki-sale');
-      } else el.classList.toggle('mki-on', on);
+      const sale = t >= b && el.classList.contains('mki-on');   // si un salto se la deja atrás sin haberse visto, no sale
+      el.classList.toggle('mki-on', on || sale); el.classList.toggle('mki-sale', sale);
       if (on && ultimoCue !== k) {
         ultimoCue = k;
         capa.vivo.textContent = k === 'logo' ? `${txt('intro.logo')} · ${txt('intro.url')}` : (el.textContent || '').trim();
@@ -1301,14 +1315,17 @@ export function playIntro(canvas, opciones = {}) {
   function bucle(ahora) {
     raf = requestAnimationFrame(bucle);
     // El tiempo es el del reloj, para no separarse de la música. Un parón muy largo (equipo ocupado) se recorta y se recoloca la música.
+    // En el primer segundo la imagen aún está en negro, y la nave lo aprovecha para preparar lo suyo (unificada/paneles.js). Ahí se recorta antes: si no,
+    // en un equipo lento la imagen saldría de golpe.
     const real = Math.max(0, (ahora - tAnterior) / 1000), dt = Math.min(0.1, real);
     tAnterior = ahora;
     if (pausado) return;
-    T += Math.min(real, 2);
-    if (real > 2 && musica?.running && !saliendo) musica.start(T);
+    const cuenta = Math.min(real, T < 1 ? 0.35 : 2);
+    T += cuenta; atraso += real - cuenta;
+    if (atraso > 0.3 && T >= 1 && musica?.running && !saliendo) { atraso = 0; musica.start(T); }
     // resolución dinámica: si va justo, baja; si va bien, sube, y si esa subida le cuesta fotogramas, vuelve y se queda ahí
     // (una pantalla de 60 Hz nunca da menos de 16,7 ms: por eso «bien» son 17,2)
-    sumaFrame += dt; muestrasFrame++;
+    if (T > 1.2) { sumaFrame += dt; muestrasFrame++; }   // por lo mismo, el primer segundo no cuenta para la resolución
     if (muestrasFrame >= 45 && !o.escala) {
       const media = sumaFrame / muestrasFrame;
       const antes = escalaRes;
@@ -1402,7 +1419,7 @@ export function playIntro(canvas, opciones = {}) {
   function arrancar() {
     if (estado !== 'lista') { pedirInicio = true; return; }
     estado = 'reproduciendo';
-    T = 0; tAnterior = performance.now(); tMueve = 0;
+    T = 0; tAnterior = performance.now(); atraso = 0; tMueve = 0;
     addEventListener('keydown', teclas, true);
     addEventListener('pointermove', mueve); addEventListener('pointerdown', mueve);
     document.addEventListener('visibilitychange', visibilidad);

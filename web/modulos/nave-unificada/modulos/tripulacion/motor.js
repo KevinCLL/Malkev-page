@@ -301,8 +301,9 @@ class Bocadillo {
     this.mat = new THREE.SpriteMaterial({ map: this.tex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, opacity: 0 });
     this.sprite = new THREE.Sprite(this.mat);
     this.sprite.center.set(.5, 0); this.sprite.renderOrder = 30; this.sprite.visible = false;
+    this.sprite.frustumCulled = false;   // three no cuenta con que esté apartado de su sitio, y lo quitaría estando a la vista
     this.sprite.userData.tripulacion = true;
-    this.estado = 'oculto'; this.t = 0; this.visible = true; this.altoPanel = .6;
+    this.estado = 'oculto'; this.t = 0; this.visible = true; this.altoPanel = .6; this.anchoPanel = .9; this.baja = this.lado = 0; this.talla = 1; this.sitio = null; this.punta = .5;
     this.setModo(modo);
   }
   setModo(modo) {
@@ -334,6 +335,11 @@ class Bocadillo {
     this.sprite.visible = this.visible;
     this.dibujar();
   }
+  // a un lado de quien habla: se desplaza el sprite, y la punta se dibuja donde siga señalándolo
+  apartar(lado) {
+    this.lado = Math.abs(lado) < .002 ? 0 : lado; this.sprite.center.x = .5 + this.lado;
+    const b = this.anchoPanel / 2, p = Math.round(sujetar(.5 + this.lado, .5 - b, .5 + b) * 64) / 64; if (p !== this.punta) { this.punta = p; this.dibujados = -1; }
+  }
   ocultar() { if (this.estado !== 'oculto') { this.estado = 'saliendo'; this.t = 0; } }
   get hablando() { return this.estado === 'escribiendo' && !this.compacto; }
   get activo() { return this.estado !== 'oculto'; }
@@ -350,13 +356,14 @@ class Bocadillo {
     const bw = Math.min(Wc - 8 * k, Math.max(this.compacto ? 90 * k : 220 * k, anchoMax + pad * 2));
     const bh = cab + n * lh + pad * 2 - (this.compacto ? 6 * k : 0);
     const x = (Wc - bw) / 2, y = Hc - cola - bh - 2 * k;
-    this.altoPanel = (Hc - y) / Hc;   // parte del sprite que ocupa el dibujo (nace abajo)
+    this.altoPanel = (Hc - y) / Hc; this.anchoPanel = bw / Wc;   // parte del sprite que ocupa el dibujo (nace abajo)
+    const cx = sujetar(Wc * this.punta, x + 32 * k, x + bw - 32 * k);
     // panel
     ctx.beginPath(); ctx.roundRect(x, y, bw, bh, 16 * k);
-    ctx.moveTo(Wc / 2 - 12 * k, y + bh); ctx.lineTo(Wc / 2, y + bh + cola); ctx.lineTo(Wc / 2 + 12 * k, y + bh);
+    ctx.moveTo(cx - 12 * k, y + bh); ctx.lineTo(cx, y + bh + cola); ctx.lineTo(cx + 12 * k, y + bh);
     ctx.fillStyle = 'rgba(13, 9, 30, 0.95)'; ctx.fill();
     ctx.strokeStyle = this.color; ctx.globalAlpha = .9; ctx.lineWidth = 2.5 * k; ctx.stroke(); ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(13, 9, 30, 0.95)'; ctx.fillRect(Wc / 2 - 10.5 * k, y + bh - 3 * k, 21 * k, 4 * k);   // tapa la línea del borde donde nace la cola
+    ctx.fillStyle = 'rgba(13, 9, 30, 0.95)'; ctx.fillRect(cx - 10.5 * k, y + bh - 3 * k, 21 * k, 4 * k);   // tapa la línea del borde donde nace la cola
     // cabecera
     let cy = y + pad;
     if (!this.compacto) {
@@ -566,11 +573,36 @@ function* levantar(scene, layout, opciones = {}) {
     if (d < 2.5 || nav.vista(obs.x, obs.z, a.x, a.z) || nav.vista(obs.x, obs.z, a.x + lx, a.z + lz) || nav.vista(obs.x, obs.z, a.x - lx, a.z - lz)) a.tVisto = reloj;
     a.visto = reloj - a.tVisto < .4;
   }
-  // Tamaño y altura del bocadillo para que se lea: de cerca ocupa siempre lo mismo en pantalla (≈290 px, más si la nave
-  // baja la resolución), de lejos mengua a medias, y se recoloca para no salirse por arriba ni quedar bajo el aviso de la E.
-  const medida = { y: 0, ancho: 0 };
+  // Tamaño y sitio del bocadillo para que se lea: de cerca ocupa siempre lo mismo en pantalla (≈290 px, más si la nave
+  // baja la resolución), de lejos mengua a medias, y se recoloca para no salirse de la pantalla ni quedar bajo lo que la página pinta por
+  // encima del 3D (`letreros` y `aviso`, el de la E). `baja` es lo que baja respecto a su altura natural; `lado`, lo que se aparta de quien
+  // habla, en anchos de bocadillo; y `talla`, lo que encoge si entero no cabe en ninguna parte.
+  const medida = { y: 0, ancho: 0, baja: 0, lado: 0, talla: 1 };
+  const pisan = (l, t, r, b, q) => Math.max(0, Math.min(r, q.right) - Math.max(l, q.left)) * Math.max(0, Math.min(b, q.bottom) - Math.max(t, q.top));
+  // En píxeles. El natural, sobre la cabeza, si ahí no lo tapa nada; si no, el que menos se aleje de él sin quedar tapado ni tapar la cara. El último elegido
+  // tiene ventaja, para que no vaya y venga entre dos parecidos.
+  function buscarSitio(boc, x, base, medio, alto, W, H, cara, tapan) {
+    const quieto = boc.sitio, aire = quieto ? 14 : 5, nat = { x: sujetar(x, 8 + medio, W - 8 - medio), y: sujetar(base, alto + 6, H - 8), talla: 1, coste: 0 };
+    if (!tapan.some(r => pisan(nat.x - medio, nat.y - alto, nat.x + medio, nat.y, { left: r.left - aire, right: r.right + aire, top: r.top - aire, bottom: r.bottom + aire }))) { boc.sitio = null; return nat; }
+    if (quieto && reloj - quieto.t < .1) { const m = medio * quieto.talla, h = alto * quieto.talla; return { x: sujetar(x + quieto.x, 8 + m, W - 8 - m), y: sujetar(base + quieto.y, h + 6, H - 8), talla: quieto.talla }; }   // diez veces por segundo bastan
+    let mejor = null;
+    for (const talla of [1, .75]) {
+      const m = medio * talla, h = alto * talla, xs = [x, cara.left - 10 - m, cara.right + 10 + m], ys = [base, cara.top - 4];
+      for (const r of tapan) { xs.push(r.left - 8 - m, r.right + 8 + m); ys.push(r.bottom + 6 + h, r.top - 6); }
+      for (const px of xs) for (const py of ys) {
+        const cx = sujetar(px, 8 + m, W - 8 - m), y = sujetar(py, h + 6, H - 8);
+        let coste = (1 - talla) * 120 + (Math.abs(cx - nat.x) + Math.abs(y - nat.y)) / H * 60 + 90 * pisan(cx - m, y - h, cx + m, y, cara) / ((cara.right - cara.left) * (cara.bottom - cara.top));
+        for (const r of tapan) { const pisa = pisan(cx - m - 3, y - h - 3, cx + m + 3, y + 3, r); if (pisa) coste += 40 + 3000 * pisa / (2 * m * h); }
+        if (y - h > cara.top && Math.abs(cx - x) < m) coste += 40;   // sobre el pecho no: la punta señalaría al suelo
+        if (quieto && quieto.talla === talla && Math.abs(cx - x - quieto.x) + Math.abs(y - base - quieto.y) < 30) coste -= 8;
+        if (!mejor || coste < mejor.coste) mejor = { x: cx, y, talla, coste };
+      }
+    }
+    boc.sitio = { x: mejor.x - x, y: mejor.y - base, talla: mejor.talla, t: reloj };
+    return mejor;
+  }
   function medirBocadillo(a) {
-    const alto = a.modelo.altura || 1, techo = a.y + (a.modo === 'descanso' && alto < .7 ? alto * .8 : alto), cam = obs.cam;
+    const alto = a.modelo.altura || 1, techo = a.y + (a.modo === 'descanso' && alto < .7 ? alto * .8 : alto), cam = obs.cam; medida.baja = medida.lado = 0; medida.talla = 1;
     const d = obs.hay ? Math.max(.5, Math.hypot(a.x - obs.x, a.z - obs.z)) : 2.6;
     if (!cam) { medida.y = Math.max(techo + .2, a.y + (alto < .7 ? .95 : 0)); medida.ancho = 1.15 * sujetar(d / 2.6, .62, 1.25); return medida; }
     const t = Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1), hp = globalThis.innerHeight || 720;
@@ -580,12 +612,27 @@ function* levantar(scene, layout, opciones = {}) {
       medida.ancho = px * .9 * (a.boc.compacto ? .8 : 1) * 2 * t * d3 / hp; medida.y = techo + .1 + medida.ancho * .03;
       return medida;
     }
-    const dEf = d < 2.6 ? d : 2.6 + (d - 2.6) * .5;
-    const ancho = sujetar(px * 2 * t * dEf / hp, .5, 2.4) * (a.boc.compacto ? .8 : 1), h = ancho * .5 * a.boc.altoPanel;
-    const abajo = obs.pitch - Math.atan(t * .62), arriba = obs.pitch + Math.atan(t * .94);
+    // En la pantalla manda lo que está por delante de quien mira, no la distancia: contando la distancia, quien habla a un lado saldría con el bocadillo
+    // enorme y por encima del borde.
+    const ex = a.x - obs.cx, ez = a.z - obs.cz, dh = ex * obs.fx + ez * obs.fz, delante = Math.max(.3, dh), hondo = Math.max(.3, dh * Math.cos(obs.pitch) + (techo - obs.y) * Math.sin(obs.pitch));
+    const dEf = hondo < 2.6 ? hondo : 2.6 + (hondo - 2.6) * .5;
+    const ancho = sujetar(px * 2 * t * dEf / hp, .08, 2.4) * (a.boc.compacto ? .8 : 1), h = ancho * .5 * a.boc.altoPanel;
+    const abajo = obs.pitch - Math.atan(t * (obs.aviso ? sujetar(2 * (obs.aviso.top - 10) / hp - 1, 0, .62) : .62)), arriba = obs.pitch + Math.atan(t * .94);
     let y = techo + .08 + ancho * .05;
-    if (abajo > -1.4) y = Math.max(y, Math.min(obs.y + d * Math.tan(abajo), techo + 1));
-    if (arriba < 1.4) y = Math.min(y, Math.max(obs.y + d * Math.tan(arriba) - h, techo));
+    if (abajo > -1.4) y = Math.max(y, Math.min(obs.y + delante * Math.tan(abajo), techo + 1));
+    if (arriba < 1.4) y = Math.min(y, Math.max(obs.y + delante * Math.tan(arriba) - h, techo - .9));   // antes de salirse por arriba, le tapa la cara
+    if (dh > .05) {
+      const f = hp / (2 * t), c = Math.cos(obs.pitch), n = Math.sin(obs.pitch), fondo = yw => Math.max(.05, dh * c + (yw - obs.y) * n), u = f / fondo(y), W = hp * cam.aspect, x = W / 2 + (ez * obs.fx - ex * obs.fz) * u;
+      const medio = ancho / 2 * u * a.boc.anchoPanel, py = yw => hp / 2 - f * ((yw - obs.y) * c - dh * n) / fondo(yw), lejos = Math.abs(x - W / 2) - 2.2 * f;
+      let p = sujetar(x, 8 + medio, W - 8 - medio);
+      if (lejos > 0) { p += Math.sign(x - W / 2) * lejos; a.boc.sitio = null; }   // ya está a la espalda de quien mira: el bocadillo, que se quedaba en el borde, se va por ahí
+      else {
+        const cara = { left: x - .15 * u, right: x + .15 * u, top: py(techo), bottom: py(techo - Math.min(.3, alto * .4)) };
+        const s = buscarSitio(a.boc, x, py(y), medio, h * u, W, hp, cara, obs.aviso ? [...obs.letreros || [], obs.aviso] : obs.letreros || []);
+        p = s.x; medida.talla = s.talla; medida.baja = y - (obs.y + dh * Math.tan(obs.pitch + Math.atan(t * (1 - 2 * s.y / hp))));
+      }
+      medida.lado = (x - p) / (ancho * medida.talla * u);
+    }
     medida.y = y; medida.ancho = ancho;
     return medida;
   }
@@ -1039,9 +1086,9 @@ function* levantar(scene, layout, opciones = {}) {
     a.boc.op += ((a.boc.visible ? 1 : 0) - a.boc.op) * Math.min(1, dt * 12);
     a.boc.sprite.visible = a.boc.activo && a.boc.op > .02;
     if (a.boc.activo) {
-      const m = medirBocadillo(a);
-      a.boc.sprite.position.set(a.x, m.y + Math.sin(reloj * 1.3 + a.x) * .01, a.z);
-      a.boc.update(dt, m.ancho);
+      const m = medirBocadillo(a), b = a.boc, k = b.t < .1 && b.hablando ? 1 : Math.min(1, dt * 7); b.baja += (m.baja - b.baja) * k; b.talla += (m.talla - b.talla) * k; b.apartar(b.lado + (m.lado - b.lado) * k);
+      b.sprite.position.set(a.x, m.y - b.baja + Math.sin(reloj * 1.3 + a.x) * .01, a.z);
+      a.boc.update(dt, m.ancho * b.talla);
     }
     const it = a.interaccion;
     it.x = a.x; it.z = a.z;
@@ -1099,10 +1146,10 @@ function* levantar(scene, layout, opciones = {}) {
       jug.ocupado = !!extra.ocupado;
       // quien mira: la cámara si se pasa (da también tamaño y altura a los bocadillos), si no el observador, si no el jugador
       const cam = extra.camara || null; let ob = extra.observador === undefined ? (jug.hay ? jug : null) : extra.observador;
-      obs.cam = cam?.isPerspectiveCamera ? cam : null; obs.escala = extra.escala || 1; obs.pitch = 0;
+      obs.cam = cam?.isPerspectiveCamera ? cam : null; obs.escala = extra.escala || 1; obs.pitch = 0; obs.letreros = extra.letreros || null; obs.aviso = extra.aviso || null;
       if (cam) {
         cam.getWorldPosition(tmp); obs.cx = tmp.x; obs.y = tmp.y; obs.cz = tmp.z; if (!extra.observador) { obs.x = tmp.x; obs.z = tmp.z; } else { obs.x = ob.x; obs.z = ob.z; }
-        cam.getWorldDirection(tmp); obs.pitch = Math.asin(sujetar(tmp.y, -1, 1)); ob = obs;
+        cam.getWorldDirection(tmp); obs.pitch = Math.asin(sujetar(tmp.y, -1, 1)); const l = Math.hypot(tmp.x, tmp.z) || 1; obs.fx = tmp.x / l; obs.fz = tmp.z / l; ob = obs;
       } else if (ob) { obs.x = ob.x; obs.z = ob.z; obs.y = ob.y > .5 ? ob.y : 1.6; }
       obs.hay = !!ob; obs.dentro = obs.hay && !enPlano() && obs.y > -.5 && obs.y < 3.2 && nav.sueloEn(obs.x, obs.z);
       // los muebles de otros módulos llegan tarde: rehacer la rejilla si cambian

@@ -6,40 +6,52 @@
  *   pad.mostrar(juego.info);   // al empezar a jugar
  *   pad.ocultar();             // al salir
  */
+import { SIGNOS, signo } from './nucleo.js';
 
-const CSS = `
-.rm-mando{position:fixed;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:"VT323","JetBrains Mono",ui-monospace,monospace;--rm-color:#b59bff;--rm-fondo:rgba(18,12,36,.55);--rm-linea:rgba(200,180,255,.45);--rm-texto:#efe9ff}
+/** Un signo a puntos en un PNG cuadrado, de `n` puntos de lado. */
+function icono(s, n = 9) {
+  const c = document.createElement('canvas'), f = SIGNOS[s]; c.width = c.height = n;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#efe9ff'; signo(g, s, (n - f[0].length) / 2, (n - f.length) / 2, 1);
+  return `url(${c.toDataURL()})`;
+}
+
+// Todo liso y casi opaco, con el borde opaco: el cristal esmerilado y los brillos paran la imagen la primera vez que salen, y un borde translúcido, siempre
+const css = () => `
+.rm-mando{position:fixed;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:"VT323","JetBrains Mono",ui-monospace,monospace;--rm-color:#b59bff;--rm-fondo:rgba(24,16,46,.92);--rm-linea:#66589a;--rm-texto:#efe9ff}
 .rm-mando[hidden]{display:none}
 .rm-mando button,.rm-mando .rm-cruz{pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}
-.rm-mando button{font:inherit;color:var(--rm-texto);background:var(--rm-fondo);border:1.5px solid var(--rm-linea);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);cursor:pointer;padding:0;display:grid;place-items:center}
-.rm-mando button.on,.rm-cruz i.on{background:color-mix(in srgb,var(--rm-color) 55%,transparent);border-color:var(--rm-color);box-shadow:0 0 18px color-mix(in srgb,var(--rm-color) 60%,transparent)}
+.rm-mando button,.rm-cruz i{box-sizing:border-box;color:var(--rm-texto);background:var(--rm-fondo) center/27px no-repeat;image-rendering:pixelated;border:2px solid var(--rm-linea)}
+.rm-mando button{font:inherit;cursor:pointer;padding:0;display:grid;place-items:center}
+.rm-mando button.on,.rm-cruz i.on{background-color:color-mix(in srgb,var(--rm-color) 58%,#180f30);border-color:var(--rm-color)}
 .rm-mando button:focus-visible{outline:2px solid var(--rm-color);outline-offset:2px}
-.rm-cruz{position:absolute;left:calc(18px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:156px;height:156px;border-radius:50%;background:rgba(18,12,36,.35);border:1.5px solid var(--rm-linea)}
-.rm-cruz i{position:absolute;width:52px;height:52px;border-radius:12px;background:var(--rm-fondo);border:1.5px solid var(--rm-linea);display:grid;place-items:center;font-style:normal;font-size:24px;color:var(--rm-texto)}
-.rm-cruz i[data-b=up]{left:52px;top:0}.rm-cruz i[data-b=down]{left:52px;bottom:0}.rm-cruz i[data-b=left]{left:0;top:52px}.rm-cruz i[data-b=right]{right:0;top:52px}
-.rm-cruz.h,.rm-cruz.v{background:none;border:0}
-.rm-flecha{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:96px;height:96px;border-radius:50%;font-size:34px}
+${[['up', '▲'], ['down', '▼'], ['left', '◀'], ['right', '▶']].map(([b, s]) => `.rm-mando [data-b=${b}]{background-image:${icono(s)}}`).join('')}
+.rm-cruz{box-sizing:border-box;position:absolute;left:calc(18px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:156px;height:156px;border-radius:50%;background:rgba(13,8,28,.92);border:2px solid #372a62}
+.rm-cruz i{position:absolute;width:50px;height:50px;border-radius:11px}
+.rm-cruz i[data-b=up]{left:51px;top:1px}.rm-cruz i[data-b=down]{left:51px;bottom:1px}.rm-cruz i[data-b=left]{left:1px;top:51px}.rm-cruz i[data-b=right]{right:1px;top:51px}
+.rm-flecha{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:96px;height:96px;border-radius:50%;background-size:45px!important}
 .rm-flecha.izq{left:calc(18px + env(safe-area-inset-left,0px))}
 .rm-flecha.der{right:calc(18px + env(safe-area-inset-right,0px))}
 .rm-acciones{position:absolute;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:170px;height:150px}
-.rm-acciones.alto{bottom:calc(132px + env(safe-area-inset-bottom,0px));height:80px}
-.rm-acciones button{position:absolute;border-radius:50%;line-height:1}
-.rm-acciones .a{right:0;bottom:8px;width:84px;height:84px;font-size:30px}
-.rm-acciones .b{left:0;top:0;width:68px;height:68px;font-size:24px}
-.rm-acciones.alto .a{width:68px;height:68px;font-size:24px;bottom:0}
-.rm-acciones.alto .b{width:60px;height:60px;font-size:20px;top:6px;left:24px}
-.rm-acciones small{display:block;font-size:13px;opacity:.85;margin-top:2px;max-width:76px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-acciones.alto{bottom:calc(130px + env(safe-area-inset-bottom,0px));height:86px}
+.rm-acciones button{position:absolute;border-radius:50%;line-height:1;border-color:color-mix(in srgb,var(--rm-color) 66%,#180f30)}
+.rm-acciones .a{right:0;bottom:6px;width:90px;height:90px;font-size:36px;padding-bottom:4px}
+.rm-acciones .b{left:0;top:0;width:76px;height:76px;font-size:30px;padding-bottom:6px}
+.rm-acciones.alto .a{width:76px;height:76px;font-size:30px;right:4px;bottom:0;padding-bottom:6px}
+.rm-acciones.alto .b{width:70px;height:70px;font-size:28px;top:4px;left:12px}
+.rm-acciones small{display:block;font-size:14px;line-height:11px;color:#cbbdf2;white-space:nowrap}.rm-acciones:not(.alto) .a small{font-size:16px;line-height:13px}
+.rm-acciones .on small{color:inherit}
 .rm-arriba{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));display:flex;gap:8px}
-.rm-arriba button{border-radius:999px;padding:8px 14px;font-size:18px;letter-spacing:.06em;min-height:44px}
-.rm-arriba .salir{border-color:rgba(255,140,170,.55)}
-@media (max-height:420px){.rm-cruz{transform:scale(.82);transform-origin:left bottom}.rm-acciones{transform:scale(.85);transform-origin:right bottom}.rm-flecha{width:84px;height:84px}}
+.rm-arriba button{border-radius:999px;padding:8px 15px;font-size:20px;letter-spacing:.06em;min-height:44px}
+.rm-arriba .salir{border-color:#a05a86;padding-left:37px;background:var(--rm-fondo) 15px 50%/14px no-repeat;background-image:${icono('✕', 7)}}
+@media (orientation:landscape) and (max-height:500px){.rm-arriba{flex-direction:column-reverse;align-items:flex-end}}
+@media (max-height:420px){.rm-cruz{transform:scale(.86);transform-origin:left bottom}.rm-acciones{transform:scale(.85);transform-origin:right bottom}.rm-flecha{width:84px;height:84px}.rm-acciones.alto{bottom:calc(114px + env(safe-area-inset-bottom,0px))}}
 `;
 
 function inyectarCSS() {
   if (document.getElementById('rm-mando-css')) return;
   const s = document.createElement('style');
   s.id = 'rm-mando-css';
-  s.textContent = CSS;
+  s.textContent = css();
   document.head.appendChild(s);
 }
 
@@ -48,7 +60,6 @@ function inyectarCSS() {
  * Devuelve { mostrar(info), ocultar(), dispose(), elemento, visible }
  */
 export function crearMandoTactil({ contenedor = document.body, onInput = () => {}, onSalir = () => {}, zIndex = 20, vibrar = true } = {}) {
-  inyectarCSS();
   const raiz = document.createElement('div');
   raiz.className = 'rm-mando';
   raiz.hidden = true;
@@ -66,7 +77,7 @@ export function crearMandoTactil({ contenedor = document.body, onInput = () => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = clase;
-    el.innerHTML = texto;
+    el.innerHTML = texto; el.dataset.b = typeof b === 'string' ? b : 'salir';
     if (etiqueta) el.setAttribute('aria-label', etiqueta);
     const dedos = new Set();
     el.addEventListener('pointerdown', e => {
@@ -98,9 +109,8 @@ export function crearMandoTactil({ contenedor = document.body, onInput = () => {
     el.className = 'rm-cruz';
     el.setAttribute('role', 'group');
     el.setAttribute('aria-label', 'Cruceta');
-    const flechas = { up: '▲', down: '▼', left: '◀', right: '▶' };
     const marcas = {};
-    for (const [b, t] of Object.entries(flechas)) { const i = document.createElement('i'); i.dataset.b = b; i.textContent = t; el.appendChild(i); marcas[b] = i; }
+    for (const b of ['up', 'down', 'left', 'right']) { const i = document.createElement('i'); i.dataset.b = b; el.appendChild(i); marcas[b] = i; }
     const dedos = new Map(); // pointerId → Set de direcciones
     const calcular = e => {
       const r = el.getBoundingClientRect();
@@ -133,7 +143,7 @@ export function crearMandoTactil({ contenedor = document.body, onInput = () => {
   }
 
   function montar(info) {
-    soltarTodo();
+    inyectarCSS(); soltarTodo();
     raiz.textContent = '';
     raiz.style.setProperty('--rm-color', info?.color || '#b59bff');
     const m = info?.mando || { direcciones: 'cuatro', botones: { a: 'A' } };
@@ -141,11 +151,11 @@ export function crearMandoTactil({ contenedor = document.body, onInput = () => {
     const bot = m.botones || {};
     if (dir === 'cuatro') raiz.appendChild(cruceta());
     else if (dir === 'horizontal') {
-      raiz.appendChild(boton('rm-flecha izq', '◀', 'left', 'Izquierda'));
-      raiz.appendChild(boton('rm-flecha der', '▶', 'right', 'Derecha'));
+      raiz.appendChild(boton('rm-flecha izq', '', 'left', 'Izquierda'));
+      raiz.appendChild(boton('rm-flecha der', '', 'right', 'Derecha'));
     } else if (dir === 'vertical') {
-      raiz.appendChild(boton('rm-flecha izq', '▲', 'up', 'Arriba'));
-      raiz.appendChild(boton('rm-flecha der', '▼', 'down', 'Abajo'));
+      raiz.appendChild(boton('rm-flecha izq', '', 'up', 'Arriba'));
+      raiz.appendChild(boton('rm-flecha der', '', 'down', 'Abajo'));
     }
     const acc = document.createElement('div');
     acc.className = 'rm-acciones' + (dir === 'horizontal' || dir === 'vertical' ? ' alto' : '');
@@ -155,7 +165,7 @@ export function crearMandoTactil({ contenedor = document.body, onInput = () => {
     const arriba = document.createElement('div');
     arriba.className = 'rm-arriba';
     arriba.appendChild(boton('start', 'START', 'start', 'Start: empezar o pausar'));
-    arriba.appendChild(boton('salir', '✕ Salir', () => { soltarTodo(); onSalir(); }, 'Salir de la máquina'));
+    arriba.appendChild(boton('salir', 'Salir', () => { soltarTodo(); onSalir(); }, 'Salir de la máquina'));
     raiz.appendChild(arriba);
   }
 
@@ -168,6 +178,21 @@ export function crearMandoTactil({ contenedor = document.body, onInput = () => {
     ocultar() { soltarTodo(); raiz.hidden = true; },
     dispose() { soltarTodo(); raiz.remove(); },
   };
+}
+
+/**
+ * Avisa de cada toque (o clic) corto fuera de los botones: con él se empieza o se sigue la partida tocando la propia pantalla.
+ *   const quitar = alTocar(() => sala.input({ type: 'toque' }));
+ */
+export function alTocar(hacer) {
+  const dedos = new Map();
+  const baja = e => { if (e.button === 0 && !e.target.closest?.('button,a,input,select,textarea,[role=group],[role=dialog]')) dedos.set(e.pointerId, e); };
+  const sube = e => {
+    const d = dedos.get(e.pointerId); dedos.delete(e.pointerId);
+    if (d && e.type === 'pointerup' && Math.hypot(e.clientX - d.clientX, e.clientY - d.clientY) < 14 && e.timeStamp - d.timeStamp < 600) hacer(e);
+  };
+  addEventListener('pointerdown', baja, true); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, sube, true);
+  return () => { removeEventListener('pointerdown', baja, true); for (const t of ['pointerup', 'pointercancel']) removeEventListener(t, sube, true); };
 }
 
 /** true si la entrada principal es táctil. */

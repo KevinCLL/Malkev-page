@@ -377,6 +377,8 @@ export const materiales = {
     if (s !== detalle) { detalle = s; for (const m of vestidos) if (tieneParche(m, 'mapeo')) m.needsUpdate = true; else vestidos.delete(m); }
     resolucion = r; for (const j of tipos.values()) cargar(j);
   },
+  /** Pide ya las texturas de la nave, antes de que exista ningún material que las lleve. Se hacen en otros hilos y son lo que más tarda: si se piden al vestirla, la carga acaba esperándolas. */
+  adelantar(n) { this.setNivel(n); for (const t of ['suelo', 'pared', 'pintura', 'techo', 'lacado', 'cepillado', 'terciopelo', 'panelLuz', 'laminado']) juego(t); },
   actualizar(t) { tiempo.value = t; },
   /** Promesa que se cumple cuando las texturas pendientes están listas. */
   listas() { return enMarcha ? new Promise(r => alAcabar.add(r)) : Promise.resolve(); },

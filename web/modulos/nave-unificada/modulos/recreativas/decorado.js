@@ -9,10 +9,9 @@
  */
 import * as THREE from 'three';
 import { lienzo, texturaDe, fijar, colorear, colorSeguro, unir, tubo } from './piezas.js';
-import { rgba, crearSonido, asegurarAudio, limitar } from './nucleo.js';
+import { rgba, crearSonido, asegurarAudio, letra, limitar } from './nucleo.js';
 
 const TITULO = '"Orbitron", "Exo 2", system-ui, sans-serif';
-const RETRO = '"VT323", "JetBrains Mono", ui-monospace, monospace';
 const TAU = Math.PI * 2;
 
 /* ------------------------------------------------------------------ carteles de viaje */
@@ -138,8 +137,8 @@ export function* pintarCarteles(c, semilla = 7) {
     g.fillStyle = v.tinta; g.textAlign = 'center'; g.textBaseline = 'middle';
     let t = 74; do { g.font = `700 ${t}px ${TITULO}`; t -= 2; } while (t > 20 && g.measureText(v.titulo).width > 424);
     g.fillText(v.titulo, CW / 2, 604);
-    g.font = `400 31px ${RETRO}`; g.fillText(v.lema, CW / 2, 660, 430);
-    g.globalAlpha = 0.55; g.font = `400 20px ${RETRO}`; g.fillText('AGENCIA DE VIAJES · CUBIERTA 1', CW / 2, 692); g.globalAlpha = 1;
+    g.font = letra(31); g.fillText(v.lema, CW / 2, 660, 430);
+    g.globalAlpha = 0.55; g.font = letra(20); g.fillText('AGENCIA DE VIAJES · CUBIERTA 1', CW / 2, 692); g.globalAlpha = 1;
     // papel usado: dobleces, grano y bordes comidos
     g.strokeStyle = 'rgba(60,40,20,.10)'; g.lineWidth = 2; for (const y of [CH / 3, CH * 2 / 3]) { g.beginPath(); g.moveTo(0, y); g.lineTo(CW, y + 2); g.stroke(); } g.beginPath(); g.moveTo(CW / 2, 0); g.lineTo(CW / 2 + 1, CH); g.stroke();
     for (let k = 0; k < 1400; k++) { g.fillStyle = k % 2 ? 'rgba(40,20,10,.10)' : 'rgba(255,250,235,.10)'; g.fillRect(azar() * CW, azar() * CH, 1.5, 1.5); }
@@ -160,7 +159,7 @@ function pintarRefrescos(c) {
   // rótulo con el cometa
   g.save(); g.translate(400, 74); for (let i = 0; i < 9; i++) { g.strokeStyle = `rgba(255,255,255,${0.7 - i * 0.07})`; g.lineWidth = 5 - i * 0.4; g.beginPath(); g.moveTo(-10, i * 3 - 12); g.quadraticCurveTo(-150 - i * 10, -34 + i * 7, -360, 20 + i * 9); g.stroke(); } disco(g, 0, 0, 25, '#fff6dc'); disco(g, -4, 3, 15, '#ffc27a'); g.restore();
   g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 66px ${TITULO}`; g.shadowColor = 'rgba(20,10,60,.8)'; g.shadowBlur = 14; g.fillText('COMETA', W / 2 - 10, 108, 420); g.shadowBlur = 0;
-  g.font = `400 32px ${RETRO}`; g.fillStyle = '#eafcff'; g.fillText('FRÍO DE VERDAD: −270 °C', W / 2, 162);
+  g.font = letra(32); g.fillStyle = '#eafcff'; g.fillText('FRÍO DE VERDAD: −270 °C', W / 2, 162);
   // escaparate
   const x0 = 34, y0 = 196, vw = 336, vh = 640;
   g.fillStyle = '#0a0f2c'; g.beginPath(); g.roundRect(x0 - 8, y0 - 8, vw + 16, vh + 16, 18); g.fill();
@@ -181,18 +180,18 @@ function pintarRefrescos(c) {
       g.globalAlpha = 1;
     }
     g.fillStyle = '#dfe8ff'; g.fillRect(x0, base, vw, 6); g.fillStyle = '#0a0f2c'; g.fillRect(x0, base + 6, vw, 20);
-    g.fillStyle = '#fff6dc'; g.font = `400 21px ${RETRO}`; g.textAlign = 'left'; g.fillText(s.toUpperCase(), x0 + 10, base + 16); g.textAlign = 'right'; g.fillStyle = '#8affc1'; g.fillText('0 cr', x0 + vw - 10, base + 16);
+    g.fillStyle = '#fff6dc'; g.font = letra(21); g.textAlign = 'left'; g.fillText(s.toUpperCase(), x0 + 10, base + 16); g.textAlign = 'right'; g.fillStyle = '#8affc1'; g.fillText('0 cr', x0 + vw - 10, base + 16);
   });
   poligono(g, [[x0 + 20, y0], [x0 + 110, y0], [x0 + 20, y0 + vh * 0.62], [x0, y0 + vh * 0.62], [x0, y0 + 40]], 'rgba(255,255,255,.10)');
   // columna de mandos
   g.textAlign = 'center'; g.fillStyle = '#0a0f2c'; g.beginPath(); g.roundRect(394, 210, 96, 330, 12); g.fill();
-  g.fillStyle = '#04130e'; g.fillRect(404, 222, 76, 40); g.fillStyle = '#8affc1'; g.font = `400 26px ${RETRO}`; g.fillText('LISTA', 442, 243);
+  g.fillStyle = '#04130e'; g.fillRect(404, 222, 76, 40); g.fillStyle = '#8affc1'; g.font = letra(26); g.fillText('LISTA', 442, 243);
   for (let i = 0; i < 12; i++) { g.fillStyle = i === 11 ? '#8affc1' : i === 9 ? '#ff5d8f' : '#5a6390'; g.beginPath(); g.roundRect(405 + (i % 3) * 26, 276 + Math.floor(i / 3) * 30, 22, 24, 5); g.fill(); }
   g.fillStyle = '#3a4270'; g.fillRect(412, 414, 60, 34); g.fillStyle = '#02030a'; g.fillRect(420, 428, 44, 6);
-  g.fillStyle = '#ffd9a8'; g.font = `400 22px ${RETRO}`; g.fillText('INVITA', 442, 476); g.fillText('LA CASA', 442, 500);
+  g.fillStyle = '#ffd9a8'; g.font = letra(22); g.fillText('INVITA', 442, 476); g.fillText('LA CASA', 442, 500);
   // cajón
   g.fillStyle = '#0a0f2c'; g.beginPath(); g.roundRect(60, 880, 284, 128, 14); g.fill(); g.fillStyle = degradado(g, 0, 890, 0, 1000, [0, '#1b2550'], [1, '#02030a']); g.fillRect(74, 896, 256, 92);
-  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = `400 26px ${RETRO}`; g.fillText('RECOGE AQUÍ', 202, 942);
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = letra(26); g.fillText('RECOGE AQUÍ', 202, 942);
   g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, H - 48, W, 48);
 }
 
@@ -204,15 +203,15 @@ function pintarPinza(c) {
   g.fillStyle = degradado(g, 0, 0, W, 0, [0, '#ff4fa0'], [0.5, '#ff8f5c'], [1, '#ff4fa0']); g.fillRect(0, 0, W, 184);
   for (let i = 0; i < 26; i++) { disco(g, 14 + i * 19.4, 13, 6, i % 2 ? '#fff6dc' : '#ffd05c'); disco(g, 14 + i * 19.4, 171, 6, i % 2 ? '#ffd05c' : '#fff6dc'); }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 74px ${TITULO}`; g.lineWidth = 10; g.lineJoin = 'round'; g.strokeStyle = '#5a1040'; g.strokeText('LA PINZA', W / 2, 78, 460); g.fillStyle = '#fff6dc'; g.fillText('LA PINZA', W / 2, 78, 460);
-  g.font = `400 36px ${RETRO}`; g.fillStyle = '#3a0a2c'; g.fillText('CASI SIEMPRE HAY PREMIO', W / 2, 136, 470);
+  g.font = letra(36); g.fillStyle = '#3a0a2c'; g.fillText('CASI SIEMPRE HAY PREMIO', W / 2, 136, 470);
   g.translate(0, 184);
   const h = H - 184;
   g.fillStyle = degradado(g, 0, 0, 0, h, [0, '#ff5fa8'], [0.5, '#a43a9c'], [1, '#3a1a6a']); g.fillRect(0, 0, W, h);
   g.fillStyle = 'rgba(255,255,255,.12)'; for (let i = 0; i < 8; i++) { g.save(); g.translate(W / 2, h * 0.62); g.rotate(i * Math.PI / 4); g.beginPath(); g.moveTo(0, 0); g.lineTo(520, -60); g.lineTo(520, 60); g.fill(); g.restore(); }
   // mandos
-  g.fillStyle = '#241040'; g.beginPath(); g.roundRect(250, 26, 226, 96, 16); g.fill(); disco(g, 306, 74, 26, '#3c2a5c'); disco(g, 306, 66, 17, '#ff5d5d'); disco(g, 300, 60, 5, '#ffc9c9'); disco(g, 408, 74, 25, '#4a3a20'); disco(g, 408, 72, 21, '#ffd05c'); g.fillStyle = '#3a2a08'; g.font = `400 25px ${RETRO}`; g.fillText('YA', 408, 73);
+  g.fillStyle = '#241040'; g.beginPath(); g.roundRect(250, 26, 226, 96, 16); g.fill(); disco(g, 306, 74, 26, '#3c2a5c'); disco(g, 306, 66, 17, '#ff5d5d'); disco(g, 300, 60, 5, '#ffc9c9'); disco(g, 408, 74, 25, '#4a3a20'); disco(g, 408, 72, 21, '#ffd05c'); g.fillStyle = '#3a2a08'; g.font = letra(25); g.fillText('YA', 408, 73);
   // boca del premio
-  g.fillStyle = '#241040'; g.beginPath(); g.roundRect(38, 176, 190, 178, 16); g.fill(); g.fillStyle = degradado(g, 0, 190, 0, 330, [0, '#05020c'], [1, '#1a0e30']); g.beginPath(); g.roundRect(54, 192, 158, 120, 8); g.fill(); g.fillStyle = '#ffd9a8'; g.font = `400 30px ${RETRO}`; g.fillText('PREMIO', 133, 334);
+  g.fillStyle = '#241040'; g.beginPath(); g.roundRect(38, 176, 190, 178, 16); g.fill(); g.fillStyle = degradado(g, 0, 190, 0, 330, [0, '#05020c'], [1, '#1a0e30']); g.beginPath(); g.roundRect(54, 192, 158, 120, 8); g.fill(); g.fillStyle = '#ffd9a8'; g.font = letra(30); g.fillText('PREMIO', 133, 334);
   // el pulpo de la casa
   g.save(); g.translate(362, 268); g.fillStyle = '#8affc1'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(-62 + i * 25, 66 + (i % 2) * 7, 16, 25, (i - 2.5) * -0.18, 0, TAU); g.fill(); } g.beginPath(); g.ellipse(0, 8, 76, 72, 0, 0, TAU); g.fill();
   g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-28, -30, 22, 13, -0.6, 0, TAU); g.fill();

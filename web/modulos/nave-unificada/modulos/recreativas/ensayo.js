@@ -39,7 +39,8 @@ export function ensayar() {
     if (!conTrazos) {
       modo('source-over', .5, recta); modo('source-atop', 1, recta); modo('destination-out', 1, cuadro);
       g.fillStyle = degradado(g.createLinearGradient(0, 0, 0, 100)); g.fillRect(0, 0, 100, 100);
-      g.fillStyle = degradado(g.createRadialGradient(100, 100, 0, 100, 100, 60)); modo('lighter', 1, () => g.fillRect(40, 40, 120, 120));
+      g.fillStyle = degradado(g.createRadialGradient(100, 100, 0, 100, 100, 60)); const mancha = () => g.fillRect(40, 40, 120, 120);
+      mancha(); modo('lighter', 1, mancha);   // la primera es el fondo de una pantalla cuyo juego aún no se ha creado
       return c;
     }
     for (const imagen of [recta, girada]) { modo('source-over', .5, imagen); modo('lighter', 1, imagen); }

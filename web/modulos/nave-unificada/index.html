@@ -5,8 +5,8 @@
 <title>La Malkevnia</title>
 <meta name="description" content="La nave de Malkev: recorre a pie sus salas (bitácora, Kallax, biblioteca, cine, ordenador de a bordo) y viaja por su universo.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@300;400;600&family=JetBrains+Mono:wght@400;500;600&family=VT323&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@300;400;600&family=JetBrains+Mono:wght@400;500;600&family=VT323&display=swap">
 <style>
 /* Juego a pantalla completa: lienzo 3D con HUD flotante en las esquinas. Un único look oscuro (cabina de nave). */
 :root{
@@ -60,6 +60,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 @media (prefers-reduced-motion:reduce){#fade{transition:none}}
 </style>
 <style>
+html:root{--line:#46386f}   /* el filete de todos los paneles, opaco: por qué, en 0b */
 /* pantallas: que el contenido no quede bajo la cámara ni la barra de gestos */
 html .screen{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 /* El filo del botón cuando se ha pulsado a media carga. Está desde el principio, casi transparente, para que Chrome tenga ya preparado con qué pintarlo:
@@ -202,10 +203,12 @@ html #start :is(.eb,#ctrls,#mk-carga-lista){line-height:1.32}
 <link rel="modulepreload" href="unificada/ir.js">
 <link rel="modulepreload" href="unificada/despedida.js">
 <link rel="modulepreload" href="unificada/extensiones.js">
+<link rel="modulepreload" href="unificada/grabadora.js">
 <link rel="modulepreload" href="unificada/paneles.js">
 <link rel="modulepreload" href="unificada/estreno.js">
 <link rel="modulepreload" href="modulos/sala-cine/filmoteca.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="unificada/trazos.js">
 <link rel="modulepreload" href="unificada/muestras.js">
 <link rel="modulepreload" href="modulos/intro/montaje.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/civilizaciones/montaje.js" fetchpriority="low">

@@ -1278,10 +1278,10 @@ export default {
       if (a !== dmd.a) dmd.t = 0;
       dmd.a = a; dmd.b = b; dmd.c = color;
       dm.globalCompositeOperation = 'source-over'; dm.clearRect(0, 0, DMD_W, DMD_H);
-      dm.textAlign = 'center'; dm.textBaseline = 'top'; dm.font = `16px ${api.FUENTE}`;
+      dm.textAlign = 'center'; dm.textBaseline = 'alphabetic'; dm.font = api.letra(16);
       dm.shadowColor = color; dm.shadowBlur = 4 * E;
-      dm.fillStyle = color; dm.fillText(a, DMD_W / 2, b ? -0.5 : 6, DMD_W - 4);
-      if (b) { dm.fillStyle = tono(color, 1.45); dm.shadowBlur = 2 * E; dm.fillText(b, DMD_W / 2, 12, DMD_W - 4); }
+      dm.fillStyle = color; dm.fillText(a, DMD_W / 2, b ? 12.3 : 18.8, DMD_W - 4);
+      if (b) { dm.fillStyle = tono(color, 1.45); dm.shadowBlur = 2 * E; dm.fillText(b, DMD_W / 2, 24.8, DMD_W - 4); }
       dm.shadowBlur = 0;
       dm.globalCompositeOperation = 'destination-out'; dm.fillStyle = 'rgba(0,0,0,0.3)';
       for (let x = 0; x < DMD_W; x++) dm.fillRect(x + 0.5, 0, 0.5, DMD_H);

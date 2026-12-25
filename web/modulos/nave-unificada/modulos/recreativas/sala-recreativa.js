@@ -17,12 +17,11 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { crearMaquina, leerRecords, fichaDe, rgba, teclaABoton } from './nucleo.js';
+import { crearMaquina, leerRecords, fichaDe, letra, rgba, teclaABoton } from './nucleo.js';
 import { lienzo, texturaDe, fijar, fundir, colorear, colorSeguro, tubo, deUnaVez, porTandas } from './piezas.js';
 import { crearDecorado } from './decorado.js';
 
 const FUENTE_TITULO = '"Orbitron", "Exo 2", system-ui, sans-serif';
-const FUENTE_RETRO = '"VT323", "JetBrains Mono", ui-monospace, monospace';
 
 /* ------------------------------------------------------------------ texturas de canvas */
 
@@ -195,28 +194,28 @@ function pintarMarquesina(c, info) {
   g.shadowBlur = 12; g.fillStyle = c1; g.fillText(titulo, W / 2, H * 0.44);
   g.shadowBlur = 0;
   if (info.subtitulo) {
-    g.font = `400 ${Math.round(H * 0.17)}px ${FUENTE_RETRO}`;
+    g.font = letra(Math.round(H * 0.17));
     g.fillStyle = rgba('#efe9ff', 0.85);
     g.fillText(info.subtitulo.toUpperCase(), W / 2, H * 0.79);
   }
 }
 
-/** Panel de mandos: rótulos de A, B y START con los colores del juego. */
-function pintarPanel(c, info) {
+/** Panel de mandos: rótulos de A, B y START con los colores del juego. En el móvil sobran: los lleva el mando, que además los corta por la mitad. */
+function pintarPanel(c, info, rotulos) {
   const g = c.getContext('2d'), W = c.width, H = c.height;
   const [c1, c2] = info.colores;
   g.fillStyle = '#16102a'; g.fillRect(0, 0, W, H);
   g.fillStyle = rgba(c1, 0.22); g.fillRect(0, 0, W, 18); g.fillRect(0, H - 14, W, 14);
   g.strokeStyle = rgba(c2, 0.5); g.lineWidth = 3; g.strokeRect(6, 24, W - 12, H - 44);
   g.fillStyle = '#efe9ff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `400 34px ${FUENTE_RETRO}`;
-  const b = info.mando.botones || {};
+  g.font = letra(34);
+  const b = (rotulos && info.mando.botones) || {};
   // posiciones normalizadas (iguales que los botones 3D): A (0.70, 0.62), B (0.84, 0.42), START (0.88, 0.80), palanca (0.26, 0.55)
   if (b.a) g.fillText('A · ' + b.a.toUpperCase(), W * 0.70, H * 0.86);
   if (b.b) g.fillText('B · ' + b.b.toUpperCase(), W * 0.80, H * 0.18 + 12);
-  g.font = `400 26px ${FUENTE_RETRO}`;
+  g.font = letra(26);
   g.fillStyle = rgba('#efe9ff', 0.7);
-  g.fillText('START', W * 0.93, H * 0.62);
+  if (rotulos) g.fillText('START', W * 0.905, H * 0.62);   // más a la derecha lo tapa el costado
   g.beginPath(); g.arc(W * 0.26, H * 0.55, 54, 0, Math.PI * 2); g.strokeStyle = rgba(c1, 0.5); g.lineWidth = 3; g.stroke();
 }
 
@@ -234,7 +233,7 @@ function pintarFrontal(c, info) {
     g.fillStyle = '#1a0f00'; g.fillRect(x + w * k - 3, y + h * 0.32, 6, 26);
   }
   g.fillStyle = '#ffd9a8'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `400 26px ${FUENTE_RETRO}`;
+  g.font = letra(26);
   g.fillText('PARTIDA GRATIS', x + w / 2, y + h * 0.78);
   g.fillStyle = rgba(info.color, 0.8); g.fillRect(0, H - 26, W, 6);
 }
@@ -251,9 +250,12 @@ function* pintarNeon(c) {
     g.shadowBlur = 0; g.strokeStyle = '#fff4fd'; g.lineWidth = 2; g.strokeText(txt, W / 2, y);
   };
   yield* linea('SALA RECREATIVA', H * 0.4, ajustarTexto(g, 'SALA RECREATIVA', W - 80, 120, FUENTE_TITULO), '#ff6ad5', 26);
-  g.font = `400 54px ${FUENTE_RETRO}`;
+  g.font = letra(54);
   g.shadowColor = '#7fd6ff'; g.shadowBlur = 20; g.fillStyle = '#bfefff';
-  g.fillText('★ PARTIDA GRATIS · 1 JUGADOR ★', W / 2, H * 0.8);
+  const txt = 'PARTIDA GRATIS · 1 JUGADOR', lado = g.measureText(txt).width / 2 + 44;
+  g.fillText(txt, W / 2, H * 0.8);
+  // las estrellas, dibujadas: la letra no las trae, y pedírselas al sistema en mitad de la carga la para
+  for (const x of [W / 2 - lado, W / 2 + lado]) { g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 7.5 : 18, a = (i / 5 - 0.5) * Math.PI; g.lineTo(x + Math.cos(a) * r, H * 0.8 - 1 + Math.sin(a) * r); } g.fill(); }
   g.shadowBlur = 0;
 }
 
@@ -273,7 +275,7 @@ function pintarSalon(c, infos) {
   infos.forEach((info, i) => {
     const r = leerRecords(info.id, info.records)[0] || { n: '---', p: 0 };
     const y = 112 + fila * (i + 0.5);
-    g.font = `400 ${Math.min(58, fila * 0.72)}px ${FUENTE_RETRO}`;
+    g.font = letra(Math.min(58, fila * 0.72));
     g.textAlign = 'left'; g.fillStyle = info.color; g.fillText(info.titulo.toUpperCase(), 48, y, W * 0.55);
     g.textAlign = 'center'; g.fillStyle = '#efe9ff'; g.fillText(r.n, W * 0.71, y);
     g.textAlign = 'right'; g.fillStyle = '#ffc27a'; g.fillText(String(r.p).padStart(7, '0'), W - 48, y);
@@ -337,7 +339,7 @@ const PERFIL = [
 const ANCHO = 0.72, LADO = 0.03, INTERIOR = ANCHO - LADO * 2;
 const PANTALLA_ABAJO = new THREE.Vector2(0.12, 1.08), PANTALLA_ARRIBA = new THREE.Vector2(0.02, 1.60);
 
-function* crearMueble(info, maquina, mats, azar) {
+function* crearMueble(info, maquina, mats, azar, rotulos) {
   const grupo = new THREE.Group();
   grupo.name = 'recreativa-' + info.id;
   const [c1, c2] = info.colores;
@@ -393,7 +395,7 @@ function* crearMueble(info, maquina, mats, azar) {
   panel.position.set(0, (pIni.y + pFin.y) / 2, (pIni.x + pFin.x) / 2);
   panel.rotation.x = ang; // sube hacia el fondo
   grupo.add(panel);
-  const lienzoPanel = lienzo(512, 256); pintarPanel(lienzoPanel, info);
+  const lienzoPanel = lienzo(512, 256); pintarPanel(lienzoPanel, info, rotulos);
   yield;
   const texPanel = texturaDe(lienzoPanel); const matPanel = new THREE.MeshStandardMaterial({ map: texPanel, roughness: 0.5, metalness: 0.2 });
   disponer.push(texPanel, matPanel);
@@ -504,7 +506,7 @@ function* crearMueble(info, maquina, mats, azar) {
 
   const redibujar = function* () {
     pintarMarquesina(lienzoMarq, info); texMarq.needsUpdate = true; yield;
-    pintarPanel(lienzoPanel, info); texPanel.needsUpdate = true; yield;
+    pintarPanel(lienzoPanel, info, rotulos); texPanel.needsUpdate = true; yield;
     pintarFrontal(frontal, info); texFrontal.needsUpdate = true;
   };
 
@@ -526,6 +528,7 @@ function* crearMueble(info, maquina, mats, azar) {
  *  luces       añade luces propias (por defecto = casco)
  *  calidad     'alta' | 'media' | 'baja' (ritmo de refresco de las pantallas en reposo)
  *  sonido      true: las máquinas suenan cuando juegas
+ *  tactil      true: se juega con el mando táctil, y los muebles van sin los rótulos de los botones
  *  aplazar     true: los juegos se crean a ratos, cuando la página no tiene otra cosa que hacer (sala.preparada avisa al acabar)
  *  cuando      promesa: con `aplazar`, no se empieza ningún juego hasta que se cumpla. Mientras, la máquina enseña su título
  *  alUsar(maquina)  lo que hace la interacción «Jugar a …» (por defecto, nada: el anfitrión decide)
@@ -541,7 +544,7 @@ export function crearSalaPorTandas(opciones = {}, ms = 8) { return porTandas(hac
 export function* hacerSala(opciones) {
   const {
     juegos = [], giro = 0, ancho = 9, fondo = 7.5, alto = 3, casco = true, luces = casco,
-    sonido = true, alUsar = null, onEstado = null, aplazar = false, cuando = null,
+    sonido = true, tactil = false, alUsar = null, onEstado = null, aplazar = false, cuando = null,
   } = opciones;
   let calidad = opciones.calidad || 'alta';
   const origen = new THREE.Vector3(opciones.origen?.x || 0, 0, opciones.origen?.z || 0);
@@ -767,7 +770,7 @@ export function* hacerSala(opciones) {
       onEstado: (estado, anterior) => { try { onEstado?.(m, estado, anterior); } catch (e) { console.error(e); } },
     });
     yield;
-    const mueble = yield* crearMueble(ctl.info, ctl, mats, azar);
+    const mueble = yield* crearMueble(ctl.info, ctl, mats, azar, !tactil);
     mueble.grupo.position.set(x, 0, z);
     mueble.grupo.rotation.y = ry;
     grupo.add(mueble.grupo);
@@ -868,7 +871,7 @@ export function* hacerSala(opciones) {
   /**
    * Posición del ojo y punto al que mirar para jugar en esa máquina, según la cámara (fov y aspecto).
    * Con ratón y teclado la pantalla ocupa unas tres cuartas partes de la altura y deja sitio abajo a la ayuda.
-   * `tactil`: aprovecha el móvil hasta el borde; en vertical sube la pantalla para que quepa el mando debajo.
+   * `tactil`: aprovecha el móvil hasta el borde; en vertical, y en una tableta, sube la pantalla para que quepa el mando debajo.
    */
   function vista(idOMaquina, camara, { tactil = false } = {}) {
     const m = typeof idOMaquina === 'string' ? maquinas.find(q => q.id === idOMaquina) : idOMaquina;
@@ -877,7 +880,17 @@ export function* hacerSala(opciones) {
     const fov = THREE.MathUtils.degToRad(camara?.fov || 70), asp = camara?.aspect || 16 / 9;
     const tv = Math.tan(fov / 2), th = tv * asp, { ancho: sw, alto: sh } = m.tamPantalla;
     // cuántas veces cabe la pantalla en lo que se ve, a lo ancho y a lo alto, y cuánto se sube
-    const [kx, ky, subir] = !tactil ? [1.4, 1.32, 0.055] : asp < 1 ? [1.05, 1.6, 0.12] : [1.05, 1.06, 0];
+    let [kx, ky, subir] = !tactil ? [1.4, 1.32, 0.055] : asp < 1 ? [1.05, 1.6, 0.12] : [1.05, 1.06, 0];
+    // con el dedo se cuenta en píxeles, que es como mide el mando (mando-tactil.js): arriba, 58 para START y Salir; abajo, el pinball en
+    // vertical deja 200, y una tableta apaisada 132, porque es casi tan cuadrada como la pantalla y a los lados no queda sitio
+    const H = tactil && globalThis.innerHeight;
+    if (H) {
+      const W = H * asp, r = sh / sw;
+      let alto = Math.min(H / ky, W / kx * r), y = Math.max(asp < 1 ? 58 : 0, H * (0.5 - subir) - alto / 2);
+      if (asp < 1 && r > 1) alto = Math.min(alto, H - 258);
+      if (asp >= 1 && H > 500) { alto = Math.min(alto, Math.max(H - 190, (W - 300) * r)); y = Math.min(58, (H - alto) / 2); }
+      ky = H / alto; subir = 0.5 - (y + alto / 2) / H;
+    }
     const d = Math.max((sh * ky) / 2 / tv, (sw * kx) / 2 / th, 0.28);
     const objetivo = c.clone().addScaledVector(arriba, -2 * d * tv * subir);
     return { posicion: objetivo.clone().addScaledVector(n, d), objetivo };

@@ -1069,8 +1069,9 @@ export default {
       if (rotulo) {
         g.fillStyle = C.gris;
         g.globalAlpha = 0.7;
-        g.font = `12px ${api.FUENTE}`; g.textAlign = 'right'; g.textBaseline = 'top';
-        g.fillText('HANGAR 2', -5, yH - 30);
+        g.font = api.letra(12); g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+        g.fillText('HANGAR 2', -5, yH - 20.4);
+        g.textBaseline = 'top';
         g.globalAlpha = 1;
       }
       g.globalCompositeOperation = 'lighter';

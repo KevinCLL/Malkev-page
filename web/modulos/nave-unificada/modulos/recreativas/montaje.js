@@ -17,11 +17,43 @@
  *
  * No hace falta para arrancar: si falla, la nave sigue igual con la sala provisional.
  */
-import { JUEGOS, crearMandoTactil, esTactil, configurarSonido } from './recreativas.js';
+import { JUEGOS, crearMandoTactil, esTactil, alTocar, configurarSonido } from './recreativas.js';
 import { crearSalaPorTandas } from './sala-recreativa.js';
 
 const OJO = 1.65;                 // altura de los ojos de la nave (EYE en nave-3d/index.html)
 const ENTRAR = 0.7, SALIR = 0.55; // segundos que tarda la cámara en acercarse y en volver
+
+// Mientras juegas, los avisos y los logros de la nave salen a la izquierda de la pantalla: en el centro taparían la partida.
+// `--rm-ancho` es lo que ocupa a lo ancho la pantalla de la máquina, con su marco, vista desde `sala.vista`. Con el dedo sale un
+// solo aviso a la vez y los logros van en una línea, como los pone la nave en un móvil; en una tableta apaisada, el sitio libre
+// está arriba y entre los botones.
+const AVISOS = `
+html[data-rm-juega] :is(#mk-toasts,.lg-avisos){left:calc(16px + env(safe-area-inset-left,0px))!important;right:auto!important;transform:none;justify-items:start!important}
+html[data-rm-juega] .mk-toast{border-radius:14px}
+html[data-rm-juega=teclas] :is(#mk-toasts,.lg-avisos){width:clamp(200px,calc(50vw - var(--rm-ancho)/2 - 28px),410px)!important}
+html[data-rm-juega=teclas] #mk-toasts{bottom:60px!important}
+html[data-rm-juega=teclas] .lg-avisos{top:14px!important}
+@media (max-width:1110px){html[data-rm-juega=teclas] #mk-toasts{bottom:78px!important}}
+html[data-rm-juega~=dedos] .mk-toast{padding:8px 12px;font-size:12px;line-height:1.35;letter-spacing:0}
+html[data-rm-juega~=dedos] .mk-toast:not(:last-child){display:none}
+html[data-rm-juega~=dedos] .lg-aviso{grid-template-columns:auto minmax(0,1fr);gap:9px;max-width:100%;box-sizing:border-box;padding:5px 16px 5px 5px;border-radius:999px}
+html[data-rm-juega~=dedos] .lg-aviso .lg-ico{width:32px;height:32px;box-sizing:border-box;border-radius:50%}
+html[data-rm-juega~=dedos] .lg-aviso .lg-ico svg{width:17px;height:17px}
+html[data-rm-juega~=dedos] .lg-aviso b{margin:0;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-rm-juega~=dedos] .lg-aviso :is(.lg-eb,p,.lg-x,.lg-kbd){display:none}
+@media (orientation:portrait){
+html[data-rm-juega~=dedos] .lg-avisos{top:calc(68px + env(safe-area-inset-top,0px))!important}
+html[data-rm-juega~=dedos] #mk-toasts{bottom:calc(190px + env(safe-area-inset-bottom,0px))!important}
+html[data-rm-juega~=lados] .lg-avisos{top:calc(12px + env(safe-area-inset-top,0px))!important;width:calc(100vw - 226px)!important}
+html[data-rm-juega~=lados] #mk-toasts{bottom:calc(130px + env(safe-area-inset-bottom,0px))!important;width:min(410px,calc(100vw - 206px))}}
+@media (orientation:landscape){
+html[data-rm-juega~=dedos] .lg-avisos{top:calc(8px + env(safe-area-inset-top,0px))!important}
+html[data-rm-juega~=dedos] #mk-toasts{left:200px!important;width:calc(100vw - 410px);bottom:calc(14px + env(safe-area-inset-bottom,0px))!important}
+html[data-rm-juega~=lados] #mk-toasts{left:calc(16px + env(safe-area-inset-left,0px))!important;width:calc(50vw - var(--rm-ancho)/2 - 24px);bottom:calc(130px + env(safe-area-inset-bottom,0px))!important}}
+@media (orientation:landscape) and (max-height:500px){
+html[data-rm-juega~=dedos] :is(#mk-toasts,.lg-avisos){left:calc(16px + env(safe-area-inset-left,0px))!important;top:calc(12px + env(safe-area-inset-top,0px))!important;bottom:auto!important;width:max(150px,calc(50vw - var(--rm-ancho)/2 - 24px))!important}
+html[data-rm-juega~=dedos] #mk-toasts{top:calc(64px + env(safe-area-inset-top,0px))!important}}
+`;
 
 export default async function montar(M) {
   if (!M?.registerModule) throw new Error('recreativas: la nave no tiene registerModule');
@@ -73,20 +105,27 @@ export default async function montar(M) {
   /* ----- lo que se ve alrededor de la partida */
   // el rótulo, el plano, la ayuda, la mirilla y los botones de la nave taparían los marcadores o el mando
   const estorbos = () => ['room', 'mini', 'help', 'cross', 'mk-barra', 'mk-pildoras', TOUCH && 'sound'].filter(Boolean).map(id => document.getElementById(id)).filter(Boolean);
-  function limpiarHud(on) { for (const el of estorbos()) el.style.visibility = on ? 'hidden' : ''; }
+  function limpiarHud(on) {
+    for (const el of estorbos()) el.style.visibility = on ? 'hidden' : '';
+    const raiz = document.documentElement;
+    if (!on) { delete raiz.dataset.rmJuega; return; }
+    if (!document.getElementById('recreativas-avisos')) { const s = document.createElement('style'); s.id = 'recreativas-avisos'; s.textContent = AVISOS; document.head.appendChild(s); }
+    const { ancho, alto, mando: { direcciones } } = jugando.info;
+    raiz.dataset.rmJuega = !TOUCH ? 'teclas' : direcciones === 'cuatro' ? 'dedos' : 'dedos lados';
+    raiz.style.setProperty('--rm-ancho', `${alto > ancho ? (TOUCH ? 78 : 64) : TOUCH ? 138 : 110}vh`);
+  }
 
   function pintarAyuda(m) {
     if (TOUCH) return;
     if (!ayuda) {
       ayuda = document.createElement('div');
       ayuda.id = 'recreativas-ayuda';
-      ayuda.style.cssText = 'position:fixed;z-index:var(--z-hud,5);left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);pointer-events:none;box-sizing:border-box;padding:8px 14px;width:max-content;max-width:calc(100vw - 280px);text-align:center;background:var(--panel,rgba(18,12,36,.74));border:1px solid var(--line,rgba(170,140,255,.28));border-radius:12px;font:400 12px/1.7 var(--f-mono,"JetBrains Mono",ui-monospace,monospace);color:var(--muted,#a99cd6)';
+      ayuda.style.cssText = 'position:fixed;z-index:var(--z-hud,5);left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);pointer-events:none;box-sizing:border-box;padding:9px 15px;width:max-content;max-width:calc(100vw - 280px);text-align:center;background:var(--panel,rgba(18,12,36,.74));outline:1px solid var(--line,rgba(170,140,255,.28));outline-offset:-1px;border-radius:12px;font:400 12px/1.7 var(--f-mono,"JetBrains Mono",ui-monospace,monospace);color:var(--muted,#a99cd6)';
       document.body.appendChild(ayuda);
     }
     const b = m.info.mando.botones || {};
-    const dirs = { cuatro: '◀▶▲▼', horizontal: '◀ ▶', vertical: '▲ ▼', ninguna: '' }[m.info.mando.direcciones || 'cuatro'];
-    const partes = [];
-    if (dirs) partes.push(`${dirs} flechas o WASD`);
+    const dirs = { cuatro: 'Flechas o WASD', horizontal: 'Flechas o A y D', vertical: 'Flechas o W y S', ninguna: '' }[m.info.mando.direcciones || 'cuatro'];
+    const partes = dirs ? [dirs] : [];
     if (b.a) partes.push(`A ${b.a.toLowerCase()} (Espacio o Z)`);
     if (b.b) partes.push(`B ${b.b.toLowerCase()} (X)`);
     partes.push('START Intro', 'Esc levantarte');
@@ -122,9 +161,11 @@ export default async function montar(M) {
     // Retroceso también levanta (en pantalla completa Esc es del navegador), salvo al escribir las iniciales
     if (e.type === 'keydown' && (e.code === 'Escape' || e.code === 'Backspace')) { e.preventDefault(); salir(); }
   }
+  let sinToques = null;
   function escuchar(on) {
     const f = on ? addEventListener : removeEventListener;
     f('keydown', tecla, true); f('keyup', tecla, true);
+    sinToques?.(); sinToques = on ? alTocar(() => { if (!anim && !saliendo) sala.input({ type: 'toque' }); }) : null;
   }
 
   /* ----- sentarse y levantarse */
@@ -216,7 +257,7 @@ export default async function montar(M) {
       const r = ctx.room;
       if (!r) throw new Error('recreativas: la nave no tiene sala «recreativa»');
       const nueva = await crearSalaPorTandas({
-        juegos: JUEGOS, casco: false, luces: false, calidad: calidad(), aplazar: true, cuando: naveLista,
+        juegos: JUEGOS, casco: false, luces: false, calidad: calidad(), tactil: TOUCH, aplazar: true, cuando: naveLista,
         origen: { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }, ancho: r.x1 - r.x0, fondo: r.z1 - r.z0, alto: r.height || 3,
         alUsar: entrar,
         alAviso: (texto, op) => M.hud?.toast?.(texto, op),

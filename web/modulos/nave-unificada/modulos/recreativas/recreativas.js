@@ -36,7 +36,7 @@ export function createGame(id, canvas, opciones = {}) {
 }
 
 export { listGames as listarJuegos, createGame as crearJuego };
-export { crearMandoTactil, esTactil } from './mando-tactil.js';
+export { crearMandoTactil, esTactil, alTocar } from './mando-tactil.js';
 export {
   BOTONES, PALETA, AYUDA_TECLADO, teclaABoton, configurarSonido, asegurarAudio, cargarFuentes,
   leerRecords, borrarRecords, crearMaquina, fichaDe,

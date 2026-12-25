@@ -3,14 +3,14 @@
 
 const CSS = `
 #mk-toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom,0px));z-index:45;display:grid;gap:8px;justify-items:center;pointer-events:none;width:min(520px,calc(100vw - 32px))}
-.mk-toast{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--panel,rgba(18,12,36,.72));border:1px solid var(--accent,#b59bff);border-radius:999px;backdrop-filter:blur(6px);font:600 13px var(--f-mono,monospace);letter-spacing:.04em;color:var(--text,#e9e2ff);box-shadow:0 0 24px rgba(181,155,255,.25);opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;max-width:100%}
+.mk-toast{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--panel-hud,rgba(18,12,36,.8));border:1px solid var(--accent,#b59bff);border-radius:999px;font:600 13px var(--f-mono,monospace);letter-spacing:.04em;color:var(--text,#e9e2ff);box-shadow:0 0 24px rgba(181,155,255,.25);opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;max-width:100%}
 .mk-toast.on{opacity:1;transform:none}
 .mk-toast b{font-family:var(--f-display,sans-serif);letter-spacing:.06em;color:var(--glow,#7fd6ff)}
 #mk-pildoras{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));z-index:6;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
 #mk-pildoras>*{pointer-events:auto}
 #mk-barra{position:fixed;z-index:6;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:8px;pointer-events:none}
 #mk-barra[hidden]{display:none}
-#mk-barra button{pointer-events:auto;width:46px;height:46px;display:grid;place-items:center;padding:0;border-radius:14px;border:1px solid var(--line,rgba(170,140,255,.28));background:var(--panel,rgba(18,12,36,.72));color:var(--text,#e9e2ff);backdrop-filter:blur(6px);-webkit-tap-highlight-color:transparent}
+#mk-barra button{pointer-events:auto;width:46px;height:46px;display:grid;place-items:center;padding:0;border-radius:14px;border:1px solid var(--line,#46386f);background:var(--panel-hud,rgba(18,12,36,.8));color:var(--text,#e9e2ff);-webkit-tap-highlight-color:transparent}
 #mk-barra button:active{border-color:var(--accent,#b59bff);color:var(--glow,#7fd6ff)}
 #mk-barra button:focus-visible{outline:2px solid var(--glow,#7fd6ff);outline-offset:2px}
 #mk-barra svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -27,16 +27,17 @@ export function crearHud() {
   // del universo está su ficha, con el botón de bajar: se ponen a su derecha si caben, y si no, encima
   function colocar() {
     toasts.style.bottom = toasts.style.left = '';
-    const yo = toasts.getBoundingClientRect(); if (!yo.height) return;
+    let yo = toasts.getBoundingClientRect(); if (!yo.height) return;
     const f = document.querySelector('.uv-card'), r = f?.getBoundingClientRect(), mios = [...toasts.children].map(e => e.getBoundingClientRect()), izq = Math.min(...mios.map(m => m.left)), ancho = Math.max(...mios.map(m => m.width));
     if (r?.height && r.right > izq - 8 && r.top < yo.bottom + 8 && r.bottom > yo.top - 8 && getComputedStyle(f).visibility !== 'hidden') {
       if (r.right + 10 + ancho <= innerWidth - 16) toasts.style.left = Math.round(r.right + 10 + ancho / 2) + 'px'; else toasts.style.bottom = Math.round(innerHeight - r.top + 10) + 'px';
     }
-    for (const a of document.querySelectorAll('.mx-aviso:not([hidden])')) {
-      const r = a.getBoundingClientRect();
-      if (r.height && r.top < yo.bottom + 8 && r.bottom > yo.top - 8) toasts.style.bottom = Math.round(innerHeight - r.top + 10) + 'px';
-    }
+    // y por encima del aviso de la E y de los de levantarse de un asiento, que en el móvil están más arriba
+    const otros = [...document.querySelectorAll('.mx-aviso:not([hidden]),#prompt:not([hidden]),body>.hud:not([id])')].map(e => e.getBoundingClientRect()).filter(r => r.height).sort((a, b) => b.bottom - a.bottom);
+    for (const r of otros) if (r.top < yo.bottom + 8 && r.bottom > yo.top - 8) { toasts.style.bottom = Math.round(innerHeight - r.top + 10) + 'px'; yo = toasts.getBoundingClientRect(); }
   }
+  const aviso = document.getElementById('prompt'); if (aviso) new MutationObserver(() => { if (toasts.children.length) colocar(); }).observe(aviso, { attributes: true, attributeFilter: ['hidden'] });
+  document.addEventListener('animationstart', e => { if (toasts.firstChild && e.animationName === 'mx-aparece' && e.target.matches('.mx-aviso')) colocar(); });   // y si es la ayuda del atlas la que llega después, también
   function toast(texto, { icono = '', titulo = '', ms = 3200 } = {}) {
     const el = document.createElement('div'); el.className = 'mk-toast';
     if (icono) { const i = document.createElement('span'); i.textContent = icono; el.appendChild(i); }
@@ -130,15 +131,19 @@ export function vigilarLogros(bus) {
     const cubre = y => l.reduce((n, r) => n + Math.max(0, Math.min(r.right, yo.right) - Math.max(r.left, yo.left)) * Math.max(0, Math.min(r.bottom, y + yo.height) - Math.max(r.top, y)), 0), y = alturas.reduce((a, b) => (cubre(b) < cubre(a) ? b : a));
     if (y !== yo.top) cont.style.top = Math.round(y) + 'px';
   };
-  const otraVez = () => { if (document.querySelector('.mk-ensayo')) return void setTimeout(otraVez, 120); if (cont?.children.length) colocar(); }, dosVeces = () => { otraVez(); setTimeout(otraVez, 350); };   // al abrirse un viaje, sus paneles aún están apareciendo; y mientras se ensayan (paneles.js) están todos a la vista
-  const mirar = () => { const c = document.querySelector('.lg-avisos'); if (!c) return false; cont = c; new MutationObserver(l => { if (l.some(m => m.addedNodes.length)) dosVeces(); }).observe(c, { childList: true }); colocar(); return true; };
+  const otraVez = () => { if (document.querySelector('.mk-ensayo')) return void setTimeout(otraVez, 120); if (cont?.children.length) colocar(); };   // mientras los paneles se ensayan (paneles.js) están todos a la vista
+  const pisa = () => cont?.children.length && tapa(cont.getBoundingClientRect(), rotulos(document.body));
+  // al abrirse un viaje, sus paneles aún están apareciendo, y en un equipo lento tardan más: se mira cuatro veces, y en las dos últimas solo se mueve si pisa algo
+  const variasVeces = () => { otraVez(); setTimeout(otraVez, 350); for (const ms of [900, 1800]) setTimeout(() => { if (!document.querySelector('.mk-ensayo') && pisa()) colocar(); }, ms); };
+  const mirar = () => { const c = document.querySelector('.lg-avisos'); if (!c) return false; cont = c; new MutationObserver(l => { if (l.some(m => m.addedNodes.length)) variasVeces(); }).observe(c, { childList: true }); colocar(); return true; };
   if (!mirar()) { const o = new MutationObserver(() => { if (mirar()) o.disconnect(); }); o.observe(document.body, { childList: true }); }
-  for (const e of ['modeready', 'phenomenon']) bus.on(e, dosVeces); addEventListener('resize', otraVez);
+  for (const e of ['modeready', 'phenomenon']) bus.on(e, variasVeces); addEventListener('resize', otraVez);
   bus.on('planet', () => setTimeout(otraVez, 350));   // al llegar a un mundo del universo aparece su ficha
   // a bordo, algo que aparece donde ya había un aviso (la pista de la terminal del camarote, con su botón de salir): el aviso se aparta. Si no lo tapa, se
-  // queda quieto. En los viajes no se mira: allí hay rótulos que van con la escena
-  let ya = 0; const siTapa = () => { ya = 0; if (cont?.children.length && !document.querySelector(VIAJE) && tapa(cont.getBoundingClientRect(), rotulos(document.body))) colocar(); };
-  document.addEventListener('transitionrun', e => { if (!ya && e.propertyName === 'opacity' && cont?.children.length && !cont.contains(e.target)) ya = setTimeout(siTapa, 60); });
+  // queda quieto. En los viajes no se mira: allí hay rótulos que van con la escena. En el atlas sí, porque al ir de un mundo a otro esconde su título.
+  // Se mira dos veces: si a la primera aún no ha salido ningún fotograma, lo que aparece sigue transparente del todo y no se cuenta
+  let ya = 0; const siTapa = otra => { ya = otra ? setTimeout(siTapa, 300) : 0; if ((!document.querySelector(VIAJE) || document.querySelector('.mx-visor')) && pisa()) colocar(); };
+  document.addEventListener('transitionrun', e => { if (!ya && e.propertyName === 'opacity' && cont?.children.length && !cont.contains(e.target)) ya = setTimeout(siTapa, 60, true); });
   // al abrir un panel el foco entra en él: durante el segundo que tarda en aparecer, los avisos se apartan de su título
   let vez = 0; const apartar = (yo, quedan) => requestAnimationFrame(() => { if (yo !== vez) return; otraVez(); if (quedan) setTimeout(apartar, 300, yo, quedan - 1); });
   document.addEventListener('focusin', e => { if (e.target.closest?.('[role=dialog],dialog,#panel,#pause')) apartar(++vez, 3); });

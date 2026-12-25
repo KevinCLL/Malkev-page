@@ -44,12 +44,14 @@ function nucleo() {
     for (let y = 0; y < H; y++) {
       const t = (y + 0.5) * cy / H, j = Math.floor(t), fy = t - j, uy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
       const r0 = (j % cy) * cx, r1 = ((j + 1) % cy) * cx, fy1 = fy - 1, o = y * W;
-      for (let x = 0; x < W; x++) {
-        const a = r0 + i0[x], b = r0 + i1[x], c = r1 + i0[x], d = r1 + i1[x], fx = fxs[x], fx1 = fx - 1;
-        const n00 = gx[a] * fx + gy[a] * fy, n10 = gx[b] * fx1 + gy[b] * fy;
-        const n01 = gx[c] * fx + gy[c] * fy1, n11 = gx[d] * fx1 + gy[d] * fy1;
-        const u = uxs[x], s0 = n00 + (n10 - n00) * u, s1 = n01 + (n11 - n01) * u;
-        out[o + x] += peso * (s0 + (s1 - s0) * uy);
+      for (let x = 0; x < W;) {                               // celda a celda: sus cuatro gradientes son los mismos para todos sus texeles
+        const i = i0[x], a = r0 + i, b = r0 + i1[x], c = r1 + i, d = r1 + i1[x];
+        const ax = gx[a], ay = gy[a] * fy, bx = gx[b], by = gy[b] * fy, dx = gx[c], dy = gy[c] * fy1, ex = gx[d], ey = gy[d] * fy1;
+        do {
+          const fx = fxs[x], fx1 = fx - 1, u = uxs[x], n00 = ax * fx + ay, n01 = dx * fx + dy;
+          const s0 = n00 + (bx * fx1 + by - n00) * u, s1 = n01 + (ex * fx1 + ey - n01) * u;
+          out[o + x] += peso * (s0 + (s1 - s0) * uy);
+        } while (++x < W && i0[x] === i);
       }
     }
   }
@@ -81,22 +83,20 @@ function nucleo() {
     for (let y = 0; y < H; y++) {
       const o = y * W; let s = 0;
       for (let k = -r; k <= r; k++) s += src[o + (((k % W) + W) % W)];
+      let entra = (r + 1) % W, sale = ((-r % W) + W) % W;
       for (let x = 0; x < W; x++) {
         dst[o + x] = s * inv;
-        s += src[o + ((x + r + 1) % W)] - src[o + ((((x - r) % W) + W) % W)];
+        s += src[o + entra] - src[o + sale]; if (++entra === W) entra = 0; if (++sale === W) sale = 0;
       }
     }
   }
   function cajaV(src, dst, W, H, r) {
     if (r < 1) { dst.set(src); return; }
-    const inv = 1 / (2 * r + 1);
-    for (let x = 0; x < W; x++) {
-      let s = 0;
-      for (let k = -r; k <= r; k++) s += src[(((k % H) + H) % H) * W + x];
-      for (let y = 0; y < H; y++) {
-        dst[y * W + x] = s * inv;
-        s += src[((y + r + 1) % H) * W + x] - src[((((y - r) % H) + H) % H) * W + x];
-      }
+    const inv = 1 / (2 * r + 1), s = new Float64Array(W);      // fila a fila, con una suma por columna: bajando columna a columna, el procesador iba a buscar cada dato a la memoria
+    for (let k = -r; k <= r; k++) { const o = (((k % H) + H) % H) * W; for (let x = 0; x < W; x++) s[x] += src[o + x]; }
+    for (let y = 0; y < H; y++) {
+      const o = y * W, entra = ((y + r + 1) % H) * W, sale = ((((y - r) % H) + H) % H) * W;
+      for (let x = 0; x < W; x++) { dst[o + x] = s[x] * inv; s[x] += src[entra + x] - src[sale + x]; }
     }
   }
   /** Desenfoque aproximadamente gaussiano (3 pasadas de caja). rx, ry en texeles. */

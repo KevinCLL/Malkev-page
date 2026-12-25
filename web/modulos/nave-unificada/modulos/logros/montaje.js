@@ -141,7 +141,7 @@ export default async function montar(M) {
       const s = i.sistema?.spec || i.sistema, clase = s?.estrellas?.[0]?.claseNombre;
       return s?.seed != null && { seed: String(s.seed), name: s.nombre, type: s.estrellas?.length > 1 ? s.arquitecturaNombre || clase : clase };
     }, 'sistema'),
-    atlas: (i) => vigilar(() => { const v = i.visor, m = v?.meta; return m && { seed: String(v.clave || m.seed), name: m.nombre, type: m.tipoNombre, system: 'atlas' }; }, 'exotico'),
+    atlas: (i) => vigilar(() => { const v = i.visor, m = v?.meta; return m && { seed: `${m.tipo}--${m.seed}`, name: m.nombre, type: m.tipoNombre, system: 'atlas' }; }, 'exotico'),
     paseo: (i) => {
       const t = i.paseo?.tasks; if (!t?.on) return;
       colgados.push(t.on('tarea', (x) => logros.track('tarea', { id: x.id, name: x.titulo })), t.on('regreso', (x) => logros.track('regreso', { ...x })));

@@ -79,14 +79,17 @@ export default async function montar(M, opciones = {}) {
   const puertas = buscarPuertas(M, T);
 
   // la cámara dice a quién se ve y qué tamaño necesitan los bocadillos; en VR basta con la posición de la cabeza
-  const cabeza = M.camera?.position?.clone?.() || null, extra = { camara: null, observador: null, escala: 1, ocupado: false };
+  const cabeza = M.camera?.position?.clone?.() || null, extra = { camara: null, observador: null, escala: 1, ocupado: false, letreros: [], aviso: null };
+  // los letreros, avisos y botones de la nave, y el aviso de la E: van por encima del 3D, y los bocadillos los esquivan
+  const cajas = que => [...document.querySelectorAll(que)].filter(e => e.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true })).map(e => e.getBoundingClientRect()).filter(r => r.width);
+  const mirarLetreros = () => { extra.letreros = cajas('#room,#mini,#sound,#mk-barra,#mk-pildoras>*,#mk-toasts>*,.lg-aviso,.cm-btn,.cm-ghost,.cm-base'); extra.aviso = cajas('#prompt')[0] || null; };
   let tOcupado = 0;
   const off = M.onFrame((t, dt) => {
     if (!crew) return;
     const vr = !!M.renderer?.xr?.isPresenting;
     extra.camara = vr ? null : M.camera || null; extra.escala = M.renderer?.getPixelRatio?.() || 1;
     extra.observador = vr && cabeza ? M.camera.getWorldPosition(cabeza) : null;
-    if ((tOcupado -= dt) <= 0) { tOcupado = .4; extra.ocupado = !!(M.player?.seated || M.modal); }   // sentado, jugando o leyendo: no se le interrumpe
+    if ((tOcupado -= dt) <= 0) { tOcupado = .4; extra.ocupado = !!(M.player?.seated || M.modal); if (!vr) mirarLetreros(); }   // sentado, jugando o leyendo: no se le interrumpe
     crew.update(dt, embarcado ? M.player : null, extra);
     if (vigilaCama > 0 && (tCama += dt) > 1) { tCama = 0; vigilaCama -= 1; revisarCama(); }
     for (const d of puertas) {
