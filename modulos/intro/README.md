@@ -133,6 +133,10 @@ Con «reducir movimiento» activado en el sistema sale una versión corta de 14 
 - Al terminar libera su contexto WebGL, geometrías y texturas. Sin WebGL sale una versión solo con textos.
 - Las barras y los brillos de la pantalla de carga se mueven con `transform`, así los lleva el compositor y no se paran aunque la
   página esté ocupada. Con `left` o `width` se quedaban quietos justo cuando más falta hacían.
+- Los textos no llevan `filter: blur()` animado ni cristal esmerilado. Chrome compila un programa por cada tamaño de desenfoque, y otros
+  según la ventana: eran unos 40 a media película, justo en la primera visita, cuando no tiene ninguno guardado. Ahora es uno. El efecto de
+  enfocar lo hacen dos copias quietas de cada texto, una borrosa (`::after`, con `text-shadow`) y otra nítida, que solo cambian de
+  opacidad (`.mki-foco` y `.mki-l`). Un texto nuevo se escribe con `enfoca(clave, texto)`, que hace las dos.
 
 Trampas para quien toque esto: los programas de Three.js dependen del destino de dibujo y del mapa de entorno. Por eso se piden con
 un fotograma en falso (`pedirProgramas`), que pasa por todo cambiando `render` por `compile`, y con un hueco del tamaño del entorno.
