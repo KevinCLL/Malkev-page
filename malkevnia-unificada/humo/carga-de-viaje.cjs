@@ -1,15 +1,15 @@
-// La pantalla de carga de un viaje («Izaro»…) sale a los 0,9 s de pedirlo si aún no está, y se queda hasta que se abre. No puede verse un momento
-// entre dos negros: en la 1.9.4 salía 0,12 s en la primera visita. Embarca con un destino y apunta en cada fotograma qué tapa la pantalla.
+// La pantalla de carga de un viaje («Izaro»…) sale si tarda en abrirse, y se queda hasta que se abre. Cuánto espera depende de lo que tardó ese viaje la
+// última vez (`retardoDe`, en modulos/intro/montaje.js). No puede verse un momento entre dos negros: en la 1.9.4 salía 0,12 s en la primera visita. Embarca con un destino y apunta en cada fotograma qué tapa la pantalla.
 //   node humo/carga-de-viaje.cjs http://localhost:8810/index.html [enlace] [espera en ms de la pantalla de carga…]   (VER=1 lo escribe todo)
-// Con esperas de 300 y 5000 ms se prueban los dos casos en cualquier máquina: que salga siempre y que no llegue a salir.
+// Con esperas de 300 y 9000 ms se prueban los dos casos en cualquier máquina: que salga siempre y que no llegue a salir.
 const { chromium } = require('playwright'); const [url, enlace = 'universo-izaro', ...esperas] = process.argv.slice(2);
 (async () => {
   let mal = 0;
-  for (const ms of esperas.length ? esperas : ['900', '300', '5000']) {
+  for (const ms of esperas.length ? esperas : ['1400', '300', '9000']) {
     const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
     const p = await (await b.newContext({ viewport: { width: 640, height: 360 } })).newPage(), err = []; p.on('pageerror', e => err.push(e.message));
     await p.addInitScript(() => { Element.prototype.requestPointerLock = () => {}; try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: 'bajo', dinamica: false })); } catch { /* sin almacenamiento */ } });
-    await p.route(/modulos\/intro\/montaje\.js/, async r => { const x = await r.fetch(), t = await x.text(); if (!t.includes('retardo: 900')) err.push('la espera de la pantalla de carga ya no se escribe «retardo: 900»'); r.fulfill({ response: x, body: t.replace('retardo: 900', 'retardo: ' + ms) }); });
+    await p.route(/modulos\/intro\/montaje\.js/, async r => { const x = await r.fetch(), t = await x.text(); if (!t.includes('retardo: retardoDe(modo)')) err.push('la espera de la pantalla de carga ya no se escribe «retardo: retardoDe(modo)»'); r.fulfill({ response: x, body: t.replace('retardo: retardoDe(modo)', 'retardo: ' + ms) }); });
     const u = new URL(url); u.searchParams.set('intro', '0'); u.hash = enlace; await p.goto(u.href, { waitUntil: 'load' });
     await p.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 240000 }); await p.evaluate(() => window.Malkevnia.preparada); await p.waitForTimeout(1500);
     const tramos = await p.evaluate(() => new Promise(fin => {
