@@ -3,15 +3,16 @@
 
 const CSS = `
 #mk-toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom,0px));z-index:45;display:grid;gap:8px;justify-items:center;pointer-events:none;width:min(520px,calc(100vw - 32px))}
-.mk-toast{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--panel,rgba(18,12,36,.72));border:1px solid var(--accent,#b59bff);border-radius:999px;backdrop-filter:blur(6px);font:600 13px var(--f-mono,monospace);letter-spacing:.04em;color:var(--text,#e9e2ff);box-shadow:0 0 24px rgba(181,155,255,.25);opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;max-width:100%}
+.mk-toast{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--panel-hud,rgba(18,12,36,.8));border:1px solid var(--accent,#b59bff);border-radius:999px;font:600 13px var(--f-mono,monospace);letter-spacing:.04em;color:var(--text,#e9e2ff);box-shadow:0 0 24px rgba(181,155,255,.25);opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;max-width:100%}
 .mk-toast.on{opacity:1;transform:none}
 .mk-toast b{font-family:var(--f-display,sans-serif);letter-spacing:.06em;color:var(--glow,#7fd6ff)}
 #mk-pildoras{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));z-index:6;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
 #mk-pildoras>*{pointer-events:auto}
 #mk-barra{position:fixed;z-index:6;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:8px;pointer-events:none}
 #mk-barra[hidden]{display:none}
-#mk-barra button{pointer-events:auto;width:46px;height:46px;display:grid;place-items:center;padding:0;border-radius:14px;border:1px solid var(--line,rgba(170,140,255,.28));background:var(--panel,rgba(18,12,36,.72));color:var(--text,#e9e2ff);backdrop-filter:blur(6px);-webkit-tap-highlight-color:transparent}
-#mk-barra button:active{border-color:var(--accent,#b59bff);color:var(--glow,#7fd6ff)}
+#mk-barra button{pointer-events:auto;width:46px;height:46px;display:grid;place-items:center;padding:0;border-radius:14px;border:0;background:var(--panel-hud,rgba(18,12,36,.8));color:var(--text,#e9e2ff);-webkit-tap-highlight-color:transparent}
+#mk-barra button:not(:focus-visible){outline:1px solid var(--line,rgba(170,140,255,.28));outline-offset:-1px}
+#mk-barra button:active{outline-color:var(--accent,#b59bff);color:var(--glow,#7fd6ff)}
 #mk-barra button:focus-visible{outline:2px solid var(--glow,#7fd6ff);outline-offset:2px}
 #mk-barra svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media (prefers-reduced-motion:reduce){.mk-toast{transition:none}}
