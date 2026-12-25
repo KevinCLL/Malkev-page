@@ -24,7 +24,7 @@ export function preguntarSinEsperar() {
   //   ?cola=mira3  salen todos, pero tres a la vez como mucho (vigilándolos, y Chrome no los guarda bien: solo para ver cuánto da)
   //   ?cola=g3     salen por goteo, a ojo: como si hubiese tres obreros y cada sombreador tardase lo que suele tardar uno de su largo. Sin vigilar nada
   // Al soltarlos, primero los más largos. Con &siempre=1, también en la segunda visita.
-  const q = new URLSearchParams(location.search), modo = q.get('cola') || '', MARCA = 'malkevnia.compilados', LARGO = 60000;
+  const q = new URLSearchParams(location.search), modo = q.get('cola') || '', MARCA = 'malkevnia.compilados', LARGO = 100000;
   let visto = null; try { visto = localStorage.getItem(MARCA); } catch { /* prohibido */ }
   const ENCOLA = !!modo && (!visto || q.has('siempre')), VIGILA = modo.startsWith('mira'), GOTEA = /^g\d/.test(modo), ritmo = +q.get('ritmo') || 1; let cupo = +(modo.match(/\d+/) || [0])[0];
   const F = {}; for (const k of ['compileShader', 'shaderSource', 'getAttachedShaders', 'deleteProgram', 'deleteShader', 'getShaderParameter', 'getShaderInfoLog', 'useProgram', 'getProgramInfoLog', 'getUniformLocation', 'getAttribLocation', 'getActiveUniform', 'getActiveAttrib', 'getUniformBlockIndex', 'uniformBlockBinding', 'detachShader', 'validateProgram', 'getActiveUniforms', 'getActiveUniformBlockParameter', 'getActiveUniformBlockName', 'getUniformIndices', 'getUniform', 'getFragDataLocation']) F[k] = P[k];
@@ -40,8 +40,9 @@ export function preguntarSinEsperar() {
     let g = null; while (cola.length && vuelo.size < cupo) { const [gl, p] = cola.shift(); lanza(g = gl, p); dicho.antes++; } g?.flush();
     if (cola.length || vuelo.size) reloj = setTimeout(mirar, 2);
   }
-  // Lo que suele tardar en compilarse, en milisegundos de un núcleo: los de los materiales con luz, de 0,55 a 1,1 s; los demás, según lo que midan.
-  const tarda = n => ritmo * (n > LARGO ? 750 : Math.min(300, Math.max(30, n / 40))), obrero = new Float64Array(Math.max(1, cupo));
+  // Lo que suele tardar en compilarse, en milisegundos de un núcleo: los de los materiales con luz, de 0,55 a 1,1 s; los del camarote son casi igual de
+  // largos, pero se quedan en 0,08; los demás, según lo que midan.
+  const tarda = n => ritmo * (n > LARGO ? 750 : n > 60000 ? 80 : Math.min(300, Math.max(30, n / 40))), obrero = new Float64Array(Math.max(1, cupo));
   function gotear() {
     reloj = 0; if (suelta) return; const t = performance.now(), gls = new Set();
     while (cola.length) {
