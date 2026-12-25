@@ -31,7 +31,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   const U = crearUniformes(), objetivos = [], tirar = [];
   let mat, M, T, S, papel, atlasFav, favs = [], manta, ojos = [], taza, dado, vapor, polvo, pantalla, term = null, texTerm = null, mano = null, mallas = [], geoFav = null, posFav = null;
   let vivo = true, montado = false, t = 0, jugador = null, modo = 'libre', guion = null, saltar = false, actual = null, sonidos = null, ambiente = 0, amortigua = 1, amortiguaObj = 1, flexoOn = true, techoUlt = -1, calidad = o.calidad, cerca = false, tapado = false, ultimoSueno = null, descansos = 0;
-  const nivel = [0, 0, 0, 0], colores = COLOR_LUZ.map((c) => new THREE.Vector3(...c)), planeta = { t: -9, dur: 0, sig: 5, cfg: null, vis: 0, col: new THREE.Vector3() }, aire = { v: 1 }, opalia = { v: 0.012 };
+  const nivel = [0, 0, 0, 0], colores = COLOR_LUZ.map((c) => new THREE.Vector3(...c)), planeta = { t: -9, dur: 0, sig: 5, cfg: null, vis: 0, col: new THREE.Vector3() }, aire = { v: 1 }, opalia = { v: 0.012 }, reflejo = { value: 1 };
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4();
   const colliders = [];
 
@@ -88,9 +88,9 @@ export function init(escena, sitio = {}, opciones = {}) {
     { const p = S.pant, g = geoParam(16, 10, (u, v) => { const x = u * 2 - 1, y = v * 2 - 1; return [x * p.w / 2, y * p.h / 2, 0.012 * (1 - x * x) * (1 - y * y)]; }), reposo = lienzo(512, 320);
       const pintaReposo = () => { const c = reposo.getContext('2d'); c.fillStyle = '#0a0614'; c.fillRect(0, 0, 512, 320); c.fillStyle = '#d2c0ff'; c.font = `700 30px ${FONT_D}`; c.textAlign = 'center'; c.fillText('LA MALKEVNIA', 256, 140); c.fillStyle = '#ff9be6'; c.font = `500 17px ${FONT_M}`; c.fillText('camarote · todo en calma', 256, 180); };
       pintaReposo(); tirar.push(pintaReposo); texTerm = mat.T(reposo, { aniso: 4 });
-      const m = new THREE.MeshBasicMaterial({ map: texTerm, toneMapped: false }); m.color.setScalar(0.92); m.name = 'camarote:pantalla'; M.pantalla = m; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 q = vMapUv * 2.0 - 1.0; diffuseColor.rgb *= 1.0 - 0.42 * pow(max(abs(q.x), abs(q.y)), 6.0); diffuseColor.rgb += vec3(0.05, 0.045, 0.075) * (1.0 - smoothstep(0.0, 0.55, abs(q.x * 0.55 + q.y - 0.62))); }'); };
-      pantalla = new THREE.Mesh(g, m); pantalla.position.set(p.x, p.y, p.z - 0.012); pantalla.name = 'camarote:pantalla'; grupo.add(pantalla);
-      if (o.ordenador?.init) try { abrirTerminal(); } catch (e) { console.warn('camarote: terminal', e); } }
+      const m = new THREE.MeshBasicMaterial({ map: texTerm, toneMapped: false }); m.color.setScalar(0.92); m.name = 'camarote:pantalla'; M.pantalla = m;
+      m.onBeforeCompile = (sh) => { sh.uniforms.uReflejo = reflejo; sh.fragmentShader = 'uniform float uReflejo;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 q = vMapUv * 2.0 - 1.0; diffuseColor.rgb *= 1.0 - 0.42 * pow(max(abs(q.x), abs(q.y)), 6.0); diffuseColor.rgb += vec3(0.034, 0.026, 0.066) * uReflejo * (1.0 - smoothstep(0.0, 0.55, abs(q.x * 0.55 + q.y - 0.62))); }'); };
+      pantalla = new THREE.Mesh(g, m); pantalla.position.set(p.x, p.y, p.z - 0.012); pantalla.name = 'camarote:pantalla'; grupo.add(pantalla); }
     yield 0.965;
     /* ---- taza, vapor, dado, polvo ---- */
     { const [u0, v0, u1, v1u] = papel.uv(etq), liso = [lerp(u0, u1, 0.47), lerp(v0, v1u, 0.6)], ext = geoParam(40, 5, (u, v) => { const a = -u * TAU, r = lerp(0.0385, 0.0415, smooth(v * 3)); return [Math.cos(a) * r, 0.006 + v * 0.088, Math.sin(a) * r]; }, { uv: (u, v) => [lerp(u0, u1, u), lerp(v0, v1u, v)] });
@@ -370,6 +370,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     aire.v += (1 - aire.v) * (1 - Math.exp(-dt * 0.9)); U.uAire.value = o.quieto ? 0.15 : aire.v; U.uTiempo.value = t;
     if (polvo) { polvo.material.uniforms.uTiempo.value = t; polvo.material.uniforms.uAlto.value = o.renderer ? o.renderer.getDrawingBufferSize(v2).y || innerHeight : innerHeight; polvo.material.uniforms.uFuerza.value = 0.25 + 0.75 * amortigua; }
     if (termSucia && texTerm && cerca && (modo === 'terminal' || t - termT > 2)) { termSucia = false; termT = t; texTerm.needsUpdate = true; }
+    reflejo.value += ((modo === 'terminal' ? 0.15 : 1) - reflejo.value) * (1 - Math.exp(-dt * 3));   // el brillo del cristal casi se va al sentarse a leer: si no, apaga la hora y la fecha
   }
   let acum = 0; const antesJ = { x: 0, z: 0, ok: false };
   function pasoManta(dt, lx, lz) {
@@ -450,7 +451,9 @@ export function init(escena, sitio = {}, opciones = {}) {
   const andar = async (g) => { let t0 = performance.now(); for (;;) { const r = g.next(); if (r.done) return vivo; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 8) { await respiro(); t0 = performance.now(); } if (!vivo) return false; } };
   // Los papeles y las portadas se pintan una sola vez, cuando ya han llegado las letras. Mientras el otro hilo siga con las texturas no hay prisa y se las espera;
   // después, tres segundos más. Si aun así no están, se pintan con lo que haya y se repasan cuando lleguen: con letras del sistema, así que mejor que no pase
-  function* papeles() { yield* papel.pintar(); yield* atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; }
+  function* papeles() { encenderTerminal(); yield; yield* papel.pintar(); yield* atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; }
+  // La terminal mide el ancho de su letra al nacer: si aún no ha llegado, sale con las letras separadas y no le cabe la hora. Si llega tarde, vuelve a medir
+  function encenderTerminal() { if (term) term.resize(); else if (o.ordenador?.init) try { abrirTerminal(); } catch (e) { console.warn('camarote: terminal', e); } }
   // Las texturas llegan del otro hilo; si no ha podido, o si no acaba, se pintan aquí
   const obrasListas = async () => { if (!await mat.obras.listas && vivo) await andar(mat.obras.aqui()); return vivo; };
   const listo = (async () => {

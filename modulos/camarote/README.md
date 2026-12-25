@@ -141,6 +141,9 @@ actualizarse cuando no se ve.
   `document.fonts.check` pregunta en el mismo sitio, así que no se usa. `pruebas/t-letras.mjs` tiene que decir 0 al cargar.
   La letra a mano de los pósits va dentro del fichero (`LETRA_A_MANO`, que saca `pruebas/letras/letra-a-mano.py`): traída de la web eran dos
   viajes más, no llegaba a tiempo, y pedirle una parecida al sistema paraba la página hasta 3 s.
+- **La terminal se crea con su letra ya cargada** (`encenderTerminal`, en fuente/e2-init.js). Al nacer mide una «M» de VT323 y con ella reparte
+  las columnas. Si la letra no ha llegado, mide la de repuesto, que es más ancha: salen las letras separadas y no cabe la hora en la cabecera.
+  Si VT323 llega tarde, vuelve a medir. Lo mira `pruebas/t-letra-tarde.mjs`.
 - **Lo que lleva cristal y no se ve va con `visibility:hidden`.** Una capa con `backdrop-filter` y `opacity:0` Chrome la dibuja igual, en todos los
   fotogramas de la partida, y la primera vez compila programas suyos. `pruebas/t-cristales.mjs` busca capas así en la nave entera.
 - **La sala se levanta a ratos cortos.** El montaje es un generador con un `yield` entre faena y faena, y suelta la página cada 8 ms para que

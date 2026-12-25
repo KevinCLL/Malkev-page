@@ -143,7 +143,7 @@ function quitarLetraAMano() { if (letraH) document.fonts.delete(letraH); letraH 
 // Se cumple cuando están todas. `document.fonts.check` no vale para saberlo: le pregunta también al sistema, y en Windows la página esperaba hasta un segundo
 async function traerLetras() {
   if (!document.fonts) return; ponerLetraAMano();
-  await Promise.allSettled(['700 40px Orbitron', '800 40px Orbitron', '600 40px "Exo 2"', '700 40px "Exo 2"', '800 40px "Exo 2"', '500 20px "JetBrains Mono"'].map((f) => document.fonts.load(f)));
+  await Promise.allSettled(['700 40px Orbitron', '800 40px Orbitron', '600 40px "Exo 2"', '700 40px "Exo 2"', '800 40px "Exo 2"', '500 20px "JetBrains Mono"', '26px VT323'].map((f) => document.fonts.load(f)));
 }
 function recogerObras(esc) { const a = adelantadas; adelantadas = null; recogidas = true; if (a?.esc === esc) return a; a?.seRinde(); return encargarObras(esc); }
 
