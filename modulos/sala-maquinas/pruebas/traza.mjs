@@ -70,6 +70,18 @@ for (const f of filas.filter(f => /Browser|Utility|Network|Service|GPU/i.test(f.
   console.log(`\n${f.proceso} · ${f.hilo}: ${l.length} tareas de más de ${min} ms`);
   for (const e of l.slice(0, 40)) { const d = e.dentro.filter(q => q.d > e.d * .3).slice(0, 6); console.log(`${s((e.t - t0) / 1000).padStart(8)} s ${String(Math.round(e.d / 1000)).padStart(6)} ms, ${String(Math.round((e.c || 0) / 1000)).padStart(5)} con procesador  ${que(e)}${d.length ? '\n' + ' '.repeat(38) + d.map(q => `${que(q)} ${Math.round(q.d / 1000)}`).join(' › ') : ''}`); }
 }
+// los grupos de hilos: qué tarea tiene parado a cada uno
+for (const f of filas.filter(f => /ThreadPool/.test(f.hilo) && !/GPU/.test(f.proceso)).sort((x, y) => x.proceso.localeCompare(y.proceso))) for (const e of f.arriba) if (e.d > 1e6 && e.t < t0 + seg * 1e6 && e.t + e.d > t0 + 1e6) {
+  const d = e.dentro.filter(q => q.d > e.d * .3).slice(0, 5);
+  console.log(`${f.proceso.slice(0, 32)} · ${f.hilo.slice(0, 34)}: ${s((e.t - t0) / 1000)} s, ${Math.round(e.d / 1000)} ms, ${Math.round((e.c || 0) / 1000)} con procesador  ${que(e)}${d.length ? ' › ' + d.map(q => `${que(q)} ${Math.round(q.d / 1000)}`).join(' › ') : ''}`);
+}
+// en qué se le va cada segundo al hilo de la página
+const pagina = filas.find(f => f.hilo === 'CrRendererMain' && f.pid === String(marca.pid));
+console.log('\nHILO DE LA PÁGINA, por tarea: ms (veces)');
+for (let i = 0; i < seg; i++) {
+  const m = new Map(); for (const a of pagina.arriba) for (const e of a.n.startsWith('ThreadController active') && a.dentro.length ? a.dentro.filter(q => /RunTask/.test(q.n)) : [a]) { const k = Math.floor((e.t - t0) / 1e6); if (k !== i) continue; const n = `${e.x?.src_func || e.n} (${String(e.x?.src_file || '').split(/[\\/]/).pop()})`, q = m.get(n) || [0, 0, 0]; q[0] += e.d / 1000; q[1]++; q[2] += (e.c || 0) / 1000; m.set(n, q); }
+  console.log(`${String(i).padStart(4)} s  ${[...m].sort((x, y) => y[1][0] - x[1][0]).slice(0, 5).map(([k, q]) => `${k} ${Math.round(q[0])}/${Math.round(q[2])} (${q[1]})`).join(' · ')}`);
+}
 // de los hilos que atienden, en qué se les va el rato en total
 for (const f of filas.filter(f => /^(CrBrowserMain|Chrome_IOThread|NetworkService|CrUtilityMain|CrGpuMain)$/.test(f.hilo))) {
   const m = new Map(); for (const e of f.arriba) if (e.t > t0 && e.t < t0 + seg * 1e6) { const k = que(e.dentro.find(q => /^Receive|mojo/i.test(q.n) && q.d > e.d * .5) || e); const q = m.get(k) || [0, 0, 0]; q[0] += e.d / 1000; q[1]++; q[2] = Math.max(q[2], e.d / 1000); m.set(k, q); }

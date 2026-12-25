@@ -2,7 +2,8 @@
 // Uso: node pruebas/igualdad.mjs <carpeta A> <carpeta B> [modo]
 // modo prueba el plan de reserva en B: sin-hilo (el navegador no tiene Worker), hilo-roto (falla al abrirse), hilo-mudo (no contesta nunca),
 // solo-blob (la página no deja abrir hilos desde data:, como puede pasar donde manda una política de seguridad)
-// o hilo-lento (contesta a los 9 s, como en una máquina ahogada). Y con las letras de la nave: letras-lentas (tardan 3 s), letras-tarde
+// o hilo-lento (contesta a los 9 s, como en una máquina ahogada). adelantada llama a adelantar() nada más abrirse la página, como la nave, y
+// adelantada-lenta además con el hilo lento. Y con las letras de la nave: letras-lentas (tardan 3 s), letras-tarde
 // (14 s: antes se dibuja todo con las del sistema), letras-colgadas (no llegan nunca) y sin-letras (no se pueden bajar).
 // Dice además cuánto dura la tarea más larga desde que la sala está construida, cuántas veces pregunta el módulo por las letras con
 // document.fonts.check, que en Windows para la página, y cuántos textos se dibujan en los diez primeros segundos sin que hayan llegado las
@@ -16,7 +17,8 @@ async function huella(dir, sinHilo) {
   const S = await servir(dir), page = await (await nav.newContext({ viewport: { width: 320, height: 180 } })).newPage(); page.on('pageerror', e => console.log(dir, e.message));
   if (sinHilo === 'sin-hilo') await page.addInitScript(() => { delete window.Worker; }); if (sinHilo === 'hilo-roto') await page.addInitScript(() => { const W = window.Worker; window.Worker = function () { return new W('data:text/javascript,throw 1'); }; });
   if (sinHilo === 'hilo-mudo') await page.addInitScript(() => { const W = window.Worker; window.Worker = function () { return new W('data:text/javascript,onmessage=()=>{}'); }; });
-  if (sinHilo === 'hilo-lento') await page.addInitScript(() => { const W = window.Worker; window.Worker = function (u) { const w = new W(u); return { postMessage: m => setTimeout(() => w.postMessage(m), 9000), terminate: () => w.terminate(), set onmessage(f) { w.onmessage = f; }, set onerror(f) { w.onerror = f; } }; }; });
+  if (/hilo-lento|adelantada-lenta/.test(sinHilo || '')) await page.addInitScript(() => { const W = window.Worker; window.Worker = function (u) { const w = new W(u); return { postMessage: m => setTimeout(() => w.postMessage(m), 9000), terminate: () => w.terminate(), set onmessage(f) { w.onmessage = f; }, set onerror(f) { w.onerror = f; } }; }; });
+  if (/adelantada/.test(sinHilo || '')) await page.addInitScript(calidad => { if (location.pathname.endsWith('sala.html')) import(location.origin + '/fuera.js').then(m => { window.__adelantado = performance.now(); m.adelantar({ calidad }); }); }, process.env.CALIDAD || 'alta');
   if (sinHilo === 'solo-blob') await page.route('**/*.html*', async r => { const x = await r.fetch(); r.fulfill({ response: x, headers: { ...x.headers(), 'content-security-policy': 'worker-src blob:' } }); });
   if (/letras/.test(sinHilo || '')) await page.route(/fonts\.gstatic\.com/, async r => { if (sinHilo === 'sin-letras') return r.abort(); if (sinHilo === 'letras-colgadas') return; await new Promise(ok => setTimeout(ok, sinHilo === 'letras-tarde' ? 14000 : 3000)); await r.continue().catch(() => {}); });
   await page.addInitScript(() => { window.__preguntas = 0; const P = document.fonts.constructor.prototype, { check } = P; P.check = function (...x) { if (!/demo\.js/.test(new Error().stack.split('\n')[2])) window.__preguntas++; return check.apply(this, x); }; });
