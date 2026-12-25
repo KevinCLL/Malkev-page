@@ -2,6 +2,7 @@
 //   antes (se encargan antes de que haya sala) · antes-otra (se encargan con otra calidad: hay que volver a empezar) ·
 //   solo-blob (la página solo deja abrir hilos desde un Blob) · sin-data (el navegador se niega a abrirlos desde una dirección data:) ·
 //   normal · sin-worker (el navegador no lo tiene) · csp (la página lo prohíbe) · sin-offscreen (sin lienzos en el otro hilo) · a-medias (revienta en la alfombra)
+// Un hilo que ha trabajado no se cierra hasta que nadie mira la página: cerrarlo durante la carga la para hasta que la tarjeta contesta.
 //   antes-tarde (ya están todas cuando se monta) · mudo (no contesta nunca: 9 s de espera) · cierre (se desmonta a mitad de la carga) · cambio (cambia la calidad mientras llegan)
 import { S } from './sesion.mjs'; import fs from 'fs'; import http from 'http'; import path from 'path'; import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
 const [,, cal = 'alta', raiz = S + '/camarote', cuales = 'normal,antes,antes-tarde,antes-otra,solo-blob,sin-data,sin-worker,csp,sin-offscreen,a-medias,mudo,cierre,cambio'] = process.argv;
@@ -26,6 +27,8 @@ const huella = () => {
   const r = {}, M = C._interno.M; const h = (d) => { let a = 2166136261; for (let i = 0; i < d.length; i++) { a ^= d[i]; a = Math.imul(a, 16777619); } return (a >>> 0).toString(16); };
   for (const k in M) for (const c of ['map', 'normalMap']) { const t = M[k][c]; if (!t?.isDataTexture) continue; const im = t.image; r[k + '.' + c] = `${im.width}x${im.height} ${im.data ? h(im.data) : 'VACÍA'} v${t.version}`; } return r;
 };
+// como si se cambiara de pestaña: entonces se cierran los que quedan abiertos
+const ocultar = () => { const a = __H.cerrados; Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; return a; };
 let base = null, mal = 0; const guarda = {};
 for (const n of cuales.split(',')) {
   const k = CASOS[n]; csp = k.csp || null;
@@ -38,15 +41,15 @@ for (const n of cuales.split(',')) {
   await p.goto(`http://localhost:${srv.address().port}/completa.html?calidad=${cal}${k.mas || ''}`);
   if (k.cierra || k.cambia) {
     await p.waitForFunction('!!window.C && __H.hechos > 0', null, { polling: 5, timeout: 60000 });
-    if (k.cierra) { const r = await p.evaluate(async () => { const antes = __H.mensajes; C.dispose(); const l = await C.listo; await new Promise((r) => setTimeout(r, 1500)); return { mensajesAntes: antes, mensajes: __H.mensajes, listo: l === null ? 'null' : typeof l, hechos: __H.hechos, cerrados: __H.cerrados, hijos: scene.children.map((q) => q.name || q.type).join(','), dom: document.querySelectorAll('[class^=cmr-]').length }; }); console.log(n.padEnd(14), JSON.stringify(r), 'avisos', av.length, av.join(' | ')); const bien = r.hechos === r.cerrados && r.listo === 'null' && r.dom === 0 && !av.filter((x) => !/reading 'calls'|Cannot read/.test(x)).length; if (!bien) mal++; await b.close(); continue; }
+    if (k.cierra) { const r = await p.evaluate(async (o) => { const antes = __H.mensajes; C.dispose(); const l = await C.listo; await new Promise((r) => setTimeout(r, 1500)); const pronto = (0, eval)(o)(); return { mensajesAntes: antes, mensajes: __H.mensajes, listo: l === null ? 'null' : typeof l, hechos: __H.hechos, cerradosPronto: pronto, cerrados: __H.cerrados, hijos: scene.children.map((q) => q.name || q.type).join(','), dom: document.querySelectorAll('[class^=cmr-]').length }; }, `(${ocultar})`); console.log(n.padEnd(14), JSON.stringify(r), 'avisos', av.length, av.join(' | ')); const bien = r.hechos === r.cerrados && r.cerradosPronto === 0 && r.listo === 'null' && r.dom === 0 && !av.filter((x) => !/reading 'calls'|Cannot read/.test(x)).length; if (!bien) mal++; await b.close(); continue; }
     await p.evaluate(() => { C.setCalidad('media'); setTimeout(() => C.setCalidad('baja'), 30); setTimeout(() => C.setCalidad('alta'), 90); });
   }
   await p.waitForFunction('!!window.listo', null, { timeout: 120000, polling: 100 }).catch(() => { av.push('NO LLEGA A listo'); });
-  const h = await p.evaluate(huella), e = await p.evaluate(() => ({ ...__H, largas: undefined, ms: info.ms, peor: Math.max(0, ...__H.largas.map((x) => x[1])), larga: __H.largas.filter((x) => x[1] >= 50).length, vis: C.grupo.visible }));
+  const h = await p.evaluate(huella), pronto = await p.evaluate(ocultar), e = await p.evaluate(() => ({ ...__H, largas: undefined, ms: info.ms, peor: Math.max(0, ...__H.largas.map((x) => x[1])), larga: __H.largas.filter((x) => x[1] >= 50).length, vis: C.grupo.visible }));
   await p.evaluate('ver(1.5,1.65,2.6,-0.5,1.1,-2.5)'); await p.screenshot({ path: `${S}/shots/hilo-${cal}-${n}.png` }); base ??= h; guarda[n] = h;
   const dif = Object.keys(base).filter((q) => base[q].split(' v')[0] !== h[q]?.split(' v')[0]), vacias = Object.entries(h).filter(([, v]) => /VACÍA/.test(v)).map(([q]) => q);
-  console.log(n.padEnd(14), JSON.stringify(e), 'texturas', Object.keys(h).length, 'distintas de la primera:', dif.join(' ') || 'ninguna', vacias.length ? 'VACÍAS: ' + vacias : '', 'avisos', av.length, av.join(' | '));
-  if (vacias.length || av.some((x) => /excepción|NO LLEGA/.test(x)) || (/^(normal|antes|antes-tarde)$/.test(n) && (e.fallos || e.mensajes !== 13)) || (/^(normal|antes|solo-blob|sin-data)/.test(n) && (dif.length || e.hechos !== (k.hilos || 1))) || e.hechos !== e.cerrados) { mal++; console.log('   ^ mal'); }
+  console.log(n.padEnd(14), JSON.stringify(e), 'cerrados antes de tiempo', pronto, 'texturas', Object.keys(h).length, 'distintas de la primera:', dif.join(' ') || 'ninguna', vacias.length ? 'VACÍAS: ' + vacias : '', 'avisos', av.length, av.join(' | '));
+  if (vacias.length || av.some((x) => /excepción|NO LLEGA/.test(x)) || (/^(normal|antes|antes-tarde)$/.test(n) && (e.fallos || e.mensajes !== 13)) || (/^(normal|antes|solo-blob|sin-data)/.test(n) && (dif.length || e.hechos !== (k.hilos || 1))) || e.hechos !== e.cerrados || pronto > e.fallos) { mal++; console.log('   ^ mal'); }
   await b.close();
 }
 fs.writeFileSync(`${S}/logs/hilo-${cal}.json`, JSON.stringify(guarda, null, 1)); console.log(mal ? `MAL: ${mal}` : 'BIEN'); srv.close();

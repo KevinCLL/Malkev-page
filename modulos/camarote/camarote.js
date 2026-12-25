@@ -1607,16 +1607,22 @@ const OBRAS = {      // `e` es la escala: en calidad baja se pintan igual que en
   opalia: (e) => { const c = lienzoLeido(512, 256); pintarOpalia(c); return [pixeles(encoge(c, e))]; },
 };
 const PINCELES = { TAU, clamp, lerp, smooth, rng, hexNum, rgba, pixeles, encoge, normalDesdeAltura, alturasPixel, capitone, urdimbre, pintarMadera, pintarTarima, pintarListones, pintarEstuco, pintarMonstera, pintarCorazon, pintarAlfombra, pintarCorcho, pintarSabana, pintarPunto, pintarOpalia };
-const cuerpoObras = () => `const lienzoLeido = (w, h) => { const c = new OffscreenCanvas(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
+const cuerpoObras = () => `const usados = [], lienzoLeido = (w, h) => { const c = new OffscreenCanvas(w, h); c.getContext('2d', { willReadFrequently: true }); usados.push(c); return c; };
 ${Object.entries(PINCELES).map(([n, f]) => `const ${n} = ${f};`).join('\n')}
 const OBRAS = { ${Object.entries(OBRAS).map(([n, f]) => `${n}: ${f}`).join(',\n')} };
-onmessage = ({ data: esc }) => { for (const n in OBRAS) { const r = OBRAS[n](esc); postMessage([n, r], r.map((q) => q.data.buffer)); } };`;
+onmessage = ({ data: esc }) => { for (const n in OBRAS) { const r = OBRAS[n](esc); postMessage([n, r], r.map((q) => q.data.buffer)); for (const c of usados.splice(0)) c.width = c.height = 0; } };`;
+
+/* Cerrar un hilo que ha usado lienzos para la página hasta que la tarjeta gráfica contesta. En Windows, con los sombreadores de la nave en cola, eran de uno
+   a siete segundos, en mitad de la carga. Así que al acabar se queda abierto, sin nada dentro, y se cierra cuando nadie está mirando la página. */
+const parados = new Set();
+const cerrarParados = () => { if (!document.hidden) return; for (const h of parados) h.terminate(); parados.clear(); document.removeEventListener('visibilitychange', cerrarParados); };
+function aparcar(hilo) { if (!hilo) return; hilo.onmessage = hilo.onerror = null; parados.add(hilo); document.addEventListener('visibilitychange', cerrarParados); cerrarParados(); }
 
 /** Encarga todas las obras. `entrega(f)` llama a f(nombre, texturas) con cada una, también con las que ya hubieran llegado. `listas` se cumple con false
     si el otro hilo no ha podido (o si se cancela con `seRinde`): las que falten las pinta aquí `aqui()`. */
 function encargarObras(esc) {
   const faltan = new Set(Object.keys(OBRAS)), hechas = []; let hilo = null, reloj = 0, callado = 0, llega = null, fin;
-  const listas = new Promise((r) => { fin = r; }), cierra = (bien) => { clearInterval(reloj); hilo?.terminate(); hilo = null; fin(bien); }, seRinde = () => cierra(false);
+  const listas = new Promise((r) => { fin = r; }), cierra = (bien) => { clearInterval(reloj); aparcar(hilo); hilo = null; fin(bien); }, seRinde = () => cierra(false);
   const recibe = (n, r) => { callado = 0; if (!faltan.delete(n)) return; if (llega) llega(n, r); else hechas.push([n, r]); if (!faltan.size) cierra(true); };
   // El código viaja dentro de la propia dirección (data:). La de un Blob hay que pedírsela al navegador, y la página espera parada a que conteste: en
   // Windows, con la tarjeta compilando sombreadores, hasta cinco segundos. Si la página no deja abrir hilos así, se prueba con el Blob

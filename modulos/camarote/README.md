@@ -124,6 +124,9 @@ calcularse cuando se posa y la sala entera deja de actualizarse cuando no se ve.
   hilo, se pintan en la página, de una en una. Lo que use una obra tiene que estar en `PINCELES`, porque viaja como texto. `pruebas/t-hilo.mjs`
   prueba las maneras de que ese hilo falle. Se abre desde una dirección `data:`, no desde un Blob: `URL.createObjectURL` también hace esperar.
   En calidad baja se pintan igual que en las demás y se encogen a la mitad.
+- **Ese hilo no se cierra al acabar.** Cerrar un hilo que ha usado lienzos para la página hasta que la tarjeta contesta: en Windows, con los
+  sombreadores de la nave en cola, de 1 a 7 s en mitad de la carga. Se queda abierto y sin nada dentro, y se cierra cuando nadie mira la
+  página (`aparcar`, en fuente/d2-materiales.js). `pruebas/windows/hilos.py` lo enseña en una traza de Chrome.
 - **Lo que la sala tiene que esperar se encarga antes de que haya sala**, con `adelantar({ calidad })`: las texturas, la luz ya calculada y las
   letras. Al montarla se recoge lo que haya. Levantar la sala son unas décimas; lo que la hacía acabar la última era esto. Un fichero o un hilo
   que se piden con la tarjeta compilando sombreadores no llegan hasta que ella acaba: en Windows, la luz tardaba de 7 a 9 s. Pedida antes,
@@ -138,8 +141,7 @@ calcularse cuando se posa y la sala entera deja de actualizarse cuando no se ve.
   La letra a mano de los pósits va dentro del fichero (`LETRA_A_MANO`, que saca `pruebas/letras/letra-a-mano.py`): traída de la web eran dos
   viajes más, no llegaba a tiempo, y pedirle una parecida al sistema paraba la página hasta 3 s.
 - **Lo que lleva cristal y no se ve va con `visibility:hidden`.** Una capa con `backdrop-filter` y `opacity:0` Chrome la dibuja igual, en todos los
-  fotogramas de la partida, y la primera vez compila programas suyos: en Windows se ponían detrás de los sombreadores de toda la nave y la
-  pantalla de carga se quedaba quieta de 5 a 8 s. `pruebas/t-cristales.mjs` busca capas así en la nave entera.
+  fotogramas de la partida, y la primera vez compila programas suyos. `pruebas/t-cristales.mjs` busca capas así en la nave entera.
 - **La sala se levanta a ratos cortos.** El montaje es un generador con un `yield` entre faena y faena, y suelta la página cada 8 ms para que
   la cortina de carga no se pare. Detrás de un mueble grande va su `yield`, siempre fuera de los `T.en(…)`, que recuerdan dónde va la pieza.
   `pruebas/n9-pasos.mjs` dice qué pasos duran más dentro de la nave, y `pruebas/t-igual.mjs`, si la sala sale idéntica a la de otra versión.

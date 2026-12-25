@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [traza-nada, traza-letra, traza-letra-ventana, traza-ahora-ventana, ventana-1, ventana-2]   # y las demás de ronda.sh
+        parte: [ventana-1, ventana-2, ventana-3, traza-pronto-ventana, traza-ahora-ventana, perfil]   # y las demás de ronda.sh
     defaults:
       run:
         shell: bash
@@ -32,15 +32,9 @@ jobs:
           sparse-checkout: web/modulos
       - uses: actions/checkout@v7
         with:
-          ref: b39c0d084ffb17e65a6bd560cdcef8d2df0c409d
+          ref: 9e2181b0669f86831d71ac455346211208ec46c6
           path: medidor
           sparse-checkout: carga
-      # la sala de máquinas que irá en la siguiente nave
-      - uses: actions/checkout@v7
-        with:
-          ref: 8b48fd3f68571b4dc6915a33905649b53b27de9d
-          path: sala
-          sparse-checkout: modulos/sala-maquinas
       - uses: actions/setup-node@v7
         with:
           node-version: 22
