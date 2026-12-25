@@ -18,7 +18,7 @@ const CI = !!process.env.CI;
 const WINDOWS = process.platform === 'win32';
 /**
  * NAVEGADOR=firefox, webkit (el motor de Safari) o iphone: las pruebas en otro navegador. Sin nada, en Chromium.
- * El 3D necesita más: en Windows, Firefox pinta con WARP; en Linux, con ventana (CON_VENTANA=1 y xvfb-run); y WebKit solo tiene WebGL en un Mac.
+ * Sin tarjeta gráfica, Firefox solo tiene WebGL con WARP en Windows y con ventana en Linux (CON_VENTANA=1 y xvfb-run).
  */
 const OTRO = {
   firefox: { ...devices['Desktop Firefox'], headless: !process.env.CON_VENTANA, launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true, ...(WINDOWS && { 'webgl.angle.force-warp': true }) } } },

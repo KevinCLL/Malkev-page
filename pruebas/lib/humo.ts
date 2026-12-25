@@ -279,9 +279,9 @@ export async function embarcar(page: Page, nave: Frame, sala: Sala): Promise<voi
 
   let destino = sala;
   if (sala.nave === 'plano') {
-    // El plano se abre solo, y al tocar una estancia lleva hasta ella.
+    // El plano se abre solo, y al tocar una estancia lleva hasta ella. En un móvil, además del dibujo, tiene un botón para cada una.
     destino = salas.find((s) => s.nave === 'sala=biblioteca')!;
-    await pulsar(page, nave.getByRole('dialog').getByRole('button', { name: /^Biblioteca/ }), esperar);
+    await pulsar(page, nave.getByRole('dialog').getByRole('button', { name: /^Biblioteca/ }).last(), esperar);
   }
   const [, tipo, id] = /^(sala|modo)=([^&]+)/.exec(destino.nave!) ?? [];
   if (tipo === 'sala') await expect.poll(() => ultimo('room'), { ...esperar, message: `no aparece en «${id}»` }).toMatchObject({ id });

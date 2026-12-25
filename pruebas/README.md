@@ -8,7 +8,7 @@ Lo que se comprueba en cada pull request (`.github/workflows/ci.yml` y `navegado
 | Unitarias | Las pruebas de cada paquete de `packages/` | `npm test` en el paquete |
 | Extremo a extremo | La web de verdad en Chromium, en Firefox y en el motor de Safari, también como un iPhone: portada, cada sala, bitácora, direcciones antiguas, consola del capitán y que lo que se edita en ella cambie en la nave | `npm run e2e` |
 | Nave y módulos 3D | Al entrar por la ruta de cada sala y embarcar, la nave arranca, dibuja, no da errores, no pide nada a otros servidores y te deja en esa sala. En Linux y en Windows | `npm run modulos` |
-| Otros navegadores | Lo mismo en Firefox, en Safari y en el Safari de un iPhone, cuando cambia algo de la nave | `NAVEGADOR=firefox npm run modulos` |
+| Otros navegadores | Lo mismo en Firefox, en el motor de Safari y como un iPhone, cuando cambia algo de la nave | `NAVEGADOR=firefox npm run modulos` |
 | Lighthouse | La portada sigue siendo ligera, rápida y accesible | `npm run lighthouse` |
 | Fluidez | Los fotogramas por segundo de cada sala, en un ordenador con tarjeta gráfica (en el CI no la hay) | `npm run fluidez` |
 | Carga | En qué se va el tiempo hasta estar a bordo y hasta que se abre cada viaje, en la primera visita y en la segunda | `npm run carga` |
@@ -108,15 +108,17 @@ va siempre a 60, así que usa uno de mentira: con él se ve que dibuja siempre i
 
 ### En otros navegadores
 
-Cuando cambia algo de la nave, `.github/workflows/navegadores.yml` la abre también en Firefox, en Safari y en el Safari de un iPhone,
-donde todos los navegadores son Safari por dentro. Va aparte del CI porque Safari solo dibuja en 3D en un Mac, y GitHub no siempre
-tiene uno libre.
+Cuando cambia algo de la nave, `.github/workflows/navegadores.yml` la abre también en Firefox, en el motor de Safari y como un iPhone,
+donde todos los navegadores son Safari por dentro.
 
 ```bash
+NAVEGADOR=webkit FUENTE=json npm run modulos -- humo-webgl     # con iphone, como en uno
 NAVEGADOR=firefox FUENTE=json npm run modulos -- humo-webgl    # en Windows; en Linux hace falta una ventana:
 CON_VENTANA=1 NAVEGADOR=firefox FUENTE=json xvfb-run -a -s "-screen 0 1280x800x24" npm run modulos -- humo-webgl
-NAVEGADOR=iphone FUENTE=json npm run modulos -- humo-webgl     # en un Mac; con webkit, como en el propio Mac
 ```
+
+Un Mac de verdad encuentra cosas que en Linux no salen: allí Safari dibuja con Metal, y si la tarjeta gráfica tarda 15 segundos en
+contestar le quita el 3D a la página. Se lanza a mano, desde la pestaña Actions del repo, porque GitHub no siempre tiene uno libre.
 
 ## Fluidez
 

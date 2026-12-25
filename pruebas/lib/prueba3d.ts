@@ -9,7 +9,20 @@ const WINDOWS = process.platform === 'win32';
  */
 export const test = deSiempre.extend<{ nucleos: number }>({
   nucleos: [Number(process.env.NUCLEOS ?? (WINDOWS ? 0 : 8)), { option: true }],
-  page: async ({ page, nucleos }, usar) => {
+  page: async ({ page, nucleos, browserName }, usar) => {
+    // Safari nunca dice qué tarjeta hay. En Linux pinta con el procesador y contesta «Apple GPU»: la nave lo toma por un Mac, se pone en un
+    // nivel alto y cada sala tarda un minuto en abrirse. Aquí dice lo que hay, como Chromium y Firefox.
+    if (browserName === 'webkit' && process.platform === 'linux') {
+      await page.addInitScript(() => {
+        for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext]) {
+          const { getParameter } = prototype;
+          prototype.getParameter = function (this: WebGLRenderingContext, que: number) {
+            const UNMASKED_RENDERER_WEBGL = 0x9246;
+            return que === UNMASKED_RENDERER_WEBGL ? 'llvmpipe' : (getParameter.call(this, que) as unknown);
+          };
+        }
+      });
+    }
     if (nucleos) {
       await page.addInitScript((n) => {
         Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { configurable: true, get: () => n });
