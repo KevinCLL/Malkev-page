@@ -76,7 +76,7 @@ const RUIDO_HORNO = /* glsl */`
 vec3 m289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 m289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 prm(vec4 x){return m289(((x*34.0)+10.0)*x);}
-float snG(vec3 v,out vec3 gr){
+float snG(vec3 v,bool pide,out vec3 gr){
   const vec2 C=vec2(1.0/6.0,1.0/3.0);
   const vec4 D=vec4(0.0,0.5,1.0,2.0);
   vec3 i=floor(v+dot(v,C.yyy));
@@ -115,10 +115,11 @@ float snG(vec3 v,out vec3 gr){
   vec4 m2=m*m;vec4 m4=m2*m2;
   vec4 pd=vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3));
   vec4 t=m2*m*pd;
-  gr=105.0*(-8.0*(t.x*x0+t.y*x1+t.z*x2+t.w*x3)+m4.x*p0+m4.y*p1+m4.z*p2+m4.w*p3);
+  gr=vec3(0.0);if(pide)gr=105.0*(-8.0*(t.x*x0+t.y*x1+t.z*x2+t.w*x3)+m4.x*p0+m4.y*p1+m4.z*p2+m4.w*p3);
   return 105.0*dot(m4,pd);
 }
-float sn(vec3 v){vec3 g;return snG(v,g);}
+float snG(vec3 v,out vec3 gr){return snG(v,true,gr);}
+float sn(vec3 v){vec3 g;return snG(v,false,g);}
 const mat3 GIRO=mat3(0.00,0.80,0.60,-0.80,0.36,-0.48,-0.60,-0.48,0.64);
 float fbm(vec3 p,int oct){
   float a=0.5,s=0.0,n=0.0;

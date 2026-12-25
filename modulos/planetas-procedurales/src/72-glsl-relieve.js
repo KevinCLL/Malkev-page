@@ -63,9 +63,11 @@ CIUDAD_AQUI
 #endif
 float altura(vec3 n){
   vec3 p=n*uBase.x+uSem,w=vec3(0.0),q=p,mi=n;
-  vec4 R[N_RUIDOS];
+  vec3 Gt=vec3(0.0),gm=vec3(0.0);float hl=0.0; // pendientes del relieve de base y de las cordilleras; grietas
+  vec4 R[N_RUIDOS]; // xyz = ruido, w = su pendiente (la de la última octava)
   for(int k=uCero;k<N_RUIDOS;k++){
     vec3 x=p*0.8+vec3(4.2,1.3,7.7);int o=TRES; // la primera vuelta es la deformación que comparten todos
+    RUIDO(R_BASE,q,min(int(uBase.z),10))
 #ifdef I_CONT
     RUIDO(R_CONT,q*uCont.y+vec3(13.0,5.0,2.0),6)
 #endif
@@ -75,9 +77,11 @@ float altura(vec3 n){
 #endif
 #ifdef I_MONT
     RUIDO(R_MONT,p*0.6+vec3(9.0,2.0,4.0),1)
+    RUIDO(R_CRESTA,q*uMont.y+vec3(5.0),min(int(uBase.z),8))
 #endif
 #ifdef I_VOL
     RUIDO(R_VOL,n*24.0+uSem,1)
+    if(k>=R_CONO&&k<R_CONO+I_VOL){vec4 v=uVol[k-R_CONO];vec3 dv=n-v.xyz;x=normalize(dv+1e-5)*5.0+v.xyz*9.0;o=length(dv)/v.w<1.35?1:0;}
 #endif
 #ifdef I_CAN
     RUIDO(R_CAN1,q*uCan.y*2.7,TRES)
@@ -86,6 +90,10 @@ float altura(vec3 n){
     RUIDO(R_CAN4,p*2.9+vec3(1.0,4.0,9.0),1)
     RUIDO(R_CAN5,n*3.0+uSem,uCanG.w>0.0?1:0)
     RUIDO(R_CAN6,n*11.0+uSem,uCanG.w>0.0?4:0)
+    if(k==R_CAN7||k==R_CAN8){
+      vec3 xc=q+R[R_CAN1].xyz*0.10/uCan.y+R[R_CAN2].xyz*0.028/uCan.y;
+      x=k==R_CAN7?xc*uCan.y+w*0.6:xc*uCan.y*2.3+vec3(7.0);o=1;
+    }
 #endif
 #ifdef I_TERR
     RUIDO(R_TERR1,p*1.9,1)
@@ -98,6 +106,9 @@ float altura(vec3 n){
 #ifdef I_POL
     RUIDO(R_POL1,n*uPol.x*0.9+uSem,TRES)
     RUIDO(R_POL2,p*0.7+vec3(3.0,1.0,6.0),1)
+#endif
+#ifdef I_LIN
+    RUIDO(R_LIN,n,3*min(int(uLin.x),28))
 #endif
 #ifdef I_CRAT
     RUIDO(R_CRAT1,n*9.0+uSem,TRES)
@@ -119,24 +130,53 @@ float altura(vec3 n){
     RUIDO(R_IRREG1,n*1.1+uSem*0.7,TRES)
     RUIDO(R_IRREG2,mi*uIrreg.y+uSem*1.7,3)
 #endif
-    vec3 r=ruido(x,o);
-    R[k]=vec4(r,0.0);
+    vec3 r=vec3(0.0),gd=r,G=r;mat3 M=mat3(1.0);
+    float s=0.0,a=0.5,nr=0.0,f=1.0,c=1.0;
+    int N=o==TRES?3:o;
+    for(int i=uCero;i<N;i++){
+#ifdef I_LIN
+      int j=i%3;float fi=float(i/3);
+      if(k==R_LIN)x=j==0?n*1.7+vec3(fi*5.0,0.0,uSem.x):j==1?n*6.0+vec3(fi*3.0):n*1.2+vec3(fi*9.1,uSem.z,0.0);
+#endif
+      float v=snG(o==TRES&&i>0?x+(i==1?vec3(31.4,17.2,8.3):vec3(-11.8,42.7,23.1)):x,o!=TRES,gd);
+      if(o==TRES){r=vec3(r.yz,v);x=x.yzx;}
+#ifdef I_MONT
+      else if(k==R_CRESTA){ // cresta afilada: cada octava pesa lo que deja la anterior
+        float t=pow(max(1.0-abs(v),0.0),uMont.z)*c;
+        if(i<2)gm+=-sign(v)*gd*a*c*f;
+        c=clamp(t*1.9,0.0,1.0);
+        s+=t*a;nr+=a;x=x*2.07+vec3(3.1,1.7,5.3);a*=0.5;f*=2.07;
+      }
+#endif
+#ifdef I_LIN
+      else if(k==R_LIN){ // una grieta cada tres ruidos: por dónde ondula, a lo ancho y a lo largo, y dónde se corta
+        r=vec3(r.yz,v);
+        if(j==2){
+          vec3 e=normalize(ph_hash33(vec3(fi*3.7+0.5,uSem.x,uSem.y))-0.5);
+          vec3 z=ph_hash33(vec3(fi*5.1+1.0,uSem.y,uSem.z));
+          float L=dot(n,e)-(z.x-0.5)*1.3+r.x*uLin.w+r.y*uLin.w*0.12;
+          float an=uLin.y*(0.35+1.3*z.y*z.y);
+          float tr=smoothstep(0.38,0.55,r.z*0.5+0.5+z.z*0.25);
+          float am=max(an,TEXEL*2.7);tr*=an/am;
+          float u=abs(L)/am;
+          if(u<4.0)hl+=tr*(exp(-(u-1.1)*(u-1.1)*5.0)-0.95*exp(-u*u*4.0))*(0.5+0.5*z.z);
+        }
+      }
+#endif
+      else{
+        float d=1.0;
+        if(k==R_BASE){G+=gd*a;if(i<3)Gt+=(gd*M)*a*f;M=GIRO*M;f*=2.03;d+=uBase.w*dot(G,G);}
+        s+=a*v/d;nr+=a;x=GIRO*x*2.03+vec3(1.7,9.2,4.1);a*=0.5;
+      }
+    }
+    if(nr>0.0)r=vec3(s/nr);
+    R[k]=vec4(r,length(gd));
     if(k==0){w=r;q=p+w*uBase.y;}
 #ifdef I_IRREG
     if(k==R_IRREG1)mi=normalize(n+r*0.10);
 #endif
   }
-  vec3 gd,G=vec3(0.0),Gt=vec3(0.0),x=q;mat3 M=mat3(1.0);
-  float s=0.0,a=0.5,nr=0.0,f=1.0;
-  for(int i=0;i<10;i++){
-    if(i>=int(uBase.z))break;
-    float v=snG(x,gd);
-    G+=gd*a;
-    if(i<3)Gt+=(gd*M)*a*f;
-    s+=a*v/(1.0+uBase.w*dot(G,G));nr+=a;
-    x=GIRO*x*2.03+vec3(1.7,9.2,4.1);M=GIRO*M;a*=0.5;f*=2.03;
-  }
-  float h=s/nr;
+  float h=R[R_BASE].x;
   vec3 gb=Gt*uBase.x;
   float tierra=1.0,cord=0.0;
 #ifdef I_CONT
@@ -160,10 +200,9 @@ float altura(vec3 n){
 #endif
 #ifdef I_MONT
   {
-    vec3 gm;
     float mk=smoothstep(1.0-uMont.w,1.3-uMont.w,R[R_MONT].x*0.5+0.5);
     mk=max(mk,cord);
-    float r=ridged(q*uMont.y+vec3(5.0),int(uBase.z),uMont.z,gm);
+    float r=R[R_CRESTA].x;
     h+=uMont.x*mk*(r-0.12)*(0.25+0.75*tierra);
     gb+=gm*uBase.x*uMont.y*uMont.x*mk;
   }
@@ -191,7 +230,7 @@ float altura(vec3 n){
   for(int i=uCero;i<I_VOL;i++){
     vec4 v=uVol[i];vec3 dv=n-v.xyz;float d=length(dv)/v.w;
     if(d<1.35){
-      float rg=sn(normalize(dv+1e-5)*5.0+v.xyz*9.0)*0.5+R[R_VOL].x*0.25;
+      float rg=R[R_CONO+i].x*0.5+R[R_VOL].x*0.25;
       float dd=d*(1.0+0.09*rg);
       float cono=pow(sat(1.0-dd*0.8),2.2)+0.12*sat(1.0-dd);
       float cal=smoothstep(0.17,0.125,dd);
@@ -202,13 +241,9 @@ float altura(vec3 n){
 #ifdef I_CAN
   {
     // Cauces secos: anchura y hondura cambian a lo largo, y se pierden en vez de cerrar el círculo
-    vec3 gv,xc=q+R[R_CAN1].xyz*0.10/uCan.y+R[R_CAN2].xyz*0.028/uCan.y;
-    float F=uBase.x*uCan.y,mk=smoothstep(0.0,0.62,R[R_CAN3].x+0.42*R[R_CAN4].x),d1=0.0,d2=0.0;
+    float F=uBase.x*uCan.y,mk=smoothstep(0.0,0.62,R[R_CAN3].x+0.42*R[R_CAN4].x);
     // distancia al cauce principal y a los afluentes
-    for(int j=uCero;j<2;j++){
-      float v=snG(j==0?xc*uCan.y+w*0.6:xc*uCan.y*2.3+vec3(7.0),gv),l=length(gv)*F;
-      d1=d2;d2=abs(v)/max(j==0?l:l*2.3,j==0?0.4*F:0.9*F);
-    }
+    float d1=abs(R[R_CAN7].x)/max(R[R_CAN7].w*F,0.4*F),d2=abs(R[R_CAN8].x)/max(R[R_CAN8].w*F*2.3,0.9*F);
     float a1=uCan.z*(0.10+0.95*mk)*0.62/F;
     float c1=smoothstep(1.0,0.35,d1/max(a1,TEXEL*2.0))*smoothstep(0.3,2.0,a1/TEXEL)*(0.25+0.75*mk);
     float ce=exp(-cuad(d1*F/(uCan.z*3.2)));
@@ -254,24 +289,7 @@ float altura(vec3 n){
   }
 #endif
 #ifdef I_LIN
-  {
-    float hl=0.0;
-    for(int i=0;i<28;i++){
-      if(i>=int(uLin.x))break;
-      float fi=float(i);
-      vec3 e=normalize(ph_hash33(vec3(fi*3.7+0.5,uSem.x,uSem.y))-0.5);
-      vec3 r=ph_hash33(vec3(fi*5.1+1.0,uSem.y,uSem.z));
-      vec3 z=vec3(0.0);
-      for(int j=uCero;j<3;j++)z=vec3(z.yz,sn(j==0?n*1.7+vec3(fi*5.0,0.0,uSem.x):j==1?n*6.0+vec3(fi*3.0):n*1.2+vec3(fi*9.1,uSem.z,0.0)));
-      float L=dot(n,e)-(r.x-0.5)*1.3+z.x*uLin.w+z.y*uLin.w*0.12;
-      float an=uLin.y*(0.35+1.3*r.y*r.y);
-      float tr=smoothstep(0.38,0.55,z.z*0.5+0.5+r.z*0.25);
-      float am=max(an,TEXEL*2.7);tr*=an/am;
-      float u=abs(L)/am;
-      if(u<4.0)hl+=tr*(exp(-(u-1.1)*(u-1.1)*5.0)-0.95*exp(-u*u*4.0))*(0.5+0.5*r.z);
-    }
-    h+=hl*uLin.z;
-  }
+  h+=hl*uLin.z;
 #endif
 #ifdef I_CRAT
   {
