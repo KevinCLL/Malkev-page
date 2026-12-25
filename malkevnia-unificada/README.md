@@ -141,6 +141,10 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
 - De un viaje a otro con los enlaces de la web (`Malkevnia.ir`): `node humo/visita.cjs URL --preset bajo --guion humo/guiones/de-viaje-a-viaje.cjs`. Mira que se abra, que la
   pantalla no se quede en negro y que el ratón no lo tenga la nave. También al mismo viaje y nada más salir de él, que es cuando fallaba.
 - Esc nada más pedir un viaje con `Malkevnia.ir`: `node humo/esc-pronto.cjs URL [enlace] [ms…]`. La pantalla no se puede quedar en negro.
+- El sonido con las reglas de un navegador de verdad: `node humo/sonido.cjs URL` mira que no suene nada antes de embarcar, que sí después (con calma, con
+  prisa y con Intro) y cuánto ocupa el clic.
+- A pie por un planeta: `node humo/visita.cjs URL --preset bajo --movil --ancho 390 --alto 844 --guion humo/guiones/a-pie.cjs`. Sigue 24 segundos el aterrizaje y dice
+  qué cajas se pisan, qué se sale de la pantalla y qué botón táctil está tapado. Sin `--movil`, lo mismo en un ordenador.
 - Embarcar con un destino en la dirección (`#camarote`, `#universo-izaro`…): `node humo/destino.cjs URL [enlace…]` mira que la pantalla se ponga en negro en el
   acto, que no se vea antes el puente y que se abra ya en su sitio. Con `CINE=1`, lo mismo con la cinemática por delante.
 - Que la portada no se mueva mientras carga: `node humo/portada.cjs URL` apunta dónde está EMBARCAR en cada fotograma. Lo que se quiera añadir a la
