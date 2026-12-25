@@ -6,6 +6,7 @@
 #   marcas-* qué hace el camarote en cada momento de la carga (marcas.mjs), y lo mismo con sus papeles pintados por la tarjeta
 #   variantes-* el camarote sin una de sus partes, para saber cuál deja quieta la pantalla (variantes.mjs)
 #   traza-*  qué hace cada hilo de Chrome mientras la página está parada (traza.mjs), con esa variante o con «ahora»
+#   trazas-* cuatro cargas seguidas con ventana, con el camarote nuevo y las recreativas esperando: para cazar un parón que solo sale a veces
 #   espera-* ventana-* con y sin las recreativas esperando a que la nave esté lista: pintan en la tarjeta con la cola llena
 #   final-*  ventana-* con las tres versiones que cuentan (la de la nave, el camarote nuevo, y además las recreativas esperando), dos visitas
 #   ventana-* como primera-*, con un Chrome con ventana: sin ella baja a un fotograma por segundo y la «pantalla quieta» engaña
@@ -26,6 +27,7 @@ case "$1" in
   traza-*) node $W/variantes.mjs $c/nuevo $c/variantes; x=${1#traza-}; case $x in *-ventana) export VENTANA=1; x=${x%-ventana} ;; esac
     case $x in ahora) capas=$c/base ;; pronto) capas=$c/base+$c/nuevo+$c/pronto ;; espera) capas=$c/base+$c/nuevo+$c/pronto+$c/espera ;; *) capas=$c/base+$c/nuevo+$c/variantes/$x+$c/pronto ;; esac
     node --max-old-space-size=8000 $W/traza.mjs $n medidas "$1=$capas"; exit 0 ;;
+  trazas-*) for i in 1 2 3 4; do VENTANA=1 node --max-old-space-size=8000 $W/traza.mjs $n medidas "carga$i=$c/base+$c/nuevo+$c/pronto+$c/espera" || true; done; exit 0 ;;
   ventana-*) sed -i 's/headless: true/headless: false/' $L/medir.mjs; grep -c 'headless: false' $L/medir.mjs
     $medir --caso "ahora=$c/base" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --veces 4 --visitas 1 ;;
   final-*) sed -i 's/headless: true/headless: false/' $L/medir.mjs

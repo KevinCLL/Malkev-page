@@ -2,7 +2,8 @@
 # Las recreativas esperan a que la nave esté lista para crear sus juegos.   python3 parche.py <carpeta modulos/recreativas>
 import sys, pathlib
 d = pathlib.Path(sys.argv[1])
-def cambia(f, pares):
+def cambia(f, pares, hace_falta=True):
+    if not hace_falta and not (d / f).exists(): return
     t = (d / f).read_text(encoding='utf8')
     for a, b in pares:
         if t.count(a) != 1: sys.exit(f'{f}: no está una sola vez: {a[:70]}')
@@ -36,3 +37,14 @@ cambia('montaje.js', [
 """),
  ("casco: false, luces: false, calidad: calidad(), aplazar: true,\n", "casco: false, luces: false, calidad: calidad(), aplazar: true, cuando: naveLista,\n"),
 ])
+cambia('README.md', [
+ ("""`aplazar` (crea los juegos en los ratos libres del navegador; la promesa
+  `sala.preparada` avisa cuando están los seis)""",
+  """`aplazar` (crea los juegos en los ratos libres del navegador; la promesa
+  `sala.preparada` avisa cuando están los seis), `cuando` (otra promesa: con `aplazar`, no se empieza ninguno hasta que se cumpla)"""),
+ ("  mientras el navegador no tiene otra cosa (`aplazar`), así que no alarga la carga.\n",
+  """  mientras el navegador no tiene otra cosa (`aplazar`), y no antes de que la nave esté lista (`cuando`, en `montaje.js`). Crearlos pinta en
+  lienzos de la tarjeta: si está compilando sombreadores, la primera vez Chrome pone detrás un programa suyo y ni ella ni el resto del
+  navegador contestan hasta que se vacía la cola. En dos trazas de Windows fueron 1,5 y 7,2 s.
+"""),
+], hace_falta=False)

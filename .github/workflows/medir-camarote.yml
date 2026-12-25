@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [final-1, final-2, final-3, final-4]   # y las demás de ronda.sh
+        parte: [trazas-1, trazas-2, trazas-3]   # y las demás de ronda.sh
     defaults:
       run:
         shell: bash
