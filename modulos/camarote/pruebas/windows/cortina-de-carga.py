@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# La barra de las pantallas de carga la mueve el compositor de Chrome, no la página.   python3 cortina-de-carga.py <carpeta de la nave, con unificada/ y modulos/>
+# La barra de las pantallas de carga la mueve el compositor de Chrome, no la página, y cuenta lo que falta de verdad.   python3 cortina-de-carga.py <carpeta de la nave, con unificada/ y modulos/>
 # Vale también con solo una de las dos carpetas: cambia los ficheros que encuentre.
 import sys, pathlib
 d = pathlib.Path(sys.argv[1]); hechos = 0
@@ -20,13 +20,36 @@ cambia('unificada/hud.js', [
   "#mk-carga{position:relative;height:3px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;max-width:360px}\n"
   "#mk-carga i{display:block;height:100%;width:100%!important;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transform:scaleX(0);transform-origin:0 50%;transition:transform .4s;will-change:transform}\n"
   "#mk-carga::after{content:'';position:absolute;inset:0 auto 0 0;width:22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:mk-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite;will-change:transform}\n"
+  "#mk-carga.lista::after{display:none}\n"
   "@keyframes mk-brillo{to{transform:translateX(455%)}}\n"),
  ("@media (prefers-reduced-motion:reduce){.mk-toast,#mk-carga i{transition:none}}\n",
   "@media (prefers-reduced-motion:reduce){.mk-toast,#mk-carga i{transition:none}#mk-carga::after{animation:none}}\n"),
- ("    barra.firstChild.style.width = Math.round(100 * f) + '%'; alAvanzar(f);\n",
+ ("  let listas = 0;            // 0..1: salas preparadas, la segunda mitad de la barra\n",
+  "  let listas = 0;            // 0..1: salas preparadas, el último tramo de la barra\n"
+  "  let esperan = 0, montado = false, lleno = 0;   // cuántas extensiones habrá, si ya están todas, y lo que enseña la barra\n"
+  "  barra.addEventListener('animationiteration', () => { if (lleno > .999) barra.className = 'lista'; });   // con todo listo, el brillo acaba la pasada y se para\n"),
+ ("    const ex = [...extra.values()];\n"
+  "    const total = nave.total + ex.length, hechos = Math.min(nave.hechos, nave.total) + ex.filter(e => e.estado !== 'cargando').length;\n"
+  "    const f = Math.min(1, .5 * hechos / Math.max(1, total) + .5 * listas);\n"
+  "    barra.firstChild.style.width = Math.round(100 * f) + '%'; alAvanzar(f);\n",
+  "    // Cada parte ocupa en la barra lo que suele ocupar en el reloj: la nave, un 15 %; montar las salas, un 55 %; prepararlas, un 30 %. Nunca retrocede.\n"
+  "    const ex = [...extra.values()], montadas = montado ? 1 : ex.filter(e => e.estado !== 'cargando').length / Math.max(1, esperan, ex.length);\n"
+  "    const f = lleno = Math.max(lleno, Math.min(1, .15 * Math.min(1, nave.hechos / nave.total) + .55 * montadas + .3 * listas));\n"
   "    // El relleno y el brillo se mueven con `transform`: los lleva el compositor y siguen aunque la página, o los hilos que la pintan, estén ocupados.\n"
   "    // El ancho no se ve (la hoja lo pisa): es de donde lee el avance la cinemática (modulos/intro/apertura.js).\n"
   "    const r = barra.firstChild.style; r.width = Math.round(100 * f) + '%'; r.transform = `scaleX(${f.toFixed(4)})`; alAvanzar(f);\n"),
+ ("    paso(id, nombre) { extra.set(id,",
+  "    /** Cuántas extensiones se van a montar. La nave ya ha dicho que todo está en línea, y aún faltan ellas. */\n"
+  "    faltan(n) { esperan = n; if (estado && n && nave.hechos >= nave.total) estado.textContent = 'Abriendo las salas…'; pintar(); },\n"
+  "    paso(id, nombre) { extra.set(id,"),
+ ("    terminar() { nave.hechos = nave.total; pintar(); },\n",
+  "    terminar() { nave.hechos = nave.total; montado = true; pintar(); },\n"),
+])
+
+# La capa sabe cuántas extensiones hay: se lo dice a la barra antes de empezar con la primera.
+cambia('unificada/capa.js', [
+ ("  empieza('módulos');\n  Promise.allSettled(luces.map(cargar))",
+  "  empieza('módulos'); carga.faltan(EXTENSIONES.filter(e => !e.activa || e.activa()).length);\n  Promise.allSettled(luces.map(cargar))"),
 ])
 
 # Pantalla de carga de los viajes: el brillo se movía con `left`.
