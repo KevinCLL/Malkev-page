@@ -27,22 +27,33 @@ export function resumir(p, desde = 0, hasta = Infinity, n = 14) {
   return { total: Math.round(total), ocupado: Math.round(total - parado), modulos: top(mods, 16), funciones: top(funs, n).map(([k, v]) => [k, v, quien.has(k) ? top(quien.get(k), 2).map(([a, b]) => `${a} ${b}`).join(' | ') : '']) };
 }
 
+/** Un parón y qué hacía la página mientras tanto. «Libre» es que no hacía nada: esperaba a la tarjeta o al navegador. */
+export const describir = (ms, donde, { ocupado, modulos = [], funciones = [] } = {}) => [
+  `  ${String(ms).padStart(5)} ms  ${donde} · ${ocupado < ms * 0.4 ? `libre (${ocupado} ms ocupada)` : modulos.filter(([, v]) => v >= 5).map(([k, v]) => `${k} ${v}`).join(', ')}`,
+  ...funciones.filter(([, v]) => v >= Math.max(5, ms * 0.08)).map(([k, v, q]) => `           ${String(v).padStart(5)}  ${k}${q ? `   ← ${q}` : ''}`),
+].join('\n');
+
+/** Una función con nombre propio que da vueltas unos milisegundos: donde sale en el perfil, es la hora de la página que devuelve. */
+export const marcar = (p) => p.evaluate(() => { const marcaDelPerfil = () => { const t = performance.now(); while (performance.now() - t < 15); return t; }; return marcaDelPerfil(); });
+/** Cuándo se hizo la marca, en milisegundos del reloj del perfil. */
+export function horaDeLaMarca(profile) {
+  const ids = new Set(profile.nodes.filter((n) => n.callFrame.functionName === 'marcaDelPerfil').map((n) => n.id)); let t = profile.startTime;
+  for (let i = 0; i < profile.samples.length; i++) { t += profile.timeDeltas[i]; if (ids.has(profile.samples[i])) return t / 1000; }
+  return null;
+}
+
 /** Graba el perfil de la página. `parar()` devuelve cómo preguntarle por un tramo, con las horas de la página (`performance.now()`). */
 export async function grabador(p, cada = 1000) {
   const cdp = await p.context().newCDPSession(p);
   await cdp.send('Profiler.enable');
   await cdp.send('Profiler.setSamplingInterval', { interval: cada });
-  // Una función con nombre propio que da vueltas unos milisegundos: donde sale en el perfil, es la hora que dice. Los dos relojes van
-  // a la par, así que con encontrarla una vez vale para los demás tramos.
-  const marcar = () => p.evaluate(() => { const marcaDelPerfil = () => { const t = performance.now(); while (performance.now() - t < 15); return t; }; return marcaDelPerfil(); });
-  let marca = 0, activo = false, distancia = null;
+  let marca = 0, activo = false, distancia = null; // los dos relojes van a la par: con encontrar una marca vale para los demás tramos
   return {
-    async empezar() { await cdp.send('Profiler.start'); activo = true; marca = await marcar(); },
+    async empezar() { await cdp.send('Profiler.start'); activo = true; marca = await marcar(p); },
     async parar() {
       if (!activo) return null; activo = false;
-      const { profile } = await cdp.send('Profiler.stop'), ids = new Set(profile.nodes.filter((n) => n.callFrame.functionName === 'marcaDelPerfil').map((n) => n.id));
-      let t = profile.startTime;
-      for (let i = 0; i < profile.samples.length; i++) { t += profile.timeDeltas[i]; if (ids.has(profile.samples[i])) { distancia = t / 1000 - marca; break; } }
+      const { profile } = await cdp.send('Profiler.stop'), hora = horaDeLaMarca(profile);
+      if (hora !== null) distancia = hora - marca;
       if (distancia === null) return null;
       const cero = distancia - profile.startTime / 1000;
       return { perfil: profile, entre: (a, b, n) => resumir(profile, a + cero, b + cero, n) };

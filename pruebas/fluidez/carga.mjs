@@ -3,6 +3,7 @@
 //
 //   npm run carga                                      http://localhost:4480, dos visitas y los viajes
 //   npm run carga -- --web http://…  --pantalla 3440x1440  --visitas 2  --viajes superficie,universo  --salida carpeta
+//   npm run carga -- --ventana  --a-bordo 10  --viajes ''    en una ventana de verdad, y los parones de los diez primeros segundos a bordo
 //
 // De cada tramo dice lo que esperó a la red, lo que tuvo parada la página y qué módulo y qué función se llevaron el tiempo
 // (perfil.mjs).
@@ -11,15 +12,16 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { borrarPerfil, navegadorConPerfil, pedirViaje, sinCandado, volver } from './comun.mjs';
-import { fichero, resumir } from './perfil.mjs';
+import { describir, fichero, horaDeLaMarca, marcar, resumir } from './perfil.mjs';
 
 const { values: op } = parseArgs({
   options: {
     web: { type: 'string', default: 'http://localhost:4480' }, pantalla: { type: 'string', default: '1920x1080' }, visitas: { type: 'string', default: '2' },
     viajes: { type: 'string', default: 'superficie,universo,vuelo,sistema,orbitas,atlas,paseo,museo' }, salida: { type: 'string', default: 'carga' }, calidad: { type: 'string' }, funciones: { type: 'string', default: '14' }, angle: { type: 'string' },
+    ventana: { type: 'boolean' }, 'a-bordo': { type: 'string', default: '6' },
   },
 });
-const [width, height] = op.pantalla.split('x').map(Number), salida = resolve(op.salida), N = Number(op.funciones);
+const [width, height] = op.pantalla.split('x').map(Number), salida = resolve(op.salida), N = Number(op.funciones), DENTRO = Number(op['a-bordo']) * 1000;
 mkdirSync(salida, { recursive: true });
 const perfil = mkdtempSync(join(tmpdir(), 'malkevnia-carga-'));
 
@@ -37,11 +39,13 @@ const pintar = (titulo, r) => {
   console.log('    por módulo  ' + r.modulos.filter(([, v]) => v >= 20).map(([k, v]) => `${k} ${v}`).join(' · '));
   for (const [k, v, q] of r.funciones.filter(([, v]) => v >= 15)) console.log(`    ${String(v).padStart(6)} ms  ${k}${q ? `   ← ${q}` : ''}`);
 };
-const parones = (l, desde, hasta, min = 100) => l.slice(1).map((t, i) => [l[i], t - l[i]]).filter(([t, d]) => d >= min && t >= desde - d && t < hasta).map(([t, d]) => `${Math.round(d)} ms a los ${(t / 1000).toFixed(1)} s`);
+/** Los ratos sin un latido: cuándo empiezan y cuánto duran. */
+const huecos = (l, desde, hasta, min = 100) => l.slice(1).map((t, i) => [l[i], t - l[i]]).filter(([t, d]) => d >= min && t >= desde - d && t < hasta);
+const parones = (l, desde, hasta) => huecos(l, desde, hasta).map(([t, d]) => `${Math.round(d)} ms a los ${(t / 1000).toFixed(1)} s`);
 
 const filas = [];
 for (let v = 1; v <= Number(op.visitas); v++) {
-  const c = await navegadorConPerfil(perfil, op.angle, { pantalla: { width, height } });
+  const c = await navegadorConPerfil(perfil, op.angle, { ventana: op.ventana, pantalla: { width, height } });
   await c.addInitScript(sondas);
   await c.addInitScript(sinCandado);
   if (op.calidad) await c.addInitScript((preset) => localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset })), op.calidad);
@@ -58,8 +62,8 @@ for (let v = 1; v <= Number(op.visitas); v++) {
   await p.getByRole('button', { name: /^EMBARCAR/ }).click({ timeout: 180_000 });
   await p.waitForFunction(() => document.querySelector('#start')?.hidden, null, { timeout: 180_000 });
   const aBordo = await p.evaluate(() => performance.now());
-  await p.waitForTimeout(6000);
-  const { profile } = await cdp.send('Profiler.stop');
+  await p.waitForTimeout(DENTRO);
+  const marca = await marcar(p), { profile } = await cdp.send('Profiler.stop');
   const d = await p.evaluate(() => {
     const M = window.Malkevnia, R = performance.getEntriesByType('resource').map((r) => ({ u: r.name, a: r.startTime, b: r.responseEnd, k: r.transferSize, d: r.decodedBodySize })), n = performance.getEntriesByType('navigation')[0], gl = M.renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info');
     return { R, html: n.responseEnd, latidos: window.__carga.latidos, arranque: M.diagnostico?.arranque, version: M.unificada, tarjeta: e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL), lienzo: `${gl.drawingBufferWidth}×${gl.drawingBufferHeight}`, programas: M.renderer.info.programs?.length, texturas: M.renderer.info.memory.textures };
@@ -71,13 +75,17 @@ for (let v = 1; v <= Number(op.visitas); v++) {
   console.log('    los que más tardan  ' + antes.sort((a, b) => b.b - b.a - (a.b - a.a)).slice(0, 8).map((r) => `${fichero(r.u).split('/').slice(-2).join('/')} ${Math.round(r.b - r.a)} ms desde ${(r.a / 1000).toFixed(1)} s (${Math.round(r.k / 1024)} KB)`).join(' · '));
   if (d.arranque) console.log('    fases  ' + d.arranque.slice().sort((a, b) => a.desde - b.desde).map((f) => `${f.fase.trim()} ${(f.desde / 1000).toFixed(1)}${f.ms ? `+${(f.ms / 1000).toFixed(2)}` : ''}`).join(' · '));
   console.log('    página parada  ' + (parones(d.latidos, 0, Infinity).join(' · ') || 'nunca más de 100 ms'));
-  // el perfil empieza antes que la página: se alinean por el final
-  const fin = await p.evaluate(() => performance.now()), largo = (profile.endTime - profile.startTime) / 1000, corr = largo - fin;
-  const r1 = resumir(profile, 0, Math.max(0, corr) + aBordo, N), r2 = resumir(profile, Math.max(0, corr) + aBordo, Infinity, N);
-  pintar('hasta estar a bordo', r1); pintar('los 6 s siguientes', r2);
-  writeFileSync(join(salida, `visita-${v}.json`), JSON.stringify({ ...d, boton, aBordo, r1, r2 }));
+  const cero = horaDeLaMarca(profile) - marca - profile.startTime / 1000, tramo = (a, b, n) => resumir(profile, Math.max(0, a + cero), b + cero, n);
+  const r1 = tramo(-Infinity, aBordo, N), r2 = tramo(aBordo, marca, N);
+  pintar('hasta estar a bordo', r1); pintar(`los ${op['a-bordo']} s siguientes`, r2);
+  // de uno que empezó antes de embarcar, solo lo que quedaba
+  const dentro = huecos(d.latidos, aBordo, marca, 60).map(([t, ms]) => [Math.max(t, aBordo), t + ms]).filter(([t, fin]) => fin - t >= 60 && fin <= marca)
+    .map(([t, fin]) => ({ ms: Math.round(fin - t), a: +((t - aBordo) / 1000).toFixed(1), ...tramo(t, fin, 5) }));
+  console.log(`\n  Parones de más de 60 ms ya a bordo: ${dentro.length || 'ninguno'}`);
+  for (const x of dentro) console.log(describir(x.ms, `a los ${x.a} s de embarcar`, x));
+  writeFileSync(join(salida, `visita-${v}.json`), JSON.stringify({ ...d, boton, aBordo, r1, r2, dentro }));
   writeFileSync(join(salida, `visita-${v}.cpuprofile`), JSON.stringify(profile));
-  filas.push({ visita: v, qué: 'nave', 'lista s': +(boton / 1000).toFixed(1), 'a bordo s': +(aBordo / 1000).toFixed(1), 'procesador ocupado s': +(r1.ocupado / 1000).toFixed(1), 'peor parón ms': Math.round(Math.max(0, ...d.latidos.slice(1).map((t, i) => t - d.latidos[i]))) });
+  filas.push({ visita: v, qué: 'nave', 'lista s': +(boton / 1000).toFixed(1), 'a bordo s': +(aBordo / 1000).toFixed(1), 'procesador ocupado s': +(r1.ocupado / 1000).toFixed(1), 'peor parón ms': Math.round(Math.max(0, ...huecos(d.latidos, 0, aBordo, 0).map(([, ms]) => ms))), 'parones a bordo': dentro.map((x) => x.ms).join(' ') });
 
   for (const id of op.viajes.split(',').filter(Boolean)) {
     try {

@@ -105,6 +105,9 @@ corre medio minuto.
 dice cuándo se puede embarcar, lo que se descarga, los parones de más de 100 ms y qué módulo y qué función se llevaron el
 tiempo. `(program)` es el navegador por dentro: casi siempre, esperando a la tarjeta gráfica.
 
+De los primeros segundos ya a bordo cuenta cada parón de más de 60 ms, cuándo cae y qué se hacía. Ahí Chrome termina de preparar lo
+que enseña por primera vez, y eso solo se ve bien en una ventana: `npm run carga -- --ventana --a-bordo 10 --viajes ''`.
+
 ## Recorrido
 
 ```bash

@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { arrastrar, embarcar, navegador, navegadorConPerfil, pedirViaje, sinCandado, volver } from './comun.mjs';
 import { memoria } from './memoria.mjs';
-import { grabador } from './perfil.mjs';
+import { describir, grabador } from './perfil.mjs';
 import { piloto } from './piloto.mjs';
 
 const { values: op, positionals } = parseArgs({
@@ -233,8 +233,7 @@ if (!perfil) {
   console.log(`\nCada parón de más de 50 ms (${parones.length}) y qué se hacía. «Libre» es que la página no hacía nada: esperaba a la tarjeta o al navegador.`);
   for (const x of parones.sort((q, r) => r.ms - q.ms).slice(0, 60)) {
     const nombres = Object.entries(x.estrenos.reduce((o, n) => ({ ...o, [n]: (o[n] ?? 0) + 1 }), {})).map(([n, v]) => (v > 1 ? `${n} ×${v}` : n));
-    console.log(`  ${String(x.ms).padStart(5)} ms  ${x.sitio}, a los ${x.desde} s · ${x.ocupado < x.ms * 0.4 ? `libre (${x.ocupado} ms ocupada)` : (x.modulos ?? []).filter(([, v]) => v >= 5).map(([k, v]) => `${k} ${v}`).join(', ')}`);
-    for (const [k, v, q] of (x.funciones ?? []).filter(([, v]) => v >= Math.max(5, x.ms * 0.08))) console.log(`           ${String(v).padStart(5)}  ${k}${q ? `   ← ${q}` : ''}`);
+    console.log(describir(x.ms, `${x.sitio}, a los ${x.desde} s`, x));
     if (nombres.length) console.log(`           estrena ${x.estrenos.length} sombreadores, ${x.estrenos.filter((n) => n[0] === '*').length} sin compilar antes (*): ${nombres.slice(0, 16).join(' · ')}${nombres.length > 16 ? ' …' : ''}`);
   }
 }
