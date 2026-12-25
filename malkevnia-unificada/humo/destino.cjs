@@ -42,6 +42,11 @@ const SITIO = { ...Object.fromEntries(SALAS.map(s => [s, s])), 'universo-izaro':
       const bien = !errores.length && !otro && !techo && (sinNegro || (n >= 0 && puente < 60 && claro > 0)); if (!bien) mal++;
       console.log(bien ? 'ok   ' : 'FALLO', enlace.padEnd(20), `negro a los ${n < 0 ? '—' : l[n][0]} ms, puente a la vista ${puente} ms, abierto a los ${claro < 0 ? '—' : l[claro][0]} ms, acaba en ${fin[2]} (x ${fin[3]})${otro}${techo}`, errores.slice(0, 2).join(' | '));
       if (process.env.FOTOS) await p.screenshot({ path: `${process.env.FOTOS}/destino-${enlace}.png` });
+      // ya a bordo, un enlace que no existe no puede dejar la pantalla en negro: se queda donde está
+      if (enlace === 'plano') {
+        const l = await p.evaluate(async () => { const M = window.Malkevnia, l = []; for (const e of ['no-existe', 'superficie=gelida', 'sala=desvan']) { await M.ir(e); await new Promise(r => setTimeout(r, 900)); l.push([e, document.documentElement.classList.contains('mk-negro') || +getComputedStyle(document.getElementById('fade')).opacity > .05]); } return l; });
+        const negros = l.filter(x => x[1]).map(x => x[0]); if (negros.length) mal++; console.log(negros.length ? 'FALLO' : 'ok   ', 'enlaces que no existen'.padEnd(20), negros.length ? `en negro con ${negros.join(', ')}` : 'se queda donde está');
+      }
     } catch (e) { mal++; console.log('FALLO', enlace, e.message.slice(0, 200)); } finally { await b.close(); }
   }
   console.log('RESULTADO:', mal ? `${mal} fallos` : 'todo bien'); process.exit(mal ? 1 : 0);
