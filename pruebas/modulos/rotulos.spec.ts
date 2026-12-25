@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { sinCandado } from '../fluidez/comun.mjs';
-import { vigilarFallos } from '../lib/humo';
+import { marcoDe, vigilarFallos } from '../lib/humo';
 import { test } from '../lib/prueba3d';
 
 /*
@@ -124,14 +124,17 @@ const comparar = async () => {
   return { lienzos, vueltas: g.cuenta.vueltas };
 };
 
+test.use({ nucleos: 8 }); // también en Windows, que tiene otras letras
+
 test('los rótulos que pinta otro hilo salen como los que pinta la página', async ({ page }, info) => {
   await page.addInitScript(sinCandado);
   await page.addInitScript(ponerGemelos);
   const fallos = vigilarFallos(page);
-  await page.goto('/modulos/nave-unificada/index.html?intro=0&grabadora=1');
-  await page.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 180_000 });
-  await page.evaluate(() => window.Malkevnia.preparada.then(() => {}));
-  const visto = await page.evaluate(comparar);
+  await page.goto('/nave', { waitUntil: 'load' });
+  const nave = await marcoDe(page);
+  await nave.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 120_000 });
+  await nave.evaluate(() => window.Malkevnia.preparada.then(() => {}));
+  const visto = await nave.evaluate(comparar);
   expect(visto, 'la nave no abre la grabadora').not.toBeNull();
   const { lienzos, vueltas } = visto!;
   info.annotations.push({ type: 'lienzos', description: `${lienzos.length}, ${vueltas} pintados en el otro hilo` });
