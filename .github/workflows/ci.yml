@@ -199,16 +199,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { sistema: macos-latest, navegador: webkit, motor: webkit, parte: 1/3, cuales: humo-webgl nave-viva a-bordo cine }
-          - { sistema: macos-latest, navegador: webkit, motor: webkit, parte: 2/3, cuales: humo-webgl nave-viva a-bordo cine }
-          - { sistema: macos-latest, navegador: webkit, motor: webkit, parte: 3/3, cuales: humo-webgl nave-viva a-bordo cine }
           - { sistema: macos-latest, navegador: iphone, motor: webkit, parte: 1/2, cuales: humo-webgl }
           - { sistema: macos-latest, navegador: iphone, motor: webkit, parte: 2/2, cuales: humo-webgl }
-          - { sistema: ubuntu-latest, navegador: firefox, motor: firefox, parte: 1/3, cuales: humo-webgl nave-viva a-bordo cine }
-          - { sistema: ubuntu-latest, navegador: firefox, motor: firefox, parte: 2/3, cuales: humo-webgl nave-viva a-bordo cine }
-          - { sistema: ubuntu-latest, navegador: firefox, motor: firefox, parte: 3/3, cuales: humo-webgl nave-viva a-bordo cine }
-          - { sistema: windows-latest, navegador: firefox, motor: firefox, parte: 1/2, cuales: humo-webgl nave-viva }
-          - { sistema: windows-latest, navegador: firefox, motor: firefox, parte: 2/2, cuales: humo-webgl nave-viva }
+          - { sistema: macos-latest, navegador: webkit, motor: webkit, parte: 3/3, cuales: humo-webgl nave-viva a-bordo cine }
+          - { sistema: ubuntu-latest, navegador: firefox, motor: firefox, parte: 1/3, cuales: humo-webgl nave-viva a-bordo cine, ventana: 1 }
+          - { sistema: windows-latest, navegador: firefox, motor: firefox, parte: 1/2, cuales: a-bordo cine }
+          - { sistema: windows-latest, navegador: firefox, motor: firefox, parte: 2/2, cuales: a-bordo cine }
     runs-on: ${{ matrix.sistema }}
     timeout-minutes: 30
     env:
@@ -221,13 +217,39 @@ jobs:
           navegador: false
       - run: npx playwright install --with-deps ${{ matrix.motor }}
         working-directory: pruebas
-      - run: npx playwright test --project=modulos ${{ matrix.cuales }} --shard=${{ matrix.parte }} --retries=0 --trace off
+      - run: ${{ matrix.ventana && 'xvfb-run -a -s "-screen 0 1280x800x24"' || '' }} npx playwright test --project=modulos ${{ matrix.cuales }} --shard=${{ matrix.parte }} --retries=0 --trace off
         working-directory: pruebas
         shell: bash
+        env:
+          CON_VENTANA: ${{ matrix.ventana }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: temporal-${{ matrix.navegador }}-${{ matrix.sistema }}-${{ strategy.job-index }}
+          path: pruebas/informe
+          retention-days: 3
+
+  safari:
+    name: Temporal · la carga en Safari · ${{ matrix.orden }}
+    strategy:
+      fail-fast: false
+      matrix:
+        orden: [tal-cual paralelo las-dos, las-dos paralelo tal-cual]
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/preparar
+        with:
+          navegador: false
+      - run: npx playwright install --with-deps webkit
+        working-directory: pruebas
+      - run: ./temporal/ronda.sh webkit ${{ matrix.orden }}
+        working-directory: pruebas
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: temporal-carga-${{ strategy.job-index }}
           path: pruebas/informe
           retention-days: 3
 

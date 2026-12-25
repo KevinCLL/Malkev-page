@@ -171,8 +171,11 @@ export function vigilarFallos(page: Page): Fallos {
   });
   page.on('requestfailed', (r) => {
     const motivo = r.failure()?.errorText ?? '';
-    // ERR_ABORTED: la página canceló la petición (o ya salió como 4xx arriba)
-    if (motivo !== 'net::ERR_ABORTED') peticiones.push(`${motivo} ${r.url()}`);
+    // La página canceló la petición (o ya salió como 4xx arriba). Cada navegador lo dice a su manera
+    if (/ERR_ABORTED|NS_BINDING_ABORTED|cancell?ed/i.test(motivo)) return;
+    // y Firefox no lo dice si lo que se cancela es un marco a medio abrir, que es lo que pasa al entrar en /planetas#duna
+    if (r.isNavigationRequest() && /NS_ERROR_FAILURE|<unknown error>/.test(motivo)) return;
+    peticiones.push(`${motivo} ${r.url()}`);
   });
   return { consola: vigilarConsola(page), peticiones };
 }

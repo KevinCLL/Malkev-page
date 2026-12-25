@@ -18,7 +18,7 @@ const CI = !!process.env.CI;
 const WINDOWS = process.platform === 'win32';
 /** NAVEGADOR=firefox, webkit (el motor de Safari) o iphone: las pruebas 3D en otro navegador. Sin nada, en Chromium. */
 const OTRO = {
-  firefox: { ...devices['Desktop Firefox'], viewport: { width: 960, height: 540 }, launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true, ...(WINDOWS && { 'webgl.angle.force-warp': true }) } } },
+  firefox: { ...devices['Desktop Firefox'], headless: !process.env.CON_VENTANA, viewport: { width: 960, height: 540 }, launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true, ...(WINDOWS && { 'webgl.angle.force-warp': true }) } } },
   webkit: { ...devices['Desktop Safari'], viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 },
   iphone: { ...devices['iPhone 15'], deviceScaleFactor: 1 },
 }[process.env.NAVEGADOR ?? ''];
