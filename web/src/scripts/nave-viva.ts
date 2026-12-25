@@ -91,7 +91,10 @@ function dormir(nave: Malkevnia, si: boolean) {
   if (!si) return;
   marco()!.blur(); // si se ha ido con una tecla pulsada, la nave la suelta
   if (document.fullscreenElement) document.exitFullscreen();
-  caduca = window.setTimeout(() => caja()?.remove(), AGUANTE);
+  caduca = window.setTimeout(() => {
+    caja()?.remove();
+    adelantada = false; // y se vuelve a adelantar, si vuelve a acercarse
+  }, AGUANTE);
 }
 
 let yendo: Promise<void> | undefined;
