@@ -116,12 +116,12 @@ export function vigilarLogros(bus) {
       const y = alturas.find(y => !tapa(yo, l, y));
       if (y > yo.top) cont.style.top = Math.round(y) + 'px'; return;
     }
-    // si a lo ancho no cabe en ningún lado, algo más estrecho
-    for (const ancho of yo.width > 330 ? [yo.width, 330] : [yo.width]) for (const y of alturas) {
+    // si a lo ancho no cabe en ningún lado, algo más estrecho; y si tampoco, más pegado a lo que haya
+    for (const aire of [M, 4]) for (const ancho of yo.width > 330 ? [yo.width, 330] : [yo.width]) for (const y of alturas) {
       let x = 16, c = null;
-      for (const r of [...l.filter(r => r.top < y + yo.height + M && r.bottom > y - M).sort((a, b) => a.left - b.left), { left: W - 16 + M, right: W }]) {
-        const fin = r.left - M; if (fin - x >= ancho) { const p = Math.min(Math.max(medio, x + ancho / 2), fin - ancho / 2); if (c === null || Math.abs(p - medio) < Math.abs(c - medio)) c = p; }
-        x = Math.max(x, r.right + M);
+      for (const r of [...l.filter(r => r.top < y + yo.height + aire && r.bottom > y - aire).sort((a, b) => a.left - b.left), { left: W - 16 + aire, right: W }]) {
+        const fin = r.left - aire; if (fin - x >= ancho) { const p = Math.min(Math.max(medio, x + ancho / 2), fin - ancho / 2); if (c === null || Math.abs(p - medio) < Math.abs(c - medio)) c = p; }
+        x = Math.max(x, r.right + aire);
       }
       if (c === null) continue;
       if (y !== yo.top) cont.style.top = Math.round(y) + 'px'; if (c !== medio) cont.style.left = Math.round(c) + 'px'; if (ancho !== yo.width) cont.style.width = ancho + 'px';

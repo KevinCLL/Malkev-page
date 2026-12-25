@@ -68,6 +68,8 @@ html .kx-chip{border-color:var(--line)}
 html :is(.kx-chip.q,.kx-doubt,.kx-answer input){border-color:#265f7d}
 html .kx-answer input:focus{border-color:#7fe6ff}
 html .smq{--smq-linea:var(--line)}
+html .smq-pildora{z-index:var(--z-hud)}            /* un letrero más de la nave: por debajo de paneles y viajes */
+html .smq-modo{z-index:38}                          /* el volante y los anillos, bajo la pausa: en el móvil se abre con ellos puestos */
 
 /* ---------- 1 · La nave (base/index.html) ---------- */
 html #c{z-index:var(--z-lienzo);transition:opacity 1.2s ease}
@@ -505,6 +507,27 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
   html:not(:has(#uniWrap,.mk-modo,#surf)) .lg-avisos{left:auto;right:12px;transform:none;justify-items:end}}
 /* en horizontal, las píldoras en fila junto a «Sonido»: en columna llegaban al mando de andar */
 @media (pointer:coarse) and (max-height:480px){html #mk-pildoras{flex-direction:row;align-items:center;top:calc(101px + env(safe-area-inset-top,0px));left:calc(124px + max(0px,env(safe-area-inset-left,0px) - 16px))}}
+/* El turno de guardia dura tres minutos y su letrero, centrado arriba, tapaba el nombre de la sala, «Sonido» o el plano. Si no cabe entre ellos va debajo del
+   nombre, y «Sonido» y las píldoras bajan un hueco. Con el móvil tumbado cabe arriba, pegado a los botones, y su aviso, entre él y las píldoras */
+@media (max-width:1130px){
+  html :is(.smq-pildora,.smq-avisos){left:max(16px,env(safe-area-inset-left,0px));transform:none;top:calc(94px + env(safe-area-inset-top,0px))}
+  html .smq-con-pildora .smq-avisos{top:calc(132px + env(safe-area-inset-top,0px))}
+  html:has(.smq-con-pildora) #mk-pildoras{top:calc(132px + env(safe-area-inset-top,0px))}
+}
+@media (pointer:coarse) and (max-width:1130px){
+  html:has(.smq-con-pildora) #sound{top:calc(133px + env(safe-area-inset-top,0px))}
+  html:has(.smq-con-pildora) #mk-pildoras{top:calc(187px + env(safe-area-inset-top,0px))}
+}
+@media (pointer:coarse) and (max-height:480px){
+  html :is(.smq-pildora,.smq-avisos){left:auto;right:calc(124px + max(0px,env(safe-area-inset-right,0px) - 16px));top:calc(14px + env(safe-area-inset-top,0px))}
+  html .smq-pildora{padding-inline:12px;gap:9px;font-size:11px;letter-spacing:.02em}
+  html .smq-con-pildora .smq-avisos{top:calc(48px + env(safe-area-inset-top,0px))}html .smq-aviso{padding-block:4px}
+  html .smq-modo{width:min(344px,50vw)}            /* deja a la vista la píldora del reloj */
+  html:has(.smq-con-pildora) #sound{top:calc(96px + env(safe-area-inset-top,0px))}
+  html:has(.smq-con-pildora) #mk-pildoras{top:calc(101px + env(safe-area-inset-top,0px))}
+}
+/* en un museo, de pie, los botones de los hitos llegan a donde salen los avisos: van debajo */
+@media (max-width:640px) and (min-height:481px){html:has(#surf) #mk-toasts{bottom:calc(90px + env(safe-area-inset-bottom,0px))}}
 /* en táctil el plano se abre con su botón de arriba a la derecha: el pequeño solo cabe en tabletas */
 @media (pointer:coarse) and (max-width:640px),(pointer:coarse) and (max-height:480px){
   html #mini{display:none!important}               /* en línea: el módulo del plano lo vuelve a enseñar */
