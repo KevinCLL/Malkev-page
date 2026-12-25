@@ -226,33 +226,6 @@ PARCHES = [
     # El panel se abría desplazado hasta su botón de cerrar: en un móvil tumbado empezaba por la mitad del texto.
     ('index.html', "mobileCtl?.setEnabled(false); $('pClose').focus();\n", "mobileCtl?.setEnabled(false); $('panel').scrollTop = 0; $('pClose').focus({ preventScroll: true });\n",
      'los paneles de la nave se abren por el principio'),
-    # Los libros de la biblioteca (entregas/luz-comun, del hilo de la sala de máquinas).
-    ('modulos/libreria-3d/libreria-3d.js', """function parchear(mat, modo, uTiempo, holo) {
-  mat.onBeforeCompile = sh => {
-""",
-     """// Los tres lados comparten programa (en Windows cada uno tarda medio segundo en compilarse): cuál es lo dice uCara.
-const CARAS = { portada: 0, lomo: 1, cantos: 2 };
-function parchear(mat, modo, uTiempo, holo) {
-  const uCara = { value: CARAS[modo] };
-  mat.onBeforeCompile = sh => {
-    sh.uniforms.uCara = uCara;
-""",
-     'los tres lados de un libro (portada, lomo y cantos) comparten programa: en Windows, cada uno tarda medio segundo en compilarse'),
-    ('modulos/libreria-3d/libreria-3d.js', 'attribute vec4 aPortada;${holo ?',
-     'attribute vec4 aPortada;\nuniform float uCara;${holo ?',
-     'lo mismo: qué lado es'),
-    ('modulos/libreria-3d/libreria-3d.js', """  ${modo === 'portada' ? 'vMapUv = mix(aPortada.xy, aPortada.zw, uv);'
-    : modo === 'lomo' ? 'vec4 rr = normal.z > 0.5 ? aLomo : aBanda; vMapUv = mix(rr.xy, rr.zw, uv);'
-    : 'vMapUv = vec2(uv.x * length(instanceMatrix[0].xyz) / 0.05, uv.y);'}
-""",
-     """  if (uCara < 0.5) vMapUv = mix(aPortada.xy, aPortada.zw, uv);
-  else if (uCara < 1.5) { vec4 rr = normal.z > 0.5 ? aLomo : aBanda; vMapUv = mix(rr.xy, rr.zw, uv); }
-  else vMapUv = vec2(uv.x * length(instanceMatrix[0].xyz) / 0.05, uv.y);
-""",
-     'lo mismo: de dónde sale la imagen de cada lado'),
-    ('modulos/libreria-3d/libreria-3d.js', "  mat.customProgramCacheKey = () => `lib3d21-${modo}-${holo ? 'holo' : 'solido'}`;",
-     "  mat.customProgramCacheKey = () => `lib3d22-${holo ? 'holo' : 'solido'}`;",
-     'lo mismo: una sola clave'),
     ('index.html', '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="stylesheet" href="https://fonts.googleapis.com/',
      '<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>\n<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/',
      'así la página puede leer la hoja de las letras y pasársela a los hilos que pintan los rótulos (unificada/grabadora.js)'),
@@ -576,6 +549,14 @@ def main():
     idx.write_text(poner_portada(idx.read_text(encoding='utf-8'), ext.read_text(encoding='utf-8'), (dist / 'unificada' / 'estilo.css').read_text(encoding='utf-8')), encoding='utf-8')
     if not a.sin_precargas:
         reg['precargas'] = poner_precargas(dist, reg['extensiones'])
+
+    # 4 quater. la huella del código: con ella recuerda la nave qué paneles ha ensayado ya (unificada/paneles.js). Si cambia algo, los ensaya otra vez
+    pan = dist / 'unificada' / 'paneles.js'
+    texto = pan.read_text(encoding='utf-8')
+    if "HUELLA = ''" not in texto:
+        sys.exit("paneles.js: no encuentro HUELLA = ''")
+    codigo = ''.join(f'{k} {v}\n' for k, v in huellas(dist).items() if k.endswith(('.js', '.css', '.html')))
+    pan.write_text(texto.replace("HUELLA = ''", f"HUELLA = '{hashlib.sha256(codigo.encode()).hexdigest()[:12]}'", 1), encoding='utf-8')
 
     # 5. versión
     (dist / 'version.json').write_text(json.dumps(reg, ensure_ascii=False, indent=1), encoding='utf-8')

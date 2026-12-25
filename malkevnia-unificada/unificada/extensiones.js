@@ -21,6 +21,7 @@ const extensiones = [
   { id: 'sala-maquinas', nombre: 'Reactor', entrada: '../modulos/sala-maquinas/montaje.js' },
   { id: 'orbitas', nombre: 'Planetario', entrada: '../modulos/orbitas/montaje.js' },
   { id: 'recreativas', nombre: 'Recreativas', entrada: '../modulos/recreativas/montaje.js' },
+  { id: 'sala-cine', nombre: 'Butacas del cine', entrada: '../modulos/sala-cine/montaje.js' },
   { id: 'tripulacion', nombre: 'Tripulación', entrada: '../modulos/tripulacion/montaje.js' },
   { id: 'cuerpo-fps', nombre: 'Cuerpo del capitán', entrada: '../modulos/cuerpo-fps/montaje.js' },
   { id: 'logros', nombre: 'Logros', entrada: '../modulos/logros/montaje.js' },
