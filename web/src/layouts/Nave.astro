@@ -123,14 +123,13 @@ const actual = (s: (typeof salas)[number]) => (s.slug === sala ? 'page' : undefi
   h1, h2, h3 { font-family: var(--f-display); letter-spacing: 0.03em; line-height: 1.2; text-wrap: balance; }
   main { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; position: relative; z-index: 1; }
   .inmersivo main { max-width: none; padding: 0; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(6px); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
   .etiqueta { font: 600 11px var(--f-mono); letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
 
   .casco {
     position: sticky; top: 0; z-index: 10;
     display: flex; gap: 24px; align-items: center;
-    height: var(--casco); padding: 0 16px; background: rgba(7, 5, 15, 0.82); border-bottom: 1px solid var(--line);
-    backdrop-filter: blur(8px);
+    height: var(--casco); padding: 0 16px; background: rgba(7, 5, 15, 0.97); border-bottom: 1px solid var(--line);
   }
   .marca { font: 700 15px var(--f-display); letter-spacing: 0.18em; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: 10px; }
   .punto { width: 9px; height: 9px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 10px var(--glow); }
