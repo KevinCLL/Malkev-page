@@ -5,17 +5,32 @@
    escáner y voces de los animales. Dentro de la nave usa su contexto y sus
    canales; suelto, crea el suyo al primer gesto.
    --------------------------------------------------------------------- */
+/** Ruidos de base y eco del valle, iguales para todos los planetas: se fabrican una vez por página, y a trozos, porque de golpe son 0,1 s de página parada. */
+const CINTAS = new Map(); // por frecuencia: el eco solo vale para la de su contexto
+function* prepararCintas(sr) {
+  if (CINTAS.has(sr)) return CINTAS.get(sr); const TROZO = 24000, cinta = {};
+  for (const [tipo, seg] of [['blanco', 3.1], ['pardo', 6.3], ['rosa', 5.2], ['gotas', 4.1]]) { // bucles sin costura
+    const n = Math.floor(sr * seg), m = Math.floor(sr * 0.25), b = new AudioBuffer({ length: n, numberOfChannels: 1, sampleRate: sr }), d = b.getChannelData(0), t = new Float32Array(n + m); let a = 0, b1 = 0, c = 0, p = 0;
+    for (let i = 0; i < n + m;) { for (const f = Math.min(n + m, i + TROZO); i < f; i++) { const w = Math.random() * 2 - 1; if (tipo === 'blanco') t[i] = w * 0.5; else if (tipo === 'pardo') { a = (a + 0.02 * w) / 1.02; t[i] = a * 3.2; } else if (tipo === 'gotas') { if (Math.random() < 0.0011) p = (0.25 + Math.random() * 0.75) * (Math.random() < 0.5 ? -1 : 1); p *= 0.972; t[i] = p * w * 1.5; } else { b1 = 0.997 * b1 + 0.029 * w; c = 0.95 * c + 0.12 * w; t[i] = (b1 + c * 0.6 + w * 0.06) * 0.9; } } yield; }
+    d.set(t.subarray(0, n)); for (let i = 0; i < m; i++) d[i] = t[i] * Math.sqrt(i / m) + t[n + i] * Math.sqrt(1 - i / m); cinta[tipo] = b; yield;
+  }
+  const L = Math.floor(sr * 2.6), ir = cinta.eco = new AudioBuffer({ length: L, numberOfChannels: 2, sampleRate: sr }); // el valle devuelve los truenos y las voces; dentro de una cueva, todo
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L;) { for (const f = Math.min(L, i + TROZO); i < f; i++) { const t = i / L; lp += ((Math.random() * 2 - 1) - lp) * lerp(0.7, 0.12, t); d[i] = lp * Math.pow(1 - t, 2.6) * (i < 300 ? i / 300 : 1); } yield; } }
+  CINTAS.set(sr, cinta); return cinta;
+}
+/** crearAudio por pasos. Con contexto prestado, o si ya se ha pulsado algo en la página (el navegador deja sonar), suena desde el principio de la bajada. */
+function* montarAudio(P, opts) {
+  const ext = opts.audio?.contexto; if (!ext && !globalThis.AudioContext) return null; let C = null, a = null, puesto = false;
+  try {
+    if (!ext && navigator.userActivation?.hasBeenActive) { try { C = new AudioContext(); } catch { /* se probará al primer gesto */ } yield; }
+    yield* prepararCintas((ext || C)?.sampleRate || 48000); a = crearAudio(P, { ...opts, _contexto: C, _porPasos: true }); yield; a.ponerEco(); yield; puesto = true; return a;
+  } finally { if (!puesto) { if (a) a.dispose(); else C?.close(); } } // si se cancela la carga aquí, que no quede sonando
+}
 function crearAudio(P, opts) {
-  const AC = globalThis.AudioContext || globalThis.webkitAudioContext, ext = opts.audio?.contexto ? opts.audio : null; if (!ext && !AC) return null;
-  let C = ext?.contexto || null, propio = !ext, vivo = true, sal = null, bA, bE, bM, eco, cinta = {}, fin = []; const rng = makeRng(P.seed, 'audio');
+  const AC = globalThis.AudioContext, ext = opts.audio?.contexto ? opts.audio : null; if (!ext && !AC) return null;
+  let C = ext?.contexto || opts._contexto || null, propio = !ext, vivo = true, sal = null, bA, bE, bM, eco, cinta = {}, fin = []; const rng = makeRng(P.seed, 'audio');
   const aire = clamp(P.densAtmo, 0.05, 1.2), g = clamp(P.gravedad, 0.1, 3), ultimo = { viento: 0 }; const suelo = { tundra: 'nieve', hielo: 'nieve', desierto: 'arena', rocoso: 'grava', volcan: 'grava', cristal: 'cristal', nubes: 'metal', oceano: 'arena', archipielago: 'arena' }[P.arq] || 'hierba', blando = { pixel: 'grava', papel: 'papel', metal: 'metal', maquina: 'metal', ciudad: 'metal', diamante: 'cristal', tablero: 'metal', hexa: 'grava' }[P.estilo] || suelo;
 
-  /* --- materia prima --- */
-  function ruido(seg, tipo) { // bucle sin costura
-    const n = Math.floor(C.sampleRate * seg), m = Math.floor(C.sampleRate * 0.25), b = C.createBuffer(1, n, C.sampleRate), d = b.getChannelData(0), t = new Float32Array(n + m); let a = 0, b1 = 0, c = 0, p = 0;
-    for (let i = 0; i < n + m; i++) { const w = Math.random() * 2 - 1; if (tipo === 'blanco') t[i] = w * 0.5; else if (tipo === 'pardo') { a = (a + 0.02 * w) / 1.02; t[i] = a * 3.2; } else if (tipo === 'gotas') { if (Math.random() < 0.0011) p = (0.25 + Math.random() * 0.75) * (Math.random() < 0.5 ? -1 : 1); p *= 0.972; t[i] = p * w * 1.5; } else { b1 = 0.997 * b1 + 0.029 * w; c = 0.95 * c + 0.12 * w; t[i] = (b1 + c * 0.6 + w * 0.06) * 0.9; } }
-    for (let i = 0; i < n; i++) d[i] = i < m ? t[i] * Math.sqrt(i / m) + t[n + i] * Math.sqrt(1 - i / m) : t[i]; return b;
-  }
   const nudo = (tipo, o = {}) => { const f = C.createBiquadFilter(); f.type = tipo; f.frequency.value = o.f ?? 1000; f.Q.value = o.q ?? 0.7; if (o.g != null) f.gain.value = o.g; return f; };
   const gan = (v = 0) => { const x = C.createGain(); x.gain.value = v; return x; };
   const serie = (...n) => { for (let i = 1; i < n.length; i++) n[i - 1].connect(n[i]); return n[n.length - 1]; };
@@ -25,9 +40,8 @@ function crearAudio(P, opts) {
   function montar() {
     sal = gan(0); if (ext) { bA = gan(1); bE = gan(2.2); bM = gan(1); const f = gan(1); fin.push(f); serie(bA, sal); const s2 = gan(0), s3 = gan(0); bE.connect(s2); bM.connect(s3); sal.connect(ext.ambiente || C.destination); s2.connect(ext.efectos || ext.ambiente || C.destination); s3.connect(ext.musica || ext.ambiente || C.destination); N.salidas = [sal, s2, s3]; }
     else { bA = gan(0.9); bE = gan(2.2); bM = gan(0.8); const lim = C.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 5; for (const b of [bA, bE, bM]) b.connect(sal); serie(sal, lim, C.destination); N.salidas = [sal]; }
-    cinta = { blanco: ruido(3.1, 'blanco'), pardo: ruido(6.3, 'pardo'), rosa: ruido(5.2, 'rosa'), gotas: ruido(4.1, 'gotas') };
-    // eco: el valle devuelve los truenos y las voces; dentro de una cueva, todo
-    const L = Math.floor(C.sampleRate * 2.6), ir = C.createBuffer(2, L, C.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const t = i / L; lp += ((Math.random() * 2 - 1) - lp) * lerp(0.7, 0.12, t); d[i] = lp * Math.pow(1 - t, 2.6) * (i < 300 ? i / 300 : 1); } } eco = C.createConvolver(); eco.buffer = ir; N.eco = gan(0.35); serie(eco, N.eco, bE);
+    cinta = deUnTiron(prepararCintas(C.sampleRate));
+    eco = C.createConvolver(); N.eco = gan(0.35); serie(eco, N.eco, bE); if (opts._porPasos) setTimeout(ponerEco, 1500); else ponerEco();
     // viento: cuerpo grave, silbido y racha
     N.vG = gan(); N.vF = nudo('lowpass', { f: 380, q: 0.4 }); bucle('rosa', N.vF, N.vG, bA); N.sG = gan(); N.sF = nudo('bandpass', { f: 700, q: 5 }); bucle('rosa', N.sF, N.sG, bA);
     N.lG = gan(); bucle('blanco', nudo('highpass', { f: 900 }), nudo('lowpass', { f: 6800 }), N.lG, bA); N.dG = gan(); bucle('gotas', nudo('bandpass', { f: 2600, q: 0.5 }), N.dG, bA); N.lB = gan(); bucle('rosa', nudo('bandpass', { f: 420, q: 0.4 }), N.lB, bA);
@@ -41,8 +55,9 @@ function crearAudio(P, opts) {
     const raiz = 55 * Math.pow(2, Math.floor(rng() * 12) / 12), modoM = rng.pick([[1, 1.5, 2, 2.25, 3], [1, 1.5, 1.8, 2.4, 3], [1, 1.498, 2, 2.52, 3.36], [1, 1.335, 2, 2.67, 3.56]]); N.cG = gan(0); serie(N.cG, nudo('lowpass', { f: 900, q: 0.3 }), bM); N.voces = modoM.map((k, i) => { const m = gan(0); for (const d of [-1, 1]) { const o = C.createOscillator(); o.type = i % 2 ? 'sine' : 'triangle'; o.frequency.value = raiz * 2 * k; o.detune.value = d * (3 + i); o.connect(m); o.start(); fin.push(o); } m.connect(N.cG); return m; });
     va(sal.gain, 1, 0.8); for (const s of N.salidas) va(s.gain, 1, 0.8); listo = true;
   }
+  const ponerEco = () => { if (vivo && eco && !eco.buffer) eco.buffer = cinta.eco; }; // unos 40 ms en la página, y no se puede partir: va en un paso suyo
   let listo = false; function arrancar() { if (!vivo) return; if (!C) { try { C = new AC(); } catch { return; } } if (C.state === 'suspended') C.resume?.().catch?.(() => {}); if (!listo) montar(); }
-  const gesto = () => { arrancar(); if (C && C.state === 'running') quitar(); }, quitar = () => { for (const e of ['pointerdown', 'keydown', 'touchend']) removeEventListener(e, gesto, true); }; if (propio) for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, gesto, true); else arrancar();
+  const gesto = () => { arrancar(); if (C && C.state === 'running') quitar(); }, quitar = () => { for (const e of ['pointerdown', 'keydown', 'touchend']) removeEventListener(e, gesto, true); }; if (propio) for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, gesto, true); if (C) arrancar();
   const puede = () => listo && vivo && C.state === 'running' && !N.calla;
 
   /* --- sonidos sueltos --- */
@@ -71,7 +86,7 @@ function crearAudio(P, opts) {
   }
   function pitido(q) {
     if (!puede()) return; const d = bE; if (q === 'escaneo') { for (let i = 0; i < 5; i++) tono(d, { t: i * 0.11, f: 880 + i * 110, f2: 980 + i * 120, v: 0.035, cae: 0.07 }); soplo(d, { f: 1200, f2: 4200, q: 6, v: 0.05, ata: 0.35, cae: 0.4 }); }
-    else if (q === 'nuevo') [659, 880, 1109, 1319].forEach((f, i) => tono(d, { t: i * 0.085, f, v: 0.06, cae: 0.42, tipo: 'triangle' })); else if (q === 'ok') [740, 988].forEach((f, i) => tono(d, { t: i * 0.09, f, v: 0.05, cae: 0.2 })); else if (q === 'nada') tono(d, { f: 210, f2: 170, v: 0.06, cae: 0.16, tipo: 'triangle' }); else tono(d, { f: 1500, f2: 900, v: 0.07, cae: 0.04, tipo: 'triangle' });
+    else if (q === 'nuevo') [659, 880, 1109, 1319].forEach((f, i) => tono(d, { t: i * 0.085, f, v: 0.06, cae: 0.42, tipo: 'triangle' })); else if (q === 'ok') [740, 988].forEach((f, i) => tono(d, { t: i * 0.09, f, v: 0.05, cae: 0.2 })); else if (q === 'nada') tono(d, { f: 330, f2: 262, v: 0.08, cae: 0.16, tipo: 'triangle' }); else tono(d, { f: 1500, f2: 900, v: 0.07, cae: 0.04, tipo: 'triangle' });
   }
   /** Voz de un animal: el tono sale de su tamaño y el timbre, de su forma de vida. */
   function voz(que, e, p, dist, sal2, cam, yaw) {
@@ -81,7 +96,7 @@ function crearAudio(P, opts) {
     if (e.plan === 'aire') { const n = 1 + Math.floor(r(1, 5)), s = r(0.7, 1.7); for (let i = 0; i < n; i++) tono(d, { t: i * r(0.09, 0.2), f: f0 * s * 2.2, f2: f0 * s * (i % 2 ? 3.1 : 1.6), v: 0.10, ata: 0.012, cae: r(0.08, 0.2), fm: r(0, 0.35), fmr: r(0.5, 2) }); return; }
     if (e.plan === 'bandada') { for (let i = 0; i < 9; i++) tono(d, { t: Math.random() * 0.8, f: 2300 + Math.random() * 1500, f2: 3200 + Math.random() * 900, v: 0.02, cae: 0.05 }); return; }
     if (e.plan === 'flota') { const f = r(220, 440); for (const m of [1, 1.5, 2.01]) tono(d, { f: f * m, f2: f * m * 1.03, v: 0.05, ata: 0.5, cae: 1.8, vib: 0.006, vibf: 3 }); return; }
-    if (e.reptil) { const n = 4 + Math.floor(r(2, 9)), dt = r(0.03, 0.075); for (let i = 0; i < n; i++) soplo(d, { t: i * dt, f: r(1300, 3800) * w, q: 5, v: 0.12, ata: 0.001, cae: 0.02 }); return; }
+    if (e.reptil) { const n = 4 + Math.floor(r(2, 9)), dt = r(0.03, 0.075); for (let i = 0; i < n; i++) soplo(d, { t: i * dt, f: r(1300, 3800) * w, q: 5, v: 0.3, ata: 0.001, cae: 0.02 }); return; }
     const n = que === 'susto' ? 2 : 1 + Math.floor(Math.random() * 2), cu = r(0, 1); for (let i = 0; i < n; i++) { const t = i * 0.42, cae = que === 'susto' ? 0.28 : 0.55 + r(0, 0.5); tono(d, { t, f: f0 * w, f2: f0 * w * lerp(0.6, 1.35, cu), tipo: cu > 0.5 ? 'sawtooth' : 'square', v: 0.055, ata: 0.06, cae, fm: 0.16, fmr: r(0.4, 1), vib: 0 }); tono(d, { t, f: f0 * 2 * w, f2: f0 * 2 * lerp(0.7, 1.2, cu), v: 0.06, ata: 0.08, cae: cae * 0.8 }); soplo(d, { t, f: f0 * 3, q: 2, v: 0.03, ata: 0.05, cae }); }
   }
 
@@ -99,7 +114,7 @@ function crearAudio(P, opts) {
     if ((acorde -= dt) < 0) { acorde = 9 + Math.random() * 8; N.voces.forEach((m, i) => va(m.gain, Math.random() < (i === 0 ? 0.95 : 0.55) ? 0.10 + Math.random() * 0.12 : 0, 3.5)); } va(N.cG.gain, ext ? 0 : 0.058, 2); // en la nave ya suena su música
   }
   return {
-    update, pisada, trueno, pitido, voz, arrancar, get contexto() { return C; },
+    update, pisada, trueno, pitido, voz, arrancar, ponerEco, get contexto() { return C; },
     salto() { if (puede()) soplo(lugar(0, 0, 0), { f: 500, f2: 1300, q: 0.7, v: 0.10, ata: 0.05, cae: 0.18 }); },
     caida(k, m) { if (!puede()) return; pisada(m, 0, 0.9 + k); const d = lugar(0, 0, N.hueco); soplo(d, { cinta: 'rosa', f: 170, f2: 60, tipo: 'lowpass', v: 0.25 + 0.7 * k, ata: 0.004, cae: 0.16 + 0.2 * k }); },
     chapuzon() { if (!puede()) return; const d = lugar(0, 0, 0.2); soplo(d, { f: 700, f2: 2400, q: 0.3, v: 0.6, ata: 0.02, cae: 0.6 }); soplo(d, { t: 0.06, cinta: 'rosa', f: 400, f2: 120, tipo: 'lowpass', v: 0.7, ata: 0.02, cae: 0.5 }); for (let i = 0; i < 6; i++) tono(d, { t: 0.2 + Math.random() * 0.6, f: 300 + Math.random() * 500, f2: 700 + Math.random() * 700, v: 0.03, cae: 0.07 }); },

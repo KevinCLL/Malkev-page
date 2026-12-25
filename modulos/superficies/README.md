@@ -45,8 +45,8 @@ vista.start();   // stop() para pausar el bucle, dispose() para cerrar y liberar
 ```
 
 `explorar` crea el renderer, el bucle, la carga con progreso y la resolución adaptable (`rendimientoPropio: true`).
-Con `explorar` la página no se para mientras carga: el montaje va por pasos y los sombreadores se compilan todos a la vez,
-en paralelo, mientras sale el terreno. Para meterlo en una escena que ya existe:
+Con `explorar` la página no se para mientras carga: el montaje va por pasos y los sombreadores se compilan en paralelo,
+de pocos en pocos, mientras sale el terreno. Para meterlo en una escena que ya existe:
 
 ```js
 import { init } from './superficies.js';
@@ -120,7 +120,7 @@ node pruebas/rotos/numeros.mjs "seed=rocio&tipo=vergel"                    # la 
 node pruebas/dentro.mjs "seed=pino&tipo=tundra"                            # anda contra cada clase de planta, roca y ruina: la cámara no acaba dentro de ninguna
 node pruebas/negro.mjs "seed=rocio&tipo=vergel&cal=media"                  # con el bucle en marcha: cambiar de resolución o de ventana no enseña ningún fotograma negro
 node pruebas/saltos.mjs "seed=rocio&tipo=vergel&cal=media"                 # un minuto corriendo sin pintar: qué fotogramas dan demasiado trabajo a JavaScript, y qué función se lo da
-node pruebas/carga.mjs "seed=rocio&tipo=vergel&cal=alta"                 # la carga: cuánto dura cada fase y qué función hay detrás de cada parón de la página
+node pruebas/carga.mjs "seed=rocio&tipo=vergel&cal=alta&sonido=1"        # la carga: cuánto dura cada fase y qué función hay detrás de cada parón de la página
 pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"n\":\"a\",\"x\":60,\"z\":60}]"
 ```
 
@@ -129,14 +129,19 @@ pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"
 - En Windows, Chrome traduce los sombreadores a Direct3D, y ese compilador copia dentro cada llamada a función y despliega cada bucle. El horno de texturas, que era un
   solo programa con los 14 suelos y cinco llamadas a la altura, tardaba más de un minuto con la página parada. Ahora hay un programa por suelo (`#define MODO`), la altura
   se calcula una vez por píxel y el relieve sale en otra pasada, con los bucles empezando en `uCero`. En Linux no se nota nada: hay que medirlo con `pruebas/direct3d/`.
-- Un programa que se pide por primera vez al pintar para la página. `adelantar()` los lanza todos juntos, incluidos los de sombra y los del postproceso; si se añade un
+- Un programa que se pide por primera vez al pintar para la página. `adelantar()` los pide todos antes, incluidos los de sombra y los del postproceso; si se añade un
   objeto a la escena después de `init()`, su material no estará compilado. `pruebas/direct3d/ronda.mjs` avisa de los que lleguen tarde.
+- Pedir los cincuenta de golpe tampoco vale: en Windows ocupan todos los hilos del procesador y la página se queda sin ninguno. En el PC de Malkev eran 0,2 s, y salían en cualquier línea,
+  hasta en leer el reloj. `adelantar(8)` solo pide los que quepan para tener ocho en marcha, y la carga la llama en cada vuelta.
+- Three pinta las sombras antes de contar las luces. En una escena que nunca ha pasado por `compile()` ni se ha pintado, la primera imagen pide otro programa de sombra, para cero luces, que nadie había compilado.
 - Compilado no es listo: la tarjeta termina de preparar un programa la primera vez que lo dibuja. Lo que empieza escondido (la lluvia, los rayos, las cuevas, la sombra de un
   animal) daba el tirón a mitad del paseo. `estrenar()` dibuja una pieza de cada programa durante la carga, de tres en tres, y `despejar()` espera a la tarjeta entre tanda y
   tanda para que la barra se mueva. `pruebas/direct3d/tirones.mjs` recorre el planeta y dice qué se ha dibujado tarde y cuánto tarda cada fotograma.
 - La misma semilla da otro mundo si no se dice el tipo: los enlaces de la lanzadera llevan `tipo--semilla` (`#superficie-desertico--oasis`).
 - Lluvia, nieve y arena tienen que ser más claras que el horizonte: del mismo color no se ven.
-- Un sonido corto se pierde bajo el viento si va al mismo nivel: `sonido.mjs` compara cada uno con el fondo.
+- Un sonido corto se pierde bajo el viento si va al mismo nivel: `sonido.mjs` compara cada uno con el fondo, los graves con los graves y los agudos con los agudos.
+- Fabricar los ruidos y el eco para la página 0,1 s. `prepararCintas()` lo hace una vez por página y a trozos, y el eco se pone en un paso suyo, porque ese no se puede partir. Las pruebas cargan
+  sin sonido: para ver lo que cuesta hay que poner `sonido=1` en la dirección, o `sonido=nave` para que use un contexto prestado.
 - `tipo` tiene que ser uno de los de `planetas-procedurales` (`desertico`, no `desierto`); si no existe, avisa y usa la semilla.
 - Un único campo de alturas (`campo`) manda en la malla, en la colocación de todo y en las colisiones. No añadir relieve solo en el shader.
 - Una cueva es un campo de distancias en una rejilla: la malla y las colisiones salen de él. Lo que se ponga dentro va en `amueblar()`; si estorba el paso, añadirlo a `solidos`.

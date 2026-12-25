@@ -18,26 +18,34 @@ function haloRedondo(pase, corte = 2.3) {
   for (const m of pase.separableBlurMaterials || []) { const c = m.uniforms?.gaussianCoefficients?.value, r = m.defines?.KERNEL_RADIUS; if (!Array.isArray(c) || !r) continue; const s = r / corte; for (let i = 0; i < c.length; i++) c[i] = 0.39894 * Math.exp(-0.5 * i * i / (s * s)) / s; }
   return pase;
 }
+const HILOS = () => navigator.hardwareConcurrency || 4;
 const LADO_SOMBRA = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
 /**
- * Lanza a la vez todos los programas que va a pedir un fotograma (escena, sombras y postproceso) y devuelve sus materiales sin esperar a que terminen.
- * En Windows el navegador los traduce a Direct3D y cada uno puede tardar medio segundo: si se piden al pintar, se para la página.
+ * Lista, sin repetir, de los programas que va a pedir un fotograma: el terreno (que es el más caro), la escena, las sombras y el postproceso. Los encarga la función que devuelve.
+ * En Windows el navegador los traduce a Direct3D y cada uno puede tardar medio segundo: si se piden al pintar, se para la página. Y si se encargan los cincuenta de golpe, ocupan todos los hilos
+ * del procesador y la página se queda sin ninguno durante 0,2 s. Por eso se le dice cuántos puede tener en marcha: encarga hasta ahí, sin esperar, y devuelve qué parte lleva pedida (1, todos).
  */
-function lanzarProgramas(renderer, scene, camera, composer, prof) {
-  const mats = new Set(), antes = renderer.getRenderTarget(), reunir = (e, c) => { const l = renderer.compile(e, c); if (l instanceof Set) for (const m of l) mats.add(m); };
-  let suelto = null;
+function crearLanzador(renderer, scene, camera, composer, prof, suelo) {
+  const cola = [], mats = new Set(), vistos = new Set(), antes = renderer.getRenderTarget(); let suelto = null, k = 0, enMarcha = [], donde = 0;
+  const papel = (e) => { const luces = []; e.traverseVisible((o) => { if (o.isLight) luces.push(o); }); return { isScene: true, background: null, fog: e.fog ?? null, environment: e.environment ?? null, overrideMaterial: null, pieza: null, traverse(f) { f(this.pieza); }, traverseVisible: (f) => luces.forEach(f) }; }; // una escena con las luces de la de verdad y una sola pieza
+  const apuntar = (o, m, h, c, pon) => { const q = [m.uuid, donde, o.isInstancedMesh ? (o.instanceColor ? 'c' : 'i') : o.type, o.geometry?.attributes.color?.itemSize, pon?.side, pon?.map?.uuid].join(); if (!vistos.has(q)) { vistos.add(q); cola.push({ o: Object.create(o, { material: { value: m } }), m, h, c, pon, d: renderer.getRenderTarget() }); } };
+  const reunir = (e, c) => { donde = renderer.getRenderTarget() ? 1 : 0; const h = papel(e), mira = (o) => { if (o.material) for (const m of [].concat(o.material)) apuntar(o, m, h, c); }; if (e === scene) mira(suelo); e.traverse(mira); };
   try {
+    renderer.compile({ traverse() {}, traverseVisible() {} }, camera, scene); // deja contadas las luces de la escena: three pinta las sombras antes de contarlas, y la primera vez pediría otro programa, para cero luces
     if (composer) { const pintar = renderer.render; renderer.render = reunir; try { composer.render(0); } finally { renderer.render = pintar; } } // cada pase pide lo suyo con el destino que de verdad usa
     else { renderer.setRenderTarget(null); reunir(scene, camera); }
     if (renderer.shadowMap.enabled) { // los de sombra: three los elige al pintar (WebGLShadowMap), según la cara y el mapa del material y el tipo de malla
-      const L = [], clases = new Map(), lado = (m) => m.shadowSide ?? LADO_SOMBRA[m.side]; scene.traverse((o) => { if (!o.castShadow || !o.geometry || !o.material || Array.isArray(o.material)) return; L.push(o); if (!o.customDepthMaterial) clases.set(lado(o.material) + (o.material.map ? 'm' : ''), o.material); });
-      for (const [k, m] of clases) prof[k] ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: lado(m), map: m.map || null });
-      const piezas = [], pieza = (o, m) => piezas.push(Object.create(o, { material: { value: m } })); for (const o of L) { const d = o.customDepthMaterial; if (d) { d.side = lado(o.material); d.map = o.material.map; pieza(o, d); } else for (const k of clases.keys()) pieza(o, prof[k]); }
-      renderer.setRenderTarget(composer ? composer.readBuffer : (suelto = new THREE.WebGLRenderTarget(1, 1)));
-      reunir({ isScene: true, background: null, fog: null, environment: null, overrideMaterial: null, traverse: (f) => piezas.forEach(f), traverseVisible: (f) => scene.traverseVisible(f) }, camera);
+      const L = [], clases = new Map(), lado = (m) => m.shadowSide ?? LADO_SOMBRA[m.side], mira = (o) => { if (!o.castShadow || !o.geometry || !o.material || Array.isArray(o.material)) return; L.push(o); if (!o.customDepthMaterial) clases.set(lado(o.material) + (o.material.map ? 'm' : ''), o.material); }; mira(suelo); scene.traverse(mira);
+      for (const [q, m] of clases) prof[q] ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: lado(m), map: m.map || null });
+      renderer.setRenderTarget(composer ? composer.readBuffer : (suelto = new THREE.WebGLRenderTarget(1, 1))); donde = 2; const h = { ...papel(scene), fog: null, environment: null };
+      for (const o of L) { const d = o.customDepthMaterial; if (d) apuntar(o, d, h, camera, { side: lado(o.material), map: o.material.map }); else for (const q of clases.keys()) apuntar(o, prof[q], h, camera); }
     }
-  } finally { renderer.setRenderTarget(antes); suelto?.dispose(); }
-  return mats;
+  } finally { renderer.setRenderTarget(antes); }
+  return { mats, encargar(aLaVez = Infinity) {
+    const t = now(), L = renderer.info.programs, destino = renderer.getRenderTarget(); let n = L.length; if (aLaVez < Infinity) enMarcha = enMarcha.filter((p) => !p.isReady());
+    try { while (k < cola.length && enMarcha.length < aLaVez && (aLaVez === Infinity || now() - t < 8)) { const { o, m, h, c, pon, d } = cola[k++]; if (pon) Object.assign(m, pon); renderer.setRenderTarget(d); h.pieza = o; for (const q of renderer.compile(h, c)) mats.add(q); while (n < L.length) enMarcha.push(L[n++]); } } finally { renderer.setRenderTarget(destino); }
+    if (k < cola.length) return k / cola.length; suelto?.dispose(); suelto = null; return 1;
+  } };
 }
 /** Espera a que terminen de compilarse sin parar la página. Hace lo que renderer.compileAsync, pero sin la excepción suelta de r160 si se cierra a medias. */
 function esperarProgramas(renderer, mats, vivo, alAvanzar) {
@@ -136,8 +144,8 @@ function* montar(renderer, scene, camera, planeta, opts) {
   raiz.add(base.grupo); yield;
 
   const listeners = [];
+  const audio = opts.sonido === false ? null : yield* montarAudio(P, opts); // el último paso que se puede dejar a medias: lo de aquí abajo pone cosas en la página
   const hud = opts.hud === false ? null : crearHUD(renderer.domElement, P, opts);
-  const audio = opts.sonido === false ? null : crearAudio(P, opts);
   const evento = (tipo, detalle = {}) => { try { opts.onEvento?.(tipo, detalle); } catch (e) { console.warn(e); } };
   opts._tiempo = (k) => { multTiempo = k; }; opts._salir = () => terminar(); opts._lista = () => terreno.faltan(jugador.sitio) === 0;
   const jugador = crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, fauna, hud, audio, opts, Q, evento });
@@ -264,10 +272,17 @@ function* montar(renderer, scene, camera, planeta, opts) {
     for (const [o, t, f, c] of listeners) o.removeEventListener(t, f, c);
   }
 
-  /** Empieza a compilar los sombreadores sin esperar: así van saliendo mientras se levanta el terreno. */
-  function adelantar() {
-    if (destruido || opts.render === false) return new Set(); const suelo = new THREE.Mesh(new THREE.BufferGeometry(), matTerreno); suelo.castShadow = suelo.receiveShadow = true; raiz.add(suelo); // al principio aún no hay ningún trozo de terreno
-    try { return lanzarProgramas(renderer, scene, camera, composer, matProf); } catch (e) { console.warn('superficies: compilación previa', e); return new Set(); } finally { raiz.remove(suelo); }
+  /**
+   * Empieza a compilar los sombreadores sin esperar: así van saliendo mientras se levanta el terreno. Sin nada, los encarga todos y devuelve sus materiales.
+   * Con un número, solo los que quepan para tener esos en marcha, y devuelve qué parte lleva pedida, de 0 a 1: se llama una vez por vuelta de la carga.
+   */
+  let lanzador = null;
+  function adelantar(aLaVez) {
+    if (destruido || opts.render === false) return aLaVez ? 1 : new Set();
+    try {
+      if (!aLaVez || !lanzador) { const suelo = new THREE.Mesh(new THREE.BufferGeometry(), matTerreno); suelo.castShadow = suelo.receiveShadow = true; lanzador = crearLanzador(renderer, scene, camera, composer, matProf, suelo); } // al principio aún no hay ningún trozo de terreno
+      const parte = lanzador.encargar(aLaVez); return aLaVez ? parte : lanzador.mats;
+    } catch (e) { console.warn('superficies: compilación previa', e); return aLaVez ? 1 : new Set(); }
   }
   /**
    * Pinta un objeto de cada programa en un cuadro de 4×4, de pocos en pocos. La tarjeta no termina de preparar un programa hasta que lo dibuja, así que lo que vive
@@ -290,7 +305,8 @@ function* montar(renderer, scene, camera, planeta, opts) {
   /** Deja compilados los sombreadores y subidas las texturas antes de enseñar nada: sin tirones al empezar. `alAvanzar(0..1)` */
   async function precalentar(alAvanzar) {
     if (destruido || opts.render === false) return;
-    await esperarProgramas(renderer, adelantar(), () => !destruido, (k) => alAvanzar?.(k * 0.5)); if (destruido) return;
+    for (let k; !destruido && (k = adelantar(Math.max(3, HILOS() - 1))) < 1;) { alAvanzar?.(k * 0.25); await new Promise((r) => setTimeout(r, 8)); } // los que no dio tiempo a pedir con el terreno
+    await esperarProgramas(renderer, adelantar(), () => !destruido, (k) => alAvanzar?.(0.25 + k * 0.25)); if (destruido) return;
     await estrenar((k) => alAvanzar?.(0.5 + 0.35 * k)); if (destruido) return;
     const p0 = camera.position.clone(), r0 = camera.rotation.clone(); let n = 0;
     for (const a of [base.vista, base.vista + 2.1, base.vista + 4.2]) {
@@ -336,17 +352,18 @@ export async function explorar(canvas, planeta, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: calidad !== 'baja' && !Q.bloom, powerPreference: 'high-performance' }); const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(opts.fov || 72, 1, 0.1, 1000);
   const caja = opts.contenedor || canvas.parentElement || document.body; let vivo = true, prMax = Math.min(globalThis.devicePixelRatio || 1, Q.pr), pr = prMax, W = 0, H = 0;
   const medir = () => { const w = Math.max(1, canvas.clientWidth || caja.clientWidth || innerWidth), h = Math.max(1, canvas.clientHeight || caja.clientHeight || innerHeight); if (w === W && h === H && renderer.getPixelRatio() === pr) return; W = w; H = h; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sup?.composer?.setPixelRatio?.(pr); };
-  let sup = null, rodando = false; const alCambiar = () => { if (!rodando) medir(); }; medir(); let ro = null; try { ro = new ResizeObserver(alCambiar); ro.observe(caja); } catch { addEventListener('resize', alCambiar); } // rodando, el tamaño lo mira cada fotograma
+  let sup = null, pasos = null, rodando = false; const alCambiar = () => { if (!rodando) medir(); }; medir(); let ro = null; try { ro = new ResizeObserver(alCambiar); ro.observe(caja); } catch { addEventListener('resize', alCambiar); } // rodando, el tamaño lo mira cada fotograma
   const perdido = (e) => { e.preventDefault(); opts.onError?.(new Error('El navegador ha cerrado el contexto 3D')); }; canvas.addEventListener('webglcontextlost', perdido);
-  const cerrar = () => { if (!vivo) return; vivo = false; renderer.setAnimationLoop(null); ro?.disconnect(); removeEventListener('resize', alCambiar); canvas.removeEventListener('webglcontextlost', perdido); try { sup?.dispose(); } finally { renderer.dispose(); renderer.forceContextLoss(); } };
+  const cerrar = () => { if (!vivo) return; vivo = false; if (!sup) pasos?.return(); renderer.setAnimationLoop(null); ro?.disconnect(); removeEventListener('resize', alCambiar); canvas.removeEventListener('webglcontextlost', perdido); try { sup?.dispose(); } finally { renderer.dispose(); renderer.forceContextLoss(); } };
   const sigue = () => { if (vivo && opts.cancelado?.()) cerrar(); return vivo; }; let lleva = 0; const avisar = (k, texto) => opts.onCarga?.(lleva = Math.max(lleva, k), texto); // la barra nunca va hacia atrás
   try {
     avisar(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); if (!sigue()) return null; const P = crearPerfil(planeta, opts);
     if (P) await calentarHorno(renderer, P, sigue, (k) => avisar(0.02 + 0.06 * k, 'Leyendo la superficie')); if (!sigue()) return null;
-    const pasos = montar(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P }); let t = now(); const t0 = t;
+    pasos = montar(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P }); let t = now(); const t0 = t;
     while (!sup) { const p = pasos.next(); if (p.done) sup = p.value; else if (now() - t > 14) { avisar(0.45 - 0.37 * Math.exp((t0 - now()) / 600), 'Leyendo la superficie'); await respiro(); if (!sigue()) return null; t = now(); } }
-    sup.adelantar(); await respiro(); t = now(); let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); // los sombreadores se compilan mientras sale el terreno
-    while (!listo && sigue()) { sup.update(1 / 60, { pintar: false }); if (now() - t > 14) { const p = sup.pendiente; maximo = Math.max(maximo, p); avisar(0.45 + 0.33 * (1 - p / maximo), 'Levantando el terreno'); await respiro(); t = now(); } }
+    const aLaVez = Math.max(3, Math.round(HILOS() / 2)); let pedidos = 0; // los sombreadores se compilan mientras sale el terreno, en la mitad de los hilos del procesador
+    await respiro(); t = now(); let listo = false, maximo = 1; sup.ready.then(() => { listo = true; });
+    while (!listo && sigue()) { if (pedidos < 1) pedidos = sup.adelantar(aLaVez); sup.update(1 / 60, { pintar: false }); if (now() - t > 14) { const p = sup.pendiente; maximo = Math.max(maximo, p); avisar(0.45 + 0.33 * (1 - p / maximo), 'Levantando el terreno'); await respiro(); t = now(); } }
     if (!vivo) return null; await sup.precalentar((k) => { if (sigue()) avisar(0.78 + 0.22 * k, 'Preparando la entrada'); }); if (!sigue()) return null; avisar(1, 'Listo');
   } catch (e) { cerrar(); throw e; }
   // resolución adaptable: baja si no se llega a 50 imágenes por segundo y vuelve a subir con prudencia
