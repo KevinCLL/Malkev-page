@@ -91,6 +91,13 @@ export function juntar(m) {
 function limpiar(m, traia) {
   m.map = mapaPropio(m.map); m.emissiveMap = mapaPropio(m.emissiveMap); m.vertexColors = traia.color; if (traia.planas) m.flatShading = true;
 }
+/**
+ * Three compila otro programa para las mallas con instancias que llevan color propio. A las que no lo traen se les pone el blanco, que es lo
+ * mismo, y las dos comparten el suyo.
+ */
+export function vestirInstancias(o) {
+  if (o.isInstancedMesh && !o.instanceColor && [].concat(o.material).every(m => m && registroDe(m)?.comun)) o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.instanceMatrix.count * 3).fill(1), 3);
+}
 /** Vuelve a dejar el material con su propio programa (para comparar, o si su dueño lo prefiere). */
 export const separar = m => { registroDe(m)?.comun?.soltar(); };
 /** Lo que el dueño de un material le puso: mapas (null si no hay) y si usa los colores de vértice. */

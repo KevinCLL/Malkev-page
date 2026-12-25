@@ -14,7 +14,7 @@ import { crearReflejos } from './reflejos.js';
 import { abrirFotos } from './guardado.js';
 import { COMUN, OCTA, ATLAS_REFLEJO, SOMBRAS, ROTO } from './glsl.js';
 import { parchear, quitarParche, tieneParche, asegurarPosMundo, CAPAS } from './parches.js';
-import { juntar, separar } from './comun.js';
+import { juntar, separar, vestirInstancias } from './comun.js';
 import { detalleActual } from './materiales.js';
 
 /* ------------------------------------------------------------------ */
@@ -522,7 +522,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
       if (!obj.isMesh || est.mallas.has(obj)) return;
       est.mallas.add(obj); nuevos++;
       const ms = [].concat(obj.material);
-      ms.forEach(parchearMaterial);
+      ms.forEach(parchearMaterial); if (est.juntos) vestirInstancias(obj);
       const m = ms[0]; if (!m || obj.userData.ilumIgnorar) return;
       const opaco = !m.transparent && !m.isShaderMaterial && m.depthWrite !== false && m.blending !== THREE.AdditiveBlending;
       if (!opaco) return;
