@@ -621,9 +621,9 @@ function* levantar(scene, layout, opciones = {}) {
     }
     // En la pantalla manda lo que está por delante de quien mira, no la distancia: contando la distancia, quien habla a un lado saldría con el bocadillo
     // enorme y por encima del borde.
-    const ex = a.x - obs.cx, ez = a.z - obs.cz, dh = ex * obs.fx + ez * obs.fz, delante = Math.max(.3, dh), hondo = Math.max(.3, dh * Math.cos(obs.pitch) + (techo - obs.y) * Math.sin(obs.pitch));
+    const ex = a.x - obs.cx, ez = a.z - obs.cz, dh = ex * obs.fx + ez * obs.fz, delante = Math.max(.3, dh), hondo = Math.max(.04, dh * Math.cos(obs.pitch) + (techo - obs.y) * Math.sin(obs.pitch));   // hasta donde corta la cámara: con un tope mayor, al atravesar a Ada o a Vega el bocadillo crecía hasta tapar la pantalla
     const dEf = hondo < 2.6 ? hondo : 2.6 + (hondo - 2.6) * .5;
-    const ancho = sujetar(px * 2 * t * dEf / hp, .08, 2.4) * (a.boc.compacto ? .8 : 1), h = ancho * .5 * a.boc.altoPanel;
+    const ancho = sujetar(px * 2 * t * dEf / hp, .004, 2.4) * (a.boc.compacto ? .8 : 1), h = ancho * .5 * a.boc.altoPanel;
     const abajo = obs.pitch - Math.atan(t * (obs.aviso ? sujetar(2 * (obs.aviso.top - 10) / hp - 1, 0, .62) : .62)), arriba = obs.pitch + Math.atan(t * .94);
     let y = techo + .08 + ancho * .05;
     if (abajo > -1.4) y = Math.max(y, Math.min(obs.y + delante * Math.tan(abajo), techo + 1));
