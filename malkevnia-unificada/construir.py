@@ -41,8 +41,29 @@ PARCHES = [
      "ctx.onFrame((t, dt) => { if (cine.mode !== 'proyeccion' && window.Malkevnia.visibilidad?.ve('proyeccion') === false) return; cine.update(dt);",
      'la pantalla del cine se redibujaba y se subía entera (2,7 MB) 30 veces por segundo desde cualquier sala'),
     ('integracion.js', "hint.textContent = 'Escribe órdenes (prueba «ayuda») · Esc para levantarte'; document.body.appendChild(hint);",
-     "const dicho = () => { hint.textContent = 'Escribe órdenes (prueba «ayuda»)' + (!N.TOUCH ? ' · Esc para levantarte' : innerHeight > innerWidth ? ' · Gira el móvil para ver la pantalla entera' : ''); }; dicho(); addEventListener('resize', dicho); document.body.appendChild(hint);",
+     "hint.textContent = 'Escribe órdenes (prueba «ayuda»)' + (N.TOUCH ? '' : ' · Esc para levantarte'); document.body.appendChild(hint);",
      'con el dedo no hay Esc'),
+    # Sentado, la pantalla se ve entera en cualquier ventana. En una estrecha se abre el objetivo lo justo, y en vertical además se sube (camera.view corre la
+    # imagen sin girar la cámara, como en la butaca del cine): el teclado del móvil tapa la mitad de abajo.
+    ('integracion.js', """    const stand = () => {
+      if (!seated) return; seated = false; term.blur(); ta.blur(); N.setModal(false); hint.hidden = true; useButton();
+    };
+""",
+     """    const encuadrar = () => {
+      const lejos = 1.17, media = Math.tan(camera.fov * Math.PI / 360), zoom = seated ? Math.min(1, media * lejos * innerWidth / innerHeight / .97) : 1;
+      const alto = 1.24 * zoom / (2 * media * lejos), suSitio = .5 + zoom * Math.tan(.134) / media / 2, arriba = 100 / innerHeight + alto / 2;
+      camera.zoom = zoom; camera.view = seated && innerHeight > innerWidth ? { enabled: true, fullWidth: 1, fullHeight: 1, offsetX: 0, offsetY: Math.max(0, suSitio - arriba), width: 1, height: 1 } : null; camera.updateProjectionMatrix();
+      document.documentElement.toggleAttribute('data-mk-consola', seated);
+    };
+    addEventListener('resize', () => { if (seated) encuadrar(); });
+    const stand = () => {
+      if (!seated) return; seated = false; term.blur(); ta.blur(); N.setModal(false); hint.hidden = true; useButton(); encuadrar();
+    };
+""",
+     'en un móvil de pie, la pantalla de la consola se salía por los dos lados y no se podía leer'),
+    ('integracion.js', "      N.teleport(r.cx, r.cz - .55, Math.PI); player.pitch = -.06;\n      ta.value = '';",
+     "      N.teleport(r.cx, r.cz - .55, Math.PI); player.pitch = -.06; encuadrar();\n      ta.value = '';",
+     'lo mismo, al sentarse'),
     ('integracion.js', "term.focus(); hint.hidden = false;\n      cm()?.setButtons([{ id: 'up', label: 'Levantarse', onPress: stand }]);",
      "term.focus(); hint.hidden = false;\n      cm()?.setButtons([{ id: 'up', label: 'Levantarse', onPress: stand }, { id: 'tec', label: 'Teclado', onRelease: () => { ta.blur(); ta.focus({ preventScroll: true }); term.focus(); } }]);",
      'el teclado del móvil solo sale al levantar el dedo: con «Usar», que cuenta al posarlo, no salía nunca'),
@@ -86,19 +107,10 @@ PARCHES = [
     ('modulos/libreria-3d/libreria-3d.js', "const medir = (s, size) => { ctx.font = `${peso} ${size}px ${fam}`; return ctx.measureText(s).width; };",
      "const anchos = new Map(), medir = (s, size) => { let a = anchos.get(s); if (a === undefined) { ctx.font = `${peso} 64px ${fam}`; anchos.set(s, a = ctx.measureText(s).width / 64); } return a * size; };",
      'cada título se mide una vez y no una por tamaño'),
-    # Son 24 MB: en mitad de los sombreadores paraban la página hasta 0,7 s en Windows. La cortina las sube luego, con las demás.
-    ('modulos/libreria-3d/libreria-3d.js', "      listo.then(() => { if (vivo) for (const t of [...texAtlas, ...paginasLomo.map(p => p.tex)]) renderer.initTexture?.(t); });\n", "      // (las sube la cortina de la nave)\n",
-     'las portadas se suben cuando los sombreadores han terminado (lo midió el hilo de la carga)'),
     ('modulos/ordenador-abordo/ordenador-abordo.js', " piezas con nombre, de 310{/}", " piezas con nombre{/}",
      'dentro de la web el catálogo cambia y ese total era fijo'),
     ('modulos/ordenador-abordo/ordenador-abordo.js', "{o}${games.length} piezas{/}", "{o}${games.length} con nombre{/}",
      'al arrancar, la consola decía 270 piezas y el resto de la nave, 310: son las que tienen nombre'),
-    # Los carteles del cine: a cada película se le pintaba un cartel inventado mientras llegaba el suyo (medio segundo en la primera visita).
-    ('modulos/sala-cine/sala-cine.js', "const c = canvas(512, 768); const film = films[i]; drawPoster(c, film); const t = ctex(c);",
-     "const c = canvas(512, 768); const film = films[i]; if (film.poster) { const g = c.getContext('2d'); g.fillStyle = '#0d0818'; g.fillRect(0, 0, 512, 768); } else drawPoster(c, film); const t = ctex(c);",
-     'quien tiene cartel lo espera en oscuro'),
-    ('modulos/sala-cine/sala-cine.js', "}).catch(() => { /* sin CORS o sin red: se queda el póster generado */ });", "}).catch(() => { drawPoster(c, film); t.needsUpdate = true; });",
-     'y el inventado se pinta solo si el suyo no llega'),
     # Los viajes se preparan mientras la nave se oscurece, en vez de esperar antes los 0,6 s del fundido (unificada/fundido.js).
     ('index.html', """  $('fade').style.opacity = 1; await new Promise(r => setTimeout(r, 600));
   inUniverse = true;""",
@@ -229,6 +241,9 @@ PARCHES = [
     ('index.html', '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="stylesheet" href="https://fonts.googleapis.com/',
      '<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>\n<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/',
      'así la página puede leer la hoja de las letras y pasársela a los hilos que pintan los rótulos (unificada/grabadora.js)'),
+    ('modulos/rendimiento/rendimiento.js', "const hz = st.tuner?.hz ? ` · pantalla de ${st.tuner.hz} Hz` : '';",
+     "const de = window.MALKEVNIA_HERCIOS || st.tuner?.hz, hz = de ? ` · pantalla de ${de} Hz` : '';",
+     'En una pantalla de 240 Hz o más se dibuja uno de cada dos o tres pasos (unificada/compas.js), y el panel decía que era de 120 Hz.'),
 ]
 MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
 
