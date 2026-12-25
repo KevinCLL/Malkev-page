@@ -296,10 +296,11 @@ export function crearVisor(raiz, opciones = {}) {
     await prep.esperar(mats); if (!vivo) return;
     if (pp.ajustes.activo) { await prep.estrenar(scene, camera, chico); if (!vivo) return; pp.estrenar(); await prep.despejar(); }
   })().catch((err) => console.warn('[atlas] preparación:', err));
+  let suClave = ''; // la del mundo que está en la escena: desde que empieza un viaje, `est` es ya el siguiente
   function quitar() { if (mundo) { mundo.dispose(); mundo = null; } }
   function poner(m) {
     quitar();
-    mundo = m; ext = extDe(m.visual);
+    mundo = m; suClave = clave(); ext = extDe(m.visual);
     scene.add(m.group);
     aplicarLuz();
   }
@@ -417,14 +418,14 @@ export function crearVisor(raiz, opciones = {}) {
     if (abrirTelon) { general = true; ensayo(false); ensayo(true); await ensayado(3); ensayo(false); await cuadros(2); avisarListo(m.meta); await abrirTelon(); }
     if (!sigue()) return null; // otro viaje se lo lleva: ya está puesto en la escena y lo quita él
     abrirTelon = null; caja.classList.remove('mx-viajando'); m.group.visible = true;
-    if (reducido) { viaje.fase = 'quieto'; canvas.style.opacity = '1'; } else await fase('llegar', LLEGADA);
+    if (reducido) { viaje.fase = 'quieto'; pintar(); canvas.style.opacity = '1'; } else await fase('llegar', LLEGADA);
     if (sigue()) { setTimeout(reservar, 900); saludar?.(); saludar = null; }
     return m.meta;
   }
 
   /** Mismo mundo con otros mandos (civilización, lunas): se cambia en el sitio, sin salto. */
   async function rehacer() {
-    if (viaje.fase === 'salir' || viaje.fase === 'saltar') return irA(est, { recordar: false }); // aún no se ha llegado: que llegue ya cambiado
+    if (caja.classList.contains('mx-viajando')) return irA(est, { recordar: false }); // aún no se ha llegado, o ni se ha salido: que llegue ya cambiado
     const mio = ++turno;
     pintarMandos();
     const sigue = () => mio === turno && vivo, m = await fabricar(est, sigue).catch((err) => { console.error('[atlas]', err); return null; }); if (!m) return;
@@ -913,7 +914,7 @@ export function crearVisor(raiz, opciones = {}) {
     sol.position.copy(camera.position).addScaledVector(lightDir, 1400); sol.quaternion.copy(camera.quaternion);
     solMat.uniforms.uFuerza.value = 1 - uSalto.value;
     if (mundo) { mundo.update(dt * vel); tiempo += dt * vel; }
-    if (cat.hidden && baseLista && medida.en) { pintar(); animarMarcas(); } // con el catálogo delante no hace falta pintar el mundo
+    if (cat.hidden && baseLista && medida.en && !(viaje.fase === 'saltar' && canvas.style.opacity === '0')) { pintar(); animarMarcas(); } // con el catálogo delante, o con el lienzo ya fundido, no hace falta pintar el mundo
   });
 
   /* ---------- Arranque ---------- */
@@ -933,7 +934,7 @@ export function crearVisor(raiz, opciones = {}) {
     mostrar: (seed, tipo) => irA({ seed, tipo }), campoGravitatorio: ponerCampo, tiempo: ponerVel, catalogo: abrirCatalogo,
     civilizacion: (n) => { est = { ...est, civ: n }; return rehacer(); }, lunas: (n) => { est = { ...est, lunas: n }; return rehacer(); },
     renderer, scene, camera, controls, postpro: pp, elemento: caja,
-    get mundo() { return mundo; }, get meta() { return mundo?.meta; }, get clave() { return clave(); }, get fase() { return viaje.fase; },
+    get mundo() { return mundo; }, get meta() { return mundo?.meta; }, get clave() { return mundo ? suClave : clave(); }, get fase() { return viaje.fase; },
   };
 }
 
