@@ -149,6 +149,8 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
   qué cajas se pisan, qué se sale de la pantalla y qué botón táctil está tapado. Sin `--movil`, lo mismo en un ordenador.
 - Un aviso de logro que ya está puesto al sentarse a la terminal del camarote: `node humo/visita.cjs URL --preset bajo --guion humo/guiones/avisos-terminal.cjs`
   mira que no tape la pista de arriba, con su botón SALIR. También en la butaca y en el ojo de buey, y con `--movil` en un teléfono.
+- Y dentro de cada viaje, en seis tamaños de ventana: `VIAJES=atlas,sistema,orbitas,superficie,universo,museo node humo/visita.cjs URL --preset bajo --guion humo/guiones/avisos-todos.cjs`
+  dice dónde se queda el aviso y qué textos pisa.
 - Embarcar con un destino en la dirección (`#camarote`, `#universo-izaro`…): `node humo/destino.cjs URL [enlace…]` mira que la pantalla se ponga en negro en el
   acto, que no se vea antes el puente y que se abra ya en su sitio. Con `CINE=1`, lo mismo con la cinemática por delante.
 - Que la portada no se mueva mientras carga: `node humo/portada.cjs URL` apunta dónde está EMBARCAR en cada fotograma. Lo que se quiera añadir a la

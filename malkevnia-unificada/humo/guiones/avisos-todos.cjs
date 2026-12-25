@@ -1,0 +1,16 @@
+// Dónde se asienta un aviso de logro dentro de cada viaje y qué textos pisa: VIAJES=atlas,sistema,orbitas,superficie,universo,museo
+module.exports = async ({ page, foto, pasos, espera }) => { const ev = (f, a) => page.evaluate(f, a);
+  const mira = () => ev(async () => { const espera = ms => new Promise(r => setTimeout(r, ms)); document.querySelectorAll('.lg-aviso .lg-x').forEach(b => b.click()); for (let i = 0; i < 90 && document.querySelector(".lg-avisos .lg-aviso"); i++) await espera(100); await espera(150);
+    window.Malkevnia.logros.toast({ titulo: 'Noventa metros de cable', texto: 'Noventa metros de cable y ninguna prisa por recogerlos.' }); await espera(900);
+    const vis = e => e.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }), R = b => [b.left, b.top, b.right, b.bottom].map(Math.round), A = [...document.querySelectorAll('.lg-aviso')].filter(vis).map(e => R(e.getBoundingClientRect())), x = [];
+    for (const r of document.querySelectorAll('#uniWrap,.mk-modo,#surf')) for (const e of r.querySelectorAll('*')) { if (e.closest('.lg-avisos') || !vis(e) || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue; const g = document.createRange(); g.selectNodeContents(e); const b = R(g.getBoundingClientRect()); if (b[2] > b[0]) for (const a of A) if (a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]) x.push(String(e.className?.baseVal ?? e.className).slice(0, 20) + ':' + e.textContent.trim().slice(0, 20)); }
+    return { ventana: innerWidth + 'x' + innerHeight, avisos: A, centro: A.length ? Math.round((A[0][0] + A[0][2]) / 2 - innerWidth / 2) : null, pisa: [...new Set(x)] }; });
+  for (const n of (process.env.VIAJES || 'atlas').split(',')) {
+    await page.setViewportSize({ width: 960, height: 540 }); await ev(() => { window.__ev.length = 0; });
+    await page.evaluate(n => { const M = window.Malkevnia; if (n === 'atlas') void M.exoticos.abrir(); else if (n === 'universo') void M.openUniverse(); else if (n === 'museo') void M.ir('museo-gelida'); else void M.bus.emit('destino', { modo: n, id: null }); }, n);
+    let abierto = false; for (let i = 0; i < 400; i++) { await pasos(1); await espera(90); if (await ev(() => window.__ev.some(e => e[0] === 'modeready'))) { abierto = true; break; } }
+    for (let i = 0; i < 14; i++) { await pasos(2); await espera(120); } console.log(abierto ? 'ok   ' : 'MAL  ', n, 'abierto');
+    for (const [w, h] of [[1280, 720], [960, 540], [760, 500], [844, 390], [390, 844], [620, 800]]) { await page.setViewportSize({ width: w, height: h }); await espera(300); await pasos(2); await espera(200); const c = await mira(); console.log('   ', n, JSON.stringify(c)); await foto(`${n}-${c.ventana}`); }
+    await page.setViewportSize({ width: 960, height: 540 }); await espera(300); await ev(() => { const b = document.querySelector('#uniWrap [data-k="exit"],#surf .s-back'); if (b) b.click(); else void window.Malkevnia.modos?.salir?.(); });
+    for (let i = 0; i < 120 && await ev(() => !!document.querySelector('#uniWrap,.mk-modo,#surf')); i++) { await pasos(3); await espera(80); } const fuera = await ev(() => !document.querySelector('#uniWrap,.mk-modo,#surf')); console.log(fuera ? 'ok   ' : 'MAL  ', n, 'cerrado'); await espera(900); await pasos(3);
+  } };
