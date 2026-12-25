@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cliente, foto, unico } from '../lib/capitan';
+import { cliente, enElMenu, foto, unico } from '../lib/capitan';
 import { vigilarConsola } from '../lib/consola';
 import { FUENTE, HAY_CATALOGO } from '../lib/entorno';
 
@@ -68,7 +68,7 @@ test.describe('Panel del capitán, por dentro', () => {
     expect((await api.pedir('GET', `/admin/posts/${guardadas[0].id}`)).content_html).toContain('Día uno. Día dos.');
 
     // «Escribir» abre otra en blanco, no la que se acaba de guardar.
-    await page.getByRole('link', { name: 'Escribir' }).click();
+    await (await enElMenu(page, 'Escribir')).click();
     await expect(page).toHaveURL(/\/admin\/bitacora\/nueva$/);
     await expect(texto).toHaveText('');
     await expect(page.getByPlaceholder('Título de la entrada')).toHaveValue('');
@@ -209,7 +209,7 @@ test.describe('Panel del capitán, por dentro', () => {
     await expect(filas).toContainText(rapida.title);
   });
 
-  test('una colección guarda a la vez el orden y los datos, y avisa si se sale sin guardar', async ({ page }) => {
+  test('una colección guarda a la vez el orden y los datos, y avisa si se sale sin guardar', async ({ page, isMobile }) => {
     const marca = unico('');
     const col = await api.crear('/admin/collections', { name: `Mesa${marca}`, kind: 'list' });
     for (const t of ['Azul', 'Brass', 'Catán']) {
@@ -222,10 +222,14 @@ test.describe('Panel del capitán, por dentro', () => {
     const filas = page.locator('.list li');
     await expect(page.getByRole('button', { name: 'Sin cambios' })).toBeDisabled();
 
-    await filas.nth(0).locator('.grip').dragTo(filas.nth(2));
+    if (isMobile) { // arrastrar con el dedo no se puede imitar: ahí están los botones
+      for (const fila of [0, 1]) await filas.nth(fila).getByRole('button', { name: 'Bajar' }).click();
+    } else {
+      await filas.nth(0).locator('.grip').dragTo(filas.nth(2));
+    }
     await expect.poll(titulos).toEqual(['Brass', 'Catán', 'Azul']);
     // Soltar una fila en su sitio no la deja apagada.
-    await filas.nth(1).locator('.grip').dragTo(filas.nth(1));
+    if (!isMobile) await filas.nth(1).locator('.grip').dragTo(filas.nth(1));
     await expect(page.locator('.list li.dragging')).toHaveCount(0);
     await filas.nth(1).getByRole('button', { name: 'Subir' }).click();
     await expect.poll(titulos).toEqual(['Catán', 'Brass', 'Azul']);
@@ -266,7 +270,7 @@ async function noSaleSinPreguntar(page: Page, enlace: string): Promise<void> {
     await d.dismiss();
     return texto;
   });
-  await page.getByRole('navigation').getByRole('link', { name: enlace, exact: true }).click();
+  await (await enElMenu(page, enlace)).click();
   expect(await aviso).toBe('Hay cambios sin guardar. ¿Salir igualmente?');
   expect(page.url()).toBe(aqui);
 }

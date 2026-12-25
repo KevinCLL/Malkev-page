@@ -74,7 +74,7 @@ test.describe('Puente de mando', () => {
     await expect(page.getByRole('region', { name: 'Últimas anotaciones' }).getByRole('listitem').last()).toBeInViewport({ ratio: 1 });
   });
 
-  test('la nave se adelanta sola a quien ya ha embarcado, y a los demás al posar el ratón', async ({ page }) => {
+  test('la nave se adelanta sola a quien ya ha embarcado, y a los demás al posar el ratón', async ({ page, isMobile }) => {
     // Un ordenador normal y una nave de mentira: aquí solo importa cuándo se empieza a cargar.
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
@@ -90,6 +90,11 @@ test.describe('Puente de mando', () => {
 
     await page.goto('/');
     await niAlRato();
+    if (isMobile) { // en un móvil, nunca: se carga al entrar
+      await pases('2');
+      await page.goto('/');
+      return niAlRato();
+    }
     await page.getByRole('region', { name: 'Salas de la nave' }).locator('a[href="/biblioteca"]').hover();
     await expect(nave).toHaveCount(1);
 

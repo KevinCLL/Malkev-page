@@ -1,0 +1,63 @@
+# La nave en Firefox y en Safari, también en el del iPhone, donde todos los navegadores son Safari por dentro.
+# Aparte del CI, y solo cuando cambia algo de la nave: depende de que GitHub tenga un Mac libre, y no siempre lo hay.
+name: La nave en otros navegadores
+
+on:
+  push:
+    paths:
+      - web/modulos/**
+      - web/src/scripts/**
+      - pruebas/modulos/**
+      - pruebas/lib/**
+      - pruebas/playwright.config.ts
+      - .github/workflows/navegadores.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: navegadores-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  ASTRO_TELEMETRY_DISABLED: 1
+
+jobs:
+  nave:
+    name: ${{ matrix.navegador }} · ${{ matrix.sistema }} · ${{ matrix.parte }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Cada uno, donde tiene WebGL sin tarjeta gráfica
+        include:
+          - { navegador: firefox, motor: firefox, sistema: ubuntu-latest, parte: 1/2, ventana: 1 }
+          - { navegador: firefox, motor: firefox, sistema: ubuntu-latest, parte: 2/2, ventana: 1 }
+          - { navegador: webkit, motor: webkit, sistema: macos-latest, parte: 1/3 }
+          - { navegador: webkit, motor: webkit, sistema: macos-latest, parte: 2/3 }
+          - { navegador: webkit, motor: webkit, sistema: macos-latest, parte: 3/3 }
+          - { navegador: iphone, motor: webkit, sistema: macos-latest, parte: 1/2, cuales: humo-webgl }
+          - { navegador: iphone, motor: webkit, sistema: macos-latest, parte: 2/2, cuales: humo-webgl }
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 25
+    env:
+      FUENTE: json
+      NAVEGADOR: ${{ matrix.navegador }}
+      CON_VENTANA: ${{ matrix.ventana }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/preparar
+        with:
+          navegador: ${{ matrix.motor }}
+      - run: ${{ matrix.ventana && 'xvfb-run -a -s "-screen 0 1280x800x24"' || '' }} npm run modulos -- ${{ matrix.cuales || 'humo-webgl nave-viva a-bordo cine arranque' }} --shard=${{ matrix.parte }}
+        working-directory: pruebas
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: informe-${{ matrix.navegador }}-${{ strategy.job-index }}
+          path: pruebas/informe
+          retention-days: 14

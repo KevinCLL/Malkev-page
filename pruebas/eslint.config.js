@@ -24,7 +24,6 @@ export default defineConfig(
     'pruebas/resultados/**',
     'pruebas/informe-lighthouse/**',
     'pruebas/.lighthouseci/**',
-    'pruebas/temporal/**',
   ]),
 
   js.configs.recommended,

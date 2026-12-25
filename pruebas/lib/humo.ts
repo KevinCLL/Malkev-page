@@ -161,11 +161,23 @@ export interface Fallos {
   consola: string[];
   /** Peticiones que dan 4xx o 5xx, o que no llegan. */
   peticiones: string[];
+  /** Peticiones a otros servidores: si uno no contesta, lo que dependa de él tampoco se abre. Las imágenes del blog están en malkevnia.com. */
+  fuera: string[];
 }
+
+/**
+ * Chrome da 10 s a la máquina para abrir el sonido. Las de Windows de GitHub no tienen tarjeta y dibujan con el procesador: alguna vez contestan más
+ * tarde, y ese contexto se queda callado. No es de la página: sale igual en una vacía si se para 13 s el proceso de sonido del navegador.
+ */
+const SIN_SONIDO = /^The AudioContext encountered an error from the audio device/;
 
 /** Apunta lo que falle mientras carga y corre la página, iframes incluidos. */
 export function vigilarFallos(page: Page): Fallos {
   const peticiones: string[] = [];
+  const fuera: string[] = [];
+  page.on('request', (r) => {
+    if (/^https?:/.test(r.url()) && !['127.0.0.1', 'localhost', 'malkevnia.com'].includes(new URL(r.url()).hostname)) fuera.push(r.url());
+  });
   page.on('response', (r) => {
     if (r.status() >= 400) peticiones.push(`${r.status()} ${r.url()}`);
   });
@@ -177,7 +189,7 @@ export function vigilarFallos(page: Page): Fallos {
     if (r.isNavigationRequest() && /NS_ERROR_FAILURE|<unknown error>/.test(motivo)) return;
     peticiones.push(`${motivo} ${r.url()}`);
   });
-  return { consola: vigilarConsola(page), peticiones };
+  return { consola: vigilarConsola(page, { ignorar: [SIN_SONIDO] }), peticiones, fuera };
 }
 
 /** Espera a que la escena esté pintando. Si no llega, el error enseña por qué: lo que haya fallado hasta entonces. */

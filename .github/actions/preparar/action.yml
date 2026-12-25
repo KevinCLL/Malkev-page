@@ -6,8 +6,8 @@ inputs:
     description: Construir también el catálogo (packages/catalogo).
     default: 'false'
   navegador:
-    description: Instalar el Chromium de Playwright.
-    default: 'true'
+    description: Navegador de Playwright que hay que instalar (chromium, firefox, webkit), o «false» si se usa el de la máquina.
+    default: chromium
 
 runs:
   using: composite
@@ -37,8 +37,8 @@ runs:
       working-directory: packages/catalogo
       run: npm ci && npm run build
 
-    - name: Instalar Chromium
-      if: inputs.navegador == 'true'
+    - name: Instalar el navegador
+      if: inputs.navegador != 'false'
       shell: bash
       working-directory: pruebas
-      run: npx playwright install --with-deps chromium
+      run: npx playwright install --with-deps ${{ inputs.navegador }}

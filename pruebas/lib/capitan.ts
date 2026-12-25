@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { CAPITAN } from './entorno';
 
 /*
@@ -7,6 +7,15 @@ import { CAPITAN } from './entorno';
 
 /** Un título que no tenga nadie más: las pruebas van a la vez sobre la misma base de datos. */
 export const unico = (texto: string) => `${texto} ${Math.random().toString(36).slice(2, 8)}`;
+
+/** Un enlace del menú de la consola. En un móvil está plegado y hay que abrirlo antes. */
+export async function enElMenu(page: Page, nombre: string): Promise<Locator> {
+  const enlace = page.getByRole('complementary').getByRole('link', { name: nombre, exact: true });
+  const abrir = page.getByRole('button', { name: 'Menú' });
+  await expect(enlace.or(abrir)).toBeVisible();
+  if (await abrir.isVisible()) await abrir.click();
+  return enlace;
+}
 
 /** Un PNG de verdad de un color, hecho en el navegador. */
 export async function foto(page: Page, color: string): Promise<Buffer> {

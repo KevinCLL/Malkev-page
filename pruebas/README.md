@@ -1,13 +1,14 @@
 # Pruebas de la nueva malkevnia.com
 
-Lo que se comprueba en cada pull request (`.github/workflows/ci.yml`) y cómo lanzarlo en tu ordenador.
+Lo que se comprueba en cada pull request (`.github/workflows/ci.yml` y `navegadores.yml`) y cómo lanzarlo en tu ordenador.
 
 | Parte | Qué mira | Cómo se lanza |
 | --- | --- | --- |
 | Lint y tipos | Fallos probables en todo el JavaScript, TypeScript y Vue del repo | `npm run lint` y `npm run tipos` |
 | Unitarias | Las pruebas de cada paquete de `packages/` | `npm test` en el paquete |
-| Extremo a extremo | La web de verdad en Chromium: portada, cada sala, bitácora, direcciones antiguas, consola del capitán y que lo que se edita en ella cambie en la nave | `npm run e2e` |
-| Nave y módulos 3D | Al entrar por la ruta de cada sala y embarcar, la nave arranca, dibuja, no da errores y te deja en esa sala. En Linux y en Windows | `npm run modulos` |
+| Extremo a extremo | La web de verdad en Chromium, en Firefox y en el motor de Safari, también como un iPhone: portada, cada sala, bitácora, direcciones antiguas, consola del capitán y que lo que se edita en ella cambie en la nave | `npm run e2e` |
+| Nave y módulos 3D | Al entrar por la ruta de cada sala y embarcar, la nave arranca, dibuja, no da errores, no pide nada a otros servidores y te deja en esa sala. En Linux y en Windows | `npm run modulos` |
+| Otros navegadores | Lo mismo en Firefox, en Safari y en el Safari de un iPhone, cuando cambia algo de la nave | `NAVEGADOR=firefox npm run modulos` |
 | Lighthouse | La portada sigue siendo ligera, rápida y accesible | `npm run lighthouse` |
 | Fluidez | Los fotogramas por segundo de cada sala, en un ordenador con tarjeta gráfica (en el CI no la hay) | `npm run fluidez` |
 | Carga | En qué se va el tiempo hasta estar a bordo y hasta que se abre cada viaje, en la primera visita y en la segunda | `npm run carga` |
@@ -57,6 +58,9 @@ Playwright arranca y para los servidores él solo. Delante pone `lib/proxy.mjs`,
 que el Caddy del servidor (`/admin`, `/api/v1` y `/uploads`). Al empezar se publica una entrada testigo: si aparece en
 la bitácora, la web está leyendo de verdad de la base de datos y no de su copia de reserva.
 
+En el CI, la web que lee del catálogo se prueba también en Firefox y en el motor de Safari, en una ventana y como un iPhone. Para hacerlo
+aquí, `npx playwright install firefox webkit` una vez y, delante de la orden, `NAVEGADOR=firefox`, `webkit` o `iphone`.
+
 `npm run informe` abre el último informe, con capturas de lo que falle.
 
 ## Nave y módulos 3D
@@ -72,10 +76,13 @@ mandos o con el plano abierto. No hay que apuntar nada en ninguna lista: las sal
 si llega a `web/modulos/` un módulo que no monta ninguna, se prueba con su `demo.html`.
 
 Van sin tarjeta gráfica (WebGL por software), así que esto no mide el rendimiento; solo que la escena arranca, dibuja,
-no pierde el contexto y no escribe errores. El informe lleva una captura de cada una.
+no pierde el contexto, no escribe errores y no pide nada a otros servidores. El informe lleva una captura de cada una.
 
 En Windows no es la misma prueba repetida: allí los navegadores dibujan con Direct3D, que compila los sombreadores a su
 manera. Uno grande puede tener la página parada un minuto aunque en Linux o en un Mac salga al momento: con más de 25 s, falla.
+
+`arranque.spec.ts` mira la pantalla de inicio: el clic en EMBARCAR no se pierde aunque llegue antes que la nave, y si falta una pieza o
+el navegador tiene el 3D apagado, lo dice.
 
 `cuadros-negros.spec.ts` cuida de que no vuelvan los cuadros negros. Entra en cada viaje y comprueba que ningún sombreador se
 libra de la red que tiene la nave para los píxeles rotos (`unificada/sano.js`). También mueve el borde de la ventana, porque
@@ -98,6 +105,18 @@ letra. Las máquinas del CI tienen cuatro, así que en esta prueba, y en Linux e
 
 `compas.spec.ts` prueba el paso que la nave se marca en pantallas de 240 Hz o más (`unificada/compas.js`). El navegador de las pruebas
 va siempre a 60, así que usa uno de mentira: con él se ve que dibuja siempre igual de seguido y que nada la deja parada.
+
+### En otros navegadores
+
+Cuando cambia algo de la nave, `.github/workflows/navegadores.yml` la abre también en Firefox, en Safari y en el Safari de un iPhone,
+donde todos los navegadores son Safari por dentro. Va aparte del CI porque Safari solo dibuja en 3D en un Mac, y GitHub no siempre
+tiene uno libre.
+
+```bash
+NAVEGADOR=firefox FUENTE=json npm run modulos -- humo-webgl    # en Windows; en Linux hace falta una ventana:
+CON_VENTANA=1 NAVEGADOR=firefox FUENTE=json xvfb-run -a -s "-screen 0 1280x800x24" npm run modulos -- humo-webgl
+NAVEGADOR=iphone FUENTE=json npm run modulos -- humo-webgl     # en un Mac; con webkit, como en el propio Mac
+```
 
 ## Fluidez
 

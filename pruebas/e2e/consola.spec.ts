@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { enElMenu } from '../lib/capitan';
 import { letrasCargadas, vigilarConsola } from '../lib/consola';
 import { CAPITAN, FUENTE, HAY_CATALOGO } from '../lib/entorno';
 
@@ -38,7 +39,7 @@ test.describe('Consola del capitán (/admin)', () => {
     expect(await letrasCargadas(page)).toEqual(expect.arrayContaining(['Exo 2 Variable', 'Orbitron Variable']));
 
     // La bitácora del panel lista las entradas (borradores incluidos) y busca en ellas
-    await page.getByRole('link', { name: 'Bitácora', exact: true }).click();
+    await (await enElMenu(page, 'Bitácora')).click();
     await expect(page).toHaveURL(/\/admin\/bitacora$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bitácora');
     await expect(page.getByRole('row').nth(10)).toBeVisible();

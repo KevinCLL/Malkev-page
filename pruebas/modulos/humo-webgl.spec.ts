@@ -57,6 +57,7 @@ for (const { modulo, sala, url } of casos()) {
     expect(humo.compilando, `la página se queda parada compilando «${humo.sombreador}» (ms)`).toBeLessThan(25_000);
     if (humo.contextos.length) expect(humo.colores, 'colores en el lienzo: la escena sale vacía').toBeGreaterThan(VACIO);
     expect(fallos.peticiones, 'peticiones que fallan').toEqual([]);
+    expect(fallos.fuera, 'peticiones a otros servidores').toEqual([]);
     expect(fallos.consola, 'errores en la consola').toEqual([]);
   });
 }
