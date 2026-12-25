@@ -1458,6 +1458,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     });
     hito('estrenado'); if (!vivo) return;
     await Promise.race([cielo.listo, new Promise(ok => setTimeout(ok, 4000))]); hito('cielo'); if (!vivo) return;   // la Vía Láctea ya hecha; si tarda, aparece poco a poco
+    await Promise.all([...encargos]); if (!vivo) return;   // lo que ya hayan traído otros módulos (createFlight, abajo): pintarlo a medio compilar pararía la página
     cielo.enciende();
     listo = true; update(0); await cielo.horno.turno(); hito('primer fotograma');
   }
@@ -1522,6 +1523,9 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
 
 /** Para la nave: como init, pero espera a que esté todo listo para verse. El lienzo tiene que ser nuevo; al cerrar no se puede volver a usar. */
 export async function createFlight({ canvas, onExit, ...rest } = {}) {
-  const v = init(canvas, { propio: true, onExit, ...rest }); await v.preparado; return v;
+  const v = init(canvas, { propio: true, onExit, ...rest });
+  // Quien vaya a meter algo en la escena, como los fenómenos, lo hace ya y se compila a la vez que el vuelo. Si espera a `modeready` se compila después, y es lo último que se espera.
+  dispatchEvent(new CustomEvent('malkevnia:modomontado', { detail: { mode: 'vuelo', instancia: v } }));
+  await v.preparado; return v;
 }
 export default init;

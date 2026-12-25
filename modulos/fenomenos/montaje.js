@@ -3,7 +3,8 @@
 // Crea M.fenomenos = { adjuntar(host, opts) → soltar, soltar(), spawn(tipo, params), clima(on, opts), tipos, actual }.
 // `host` es cualquier objeto con { scene, camera } y opcionales { renderer, ship | nave, composer, sol, escala, state, enSalto, on(), renderContext() }:
 // la API que devuelven vuelo-libre.init() y createUniverse() vale tal cual. Se adjunta solo con el evento `modeready`
-// ({ mode: 'vuelo' | 'universo', instancia }) y se suelta con `mode` → 'nave' (contrato de la nave unificada).
+// ({ mode: 'vuelo' | 'universo', instancia }) y se suelta con `mode` → 'nave' (contrato de la nave unificada). Si el modo avisa antes, con
+// `malkevnia:modomontado` (ya tiene escena, pero aún está compilando), se adjunta entonces y sus programas se compilan a la vez.
 // En el vuelo libre no hay fenómenos durante saltos, aterrizajes ni en tierra (host.state distinto de 'vuelo'); en el universo,
 // tampoco entre su evento 'jump' y el 'planet' de la llegada.
 import { init, TIPOS } from './fenomenos.js';
@@ -35,7 +36,7 @@ function indiceSalida(passes) {
 
 export default async function montar(M) {
   const prefs = leerPrefs();
-  let actual = null; // { fen, pase, composer, offs: [] }
+  let actual = null; // { host, fen, pase, composer, offs: [] }
 
   function adjuntar(host, o = {}) {
     soltar();
@@ -85,7 +86,7 @@ export default async function montar(M) {
       offs.push(M.bus.on('pause', (d) => fen.pausar(!!d?.paused)));
       offs.push(M.bus.on('audio', (d) => fen.silenciar(!!d?.muted)));
     }
-    actual = { fen, pase, composer, offs, opcionesClima };
+    actual = { host, fen, pase, composer, offs, opcionesClima };
     return soltar;
   }
 
@@ -98,11 +99,11 @@ export default async function montar(M) {
 
   const enModo = (d) => {
     try {
-      if (d?.mode in MODOS && d.instancia?.scene) adjuntar(d.instancia, { escala: d.escala, modo: d.mode });
+      if (d?.mode in MODOS && d.instancia?.scene) { if (actual?.host !== d.instancia) adjuntar(d.instancia, { escala: d.escala, modo: d.mode }); }
       else if (d?.mode && !(d.mode in MODOS)) soltar();
     } catch (e) { console.warn('fenomenos:', e); }
   };
-  const offModeReady = M.bus?.on?.('modeready', enModo);
+  const offModeReady = M.bus?.on?.('modeready', enModo), alMontar = (e) => enModo(e.detail); addEventListener('malkevnia:modomontado', alMontar);
   const offMode = M.bus?.on?.('mode', (d) => { if (d?.mode && !(d.mode in MODOS)) soltar(); else if (d?.instancia?.scene) enModo(d); });
   // si ya estamos en un modo de vuelo al montar
   if (M.modos?.actual in MODOS && M.modos?.instancia?.scene) enModo({ mode: M.modos.actual, instancia: M.modos.instancia });
@@ -127,5 +128,5 @@ export default async function montar(M) {
     spawn: (tipo, params) => actual?.fen.spawn(tipo, params) || null,
     clima: (on = true, o = {}) => actual?.fen.clima(on, { ...actual.opcionesClima(), ...o }),
   };
-  return { dispose() { soltar(); offMode?.(); offModeReady?.(); delete M.fenomenos; } };
+  return { dispose() { soltar(); offMode?.(); offModeReady?.(); removeEventListener('malkevnia:modomontado', alMontar); delete M.fenomenos; } };
 }

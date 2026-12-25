@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [vuelo-1, vuelo-2, vuelo-3, directo-1, directo-2]
+        parte: [vuelo-1, vuelo-2, vuelo-3, visitas-1, visitas-2, directo-1]
     defaults:
       run:
         shell: bash
@@ -33,8 +33,6 @@ jobs:
         with:
           node-version: 22
       - run: bash modulos/paseo-espacial/pruebas/entrada/windows.sh ${{ matrix.parte }}
-        env:
-          ANTES: b9c393b5fd3e9b4d1d36154414268ad20a971133   # la nave 1.9.4; la última es la 1.9.5
       - uses: actions/upload-artifact@v7
         if: always()
         with:
