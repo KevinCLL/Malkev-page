@@ -13,6 +13,7 @@
 //   planetSpec(seed, opts?)       -> { meta, visual }   datos puros, sin GPU
 //   generatePlanet(seed, opts?)   -> { group, mesh, meta, visual, uniforms, companions, moons, listo, update, preparar, leerAlturas, encuadre,
 //                                      setLightDirection, setSunPosition, setLightColor, lightDirection, lightColor, dispose }
+//   pasosDe(seed, opts?)          -> generador que hace lo mismo cuerpo a cuerpo y al acabar devuelve ese handle
 //   registerPlanetTypes(mod), listPlanetTypes(), randomSeed(), normalizeSeed(s), PLANET_TYPES
 //   Utilidades: makeRng, makeWord, hashString, NOISE_GLSL, HEIGHT_GLSL
 
@@ -130,7 +131,7 @@ const OWNER = {};
 export const EXTERNAL_SHARE = 0.35;
 
 /**
- * Registra tipos de otro módulo: mod = { tipos: { clave: { nombre, peso, zonas } }, planetSpec(seed, opts), generatePlanet(seed, opts) }.
+ * Registra tipos de otro módulo: mod = { tipos: { clave: { nombre, peso, zonas } }, planetSpec(seed, opts), generatePlanet(seed, opts) }, y si quiere pasosDe(seed, opts).
  * Después, planetSpec/generatePlanet(seed) pueden delegar en ese módulo (con opts.tipo forzado).
  * Para que una semilla sea reproducible hay que registrar siempre los mismos módulos y antes de generar.
  */
@@ -5397,17 +5398,22 @@ function envuelveExterno(h) {
  *         tipo, variante, zona, temperatura, radioKm, lunas, acopladoMarea, contexto, civilizacion, multiple, anomalias=true,
  *         alcance=4.4 (en radios: hasta dónde pueden llegar lunas y compañeros) }
  */
-export function generatePlanet(seedIn, opts = {}) {
-  const seed = normalizeSeed(seedIn);
-  const tipo = resolveTipo(seed, opts);
-  if (OWNER[tipo]) return envuelveExterno(OWNER[tipo].generatePlanet(seed, { ...opts, tipo }));
-  return monta(planetSpec(seed, { ...opts, tipo }), opts);
+export function generatePlanet(seedIn, opts = {}) { const pasos = pasosDe(seedIn, opts); let r; do r = pasos.next(); while (!r.done); return r.value; }
+
+/**
+ * Lo mismo, cuerpo a cuerpo: un generador que suelta la mano entre uno y otro, para montar un planeta con algo a la vista sin parar la imagen.
+ * Al acabar devuelve lo mismo que generatePlanet(). Si se deja a medias no hay nada que liberar: todavía no ha tocado la tarjeta gráfica.
+ */
+export function* pasosDe(seedIn, opts = {}) {
+  const seed = normalizeSeed(seedIn), tipo = resolveTipo(seed, opts), otro = OWNER[tipo];
+  if (otro) return envuelveExterno(otro.pasosDe ? yield* otro.pasosDe(seed, { ...opts, tipo }) : otro.generatePlanet(seed, { ...opts, tipo }));
+  return yield* monta(planetSpec(seed, { ...opts, tipo }), opts);
 }
 
 const EJE_X = new THREE.Vector3(1, 0, 0);
 
-function monta(spec, opts) {
-  const { meta, visual } = spec;
+function* monta(spec, opts) {
+  const { meta, visual } = spec; yield;
   const q = { ...(CALIDAD[opts.detail] || CALIDAD.alta) };
   if (Number.isFinite(opts.resolucion)) q.tope = Math.max(64, Math.min(2048, 2 ** Math.round(Math.log2(opts.resolucion))));
   const radius = opts.radius ?? 1;
@@ -5444,13 +5450,14 @@ function monta(spec, opts) {
   const companeros = [];
   if (mult) {
     for (const c of mult.companeros) {
+      yield;
       const sitio = new THREE.Group();
       sitio.name = 'companero';
       sitio.position.set(Math.cos(c.angulo) * c.distancia, 0, -Math.sin(c.angulo) * c.distancia);
       sitio.scale.setScalar(c.escala);
       (c.orbita === 'externa' ? pivoteExt : pivoteInt).add(sitio);
       if (c.registrado || !c.visual) {
-        const h = envuelveExterno(generatePlanet(c.seed, { ...c.opts, detail: opts.detail, moons: false, multiple: false, anomalias: false }));
+        const h = envuelveExterno(yield* pasosDe(c.seed, { ...c.opts, detail: opts.detail, moons: false, multiple: false, anomalias: false }));
         sitio.add(h.group);
         companeros.push({ sitio, ext: h, meta: h.meta ?? c.meta, mesh: h.mesh, c });
       } else {
@@ -5465,6 +5472,7 @@ function monta(spec, opts) {
     const tonoAire = (v) => (v ? C3(v.atmoStrength > 0.1 ? mezcla(v.atmoColor, v.colorMedio, 0.4) : v.colorMedio) : C3(0xb8b0d8));
     // Cinturón de nubes compartido donde se tocan: envuelve las dos esferas con un cuello suave
     if (mult.modo === 'contacto') {
+      yield;
       const d = c0.distancia, r2 = c0.escala, r1 = 1.016, s1 = r2 * 1.016, x0 = (d * d + 1 - r2 * r2) / (2 * d), k = 0.30 * r2, an = 0.40 * r2;
       const junta = (x, y) => { const a = Math.hypot(x, y) - r1, b = Math.hypot(x - d, y) - s1, h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
       const pts = [];
@@ -5482,6 +5490,7 @@ function monta(spec, opts) {
     }
     // Puente de materia: el compañero cede gas al primario
     if (mult.puente && mult.modo !== 'contacto') {
+      yield;
       const c = mult.companeros[mult.puente.donante], e = c.escala;
       const dx = Math.cos(c.angulo), dz = -Math.sin(c.angulo), phi = 0.62;
       const A = new THREE.Vector3(dx * (c.distancia - e * 0.97), 0, dz * (c.distancia - e * 0.97));
@@ -5512,6 +5521,7 @@ function monta(spec, opts) {
   const lunas = [];
   if (opts.moons !== false) {
     for (const m of visual.moons) {
+      yield;
       const pivote = new THREE.Group(), orbita = new THREE.Group();
       pivote.rotation.z = m.inclinacion + visual.tilt * (visual.tumbado ? 1 : 0.5);
       orbita.rotation.y = m.fase;
@@ -5531,6 +5541,7 @@ function monta(spec, opts) {
   // Cola de evaporación: apunta siempre lejos de la estrella
   let cola = null;
   if (visual.cola) {
+    yield;
     cola = new THREE.Group(); cola.name = 'cola'; group.add(cola);
     const L = visual.cola.longitud, col = C3(visual.cola.color), fin = col.clone().multiply(col).multiplyScalar(0.8);
     [[1.05, 0.46, 0.060, 1.6], [0.80, 0.30, 0.055, 1.4], [0.46, 0.20, 0.050, 1.3]].forEach(([r0, abre, int, du], capa) => {

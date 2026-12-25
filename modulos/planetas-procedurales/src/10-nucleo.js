@@ -112,7 +112,7 @@ const OWNER = {};
 export const EXTERNAL_SHARE = 0.35;
 
 /**
- * Registra tipos de otro módulo: mod = { tipos: { clave: { nombre, peso, zonas } }, planetSpec(seed, opts), generatePlanet(seed, opts) }.
+ * Registra tipos de otro módulo: mod = { tipos: { clave: { nombre, peso, zonas } }, planetSpec(seed, opts), generatePlanet(seed, opts) }, y si quiere pasosDe(seed, opts).
  * Después, planetSpec/generatePlanet(seed) pueden delegar en ese módulo (con opts.tipo forzado).
  * Para que una semilla sea reproducible hay que registrar siempre los mismos módulos y antes de generar.
  */

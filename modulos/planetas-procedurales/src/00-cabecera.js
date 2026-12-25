@@ -13,5 +13,6 @@
 //   planetSpec(seed, opts?)       -> { meta, visual }   datos puros, sin GPU
 //   generatePlanet(seed, opts?)   -> { group, mesh, meta, visual, uniforms, companions, moons, listo, update, preparar, leerAlturas, encuadre,
 //                                      setLightDirection, setSunPosition, setLightColor, lightDirection, lightColor, dispose }
+//   pasosDe(seed, opts?)          -> generador que hace lo mismo cuerpo a cuerpo y al acabar devuelve ese handle
 //   registerPlanetTypes(mod), listPlanetTypes(), randomSeed(), normalizeSeed(s), PLANET_TYPES
 //   Utilidades: makeRng, makeWord, hashString, NOISE_GLSL, HEIGHT_GLSL
