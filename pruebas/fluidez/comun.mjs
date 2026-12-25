@@ -1,4 +1,5 @@
 // Lo que comparten las medidas de esta carpeta: el navegador y las rutas de la web que tienen algo en 3D.
+import { rmSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const WINDOWS = process.platform === 'win32', TARJETA = WINDOWS ? 'd3d11' : undefined;
@@ -22,6 +23,15 @@ export const navegador = (angle = TARJETA, { ventana = false, args = [] } = {}) 
 /** Lo mismo, con un perfil que conserva lo que el navegador guarde de una visita a otra. `pantalla`: el tamaño de la página si va sin ventana. */
 export const navegadorConPerfil = (perfil, angle = TARJETA, { ventana = false, pantalla } = {}) =>
   elQueHaya((channel) => chromium.launchPersistentContext(perfil, { channel, args: argumentos(angle, ventana), headless: !ventana, viewport: ventana ? null : pantalla, locale: 'es-ES' }));
+
+/** Borra un perfil. En Windows el navegador tarda en soltar sus ficheros, y por uno que se resista no se pierden las medidas. */
+export function borrarPerfil(perfil) {
+  try {
+    rmSync(perfil, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  } catch (e) {
+    console.log(`No se ha podido borrar el perfil de la medida: ${e.message}`);
+  }
+}
 
 /** Las rutas que enlaza el puente (o las pedidas) y lo que monta cada una. La cinemática se salta: aquí solo interesan las salas. */
 export async function sitios(base, pedidas) {

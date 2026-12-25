@@ -78,6 +78,10 @@ manera. Uno grande puede tener la página parada un minuto aunque en Linux o en 
 libra de la red que tiene la nave para los píxeles rotos (`unificada/sano.js`). También mueve el borde de la ventana, porque
 cambiar de tamaño un lienzo lo borra: si se hace después de pintar, ese fotograma sale en negro (`unificada/lienzos.js`).
 
+`a-bordo.spec.ts` usa todo lo que hay en las salas como quien entra: va andando hasta cada cosa, mira que el rótulo ofrezca esa
+y no la de al lado, pulsa la E, prueba a andar con ello abierto y sale con Esc. También mira que ningún aviso de logro tape el
+título de lo que se abre. No pinta nada, y así va a 60 fotogramas por segundo sin tarjeta gráfica.
+
 `nave-viva.spec.ts` comprueba que la nave se carga una sola vez por visita: al salir a leer una entrada se queda dormida, sin
 pintar, y al entrar en otra sala se despierta en ella.
 

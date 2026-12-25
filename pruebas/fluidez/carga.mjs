@@ -6,11 +6,11 @@
 //
 // De cada tramo dice lo que esperó a la red, lo que tuvo parada la página y qué módulo y qué función se llevaron el tiempo
 // (perfil.mjs).
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { navegadorConPerfil, pedirViaje, sinCandado, volver } from './comun.mjs';
+import { borrarPerfil, navegadorConPerfil, pedirViaje, sinCandado, volver } from './comun.mjs';
 import { fichero, resumir } from './perfil.mjs';
 
 const { values: op } = parseArgs({
@@ -104,6 +104,6 @@ for (let v = 1; v <= Number(op.visitas); v++) {
   }
   await c.close();
 }
-rmSync(perfil, { recursive: true, force: true });
+borrarPerfil(perfil);
 console.log('');
 console.table(filas);

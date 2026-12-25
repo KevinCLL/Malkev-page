@@ -6,11 +6,11 @@
 //
 // «Ventaja» son los segundos que el visitante deja el ratón puesto en la sala antes de pulsar: la nave empieza a cargarse a los
 // 0,15. En «sin ratón» se elige con el teclado y no hay aviso. La cinemática se salta: dura lo que dura.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { navegadorConPerfil, sinCandado } from './comun.mjs';
+import { borrarPerfil, navegadorConPerfil, sinCandado } from './comun.mjs';
 
 const { values: op } = parseArgs({
   options: {
@@ -20,19 +20,15 @@ const { values: op } = parseArgs({
 });
 const [width, height] = op.pantalla.split('x').map(Number);
 
-/** Antes que nada: en la web, las tareas que la paran; en la nave, cada fotograma. */
+/** Antes que nada, en la web: las tareas que la paran. */
 function sondas(preset) {
   try {
     localStorage.setItem('malkevnia.intro.v1', '{"modo":"nunca"}');
     if (preset) localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset }));
   } catch {}
-  if (window.top === window) {
-    window.__largas = [];
-    new PerformanceObserver((l) => window.__largas.push(...l.getEntries().map((x) => x.duration))).observe({ type: 'longtask', buffered: true });
-  } else {
-    const raf = window.requestAnimationFrame.bind(window), latidos = (window.__latidos = []), latir = (t) => { latidos.push(t); raf(latir); };
-    raf(latir);
-  }
+  if (window.top !== window) return;
+  window.__largas = [];
+  new PerformanceObserver((l) => window.__largas.push(...l.getEntries().map((x) => x.duration))).observe({ type: 'longtask', buffered: true });
 }
 
 /** Sigue a la nave desde la página de fuera hasta que se está en `sala` (o en el viaje `modo`), y embarca si hace falta. */
@@ -49,10 +45,12 @@ const llegar = (p, { ruta, sala, modo }, desde) => p.evaluate(async ({ ruta, sal
         const dentro = modo ? M.modos.actual === modo : M.modos.actual === 'nave' && x >= q.x && x <= q.x + q.width && z >= q.z && z <= q.z + q.depth;
         if (dentro && +w.getComputedStyle(w.document.getElementById('fade')).opacity < 0.5 && !w.document.documentElement.classList.contains('mk-negro')) {
           r.dentro = ya();
-          const t = w.performance.now();
+          // Cada fotograma se cuenta desde aquí. Desde la carga no vale: el marco empieza en una página en blanco, y a veces la cuenta se quedaba en ella.
+          const l = [w.performance.now()], latir = (t) => { l.push(t); if (!r.peor) w.requestAnimationFrame(latir); };
+          w.requestAnimationFrame(latir);
           await new Promise((s) => setTimeout(s, 2500));
-          const l = [t, ...w.__latidos.filter((x) => x > t), w.performance.now()]; // si no ha pintado en todo ese rato, el parón es ese
-          r.peor = Math.round(Math.max(0, ...l.slice(1).map((x, i) => x - l[i])));
+          l.push(w.performance.now()); // si no ha pintado en todo ese rato, el parón es ese
+          r.peor = Math.round(Math.max(...l.slice(1).map((x, i) => x - l[i])));
           return r;
         }
       }
@@ -98,7 +96,7 @@ for (const ventaja of ['sin ratón', ...op.ventaja.split(',').map(Number)]) {
     if (errores.length) console.log(`errores con ventaja ${ventaja}, visita ${v}:`, [...new Set(errores)]);
     await c.close();
   }
-  rmSync(perfil, { recursive: true, force: true });
+  borrarPerfil(perfil);
 }
 console.log('\nDe la portada a la sala de juegos, según lo que se tarda en elegir. «Visita 1» es con el navegador recién instalado.');
 console.table(entradas);
