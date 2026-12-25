@@ -45,7 +45,7 @@ mirar dos líneas: «canon: … saltados» (si no es 0, un módulo ha reescrito 
 
 | fichero | qué hace |
 |---|---|
-| `previo.js` | Se carga antes que la nave. Instala el registro de `AudioContext`, pasa la filmoteca real (`datos/filmoteca.js`) a `MALKEVNIA_DATA.films`, registra `capa.js` en `MALKEVNIA_EXTRA` y lee el destino del enlace. |
+| `previo.js` | Se carga antes que la nave. Instala el registro de `AudioContext`, pasa la filmoteca real (`datos/filmoteca.js`) a `MALKEVNIA_DATA.films`, registra `capa.js` en `MALKEVNIA_EXTRA`, lee el destino del enlace y arranca el proceso de sonido de Chrome por detrás (pregunta qué altavoces hay), que si no para la página varios segundos en Windows. |
 | `letras.js` | Pide en otro hilo las letras del sistema y los signos que las nuestras no traen: en Windows la página esperaba parada de 0,5 a 2,5 s cada vez. |
 | `lienzos.js` | Un lienzo 3D que cambia de tamaño no sale vacío ni un fotograma. Y mientras se carga, los lienzos 2D los pinta el procesador, porque la tarjeta está compilando y los haría esperar; el que se repinta sin parar a bordo pide `willReadFrequently: false`. |
 | `capa.js` | La capa en sí: API pública ampliada, HUD, pausa, carga, audio, calidad, modos a pantalla completa (`M.modos.entrar`), enlaces, puente con la web y cargador de extensiones. Con la nave v4 no imita eventos: la nave ya emite todos los del contrato. Durante un viaje pone la clase `mk-fuera` en `<html>`, para que la hoja de estilo pare lo que nadie ve. |
@@ -144,7 +144,8 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
 - De un museo a otro nada más aterrizar en el primero: `node humo/museo-a-museo.cjs URL [ms…]`.
 - La pantalla de carga de un viaje, que no salga un momento entre dos negros: `node humo/carga-de-viaje.cjs URL [enlace] [ms…]`.
 - El sonido con las reglas de un navegador de verdad: `node humo/sonido.cjs URL` mira que no suene nada antes de embarcar, que sí después (con calma, con
-  prisa y con Intro) y cuánto ocupa el clic.
+  prisa y con Intro) y cuánto ocupa el clic. Y `node humo/altavoces.cjs URL`, que no se cree el primer `AudioContext` mientras Chrome arranca su proceso de
+  sonido con la tarjeta compilando.
 - A pie por un planeta: `node humo/visita.cjs URL --preset bajo --movil --ancho 390 --alto 844 --guion humo/guiones/a-pie.cjs`. Sigue 24 segundos el aterrizaje y dice
   qué cajas se pisan, qué se sale de la pantalla y qué botón táctil está tapado. Sin `--movil`, lo mismo en un ordenador.
 - Un aviso de logro que ya está puesto al sentarse a la terminal del camarote: `node humo/visita.cjs URL --preset bajo --guion humo/guiones/avisos-terminal.cjs`
