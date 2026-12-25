@@ -7,7 +7,7 @@ import { versionModulos } from '../../lib/modulos';
 // estado de lo que hay detrás (una caída de la BDD o del catálogo no tumba la web: tira
 // de su plan B, así que no debe reiniciar el contenedor).
 export const GET: APIRoute = async () => {
-  versionModulos(); // la primera vez lee la nave entera, que en un disco lento son segundos: que no le toque a una visita
+  versionModulos(); // la primera vez lee la nave entera y nadie más puede pasar: mejor que lo espere Docker, y no la primera visita
   const [baseDeDatos, catalogo] = await Promise.all([
     db ? dbViva().then((ok) => (ok ? 'ok' : 'caida')) : 'sin-configurar',
     hayCatalogo ? catalogoVivo().then((ok) => (ok ? 'ok' : 'caido')) : 'sin-configurar',
