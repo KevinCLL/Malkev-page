@@ -15,6 +15,9 @@ máquina y perfil del navegador vacío cada vez.
 - `sombreadores.mjs`: compila los sombreadores de la nave sin la nave (la lista es `sombreadores-ultra.json`). Dice cuánto cuesta cada
   uno, si dos hilos se los reparten y cuántos guarda Chrome para la próxima visita.
 - `encima.sh`: saca de una construcción solo los ficheros que no son iguales en otra, para compararlas sin subir las dos.
+- `signos.cjs`: qué signos raros (★, −, japonés) dibuja la nave mientras carga, con qué letra y con qué grueso. Son los que tiene que pedir por
+  adelantado `unificada/letras.js`.
+- `parches-perdidos.py`: qué parches de `construir.py` dejan de encontrar su texto cuando cambia un módulo. La construcción los salta sin avisar.
 - `ronda.sh`: lo que mide `.github/workflows/medir-carga.yml` en una máquina Windows de GitHub cada vez que esto cambia.
 
 - `doble.mjs`: ¿pinta el hilo de la grabadora lo mismo que la página? Compara punto por punto todos los lienzos de la carga y guarda fotos ampliadas de
