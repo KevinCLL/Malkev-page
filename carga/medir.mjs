@@ -2,7 +2,7 @@
 //
 //   node carga/medir.mjs --nave <carpeta> --caso antes --caso despues=carga/parche [--veces 2] [--visitas 2] [--nivel ultra]
 //                        [--viajes universo,museo] [--angle d3d11-warp] [--pantalla 640x360] [--salida carpeta] [--three carpeta] [--mudo | --punto] [--textos]
-//                        [--perfil 100] [--lienzos]
+//                        [--perfil 100] [--lienzos] [--subidas]
 //
 // En un ordenador sin tarjeta gráfica, dibujar tapa todo lo demás. Con --mudo no se dibuja nada, solo se compila y se mandan datos; con
 // --punto se dibuja todo, pero recortado a un píxel: cada sombreador se estrena de verdad y casi no cuesta.
@@ -28,13 +28,13 @@ const lista = (v) => (v ?? '').split(',').filter(Boolean);
 const { values: op } = parseArgs({
   options: {
     nave: { type: 'string' }, caso: { type: 'string', multiple: true }, veces: { type: 'string', default: '2' }, visitas: { type: 'string', default: '2' }, nivel: { type: 'string', default: 'ultra' },
-    viajes: { type: 'string' }, angle: { type: 'string' }, pantalla: { type: 'string', default: '640x360' }, salida: { type: 'string', default: 'medidas-carga' }, three: { type: 'string' }, puerto: { type: 'string', default: '4600' }, perfil: { type: 'string' }, espera: { type: 'string', default: '6000' }, mudo: { type: 'boolean', default: false }, textos: { type: 'boolean', default: false }, punto: { type: 'boolean', default: false }, lienzos: { type: 'boolean', default: false },
+    viajes: { type: 'string' }, angle: { type: 'string' }, pantalla: { type: 'string', default: '640x360' }, salida: { type: 'string', default: 'medidas-carga' }, three: { type: 'string' }, puerto: { type: 'string', default: '4600' }, perfil: { type: 'string' }, espera: { type: 'string', default: '6000' }, mudo: { type: 'boolean', default: false }, textos: { type: 'boolean', default: false }, punto: { type: 'boolean', default: false }, lienzos: { type: 'boolean', default: false }, subidas: { type: 'boolean', default: false },
   },
 });
 const windows = process.platform === 'win32', [width, height] = op.pantalla.split('x').map(Number), aqui = import.meta.dirname, salida = path.resolve(op.salida);
 fs.mkdirSync(salida, { recursive: true });
 const casos = (op.caso ?? ['antes']).map((c, i) => { const [nombre, ...dir] = c.split('='); const [rutas, consulta = 'intro=0'] = dir.join('=').split('?'); return { nombre, encima: rutas.split('+').filter(Boolean), consulta, puerto: Number(op.puerto) + i }; });
-for (const c of casos) await servir(op.nave, c.puerto, { encima: c.encima });
+for (const c of casos) await servir(op.nave, c.puerto, { encima: c.encima, three: op.three });
 
 const abrir = async (perfil) => {
   const args = ['--ignore-gpu-blocklist', ...(op.angle ? [`--use-angle=${op.angle}`] : windows ? ['--use-angle=d3d11'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-angle-features=enableParallelCompileAndLink'])];
@@ -51,15 +51,15 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
   for (let visita = 1; visita <= Number(op.visitas); visita++) {
     const c = await abrir(perfil), p = c.pages()[0] ?? (await c.newPage()), errores = [];
     p.on('pageerror', (e) => errores.push(e.message.slice(0, 200)));
-    p.on('console', (m) => { if (m.type() === 'error') errores.push(m.text().slice(0, 200)); });
+    p.on('console', (m) => { if (m.type() === 'error' || /grabadora/.test(m.text())) errores.push(m.text().slice(0, 200)); });
     if (op.mudo) await p.addInitScript(() => { window.__mudo = true; });
     if (op.punto) await p.addInitScript(() => { window.__punto = true; });
     if (op.lienzos) await p.addInitScript(() => { window.__lienzos = true; });
+    if (op.subidas) await p.addInitScript(() => { window.__subidas = true; });
     const parar = op.perfil ? await grabar(p) : null;
     await p.addInitScript({ path: path.join(aqui, 'sonda.js') });
     await p.addInitScript((preset) => { try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset, dinamica: false })); } catch { /* sin almacén */ } }, op.nivel);
     // three sale de una copia local si se le da: sin red, o para que la descarga no cuente
-    if (op.three) await p.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', (r) => r.fulfill({ path: path.join(op.three, new URL(r.request().url()).pathname.replace('/npm/three@0.160.0/', '')), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
     const etiqueta = `${caso.nombre} · vez ${vez} · visita ${visita}`, libres = [], reloj = setInterval(() => libres.push(os.freemem()), 250);
     try {
       await p.goto(`http://localhost:${caso.puerto}/index.html?${caso.consulta}`, { waitUntil: 'commit', timeout: 120_000 });
@@ -85,6 +85,10 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
       if (r.lentas.length) console.log('   tardan en contestar  ' + r.lentas.sort((a, b) => a[0] - b[0]).slice(0, 30).map(([t, d, k]) => `${d} ms desde los ${s(t)} ${k}`).join(' | '));
       console.log('   esperas  ' + Object.entries(r.clases).filter(([, x]) => x.ms > 15).sort((a, b) => b[1].ms - a[1].ms).map(([k, x]) => `${k} ${Math.round(x.ms)} ms en ${x.n} (peor ${Math.round(x.peor)})`).join(' · '));
       console.log('   las peores  ' + r.caras.sort((a, b) => b[1] - a[1]).slice(0, 14).map(([t, d, k, w]) => `${d} ms a los ${s(t)} ${k} ${w}`).join(' | '));
+      if (r.subidas) {
+        const l = Object.entries(r.subidas).sort((x, y) => y[1].ms - x[1].ms), suma = (k) => l.reduce((x, [, c]) => x + c[k], 0);
+        console.log(`   subidas  ${Math.round(suma('ms'))} ms en ${suma('n')} · ${Math.round(suma('mp'))} megapíxeles\n` + l.slice(0, 24).map(([k, c]) => `      ${Math.round(c.ms)} ms · ${c.n} de ${k} (${c.mp.toFixed(1)} Mpx, ${(c.ms / c.mp).toFixed(1)} ms cada uno; la peor, ${Math.round(c.peor)}) ← ${Object.entries(c.de).sort((x, y) => y[1][1] - x[1][1]).slice(0, 2).map(([w]) => w.split(' ← ').slice(0, 2).join(' ← ')).join(' / ')}`).join('\n'));
+      }
       if (r.sonido?.length) console.log('   sonido  ' + r.sonido.slice().sort((a, b) => a[0] - b[0]).map(([t, d, k]) => `${k} a los ${s(t)}, ${d} ms`).join(' · '));
       // quién estrena sombreadores, desde cuándo y cuánto espera
       const por = new Map(); for (const [t, d, w] of r.usos) { const x = por.get(w) ?? [t, 0, 0]; x[1]++; x[2] += d; por.set(w, x); }
@@ -98,6 +102,8 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
       const gem = await p.evaluate(() => { const g = window.MALKEVNIA_GEMELOS; return g ? JSON.stringify({ ...g, apuntados: undefined }) : null; }); if (gem) console.log('   gemelos  ' + gem);
       // si los sombreadores esperan a que se monten las salas (carga/cola), cuántos salieron antes y cuándo se soltó el resto
       const cola = await p.evaluate(() => { const c = window.MALKEVNIA_COLA; return c ? JSON.stringify(c) : null; }); if (cola) console.log('   cola  ' + cola);
+      // quién ha pintado los lienzos: cuántos ha apuntado la grabadora y cuáles ha tenido que hacer la página, y por qué
+      const grab = await p.evaluate(() => { const g = window.MALKEVNIA_GRABADORA; return g ? JSON.stringify(g.cuenta) : 'no hay'; }); console.log(`   grabadora  ${grab}`);
       const letras = await p.evaluate(() => window.MALKEVNIA_LETRAS?.then((x) => x && Math.round(x))); if (letras) console.log(`   letras del sistema  ${letras} ms en otro hilo`);
       console.log(`   memoria libre  ${(Math.min(...libres) / 2 ** 30).toFixed(1)} GB como poco, de ${(os.totalmem() / 2 ** 30).toFixed(0)}`);
       if (op.textos && vez === 1 && visita === 1) fs.writeFileSync(path.join(salida, `textos-${caso.nombre}.json.gz`), zlib.gzipSync(await p.evaluate(() => { const g = [...new Set(window.__textos.map((x) => x[0]))]; return JSON.stringify(window.__textos.map(([c, ...x]) => [g.indexOf(c), ...x])); })));

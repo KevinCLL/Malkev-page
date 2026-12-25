@@ -16,7 +16,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const { values: op } = parseArgs({ options: { nave: { type: 'string' }, caso: { type: 'string', multiple: true }, veces: { type: 'string', default: '1' }, nivel: { type: 'string', default: 'ultra' }, angle: { type: 'string' }, three: { type: 'string' }, hueco: { type: 'string', default: '400' }, tarea: { type: 'string', default: '120' }, puerto: { type: 'string', default: '4640' }, salida: { type: 'string' }, punto: { type: 'boolean' }, ligera: { type: 'boolean', default: false }, mudo: { type: 'boolean' }, ventana: { type: 'boolean' }, pantalla: { type: 'string', default: '640x360' } } });
 const windows = process.platform === 'win32', [width, height] = op.pantalla.split('x').map(Number), aqui = import.meta.dirname, s = (ms) => (ms / 1000).toFixed(2);
 const casos = op.caso.map((c, i) => { const [nombre, ...dir] = c.split('='), [rutas, consulta = 'intro=0'] = dir.join('=').split('?'); return { nombre, encima: rutas.split('+').filter(Boolean), consulta, puerto: Number(op.puerto) + i }; });
-for (const c of casos) await servir(op.nave, c.puerto, { encima: c.encima });
+for (const c of casos) await servir(op.nave, c.puerto, { encima: c.encima, three: op.three });
 const CATEGORIAS = ['toplevel', 'fonts', 'blink.user_timing', 'gpu', 'viz', 'cc', 'gpu.angle', 'blink', 'disabled-by-default-skia.shaders', 'disabled-by-default-devtools.timeline', 'devtools.timeline', 'audio', 'browser', 'startup', 'mojom', 'media', '__metadata'];
 // --ligera: sin una por una las órdenes de OpenGL ni lo que hace la página por dentro. Pesa diez veces menos, así que no se pierden trozos ni se estorba a lo que se mide
 const LIGERA = ['toplevel', 'fonts', 'blink.user_timing', 'gpu', 'viz', 'gpu.angle', 'disabled-by-default-skia.shaders', 'mojom', 'audio', '__metadata'];
@@ -33,7 +33,6 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
   if (op.mudo) await p.addInitScript(() => { window.__mudo = true; }); if (op.punto) await p.addInitScript(() => { window.__punto = true; });
   await p.addInitScript({ path: path.join(aqui, 'sonda.js') }); await p.addInitScript(() => performance.mark(`mk-reloj-${performance.now()}`));
   await p.addInitScript((preset) => { try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset, dinamica: false })); } catch { /* sin almacén */ } }, op.nivel);
-  if (op.three) await c.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', (r) => r.fulfill({ path: path.join(op.three, new URL(r.request().url()).pathname.replace('/npm/three@0.160.0/', '')), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
   // los sucesos llegan a cientos de miles: se guardan los que duran algo, y los nombres de los hilos. Los que se abren y se cierran por separado (B y E) se juntan
   const abiertos = new Map();
   cdp.on('Tracing.dataCollected', ({ value }) => { for (const e of value) {

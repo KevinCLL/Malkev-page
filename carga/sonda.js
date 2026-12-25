@@ -44,6 +44,18 @@
   for (const k of ['getActiveUniform', 'getActiveAttrib', 'getUniformLocation', 'getAttribLocation', 'getProgramInfoLog', 'getShaderInfoLog', 'getUniformBlockIndex', 'readPixels', 'finish', 'getError', 'checkFramebufferStatus', 'clientWaitSync', 'getSyncParameter', 'getQueryParameter', 'getBufferSubData', 'getParameter', 'texImage2D', 'texSubImage2D', 'texStorage2D', 'texImage3D', 'texSubImage3D', 'texStorage3D', 'copyTexSubImage2D', 'generateMipmap', 'bufferData', 'bufferSubData', 'createProgram', 'shaderSource', 'compileShader', 'attachShader', 'drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'blitFramebuffer', 'useProgram', 'fenceSync', 'flush', 'getExtension']) {
     const f = P[k]; if (f) P[k] = function (...a) { const t = performance.now(), r = f.apply(this, a); return medir(k, t, r); };
   }
+  // «subidas»: qué imágenes se suben a la tarjeta, de qué tamaño y a partir de qué, y cuánto ocupa a la página cada clase
+  if (window.__subidas) {
+    S.subidas = {}; const gira = 0x9240, premul = 0x9241;
+    for (const k of ['texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D']) {
+      const f = P[k], sub = /Sub/.test(k), tres = /3D/.test(k); P[k] = function (...a) {
+        const que = a.find((x) => x && typeof x === 'object'); if (!que) return f.apply(this, a);
+        const corto = a.length <= (tres ? 99 : sub ? 7 : 6) && !ArrayBuffer.isView(que), w = corto ? que.width : a[tres ? (sub ? 5 : 3) : sub ? 4 : 3], h = corto ? que.height : a[tres ? (sub ? 6 : 4) : sub ? 5 : 4], prof = tres ? a[sub ? 7 : 5] : 1;
+        const giro = `${this.getParameter(gira) ? ' del revés' : ''}${this.getParameter(premul) ? ' premultiplicada' : ''}`, t = performance.now(), r = f.apply(this, a), d = performance.now() - t;
+        const c = (S.subidas[`${que.constructor.name} ${w}×${h}${prof > 1 ? `×${prof}` : ''}${giro}`] ||= { n: 0, ms: 0, peor: 0, mp: 0, de: {} }); c.n++; c.ms += d; c.mp += (w * h * prof) / 1e6; if (d > c.peor) c.peor = d; const q = quien(); (c.de[q] ||= [0, 0])[0]++; c.de[q][1] += d; return r;
+      };
+    }
+  }
   // lo que se lee de un lienzo normal o se copia de él también puede esperar a la tarjeta
   const C = CanvasRenderingContext2D.prototype;
   for (const k of ['getImageData', 'putImageData', 'drawImage']) { const f = C[k]; C[k] = function (...a) { const t = performance.now(), r = f.apply(this, a); return medir('2D ' + k, t, r); }; }

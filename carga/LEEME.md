@@ -15,6 +15,10 @@ máquina y perfil del navegador vacío cada vez.
 - `sombreadores.mjs`: compila los sombreadores de la nave sin la nave (la lista es `sombreadores-ultra.json`). Dice cuánto cuesta cada
   uno, si dos hilos se los reparten y cuántos guarda Chrome para la próxima visita.
 - `encima.sh`: saca de una construcción solo los ficheros que no son iguales en otra, para compararlas sin subir las dos.
+- `trabajo.mjs`: cuánto trabaja la página hasta que la nave está lista, en milisegundos de procesador. Para cambios pequeños, que a reloj no se ven.
+- `uso.mjs`: qué parte del código de cada fichero se usa mientras carga. De ahí sale la lista de `con-pista.mjs`, que hace una capa con esos ficheros
+  marcados para que Chrome los compile enteros en otro hilo.
+- `formas.mjs`: ¿salen las cajas redondas y las copias de `unificada/formas.js` idénticas a las de Three? Las compara bit a bit.
 - `signos.cjs`: qué signos raros (★, −, japonés) dibuja la nave mientras carga, con qué letra y con qué grueso. Son los que tiene que pedir por
   adelantado `unificada/letras.js`.
 - `parches-perdidos.py`: qué parches de `construir.py` dejan de encontrar su texto cuando cambia un módulo. La construcción los salta sin avisar.
@@ -25,8 +29,9 @@ máquina y perfil del navegador vacío cada vez.
 
 Lo que se está probando, cada cosa en una carpeta que se pone por encima de la nave (`--caso nombre=una+otra`; manda la última):
 
+- `menos/`, sobre la 1.9.7: la página trabaja menos y todo sale igual. Qué es cada cosa, en la cabecera de `ronda.sh`.
 - `seis/`, sobre la 1.9.6: de los quince sombreadores con luz se quedan seis, y las letras del sistema se piden en el orden en que las usan las salas.
-  Está entregado en `/mnt/project-files/entregas/seis-sombreadores/`, y ahí se cuenta fichero a fichero.
+  Va dentro de la 1.9.7.
 - `cola/`, encima de `seis/`: una prueba. En la primera visita los sombreadores no salen todos a la vez mientras se montan las salas, porque ocupan todos
   los núcleos y la página va a menos de la mitad. Con cuatro no gana nada claro; falta verlo con veinte. Los modos, en la cabecera de `ronda.sh`.
 
@@ -41,6 +46,9 @@ Con `--viajes universo,vuelo,museo,sistema,orbitas,atlas,paseo,superficie` entra
 imagen vuelve del fundido. En un ordenador sin tarjeta gráfica, dibujar tapa todo lo demás: con `--punto` se dibuja recortado a un píxel, así que
 cada sombreador se estrena de verdad y casi no cuesta, y con `--mudo` no se dibuja nada. `node carga/resumen.mjs medidas-carga/tabla.json` da la
 mediana de cada caso.
+
+Con `--three <carpeta>` three sale de esa carpeta, sin salir a la red. Lo sirve el mismo servidor: con una ruta de Playwright, Chrome apaga su caché y la
+segunda visita vuelve a bajarlo y a compilarlo todo, como si fuera la primera.
 
 En Linux el navegador trae apagada la compilación en paralelo, y sin ella la nave no pregunta por los sombreadores. `medir.mjs` la
 enciende con `--enable-angle-features=enableParallelCompileAndLink`.

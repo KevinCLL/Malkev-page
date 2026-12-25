@@ -21,10 +21,10 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      # la nave construida está en la rama de las pruebas (claude/ci-tests-oiy0tm): aquí, la 1.9.6
+      # la nave construida está en la rama de las pruebas (claude/ci-tests-oiy0tm): aquí, la 1.9.7 de las 19:06
       - uses: actions/checkout@v7
         with:
-          ref: 371c0c483ded101713eb84dbb050c0dc5b0e1856
+          ref: bb18b5978b9cfead09b07d15883ce3f3e1ce858f
           path: nueva
           sparse-checkout: web/modulos
       - uses: actions/setup-node@v7
