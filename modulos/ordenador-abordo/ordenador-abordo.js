@@ -11,7 +11,7 @@
  * Sin dependencias. Ver README.md para la API completa.
  */
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 
 /* ---------------------------------------------------------------- temas */
 

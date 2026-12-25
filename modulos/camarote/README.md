@@ -42,7 +42,7 @@ import { init } from './camarote.js';
 const camarote = init(scene, { origin: { x: 0, y: 0, z: 0 }, width: 9, depth: 7.5, height: 3, rotationY: 0 }, {
   camera, renderer, calidad: 'alta',            // 'alta' | 'media' | 'baja'
 });
-await camarote.listo;                           // se construye por tandas, sin bloquear la página
+await camarote.listo;                           // se construye por tandas, sin bloquear la página (`adelantar`, más abajo, lo acorta)
 // en cada fotograma, antes de pintar:
 camarote.update(dt, player);                    // player: { x, z, yaw, pitch, seated?, eye? }
 ```
@@ -112,7 +112,14 @@ calcularse cuando se posa y la sala entera deja de actualizarse cuando no se ve.
 - **Las texturas de la sala se pintan en otro hilo** (`OBRAS`, en fuente/d2-materiales.js) mientras la página levanta los muebles: aquí eran de
   0,3 a 0,6 s seguidos con la carga parada. Suben a la tarjeta como píxeles sueltos, ya de abajo arriba. Si el navegador no deja abrir el otro
   hilo, se pintan en la página, de una en una. Lo que use una obra tiene que estar en `PINCELES`, porque viaja como texto. `pruebas/t-hilo.mjs`
-  prueba las siete maneras de que ese hilo falle.
+  prueba las maneras de que ese hilo falle. Se abre desde una dirección `data:`, no desde un Blob: `URL.createObjectURL` también hace esperar.
+- **Las texturas se pueden encargar antes de que haya sala**, con `adelantar({ calidad })`; al montarla se recogen las que haya. `montaje.js` las
+  encarga en cuanto se lee. En la nave conviene pedirlas todavía antes, nada más saber la calidad: cuando le toca al camarote, todos los
+  núcleos están ya compilando sombreadores.
+- **No le pide letras al sistema.** La primera vez que se pinta con una letra del ordenador (Georgia, japonés) o con un signo que no está en
+  las de la nave (→), la página se para hasta que otro proceso contesta: en Windows, con la tarjeta compilando, de 0,1 a 1 s cada vez.
+  Los cuatro textos que lo hacían van dibujados como trazos (`TRAZOS`, en fuente/a-datos.js; los saca `pruebas/letras/trazos.py`).
+  `document.fonts.check` pregunta en el mismo sitio, así que no se usa. `pruebas/t-letras.mjs` tiene que decir 0 al cargar.
 - **La sala se levanta a ratos cortos.** El montaje es un generador con un `yield` entre faena y faena, y suelta la página cada 8 ms para que
   la cortina de carga no se pare. Detrás de un mueble grande va su `yield`, siempre fuera de los `T.en(…)`, que recuerdan dónde va la pieza.
   `pruebas/n9-pasos.mjs` dice qué pasos duran más dentro de la nave, y `pruebas/t-igual.mjs`, si la sala sale idéntica a la de otra versión.
