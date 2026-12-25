@@ -101,10 +101,17 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function rng(seed) { let s = (Math.floor(seed * 9973) >>> 0) || 1; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 function hash2(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+// Un terreno pregunta miles de veces por las mismas esquinas del ruido, y cada una es un seno. Se guardan las últimas: sale lo mismo en la mitad de tiempo.
+const LADO = 256, ESQ_X = new Int32Array(LADO * LADO).fill(0x7fffffff), ESQ_Y = new Int32Array(LADO * LADO), ESQ = new Float64Array(LADO * LADO);
+function esquina(x, y) {
+  const k = (y & (LADO - 1)) * LADO + (x & (LADO - 1));
+  if (ESQ_X[k] !== x || ESQ_Y[k] !== y) { ESQ_X[k] = x; ESQ_Y[k] = y; ESQ[k] = hash2(x, y); }
+  return ESQ[k];
+}
 function vnoise(x, y) {
   const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
   const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+  const a = esquina(ix, iy), b = esquina(ix + 1, iy), c = esquina(ix, iy + 1), d = esquina(ix + 1, iy + 1);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 function fbm(x, y, o = 4) { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, y * f); f *= 2.03; a *= 0.5; } return s; }

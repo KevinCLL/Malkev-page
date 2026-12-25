@@ -124,25 +124,7 @@ async function embarcar() {
   await dentro.Malkevnia.preparada;
   const boton = dentro.document.getElementById('go');
   if (!elegida || pedido === undefined || !dentro.navigator.userActivation?.isActive || !boton || boton.closest('[hidden]')) return;
-  if (pedido && pedido !== 'plano') apagar(dentro.document);
   boton.click();
-}
-
-let encender = () => {};
-/** En negro hasta estar en el sitio, como hace la nave al ir de uno a otro (unificada/ir.js). Si no, se ve un momento el puente, que es donde se embarca. */
-function apagar({ documentElement: raiz }: Document) {
-  const cortina = raiz.querySelector<HTMLElement>('#fade');
-  if (!cortina) return;
-  cortina.style.transition = 'none'; // de golpe, sin su fundido
-  raiz.classList.add('mk-negro');
-  cortina.getBoundingClientRect();
-  cortina.style.transition = '';
-  const tope = setTimeout(() => encender(), 3000); // si no ha podido ir, que se vea dónde está
-  encender = () => {
-    encender = () => {}; // una vez: después, el negro que haya es de la nave
-    clearTimeout(tope);
-    raiz.classList.remove('mk-negro');
-  };
 }
 
 /** Al sitio que pide la página, o apuntado para cuando pueda atender. */
@@ -294,7 +276,6 @@ function mostrar() {
 }
 
 function seguir(sitio: string, enlace = paginas.has(sitio) ? '' : `#${sitio}`) {
-  if (sitio !== 'sala=puente') encender();
   const { ruta, nombre } = paginas.get(sitio) ?? general;
   // Si ha llegado a lo que pedía la dirección, se queda como está.
   visita.donde = sitio === pedido && location.href === entrada ? direccion() : ruta + enlace;
