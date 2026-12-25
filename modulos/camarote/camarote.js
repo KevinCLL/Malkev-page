@@ -1086,6 +1086,8 @@ function crearSonidos(op) {
 /* ------------------------------------------------------------------------------------------------
    Interfaz HTML propia (ficha, avisos, pistas y la capa del sueño). Clases con prefijo cmr-.
    ------------------------------------------------------------------------------------------------ */
+// Lo que lleva cristal (backdrop-filter) y no se ve tiene que ir con visibility:hidden. Con opacity:0 Chrome lo dibuja igual, en todos los fotogramas, y la
+// primera vez compila programas suyos: en Windows, detrás de todos los sombreadores de la nave, dejaba quieta la pantalla de carga de seis a siete segundos
 const CSS = `
 .cmr-ui,.cmr-sueno,.cmr-parpados{--cp:var(--panel,rgba(18,12,36,.72));--cd:var(--panel-denso,rgba(18,12,36,.9));--cl:var(--line,rgba(170,140,255,.28));--ct:var(--text,#e9e2ff);--cm:var(--muted,#a99cd6);--ca:var(--accent,#b59bff);--cg:var(--glow,#7fd6ff);--cs:var(--accent-suave,rgba(181,155,255,.14));--fd:var(--f-display,"Orbitron","Exo 2",system-ui,sans-serif);--fb:var(--f-body,"Exo 2",system-ui,sans-serif);--fm:var(--f-mono,"JetBrains Mono",ui-monospace,monospace);font-family:var(--fb);color:var(--ct)}
 .cmr-ui{position:fixed;inset:0;pointer-events:none;z-index:45}
@@ -1110,14 +1112,14 @@ const CSS = `
 .cmr-btns button:first-child:hover,.cmr-btns button:first-child:focus-visible{background:var(--accent-claro,#c7b4ff);border-color:var(--accent-claro,#c7b4ff);color:var(--void,#07050f)}
 .cmr-ui button:focus-visible{outline:2px solid var(--cg);outline-offset:3px}
 .cmr-aviso,.cmr-pildora{background:var(--cp);border:1px solid var(--ca);border-radius:999px;font:600 13px var(--fm);letter-spacing:.04em;color:var(--ct);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 0 24px rgba(181,155,255,.25)}
-.cmr-aviso{position:absolute;left:50%;bottom:calc(140px + env(safe-area-inset-bottom,0px));transform:translate(-50%,10px);opacity:0;transition:opacity .4s,transform .4s;width:max-content;max-width:calc(100vw - 32px);padding:10px 18px;text-align:center;line-height:1.4}
-.cmr-aviso.cmr-on{opacity:1;transform:translate(-50%,0)}
+.cmr-aviso{position:absolute;left:50%;bottom:calc(140px + env(safe-area-inset-bottom,0px));transform:translate(-50%,10px);opacity:0;visibility:hidden;transition:opacity .4s,transform .4s,visibility 0s .4s;width:max-content;max-width:calc(100vw - 32px);padding:10px 18px;text-align:center;line-height:1.4}
+.cmr-aviso.cmr-on{opacity:1;visibility:visible;transform:translate(-50%,0);transition-delay:0s}
 .cmr-pista{position:absolute;left:50%;top:calc(max(16px,3vh) + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--cp);border:1px solid var(--cl);border-radius:999px;padding:7px 9px 7px 18px;font:600 12.5px/1.35 var(--fm);letter-spacing:.03em;color:var(--ct);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s;width:max-content;max-width:calc(100vw - 32px);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .cmr-pista.cmr-on{opacity:1;visibility:visible;transition-delay:0s}
 .cmr-pista button{padding:9px 14px;white-space:nowrap}
 .cmr-ui [inert]{pointer-events:none}
-.cmr-pildora{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));padding:7px 13px;font-size:12px;border-color:var(--cl);opacity:0;transition:opacity .5s}
-.cmr-pildora.cmr-on{opacity:1}
+.cmr-pildora{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));padding:7px 13px;font-size:12px;border-color:var(--cl);opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+.cmr-pildora.cmr-on{opacity:1;visibility:visible;transition-delay:0s}
 .cmr-pil{display:inline-flex;align-items:center;gap:7px;background:var(--panel,rgba(18,12,36,.72));border:1px solid var(--line,rgba(170,140,255,.28));border-radius:999px;padding:7px 13px;font:600 12px var(--f-mono,"JetBrains Mono",monospace);letter-spacing:.04em;color:var(--text,#e9e2ff)}
 .cmr-pil::before{content:"";width:7px;height:7px;border-radius:50%;background:#6affc8;box-shadow:0 0 8px #6affc8}
 .cmr-parpados{position:fixed;inset:0;z-index:70;overflow:hidden;pointer-events:none;visibility:hidden}

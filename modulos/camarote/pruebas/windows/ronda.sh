@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Lo que mide .github/workflows/medir-camarote.yml en cada máquina; $1 es la parte. Se lanza desde la carpeta que contiene mio/, nave/, sala/ y medidor/.
 #   sola-*   la nave con el camarote que lleva, y con el de esta rama encargado cuanto antes
+#   primera-* lo mismo, solo la primera visita
 #   perfil   qué código hay detrás de cada parón, en los dos casos
 #   marcas-* qué hace el camarote en cada momento de la carga (marcas.mjs), y lo mismo con sus papeles pintados por la tarjeta
 #   variantes-* el camarote sin una de sus partes, para saber cuál deja quieta la pantalla (variantes.mjs)
@@ -17,6 +18,7 @@ cp sala/modulos/sala-maquinas/*.js $c/base/modulos/sala-maquinas/
 medir="node medidor/carga/medir.mjs --nave $n --angle d3d11-warp --nivel ultra --punto --espera 1500 --salida medidas"
 case "$1" in
   sola-*)  $medir --caso "ahora=$c/base" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --veces 4 --visitas 2 ;;
+  primera-*) $medir --caso "ahora=$c/base" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --veces 4 --visitas 1 ;;
   perfil)  $medir --caso "ahora=$c/base" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --veces 2 --visitas 1 --perfil 100 --lienzos ;;
   variantes-*) node $W/variantes.mjs $c/nuevo $c/variantes; casos=(); for x in google letra sinhtml nada; do casos+=(--caso "$x=$c/base+$c/nuevo+$c/variantes/$x+$c/pronto"); done
     $medir "${casos[@]}" --veces 3 --visitas 1 ;;

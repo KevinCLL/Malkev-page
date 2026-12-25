@@ -135,6 +135,11 @@ calcularse cuando se posa y la sala entera deja de actualizarse cuando no se ve.
   las de la nave (→), la página se para hasta que otro proceso contesta: en Windows, con la tarjeta compilando, de 0,1 a 1 s cada vez.
   Los cuatro textos que lo hacían van dibujados como trazos (`TRAZOS`, en fuente/a-datos.js; los saca `pruebas/letras/trazos.py`).
   `document.fonts.check` pregunta en el mismo sitio, así que no se usa. `pruebas/t-letras.mjs` tiene que decir 0 al cargar.
+  La letra a mano de los pósits va dentro del fichero (`LETRA_A_MANO`, que saca `pruebas/letras/letra-a-mano.py`): traída de la web eran dos
+  viajes más, no llegaba a tiempo, y pedirle una parecida al sistema paraba la página hasta 3 s.
+- **Lo que lleva cristal y no se ve va con `visibility:hidden`.** Una capa con `backdrop-filter` y `opacity:0` Chrome la dibuja igual, en todos los
+  fotogramas de la partida, y la primera vez compila programas suyos: en Windows se ponían detrás de los sombreadores de toda la nave y la
+  pantalla de carga se quedaba quieta de 5 a 8 s. `pruebas/t-cristales.mjs` busca capas así en la nave entera.
 - **La sala se levanta a ratos cortos.** El montaje es un generador con un `yield` entre faena y faena, y suelta la página cada 8 ms para que
   la cortina de carga no se pare. Detrás de un mueble grande va su `yield`, siempre fuera de los `T.en(…)`, que recuerdan dónde va la pieza.
   `pruebas/n9-pasos.mjs` dice qué pasos duran más dentro de la nave, y `pruebas/t-igual.mjs`, si la sala sale idéntica a la de otra versión.

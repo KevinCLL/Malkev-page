@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [variantes-1, variantes-2, traza]   # y sola-*, perfil, marcas-*: ver ronda.sh
+        parte: [primera-1, primera-2, sola-1, perfil]   # y variantes-*, traza, marcas-*: ver ronda.sh
     defaults:
       run:
         shell: bash

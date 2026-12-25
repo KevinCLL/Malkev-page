@@ -1,0 +1,8 @@
+// ¿Salen igual los papeles con la letra a mano de dentro que con la de la web?   node t-letra.mjs <raiz de antes> [raiz]
+import fs from 'node:fs'; import { abrir, S } from './sesion.mjs'; const [,, antes, raiz = S + '/camarote'] = process.argv; const l = [];
+for (const r of [antes, raiz]) { const s = await abrir({ raiz: r, pagina: 'completa.html?calidad=alta', w: 320, h: 180 }); await s.p.evaluate(() => document.fonts.ready);
+  l.push(await s.p.evaluate(() => { const A = C._interno.papel; return { url: A.c.toDataURL(), partes: A.partes.map((p) => p.r), w: A.c.width, h: A.c.height, esc: A.esc }; })); await s.cerrar(); }
+const s = await abrir({ raiz, pagina: 'completa.html?calidad=baja', w: 320, h: 180 });
+const r = await s.p.evaluate(async (l) => { const d = []; for (const x of l) { const i = new Image(); i.src = x.url; await i.decode(); const c = document.createElement('canvas'); c.width = x.w; c.height = x.h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); d.push(g); }
+  return l[0].partes.map(([x, y, w, h], i) => { const e = l[0].esc, a = d[0].getImageData(x * e, y * e, w * e, h * e).data, b = d[1].getImageData(x * e, y * e, w * e, h * e).data; let n = 0, peor = 0; for (let k = 0; k < a.length; k += 4) { const q = Math.max(Math.abs(a[k] - b[k]), Math.abs(a[k + 1] - b[k + 1]), Math.abs(a[k + 2] - b[k + 2])); if (q > 24) n++; peor = Math.max(peor, q); } return [i, `${w}x${h}`, n, peor]; }); }, l);
+for (const x of r) if (x[2]) console.log('pieza', x[0], x[1], 'píxeles distintos', x[2], 'peor', x[3]); console.log('iguales', r.filter((x) => !x[2]).length, 'de', r.length); l.forEach((x, i) => fs.writeFileSync(`${S}/shots/papeles-${i}.png`, Buffer.from(x.url.split(',')[1], 'base64'))); await s.cerrar();
