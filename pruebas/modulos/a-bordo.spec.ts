@@ -106,19 +106,24 @@ const ponerseDelante = (page: Page, i: number) =>
       return d < punto.r && interact.every((q) => q === punto || hasta(q, sitio) >= Math.min(q.r, d));
     };
     const [sitio] = window.__suelo.filter(suyo).sort((a, b) => Math.abs(hasta(punto, a) - 1) - Math.abs(hasta(punto, b) - 1));
-    if (!sitio) return false;
+    if (!sitio) {
+      player.pitch = 1.4; // En la sala de máquinas, mientras se mira un mando solo se alcanza ese: se mira al techo.
+      return false;
+    }
     window.Malkevnia.teleport(sitio[0], sitio[1], Math.atan2(sitio[0] - punto.x, sitio[1] - punto.z));
     player.pitch = 0;
     return true;
   }, i, { timeout: 20_000, polling: 250 });
 
+/** Prueba a andar hacia cada lado, con la tecla pulsada hasta que se mueva: la imagen puede estar un rato quieta mientras el navegador pinta algo por primera vez. */
 async function anda(page: Page): Promise<boolean> {
   for (const tecla of ['s', 'a', 'd', 'w']) {
     const antes = await page.evaluate(() => [window.__nave.player.x, window.__nave.player.z]);
     await page.keyboard.down(tecla);
-    await page.waitForTimeout(120);
+    const seMueve = page.waitForFunction(([x, z]) => Math.hypot(window.__nave.player.x - x, window.__nave.player.z - z) > 0.05, antes, { timeout: 3000 });
+    const anda = await seMueve.then(() => true, () => false);
     await page.keyboard.up(tecla);
-    if (await page.evaluate(([x, z]) => Math.hypot(window.__nave.player.x - x, window.__nave.player.z - z) > 0.05, antes)) return true;
+    if (anda) return true;
   }
   return false;
 }
@@ -141,8 +146,8 @@ async function usar(page: Page, fallos: Fallos, que: string, tecla = 'e'): Promi
   const antes = await sala(page);
   await page.keyboard.press(tecla);
   await page.waitForTimeout(600);
+  if (ABREN.test(que)) await expect.soft.poll(() => ocupado(page), { message: `«${que}» no abre nada` }).toBe(true);
   const abierto = await ocupado(page);
-  if (ABREN.test(que)) expect.soft(abierto, `«${que}» no abre nada`).toBe(true);
   if (abierto) await expect.soft.poll(() => page.evaluate(titulosTapados), { message: `un aviso tapa el título de «${que}»`, timeout: 3000 }).toEqual([]);
   await page.keyboard.press('s', { delay: 120 });
   if (abierto) expect.soft(await sala(page), `con «${que}» abierto, una tecla de andar te lleva a otra sala`).toBe(antes);
