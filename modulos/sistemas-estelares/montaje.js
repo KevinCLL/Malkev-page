@@ -69,8 +69,10 @@ export default async function montar(M) {
         idDestino: destino,
         crear: async ({ contenedor, salir, calidad }) => {
           salirModo = () => { if (!saliendo) { saliendo = true; salir(); } };
-          // La cortina de la nave tarda 0,35 s en echarse y esto empieza a los 0,11: mientras se ve, el sistema se monta a ratos, sin parar la página
-          const este = visor = crearVisor({ contenedor, semilla: destino, calidad: calidad ?? M.calidad?.() ?? 'media', alSalir: salirModo, aPlazos: 240 });
+          // La cortina de la nave tarda 0,35 s en echarse y esto empieza a los 0,11: mientras se ve, el sistema se monta a ratos, sin parar la página.
+          // Si se viene por un enlace, la pantalla ya está en negro (mk-negro) y va de golpe
+          const aPlazos = document.documentElement.classList.contains('mk-negro') ? 1 : 240;
+          const este = visor = crearVisor({ contenedor, semilla: destino, calidad: calidad ?? M.calidad?.() ?? 'media', alSalir: salirModo, aPlazos });
           try { await este.montado; } catch (e) { este.dispose(); throw e; }
           return Object.assign(Object.create(instancia), { dispose: () => { if (visor === este) fin(); else este.dispose(); } });
         },

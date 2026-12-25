@@ -157,7 +157,7 @@ Teclas: espacio pausa, N siguiente sistema, V vista general, Esc cierra lo que h
 ```
 
 - Entra con `M.modos.entrar('sistema', …)`. La instancia de `modeready` trae `{ scene, camera, renderer, sistema, cargar, enfocar, start, stop }` y `rendimientoPropio: true`: el visor regula su resolución solo.
-- La nave llama a `crear` con la cortina a medio bajar, así que el primer sistema se monta a ratos (`aPlazos: 240`) y `crear` espera a `visor.montado`. Mientras tanto se puede salir, y si se pide otro sistema manda el último.
+- La nave llama a `crear` con la cortina a medio bajar, así que el primer sistema se monta a ratos (`aPlazos: 240`) y `crear` espera a `visor.montado`. Si se viene por un enlace la pantalla ya está en negro, y va de golpe. Mientras tanto se puede salir, y si se pide otro sistema manda el último.
 - Un enlace de la web a otro sistema (`Malkevnia.ir`) sale de la cartografía y la vuelve a pedir en el acto. La promesa de `M.modos.entrar` se cumple 0,6 s después de que el modo ya haya cambiado: `abrir` la espera y entonces entra. Sin eso no hacía caso y la pantalla se quedaba 20 s en negro.
 - Se abre desde la consola delantera de estribor del puente, con el enlace `#sistema` o `#sistema-<semilla>` (escucha `destino`), con la orden `sistema <semilla>` del ordenador o con `M.sistemasEstelares.abrir(semilla?)`. Sin semilla, la primera vez llega al agujero negro (`crisol`) y después al último sistema visitado.
 - Deja `M.sistemasEstelares = { abrir, cerrar, generateSystem, buildSystem, createBackdrop, abierto, visor }`.
