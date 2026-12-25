@@ -10,10 +10,10 @@
 // listos se cierran con una orden que no espera respuesta: ahí es donde Chrome los guarda. Van juntos, detrás de las preguntas, porque
 // cada una esperaría a que acabase el cierre anterior.
 //
-// Cómo se llama la tarjeta. No cambia nunca, pero Chrome lo pregunta de nuevo cada vez y también espera a la cola entera. La calidad
-// automática lo mira al empezar y otra vez al acabar la carga: la segunda se contesta aquí con lo que salió en la primera.
+// Cómo se llama la tarjeta y cuánto afila las texturas vistas de lado. No cambia nunca, pero Chrome lo pregunta de nuevo cada vez y también espera
+// a la cola entera. La calidad automática lo mira al empezar y otra vez al acabar la carga: la segunda se contesta aquí con lo que salió en la primera.
 const PARALELO = 'KHR_parallel_shader_compile', LISTO = 0x91B1;    // COMPLETION_STATUS_KHR
-const FIJO = new Set([0x9245, 0x9246]);                            // UNMASKED_VENDOR_WEBGL y UNMASKED_RENDERER_WEBGL
+const FIJO = new Set([0x9245, 0x9246, 0x84FF]);                    // UNMASKED_VENDOR_WEBGL, UNMASKED_RENDERER_WEBGL y MAX_TEXTURE_MAX_ANISOTROPY_EXT
 
 export function preguntarSinEsperar() {
   const P = globalThis.WebGL2RenderingContext?.prototype; if (!P?.linkProgram || P.mkListos) return; P.mkListos = true;

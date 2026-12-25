@@ -37,6 +37,7 @@ export function crearHud() {
     for (const r of otros) if (r.top < yo.bottom + 8 && r.bottom > yo.top - 8) { toasts.style.bottom = Math.round(innerHeight - r.top + 10) + 'px'; yo = toasts.getBoundingClientRect(); }
   }
   const aviso = document.getElementById('prompt'); if (aviso) new MutationObserver(() => { if (toasts.children.length) colocar(); }).observe(aviso, { attributes: true, attributeFilter: ['hidden'] });
+  document.addEventListener('animationstart', e => { if (toasts.firstChild && e.animationName === 'mx-aparece' && e.target.matches('.mx-aviso')) colocar(); });   // y si es la ayuda del atlas la que llega después, también
   function toast(texto, { icono = '', titulo = '', ms = 3200 } = {}) {
     const el = document.createElement('div'); el.className = 'mk-toast';
     if (icono) { const i = document.createElement('span'); i.textContent = icono; el.appendChild(i); }
@@ -136,9 +137,10 @@ export function vigilarLogros(bus) {
   for (const e of ['modeready', 'phenomenon']) bus.on(e, dosVeces); addEventListener('resize', otraVez);
   bus.on('planet', () => setTimeout(otraVez, 350));   // al llegar a un mundo del universo aparece su ficha
   // a bordo, algo que aparece donde ya había un aviso (la pista de la terminal del camarote, con su botón de salir): el aviso se aparta. Si no lo tapa, se
-  // queda quieto. En los viajes no se mira: allí hay rótulos que van con la escena
-  let ya = 0; const siTapa = () => { ya = 0; if (cont?.children.length && !document.querySelector(VIAJE) && tapa(cont.getBoundingClientRect(), rotulos(document.body))) colocar(); };
-  document.addEventListener('transitionrun', e => { if (!ya && e.propertyName === 'opacity' && cont?.children.length && !cont.contains(e.target)) ya = setTimeout(siTapa, 60); });
+  // queda quieto. En los viajes no se mira: allí hay rótulos que van con la escena. En el atlas sí, porque al ir de un mundo a otro esconde su título.
+  // Se mira dos veces: si a la primera aún no ha salido ningún fotograma, lo que aparece sigue transparente del todo y no se cuenta
+  let ya = 0; const siTapa = otra => { ya = otra ? setTimeout(siTapa, 300) : 0; if (cont?.children.length && (!document.querySelector(VIAJE) || document.querySelector('.mx-visor')) && tapa(cont.getBoundingClientRect(), rotulos(document.body))) colocar(); };
+  document.addEventListener('transitionrun', e => { if (!ya && e.propertyName === 'opacity' && cont?.children.length && !cont.contains(e.target)) ya = setTimeout(siTapa, 60, true); });
   // al abrir un panel el foco entra en él: durante el segundo que tarda en aparecer, los avisos se apartan de su título
   let vez = 0; const apartar = (yo, quedan) => requestAnimationFrame(() => { if (yo !== vez) return; otraVez(); if (quedan) setTimeout(apartar, 300, yo, quedan - 1); });
   document.addEventListener('focusin', e => { if (e.target.closest?.('[role=dialog],dialog,#panel,#pause')) apartar(++vez, 3); });

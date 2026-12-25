@@ -6,6 +6,8 @@
 // varios fotogramas después: hasta entonces se sigue viendo lo último que había. Quien pregunta por su tamaño recibe ya el nuevo.
 //
 // También da la hora de cada fotograma (`cuadro`), que va al ritmo de la pantalla y es la misma para todos los módulos.
+import { abrirGrabadora } from './grabadora.js';
+
 const P = globalThis.HTMLCanvasElement?.prototype, ANCHO = P && Object.getOwnPropertyDescriptor(P, 'width'), ALTO = P && Object.getOwnPropertyDescriptor(P, 'height');
 const contexto = new WeakMap(), pendientes = new Map();
 const PINTAN = ['clear', 'drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'blitFramebuffer'];
@@ -34,11 +36,11 @@ function aplazar(lienzo, lado, v) {
 
 export function sinParpadeo() {
   if (!ANCHO?.set || P.mkLienzos) return; P.mkLienzos = true;
-  const pedir = P.getContext;
+  const grabadora = globalThis.MALKEVNIA_GRABADORA = abrirGrabadora(), pedir = P.getContext;   // lo que se dibuja en un lienzo 2D mientras se carga lo pinta otro hilo
   // Mientras se carga, la tarjeta está compilando sombreadores y todo lo que se le pida para un lienzo 2D espera detrás, con la página
   // parada. Esos lienzos se pintan una vez y se mandan a la escena como imágenes: los pinta el procesador.
   let cargando = true; addEventListener('malkevnia:start', () => { cargando = false; }, { once: true });
-  P.getContext = function (tipo, ...a) { if (cargando && tipo === '2d' && !a.length) a = [{ willReadFrequently: true }]; const c = pedir.call(this, tipo, ...a); if (c && /^(webgl2?|experimental-webgl)$/.test(tipo)) contexto.set(this, c); return c; };
+  P.getContext = function (tipo, ...a) { if (tipo === '2d') { const g = grabadora?.contexto(this, a[0]); if (g) return g; if (cargando && a[0] == null) a = [{ willReadFrequently: true }]; } const c = pedir.call(this, tipo, ...a); if (c && /^(webgl2?|experimental-webgl)$/.test(tipo)) contexto.set(this, c); return c; };
   for (const [lado, d] of [['width', ANCHO], ['height', ALTO]]) {
     Object.defineProperty(P, lado, { ...d,
       get() { const p = pendientes.get(this); return p ? p[lado] : d.get.call(this); },
@@ -46,7 +48,7 @@ export function sinParpadeo() {
       set(v) {
         const suyo = dentro && this.isConnected && contexto.has(this);
         if (pendientes.has(this) || (suyo && d.get.call(this) !== Math.trunc(+v))) aplazar(this, lado, v);
-        else if (!suyo) d.set.call(this, v);   // volver a darle el tamaño que ya tiene también lo borra (lo hace `setPixelRatio`): en medio de un fotograma no se toca
+        else if (!suyo) { d.set.call(this, v); grabadora?.medido(this); }   // volver a darle el tamaño que ya tiene también lo borra (lo hace `setPixelRatio`): en medio de un fotograma no se toca
       },
     });
   }

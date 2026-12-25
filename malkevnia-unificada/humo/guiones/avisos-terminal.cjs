@@ -14,7 +14,7 @@ module.exports = async ({ page, foto, pasos, espera }) => {
   await ev(() => window.Malkevnia.irASala('camarote')); await espera(700); await pasos(4);
   for (const que of (process.env.QUE || 'terminal,butaca,ojo').split(',')) {
     await dibuja(false); await hasta(() => ev(() => !document.querySelector('.lg-aviso')));     // que no quede ninguno de antes
-    await ev(() => window.Malkevnia.logros.toast({ titulo: 'Toma de guardia', texto: 'Embarca en La Malkevnia.' })); await espera(300); await pasos(1);
+    await ev(() => window.Malkevnia.logros.toast({ titulo: 'Toma de guardia', texto: 'Embarca en La Malkevnia.' })); await espera(300); await hasta(async () => !!(await cajas()).aviso, 40);   // con la máquina ocupada tarda más en asomar
     const antes = await cajas(), u = await cam(que); let peor = '', c = null, juntos = 0;
     for (let i = 0; i < 90; i++) {                                                          // el aviso dura de 3 a 6 s: se mira mientras estén los dos
       await pasos(1); await espera(40); const b = await cajas(); if (!b.aviso) break;

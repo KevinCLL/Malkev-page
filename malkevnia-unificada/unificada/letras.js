@@ -6,11 +6,11 @@
 //
 // Son las que usan los módulos al montarse. Si falta alguna no se rompe nada: solo espera como antes.
 // Las nuestras también van: vienen de la web, pero `document.fonts.check` le pregunta antes al ordenador si él tiene una que se llame igual.
-const SISTEMA = 'system-ui, sans-serif', LATINO = 'Aa09ÁÉÍÓÚÑáéíóúñü·°—’…', SIGNOS = '★✦✕◆▲▼◀▶▸−→↗₂═║╔╗╚╝╠╣╦╩Ωマンガゴドボラルンー世紀少年漫画만화';
+const SISTEMA = 'system-ui, sans-serif', LATINO = 'Aa09ÁÉÍÓÚÑáéíóúñü·°—’…', SIGNOS = '★✦✕◆▲▼◀▶−→↗₂Ωマンガゴドボラルンー世紀少年漫画만화';
 const LETRAS = [
-  ...['Orbitron', '"Exo 2"', '"JetBrains Mono"', 'VT323', 'Caveat', 'Jura', 'Inter', '"IBM Plex Mono"'].map(f => ['400', `${f}, sans-serif`, SIGNOS]),
+  ...['Orbitron', '"Exo 2"', '"JetBrains Mono"', 'VT323', 'Jura', 'Inter', '"IBM Plex Mono"'].map(f => ['400', `${f}, sans-serif`, SIGNOS]),
   ['300 400 500 600 700 800 900', `"Segoe UI", ${SISTEMA}`, SIGNOS], ['italic 300 400', `"Segoe UI", ${SISTEMA}`, ''], ['400 700', 'sans-serif', SIGNOS],
-  ['400 500 600 700', 'ui-monospace, Consolas, monospace', SIGNOS], ['400', '"Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace', SIGNOS], ['400 600', '"DejaVu Sans", sans-serif', ''],
+  ['400 500 600 700', 'ui-monospace, Consolas, monospace', SIGNOS], ['400 600', '"Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace', SIGNOS], ['400 600', '"DejaVu Sans", sans-serif', ''],
   ['400 600 700', 'Georgia, "Times New Roman", "Noto Serif", serif', SIGNOS], ['italic 400', 'Georgia, serif', ''], ['600 700', '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive', ''],
   ['400 700', '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, "Malgun Gothic", "Noto Sans CJK JP", sans-serif', SIGNOS],
 ];
@@ -27,8 +27,13 @@ function pedir(letras, latino) {
 // Un hilo abierto desde un Blob llegó a costar 5,2 s con la página parada en Windows; desde una dirección `data:`, 2 ms. Si la página no la admite, el Blob.
 const DIRECCIONES = [c => 'data:text/javascript,' + encodeURIComponent(c), c => URL.createObjectURL(new Blob([c], { type: 'text/javascript' }))];
 
+// Y las nuestras, que vienen de la web. Las salas se montan de una en una y cada una esperaba a la suya hasta 2,5 s; pedidas a mitad de la carga, con
+// el procesador compilando sombreadores, se agotaba esa espera varias veces seguidas. Pedidas todas al abrir la página, ya están cuando hacen falta.
+const NUESTRAS = ['500 20px Orbitron', '700 20px Orbitron', ...[300, 400, 600].map(p => `${p} 20px "Exo 2"`), ...[400, 500, 600].map(p => `${p} 20px "JetBrains Mono"`), '20px VT323'];
+
 /** Pide todas las letras en otro hilo; se cumple con los ms que ha tardado, o con null si no se puede. */
 export function pedirLetras() {
+  for (const f of NUESTRAS) document.fonts?.load(f).catch(() => {});
   if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return Promise.resolve(null);
   const codigo = `postMessage((${pedir})(${JSON.stringify(LETRAS)},${JSON.stringify(LATINO)}))`, quedan = [...DIRECCIONES];
   return new Promise(listo => {
