@@ -20,9 +20,11 @@ export default defineConfig({
   integrations: [vue(), modulosEnDesarrollo()],
   trailingSlash: 'ignore',
   server: { host: true, port: 4321 },
-  vite: catalogo
-    ? { server: { proxy: Object.fromEntries(['/api/v1', '/admin', '/uploads'].map((ruta) => [ruta, { target: catalogo }])) } }
-    : {},
+  vite: {
+    // Las letras, siempre en su fichero: las menudas irían metidas en la hoja de estilos, que retiene la página
+    build: { assetsInlineLimit: (fichero) => (fichero.endsWith('.woff2') ? false : undefined) },
+    ...(catalogo && { server: { proxy: Object.fromEntries(['/api/v1', '/admin', '/uploads'].map((ruta) => [ruta, { target: catalogo }])) } }),
+  },
   // Secretos que se leen al arrancar el servidor (nunca se meten en el build).
   // En local salen de .env; en Docker, de las variables del contenedor.
   env: {

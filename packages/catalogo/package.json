@@ -25,6 +25,9 @@
     "pg": "^8.16.0"
   },
   "devDependencies": {
+    "@fontsource-variable/exo-2": "^6.0.0",
+    "@fontsource-variable/jetbrains-mono": "^6.0.0",
+    "@fontsource-variable/orbitron": "^6.0.0",
     "@tiptap/core": "^3.0.0",
     "@tiptap/extension-image": "^3.0.0",
     "@tiptap/extension-table": "^3.33.0",

@@ -4,7 +4,7 @@
 //
 // Entiende los mismos enlaces que la dirección (enlaces.js). Antes de embarcar solo cambia el destino del botón EMBARCAR. A bordo pone la
 // pantalla en negro en el acto, para que no se vea el sitio anterior, cierra lo que haya encima (pausa, panel, plano, lector, butaca), sale
-// del viaje abierto y va; el negro se quita ya en el sitio nuevo. '' se queda donde está: solo cierra la pausa.
+// del viaje abierto y va; el negro se quita ya en el sitio nuevo. Con '' o un enlace que no existe se queda donde está: solo cierra la pausa.
 // La promesa se cumple al llegar, con los avisos a la web (`room`, `mode`) ya entregados.
 import { leerDestino } from './enlaces.js';
 
@@ -29,8 +29,8 @@ export function crearIr({ M, N, modos, pausa, hayModal, aBordo, cambiarDestino, 
     await hasta(() => !raiz.classList.contains('mk-cine') || raiz.classList.contains('mk-cine-sale'), 4000);
     for (let i = 0; i < 4 && hayModal(); i++) { tecla(); await espera(120); }
   };
-  const ir = async enlace => {
-    const d = enlace?.vacio === undefined ? leerDestino({ search: '', hash: '#' + String(enlace ?? '').replace(/^#/, '') }) : enlace;   // o ya leído, el de la dirección (capa.js)
+  const leer = enlace => (enlace?.vacio === undefined ? leerDestino({ search: '', hash: '#' + String(enlace ?? '').replace(/^#/, '') }) : enlace);   // o ya leído, el de la dirección (capa.js)
+  const ir = async d => {
     if (!aBordo()) return cambiarDestino(d);
     if (d.vacio) return pausa.cerrar();
     apagar();
@@ -49,5 +49,6 @@ export function crearIr({ M, N, modos, pausa, hayModal, aBordo, cambiarDestino, 
   };
   // de uno en uno: si llegan dos seguidos, el segundo espera al primero. Lo negro no espera
   let ultimo = Promise.resolve();
-  return enlace => { if (aBordo() && enlace) apagar(); return (ultimo = ultimo.catch(() => {}).then(() => ir(enlace))); };
+  // Un enlace que no existe no apaga nada: no habría quien volviera a encender
+  return enlace => { const d = leer(enlace); if (aBordo() && !d.vacio) apagar(); return (ultimo = ultimo.catch(() => {}).then(() => ir(d))); };
 }

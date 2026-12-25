@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { vigilarConsola } from '../lib/consola';
+import { letrasCargadas, vigilarConsola } from '../lib/consola';
 import { CAPITAN, FUENTE, HAY_CATALOGO } from '../lib/entorno';
 
 /*
@@ -34,6 +34,8 @@ test.describe('Consola del capitán (/admin)', () => {
     // El puente del panel: saludo y recuentos que vienen de PostgreSQL (el seed carga las entradas y la colección)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/, capitán$/);
     await expect(page.getByText(/A bordo hay [\d.]+ cosas catalogadas y \d+ entradas en la bitácora\./)).toBeVisible();
+    // Con las letras de la casa, que sirve la propia consola
+    expect(await letrasCargadas(page)).toEqual(expect.arrayContaining(['Exo 2 Variable', 'Orbitron Variable']));
 
     // La bitácora del panel lista las entradas (borradores incluidos) y busca en ellas
     await page.getByRole('link', { name: 'Bitácora', exact: true }).click();

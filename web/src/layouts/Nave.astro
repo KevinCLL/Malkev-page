@@ -2,6 +2,12 @@
 import { ClientRouter } from 'astro:transitions';
 import { sala as buscarSala, salas } from '../lib/salas';
 import Estrellas from '../components/Estrellas.astro';
+// Las letras las sirve la propia web. Pedidas a Google, si su servidor no contestaba la página se quedaba en blanco medio minuto.
+import '@fontsource-variable/orbitron';
+import '@fontsource-variable/exo-2';
+import '@fontsource-variable/jetbrains-mono';
+import letraTitulos from '@fontsource-variable/orbitron/files/orbitron-latin-wght-normal.woff2?url';
+import letraTexto from '@fontsource-variable/exo-2/files/exo-2-latin-wght-normal.woff2?url';
 
 interface Props {
   titulo: string;
@@ -35,9 +41,8 @@ const actual = (s: (typeof salas)[number]) => (s.slug === sala ? 'page' : undefi
     <meta property="og:description" content={descripcion} />
     <meta property="og:type" content="website" />
     <meta name="theme-color" content="#07050f" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@300;400;600&family=JetBrains+Mono:wght@400;600&display=swap" />
+    <link rel="preload" href={letraTexto} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={letraTitulos} as="font" type="font/woff2" crossorigin />
     {/* Si un módulo (dentro de su iframe) navega a otra página de la web, esa página
         sale del iframe y ocupa la ventana, en vez de quedar anidada. Para incrustar una
         página a propósito (p. ej. en una pantalla de la nave), añade ?embebido a su URL. */}
@@ -96,9 +101,9 @@ const actual = (s: (typeof salas)[number]) => (s.slug === sala ? 'page' : undefi
     --muted: #a99cd6;
     --accent: #b59bff;
     --glow: #7fd6ff;
-    --f-display: 'Orbitron', 'Exo 2', system-ui, sans-serif;
-    --f-body: 'Exo 2', system-ui, sans-serif;
-    --f-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --f-display: 'Orbitron Variable', 'Exo 2 Variable', system-ui, sans-serif;
+    --f-body: 'Exo 2 Variable', system-ui, sans-serif;
+    --f-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
     --casco: 60px; /* alto de la cabecera */
     color-scheme: dark;
   }

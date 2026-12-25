@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { borrarPerfil, embarcar, navegadorConPerfil, pedirViaje, sinCandado } from './comun.mjs';
+import { leer, marcarTraza, reparto } from './traza.mjs';
 
 const { values: op, positionals } = parseArgs({
   allowPositionals: true,
@@ -56,31 +57,6 @@ const CATEGORIAS = ['gpu', 'viz', 'skia.gpu', 'gpu.angle', 'disabled-by-default-
 const PROGRAMA = /^(shader_compile|createGraphicsPipeline)$/;
 /** De los nombres que Skia pone a sus variables se saca para qué es un programa: «blur», «innerRect», «radii»… */
 const pistas = (fuente) => [...new Set([...(fuente || '').matchAll(/\b_?u([a-z][A-Za-z]*)_S\d+/g)].map((m) => m[1]))].filter((x) => !/^(sampler|localMatrix|matrix)$/i.test(x)).slice(0, 6);
-/** Los sucesos del proceso de la tarjeta, por hilos y con los relojes de la página. */
-function leer(traza, marca) {
-  const { traceEvents: todos } = JSON.parse(traza), T = todos.filter((e) => e.name === 'paneles-reloj').at(-1);
-  if (!T) throw new Error('la traza no trae la marca del reloj');
-  const hora = (ts) => ts / 1000 - T.ts / 1000 + marca, meta = (que) => todos.filter((e) => e.ph === 'M' && e.name === que), pid = new Set(meta('process_name').filter((e) => /gpu/i.test(e.args.name)).map((e) => e.pid));
-  const hilo = new Map(meta('thread_name').map((e) => [`${e.pid}:${e.tid}`, e.args.name])), pilas = new Map(), sucesos = [];
-  for (const e of todos.filter((x) => pid.has(x.pid) && x.ts).sort((x, y) => x.ts - y.ts)) {
-    const k = `${e.pid}:${e.tid}`, q = pilas.get(k) ?? pilas.set(k, []).get(k), uno = (i, d) => sucesos.push({ hilo: hilo.get(k) ?? k, nombre: i.name, a: hora(i.ts), b: hora(i.ts + d), args: i.args });
-    if (e.ph === 'X') uno(e, e.dur ?? 0); else if (e.ph === 'B') q.push(e); else if (e.ph === 'E' && q.length) { const i = q.pop(); uno({ ...i, args: { ...i.args, ...e.args } }, e.ts - i.ts); }
-  }
-  return sucesos.sort((x, y) => x.a - y.a || y.b - x.b);
-}
-/** Lo que se lleva cada suceso entre dos momentos, sin contar lo que lleva dentro. */
-function reparto(sucesos, a, b) {
-  const por = new Map(), abiertos = new Map();
-  for (const s of sucesos) {
-    if (s.b <= a || s.a >= b) continue;
-    const ms = Math.min(s.b, b) - Math.max(s.a, a), pila = abiertos.get(s.hilo) ?? abiertos.set(s.hilo, []).get(s.hilo), k = `${s.nombre} · ${s.hilo}`;
-    while (pila.length && pila.at(-1).b < s.b) pila.pop();
-    if (pila.length) por.get(pila.at(-1).k).ms -= ms;
-    const g = por.get(k) ?? por.set(k, { n: 0, ms: 0 }).get(k); g.n++; g.ms += ms; pila.push({ b: s.b, k });
-  }
-  return [...por].map(([k, g]) => ({ que: k, ...g, ms: Math.round(g.ms) })).filter((x) => x.ms >= Math.max(4, (b - a) * 0.05)).sort((x, y) => y.ms - x.ms).slice(0, 6);
-}
-
 /** Qué dibujaba Chrome al compilar un programa: el panel, al pintarlo por dentro, o la pantalla, al juntarlos todos. */
 function dibujaba(sucesos, programa) {
   const encima = sucesos.filter((x) => x.hilo === programa.hilo && x.a <= programa.a && x.b >= programa.b && x !== programa), que = encima.findLast((x) => /Op$/.test(x.nombre))?.nombre ?? '';
@@ -101,7 +77,7 @@ async function visitar(viaje, perfil, visita) {
     if (viaje === 'embarcar' && op.calma) { await p.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 180_000 }); await p.evaluate(() => window.Malkevnia.preparada.then(() => {})); await p.waitForTimeout(Number(op.calma) * 1000); }
     if (viaje !== 'embarcar') { await embarcar(p); await p.waitForTimeout(8000); } // a bordo y con sus propios avisos ya vistos
     await b.startTracing(p, { categories: CATEGORIAS });
-    const marca = await p.evaluate(() => { performance.mark('paneles-reloj'); return performance.getEntriesByName('paneles-reloj').at(-1).startTime; });
+    const marca = await marcarTraza(p);
     let desde, listo, abre;
     if (viaje === 'embarcar') { desde = marca; await embarcar(p); listo = abre = await p.evaluate(() => performance.now()); } else { desde = await pedirViaje(p, viaje); ({ listo, abre } = await p.evaluate(abierto, desde)); }
     await p.waitForTimeout(Number(op.mira) * 1000);

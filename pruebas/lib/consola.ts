@@ -24,3 +24,10 @@ export function vigilarConsola(page: Page, { ignorar = [] as RegExp[] } = {}): s
   page.on('pageerror', (e) => apuntar(`Excepción sin capturar: ${e.message}${dondeSalta(e.stack)}`));
   return errores;
 }
+
+/** Las letras que la página ha llegado a cargar. Si una falla, el texto sale con la del sistema y no avisa nada. */
+export const letrasCargadas = (page: Page): Promise<string[]> =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replaceAll('"', '')))].sort();
+  });

@@ -124,7 +124,8 @@ que enseña por primera vez, y eso solo se ve bien en una ventana: `npm run carg
 
 `npm run comparar -- --a http://… --b http://…` dice cuál de dos naves carga antes. Las abre por parejas, una detrás de otra, porque de
 un ordenador a otro la misma nave puede tardar el doble: lo que cuenta es la diferencia dentro de cada pareja. Cada una la sirve su
-web: `MODULOS_DIR=… PORT=4491 node dist/server/entry.mjs`, desde `web/`.
+web: `MODULOS_DIR=… PORT=4491 node dist/server/entry.mjs`, desde `web/`. «A bordo» es el primer fotograma de la nave ya dibujado por la
+tarjeta, no cuando la página lo manda. Con `--perfil` cuenta además qué tuvo parada la página y en qué andaba la tarjeta.
 
 ## Recorrido
 

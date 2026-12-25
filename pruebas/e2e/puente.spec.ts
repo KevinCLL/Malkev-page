@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { vigilarConsola } from '../lib/consola';
+import { letrasCargadas, vigilarConsola } from '../lib/consola';
 import { ENTRADA_TESTIGO, FUENTE } from '../lib/entorno';
 import { montajeEsperado, salas } from '../lib/salas';
 
@@ -44,6 +44,19 @@ test.describe('Puente de mando', () => {
     await page.getByRole('region', { name: 'Salas de la nave' }).locator('a[href="/bitacora"]').click();
     await expect(page).toHaveURL(/\/bitacora$/);
     await expect(page).toHaveTitle('Bitácora del capitán · La Malkevnia');
+  });
+
+  test('la web trae sus letras y no pide nada a otros servidores', async ({ page, baseURL }) => {
+    // Con las letras de Google, si su servidor no contestaba la página se quedaba en blanco medio minuto
+    const fuera: string[] = [];
+    page.on('request', (r) => {
+      if (/^https?:/.test(r.url()) && !r.url().startsWith(baseURL!)) fuera.push(r.url());
+    });
+    for (const ruta of ['/', '/bitacora']) {
+      await page.goto(ruta);
+      expect(await letrasCargadas(page), ruta).toEqual(['Exo 2 Variable', 'JetBrains Mono Variable', 'Orbitron Variable']);
+    }
+    expect(fuera).toEqual([]);
   });
 
   test('en el móvil cabe a lo ancho', async ({ page }) => {

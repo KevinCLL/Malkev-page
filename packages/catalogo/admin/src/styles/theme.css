@@ -24,9 +24,9 @@
   --glow: 0 0 24px rgba(181, 155, 255, 0.28);
   --radius: 16px;
   --radius-sm: 10px;
-  --font-display: 'Orbitron', 'Exo 2', system-ui, sans-serif;
-  --font-body: 'Exo 2', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-display: 'Orbitron Variable', 'Exo 2 Variable', system-ui, sans-serif;
+  --font-body: 'Exo 2 Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
   --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
   --header-h: 68px;
   color-scheme: dark;

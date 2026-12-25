@@ -22,8 +22,8 @@ mkdirSync(UPLOADS_DIR, { recursive: true })
 const CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
   'img-src * data: blob:',
   "media-src 'self' https:",
   "connect-src 'self'",

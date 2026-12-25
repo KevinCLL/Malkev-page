@@ -1,6 +1,11 @@
 import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
+// Las letras, servidas por la propia consola
+import '@fontsource-variable/orbitron'
+import '@fontsource-variable/exo-2'
+import '@fontsource-variable/exo-2/wght-italic.css'
+import '@fontsource-variable/jetbrains-mono'
 import './styles/theme.css'
 import './styles/admin.css'
 

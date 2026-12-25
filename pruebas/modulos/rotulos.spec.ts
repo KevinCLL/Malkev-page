@@ -147,7 +147,7 @@ test('los rótulos que pinta otro hilo salen como los que pinta la página', asy
 
 test('un lienzo que hace falta mientras el otro hilo lo está pintando no deja ningún error', async ({ page }) => {
   const fallos = vigilarFallos(page);
-  await page.goto('/modulos/nave-unificada/version.json'); // cualquier página de la web vale: aquí solo se usa la grabadora
+  await page.goto('/bitacora'); // vale cualquier página ligera de la web: aquí solo se usa la grabadora
   const visto = await page.evaluate(async () => {
     const { abrirGrabadora } = (await import('/modulos/nave-unificada/unificada/grabadora.js' as string)) as { abrirGrabadora: () => Grabadora };
     const g = abrirGrabadora(), lienzo = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), ctx = g.contexto(lienzo)!;
