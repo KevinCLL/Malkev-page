@@ -1,0 +1,32 @@
+# Mide en Windows cuánto tarda en abrirse el paseo espacial y qué se para al abrirse, con el Chrome de la máquina, en una ventana de verdad, y el Direct3D que no necesita
+# tarjeta gráfica: allí los sombreadores tardan lo que tardan en un ordenador de verdad. Qué se mide en cada parte: modulos/paseo-espacial/pruebas/entrada/windows.sh
+# Solo corre en esta rama de trabajo, y solo al tocar esa carpeta o este fichero. No publica nada.
+name: Paseo en Windows
+on:
+  push:
+    branches: [claude/project-thread-cgjcuc]
+    paths: ['modulos/paseo-espacial/pruebas/entrada/**', '.github/workflows/paseo-windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: paseo-windows
+  cancel-in-progress: true
+jobs:
+  medir:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [visitas-1, visitas-2]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: modulos/paseo-espacial
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: bash modulos/paseo-espacial/pruebas/entrada/windows.sh ${{ matrix.parte }}

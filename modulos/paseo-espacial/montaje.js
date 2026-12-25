@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { preparar, LAYOUT_POR_DEFECTO, puntoDeRegreso, buildHatchDoor, liberarCompartido, densidad } from './paseo-espacial.js';
 import { tallarEsclusa } from './esclusa.js';
-import { porTandas, letras } from './ritmo.js';
+import { porTandas, letras, marca } from './ritmo.js';
 
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 const esTactil = () => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches);
@@ -24,13 +24,13 @@ async function pinturaDelHangar(M) {
  * `telon: false` si quien llama ya tapa la espera; `pintura` puede ser una promesa.
  */
 export async function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_POR_DEFECTO, planeta, pintura, onReturn, vivo = () => true, telon = true }) {
-  const q = calidad || (esTactil() ? 'media' : 'alta');
+  marca('empieza'); const q = calidad || (esTactil() ? 'media' : 'alta');
   const propio = !canvas;
   const c = canvas || Object.assign(document.createElement('canvas'), { style: 'display:block;width:100%;height:100%;touch-action:none' });
   if (propio) container.appendChild(c);
   const renderer = new THREE.WebGLRenderer({ canvas: c, antialias: q === 'baja', powerPreference: 'high-performance' });   // en media y alta el suavizado va en el postproceso
   renderer.debug.checkShaderErrors = !!globalThis.MALKEVNIA_DEPURAR || /[?&]depurar=1/.test(location.search);   // mirar el registro de cada programa hace esperar a la tarjeta
-  const scene = new THREE.Scene();
+  const scene = new THREE.Scene(); marca('dibujante');
   const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 6000);
   const ajustar = () => {
     const w = container.clientWidth || innerWidth, h = container.clientHeight || innerHeight;
@@ -56,6 +56,7 @@ export async function crearModo({ container, canvas, calidad, audio, layout = LA
   }
   try { paseo = await preparar(renderer, scene, camera, { layout, container, calidad: q, audio: au, planeta, pintura: await pintura, onReturn, vivo, telon }); } catch (e) { dispose(); throw e; }
   if (!paseo) { dispose(); return null; }
+  marca('listo');
   return {
     paseo, renderer,
     start() { reloj.getDelta(); renderer.setAnimationLoop(() => paseo.update(reloj.getDelta())); },
@@ -92,7 +93,7 @@ export default async function montar(M) {
   addEventListener('malkevnia:destino', alDestino);
 
   async function entrar() {
-    if (activo) return; activo = true;
+    if (activo) return; activo = true; marca('pulsado');
     // Se monta en una caja suelta, que se cuelga cuando la nave ya está en negro: su fundido dura más de medio segundo y esa espera se aprovecha.
     const caja = document.createElement('div'); caja.style.cssText = 'position:absolute;inset:0;background:#000';
     let obra = null, colgada = false, fuera = false, volver = null;

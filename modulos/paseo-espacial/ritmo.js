@@ -3,6 +3,9 @@
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
 
+/** Apunta en el navegador cuándo acaba cada parte de la entrada, para medirla desde fuera: performance.getEntriesByType('mark'), las que empiezan por «paseo:». */
+export const marca = parte => { try { performance.mark('paseo:' + parte); } catch { /* sin medidas */ } };
+
 /** Los rótulos se dibujan una sola vez, así que las letras de la casa tienen que haber llegado antes. Si están, no espera; si no llegan en `ms`, se sigue sin ellas. */
 export function letras(ms = 1500) {
   const F = globalThis.document?.fonts; if (!F?.load) return Promise.resolve();
