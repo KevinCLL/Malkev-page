@@ -9,13 +9,17 @@ import { soltados } from './despedida.js';
 const PACIENCIA = 8000, CADA = 250;   // ms a la vista sin que vuelva el 3D, y cada cuánto se mira
 const fotograma = () => new Promise(r => requestAnimationFrame(r));
 
-/** `sitio()`: el enlace del sitio donde está el capitán, para volver a él si hay que cargar la página otra vez. */
-export function vigilarApagones({ sitio }) {
+/**
+ * `sitio()`: el enlace del sitio donde está el capitán, para volver a él si hay que cargar la página otra vez.
+ * `rehacer()`: lo que haya que hacer, ya con el 3D de vuelta, para que un viaje que no sepa recuperarse solo vuelva a estar como estaba.
+ */
+export function vigilarApagones({ sitio, rehacer }) {
   const vacios = new Set(); let abierta = null;
 
   async function tapar() {
     const { loadingScreen } = await import('../modulos/intro/carga.js');
     const carga = loadingScreen(document.body, { titulo: 'Volviendo a encender la nave', texto: 'La tarjeta gráfica se ha reiniciado…', pasos: false, indeterminada: true, retardo: 350 });
+    carga.el.dataset.viaje = 'apagon';   // si se vuelve a abrir un viaje, que no saque otra (intro/montaje.js)
     let esperando = 0, ofrecido = false;
     // un viaje que no sepa seguir se cierra, y con él su lienzo: ya no hay que esperarlo
     while ([...vacios].some(c => c.isConnected)) {
@@ -24,7 +28,7 @@ export function vigilarApagones({ sitio }) {
       carga.setLabel('El navegador no devuelve el 3D');
       carga.addLink('Encender la nave desde cero', () => { try { history.replaceState(history.state, '', '#' + sitio()); } catch { /* sin permiso: se empieza por donde diga la dirección */ } location.reload(); });
     }
-    vacios.clear();
+    vacios.clear(); await rehacer?.();
     // el primer fotograma compila todo lo que se ve, con la página parada; con el tercero ya se ha enseñado
     for (let i = 0; i < 3; i++) await fotograma();
     await carga.hide({ duracion: 650 });

@@ -216,7 +216,13 @@ export default async function capa(N) {
     tapada: () => document.hidden || (modos.actual === 'nave' && !!M.modal),
     huella: () => { const p = M.player; return p && modos.actual === 'nave' && !document.documentElement.classList.contains('mk-negro') ? [p.x, p.z, p.yaw, p.pitch].map(v => (+v || 0).toFixed(3)).join() : null; },
   });
-  vigilarApagones({ sitio: () => (modos.actual === 'nave' ? N.lastRoom?.id : (enlaceModo || enlaceDe(modos.actual, modos.id))?.slice(1)) || '' });
+  // dónde está el capitán, como enlace. En el atlas y en la cartografía se viaja sin que la nave se entere: se lo preguntan al visor
+  const aqui = () => {
+    const m = modos.actual, i = modos.instancia, id = m === 'atlas' ? i?.visor?.clave : m === 'sistema' ? i?.sistema?.spec.seed : null;
+    return m === 'nave' ? N.lastRoom?.id || '' : id ? `${m}-${encodeURIComponent(id)}` : (enlaceDe(m, modos.id) || '').slice(1);
+  };
+  // esos dos hornean su cielo una vez y tiran los moldes: si la tarjeta lo pierde, se vuelve a entrar en el mismo sitio
+  vigilarApagones({ sitio: aqui, rehacer: () => (modos.actual === 'atlas' || modos.actual === 'sistema') && M.ir(aqui()) });
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const ponerModo = (m, id) => { const f = N.mode || N.setMode || M.setMode; if (typeof f === 'function') f(m, id); else bus.emit('mode', { mode: m, id, prev: modos.actual }); };
   const deIda = () => document.documentElement.classList.contains('mk-negro');   // un enlace de la web lo lleva a otro sitio (ir.js), y la pantalla sigue en negro
