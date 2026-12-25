@@ -127,7 +127,9 @@ actualizarse cuando no se ve.
   En calidad baja se pintan igual que en las demás y se encogen a la mitad.
 - **Ese hilo no se cierra al acabar.** Cerrar un hilo que ha usado lienzos para la página hasta que la tarjeta contesta: en Windows, con los
   sombreadores de la nave en cola, de 1 a 7 s en mitad de la carga. Se queda abierto y sin nada dentro, y se cierra cuando nadie mira la
-  página (`aparcar`, en fuente/d2-materiales.js). `pruebas/windows/hilos.py` lo enseña en una traza de Chrome.
+  página (`aparcar`, en fuente/d2-materiales.js). Que no la mira nadie lo dice el navegador, no `document.hidden`: la web carga la nave dormida
+  detrás de la página que se está leyendo, y dormida contesta siempre que sí. `pruebas/windows/hilos.py` enseña el cierre en una traza de
+  Chrome; `pruebas/windows/detras.mjs`, cuánto se para la página de delante; y `pruebas/t-hilo.mjs` (caso `dormida`), que no se cierra.
 - **Lo que la sala tiene que esperar se encarga antes de que haya sala**, con `adelantar({ calidad })`: las texturas, la luz ya calculada y las
   letras. Al montarla se recoge lo que haya. Levantar la sala son unas décimas; lo que la hacía acabar la última era esto. Un fichero o un hilo
   que se piden con la tarjeta compilando sombreadores no llegan hasta que ella acaba: en Windows, la luz tardaba de 7 a 9 s. Pedida antes,

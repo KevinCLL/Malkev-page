@@ -14,17 +14,25 @@
 #   pasos-*  sin la barra nueva, con ella moviéndose hasta el final y con ella a pasos mientras la nave dibuja cada sala (la que queda), dos visitas
 #   final-*  ventana-* con las tres versiones que cuentan (la de la nave, el camarote nuevo, y además las recreativas esperando), dos visitas
 #   detras-* la nave cargándose dormida detrás de otra página, como la adelanta la web, con el camarote que lleva y con el de esta rama (detras.mjs)
+#   cierre-* la nave a la vista, con el hilo de las texturas del camarote abierto hasta que nadie mira y cerrado nada más acabar, dos visitas
 #   ventana-* como primera-*, con un Chrome con ventana: sin ella baja a un fotograma por segundo y la «pantalla quieta» engaña
 # Se dibuja todo, recortado a un píxel (--punto): estas máquinas no tienen tarjeta gráfica. Los sombreadores se compilan con el Direct3D de verdad.
 set -eu
 n=nave/web/modulos/nave-unificada; c=capas; W=mio/modulos/camarote/pruebas/windows; L=medidor/carga
-case "$1" in detras-*) mkdir -p $c/antes $c/ahora/modulos/camarote; cp mio/modulos/camarote/camarote.js $c/ahora/modulos/camarote/; VENTANA=1 node $W/detras.mjs $n medidas 4 "antes=$c/antes" "ahora=$c/ahora"; exit 0 ;; esac
-# La nave es la 1.9.2 tal como se publicó (en detras-*, la 1.9.4). `base` es una capa vacía: ahí iría lo que aún no lleve la nave y haya que poner en todos los casos
+medir="node medidor/carga/medir.mjs --nave $n --angle d3d11-warp --nivel ultra --punto --espera 1500 --salida medidas"
+case "$1" in
+  detras-*) mkdir -p $c/antes $c/ahora/modulos/camarote; cp mio/modulos/camarote/camarote.js $c/ahora/modulos/camarote/
+    VENTANA=1 node $W/detras.mjs $n medidas 5 "antes=$c/antes" "ahora=$c/ahora"; exit 0 ;;
+  cierre-*) mkdir -p $c/{aparca,cierra}/modulos/camarote; cp mio/modulos/camarote/camarote.js $c/aparca/modulos/camarote/
+    sed 's/const cerrarParados = () => { if (!nadieMira()) return; /const cerrarParados = () => { /' mio/modulos/camarote/camarote.js > $c/cierra/modulos/camarote/camarote.js; ! cmp -s $c/{aparca,cierra}/modulos/camarote/camarote.js
+    sed -i 's/headless: true/headless: false/' $L/medir.mjs
+    $medir --caso "aparca=$c/aparca" --caso "cierra=$c/cierra" --veces 4 --visitas 2; node $W/resumen.mjs medidas; exit 0 ;;
+esac
+# La nave es la 1.9.2 tal como se publicó (en detras-* y cierre-*, la 1.9.4). `base` es una capa vacía: ahí iría lo que aún no lleve la nave y haya que poner en todos los casos
 mkdir -p $c/base
 node $W/capas.mjs $n $c $c/base
 python $W/recreativas-esperan.py $c/espera/modulos/recreativas; python $W/cortina-de-carga.py $c/cortina
 todo=$c/base+$c/nuevo+$c/pronto+$c/espera
-medir="node medidor/carga/medir.mjs --nave $n --angle d3d11-warp --nivel ultra --punto --espera 1500 --salida medidas"
 case "$1" in
   sola-*)  $medir --caso "ahora=$c/base" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --veces 4 --visitas 2 ;;
   primera-*) $medir --caso "ahora=$c/base" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --veces 4 --visitas 1 ;;
