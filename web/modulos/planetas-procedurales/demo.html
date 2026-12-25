@@ -430,14 +430,44 @@ async function dejaListo(N, despacio) {
   if (!N.suelto) ponCivilizacion(N, { porPartes: despacio });
   if (despacio) await N.civ?.anticipar?.(N.civ.nivel, otroCuadro);
   await Promise.all([mapas, compila(N, despacio)]);
+  await estrena(N);
 }
+const piezasDe = (N) => { const M = new Map(); for (const g of [N.planeta.group, N.fuera]) g.traverse((o) => { if (o.material) M.set(o.material, o); }); return M; };
 async function compila(N, despacio) {
-  const piezas = new Map(), todo = []; let t0 = performance.now();
+  const piezas = piezasDe(N), todo = []; let t0 = performance.now();
   const turnoDe = async () => { if (despacio && performance.now() - t0 > 2) { await otroCuadro(); t0 = performance.now(); } return !N.suelto; };
-  for (const g of [N.planeta.group, N.fuera]) g.traverse((o) => { if (o.material) piezas.set(o.material, o); });
   for (const o of piezas.values()) if (await turnoDe()) todo.push(R.compileAsync({ traverse: (f) => f(o), traverseVisible: (f) => f(o) }, camara, escena)); // esa pieza sola, sin sus hijas
   await Promise.all(todo);
   for (const m of piezas.keys()) if (await turnoDe()) R.properties.get(m).currentProgram?.getUniforms(); // la primera consulta espera a la tarjeta: mejor ahora que al llegar
+}
+
+// La tarjeta no termina de preparar un sombreador hasta que lo dibuja por primera vez, y cada uno puede llevarse un par de fotogramas: estrenados todos
+// al llegar, se nota. Se dibujan antes, de uno en uno, en una esquina del lienzo y justo antes del fotograma que la tapa.
+const estrenados = new WeakSet(), ensayo = new THREE.Scene(), turnos = [], ventana = new THREE.Vector4(); ensayo.matrixWorldAutoUpdate = false;
+let valla = null, esperas = 0;
+async function estrena(N) {
+  await Promise.all([...piezasDe(N)].map(([m, o]) => {
+    const P = [...R.properties.get(m).programs?.values() ?? []].filter((p) => !estrenados.has(p));
+    return P.length ? new Promise((listo) => { for (const p of P) estrenados.add(p); turnos.push({ N, o, P, listo }); }) : null;
+  }));
+}
+function ensaya() {
+  if (!turnos.length) return;
+  const gl = R.getContext();
+  if (valla) { if (gl.clientWaitSync(valla, 0, 0) === gl.TIMEOUT_EXPIRED && ++esperas < 90) return; gl.deleteSync(valla); valla = null; esperas = 0; }
+  R.getViewport(ventana); R.setViewport(0, 0, 4, 4); R.autoClear = false;
+  for (let n = P ? 1 : 4; n && turnos.length; n--) {
+    const { N, o, P: suyos, listo } = turnos.shift(), { children, visible, frustumCulled, onBeforeRender, count } = o;
+    if (N.suelto) for (const p of suyos) estrenados.delete(p);
+    else {
+      Object.assign(o, { children: [], visible: true, frustumCulled: false, onBeforeRender() {} }); if (o.isInstancedMesh) o.count = 1;
+      ensayo.children[0] = o;
+      try { R.render(ensayo, camara); } finally { Object.assign(o, { children, visible, frustumCulled, onBeforeRender }); if (o.isInstancedMesh) o.count = count; ensayo.children.length = 0; }
+    }
+    listo();
+  }
+  R.setViewport(ventana); R.autoClear = true;
+  valla = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
 }
 function suelta(N) { N.suelto = true; Promise.all([N.lista, N.historia]).then(() => { N.civ?.dispose(); N.fuera.removeFromParent(); N.planeta.dispose(); }); }
 
@@ -574,7 +604,7 @@ function ponCivilizacion(N, { forzada = false, porPartes = false } = {}) {
 function historiaLista(N) {
   return N.historia ??= (async () => {
     await N.civ.anticipar?.(3, otroCuadro);
-    await Promise.race([compila(N, true), espera(5000)]);
+    await Promise.race([compila(N, true).then(() => estrena(N)), espera(5000)]);
   })().catch((e) => console.warn('[civilizaciones]', e));
 }
 
@@ -804,6 +834,7 @@ function cuadro(t) {
   const q = marco(), a = corre.listo ? 1 - Math.exp(-dt * 6) : 1; corre.x += (q.dx - corre.x) * a; corre.y += (q.dy - corre.y) * a; corre.listo = true;
   camara.setViewOffset(W, H, -corre.x * (1 - warp), -corre.y * (1 - warp), W, H);
   cielo.position.copy(camara.position); uCielo.uK.value += ((uCielo.uMapa.value ? 1 : 0) - uCielo.uK.value) * (1 - Math.exp(-dt * 2));
+  ensaya();
   R.render(escena, camara);
 }
 const arranca = () => { pausado = false; antes = 0; mide(); R.setAnimationLoop(cuadro); };

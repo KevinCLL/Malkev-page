@@ -122,8 +122,11 @@ function texturaCanvas(w, h, dibujar) {
   const g = c.getContext('2d'); dibujar(g, w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   t.userData.redibujar = (fn) => { g.clearRect(0, 0, w, h); fn(g, w, h); t.needsUpdate = true; };
+  // Un letrero pintado antes de que lleguen las letras de la casa se pinta otra vez al llegar
+  if (/Orbitron|Exo 2|JetBrains/.test(g.font) && !LETRAS.every((l) => document.fonts.check(l))) Promise.all(LETRAS.map((l) => document.fonts.load(l))).then(() => t.userData.redibujar(dibujar), () => {});
   return t;
 }
+const LETRAS = ['700 40px Orbitron', '600 40px "Exo 2"', '600 20px "JetBrains Mono"'];
 
 let _punto = null;
 function texturaPunto() {
@@ -480,7 +483,7 @@ ESCENAS.verdanza = (ctx) => {
     }
   }
   cajas.count = ci;
-  const placa = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), basic('#ffffff', { map: texturaCanvas(640, 100, (g, w, h) => { g.fillStyle = '#1b3a32'; g.fillRect(0, 0, w, h); g.fillStyle = '#f3dca4'; g.font = '600 46px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('220 cajas · 90 libros de rol', w / 2, h / 2); }) }));
+  const placa = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), basic('#ffffff', { map: texturaCanvas(640, 100, (g, w, h) => { g.fillStyle = '#1b3a32'; g.fillRect(0, 0, w, h); g.fillStyle = '#f3dca4'; g.font = '600 44px "Exo 2", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('220 cajas · 90 libros de rol', w / 2, h / 2); }) }));
   placa.position.set(0, 0.35, prof / 2 + 1.4); placa.rotation.x = -0.5; kx.add(placa);
   ctx.hito({ id: 'kallax', nombre: 'La Gran Kallax', objeto: kx, foco: [0, 8, -15], vista: [10, 11, 6],
     texto: 'Las dos Kallax de casa, transcritas cubo a cubo: 220 cajas y 90 libros de rol. Aquí cada cubo es una vitrina del museo, desde la colección GIPF hasta La Guerra del Anillo.' });
@@ -595,7 +598,7 @@ ESCENAS.carmesi = (ctx) => {
     [-1.22, 1.22].forEach((x) => { const lado = new THREE.Mesh(new THREE.BoxGeometry(0.06, 4.7, 2.1), mat(neon[i], { em: neon[i], emI: 0.6 })); lado.position.set(x, 2.35, 0); m.add(lado); });
     const pant = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.55), new THREE.ShaderMaterial({ uniforms: { uTime: ctx.tiempo, uSeed: { value: i * 1.37 }, cA: { value: col(neon[i]) }, cB: { value: col(neon[(i + 3) % 7]) } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: pantallaFrag }));
     pant.position.set(0, 3.0, 1.02); pant.rotation.x = -0.12; m.add(pant);
-    const rotulo = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), basic('#ffffff', { map: texturaCanvas(256, 64, (g, w, h) => { g.fillStyle = '#12051d'; g.fillRect(0, 0, w, h); g.fillStyle = neon[i]; g.shadowColor = neon[i]; g.shadowBlur = 14; g.font = '700 30px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(nom, w / 2, h / 2 + 2); }) }));
+    const rotulo = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), basic('#ffffff', { map: texturaCanvas(256, 64, (g, w, h) => { g.fillStyle = '#12051d'; g.fillRect(0, 0, w, h); g.fillStyle = neon[i]; g.shadowColor = neon[i]; g.shadowBlur = 14; g.font = '700 25px Orbitron, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(nom, w / 2, h / 2 + 2); }) }));
     rotulo.position.set(0, 4.35, 1.02); m.add(rotulo);
     const panel = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.3, 0.9), mat('#2b1640')); panel.position.set(0, 1.9, 1.3); panel.rotation.x = 0.3; m.add(panel);
     const palo = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.4), mat('#222')); palo.position.set(-0.5, 2.2, 1.35); m.add(palo);
@@ -637,7 +640,7 @@ ESCENAS.carmesi = (ctx) => {
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1b0631'); gr.addColorStop(0.55, '#a3306e'); gr.addColorStop(1, '#ffb36b'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(255,79,216,.6)'; g.lineWidth = 2; for (let y = 300; y < h; y += 14) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
     g.fillStyle = '#ffd25e'; g.beginPath(); g.arc(w / 2, 250, 90, Math.PI, 0); g.fill();
-    g.fillStyle = '#fff'; g.font = '700 54px "Courier New", monospace'; g.textAlign = 'center'; g.fillText('MALKEVNIA', w / 2, 90); g.font = '700 26px "Courier New", monospace'; g.fillText('CARTUCHO 01 · 1 JUGADOR', w / 2, 135);
+    g.fillStyle = '#fff'; g.font = '700 52px Orbitron, sans-serif'; g.textAlign = 'center'; g.fillText('MALKEVNIA', w / 2, 90); g.font = '600 25px "JetBrains Mono", monospace'; g.fillText('CARTUCHO 01 · 1 JUGADOR', w / 2, 135);
   }) }));
   etiqueta.position.set(0, 6.3, 0.81); cart.add(etiqueta);
   ctx.alActualizar((t) => { cart.position.y = 0.5 + Math.sin(t * 0.7) * 0.4; });
@@ -1082,12 +1085,12 @@ ESCENAS.lumen = (ctx, opts) => {
   posts.forEach((p, i) => {
     const tex = texturaCanvas(512, 300, (g, w, h) => {
       g.fillStyle = 'rgba(30,22,60,.82)'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(200,180,255,.9)'; g.lineWidth = 3; g.strokeRect(6, 6, w - 12, h - 12);
-      g.fillStyle = '#bfb2ff'; g.font = '600 20px "Courier New", monospace'; g.fillText(`${p.fecha}  ·  ${p.min} min`, 28, 46);
-      g.fillStyle = '#fbf7ff'; g.font = '700 38px Georgia, serif';
+      g.fillStyle = '#bfb2ff'; g.font = '600 20px "JetBrains Mono", monospace'; g.fillText(`${p.fecha}  ·  ${p.min} min`, 28, 46);
+      g.fillStyle = '#fbf7ff'; g.font = '700 31px Orbitron, sans-serif';
       const palabras = p.titulo.split(' '); let linea = '', y = 104; const lineas = [];
       palabras.forEach((pw) => { const prueba = linea ? `${linea} ${pw}` : pw; if (g.measureText(prueba).width > w - 56) { lineas.push(linea); linea = pw; } else linea = prueba; }); lineas.push(linea);
       lineas.slice(0, 3).forEach((l) => { g.fillText(l, 28, y); y += 46; });
-      g.fillStyle = '#9fd8ff'; g.font = '20px "Courier New", monospace'; g.fillText((p.tags || []).map((t) => '#' + t).join('  '), 28, h - 30);
+      g.fillStyle = '#9fd8ff'; g.font = '600 18px "JetBrains Mono", monospace'; g.fillText((p.tags || []).map((t) => '#' + t).join('  '), 28, h - 30);
     });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.75), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false }));
     const a = Math.PI * 1.15 + (i / (posts.length - 1)) * Math.PI * 0.7; m.position.set(Math.cos(a) * 18, 6 + (i % 2) * 2.4, Math.sin(a) * 18 + 2); m.lookAt(0, m.position.y, 6);
