@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // interfaz.js · capa HTML de la sala de máquinas: girar válvulas, calibrar los anillos, avisos, píldora del turno y resumen.
 // Solo escucha el teclado mientras hay un modo abierto (regla de la nave). Estilo de la nave: paneles violeta translúcidos,
 // Orbitron para títulos, JetBrains Mono para datos, Exo 2 para texto. z-index 44–47 (paneles y fichas, contrato §1.8).
@@ -98,8 +99,8 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
     if (!d) { pildora.hidden = true; raiz.classList.remove('smq-con-pildora'); return; }
     if (pildora.hidden) { pildora.hidden = false; raiz.classList.add('smq-con-pildora'); }
     const rest = Math.max(0, Math.ceil(d.restante)); const mm = Math.floor(rest / 60), ss = String(rest % 60).padStart(2, '0');
-    const s = `TURNO DE GUARDIA · ${mm}:${ss} · ${Math.round(d.puntos)} PTS · ${d.nivel.toUpperCase()}`;
-    if (pTexto.textContent !== s) { pTexto.textContent = s; pildora.style.setProperty('--smq-c', COLOR_TIPO[d.tipo] || COLOR_TIPO.ok); }
+    const s = `GUARDIA · ${mm}:${ss} · ${Math.round(d.puntos)} PTS · ${d.nivel.toUpperCase()}`;
+    if (pTexto.lastChild?.data !== s) { pTexto.innerHTML = '<span class="smq-turno">TURNO DE </span>'; pTexto.append(s); pildora.style.setProperty('--smq-c', COLOR_TIPO[d.tipo] || COLOR_TIPO.ok); }
   }
 
   /* ---------- teclado de los modos ---------- */

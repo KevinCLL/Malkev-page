@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Arranque: el telón, la preparación de la nave y la elección de la calidad.
 //
 // La nave empezaba a pintar en cuanto arrancaba, con los módulos todavía llegando. Cada módulo trae luces y
@@ -74,16 +75,17 @@ export function vigilarEmbarque(boton, { tope = 30000 } = {}) {
   const pintar = () => { boton.textContent = `Preparando la nave · ${Math.round(f * 100)} %`; };
   const alPulsar = e => {
     if (lista || e.target?.closest?.('#go') !== boton) return;
-    e.stopPropagation(); e.preventDefault();
-    if (pedido) return;
-    pedido = setTimeout(terminar, tope); rotulo = boton.textContent; boton.setAttribute('aria-busy', 'true'); pintar();
+    e.stopPropagation(); e.preventDefault(); pedir();
   };
+  const pedir = () => { if (pedido) return; pedido = setTimeout(terminar, tope); rotulo = boton.textContent; boton.setAttribute('aria-busy', 'true'); pintar(); };
   const terminar = () => {
     if (lista) return; lista = true; document.removeEventListener('click', alPulsar, true);
     if (!pedido) return;
     clearTimeout(pedido); boton.textContent = rotulo; boton.removeAttribute('aria-busy'); boton.click();
   };
   document.addEventListener('click', alPulsar, true);
+  // quien pulsó antes de que esto llegara: lo apuntó el guion que va junto al botón, en index.html
+  boton.removeEventListener('click', boton.mkPronto); if (boton.mkRotulo) { boton.textContent = boton.mkRotulo; pedir(); }
   return embarque = { avance(v) { f = v; if (pedido && !lista) pintar(); }, terminar, get lista() { return lista; } };
 }
 

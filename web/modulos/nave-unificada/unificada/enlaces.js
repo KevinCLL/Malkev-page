@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Enlaces profundos y puente con la web (iframe de malkevnia.com/nave).
 //   #sala=<id>                      arranca en esa sala (pasillo, maquinas, recreativa, proyeccion, bitacora, camarote, juegos, biblioteca, ordenador, esclusa, puente)
 //   #modo=universo[&planeta=<id>]   abre el viaje por el universo (id del universo o canónico)

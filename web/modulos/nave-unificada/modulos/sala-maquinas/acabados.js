@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // acabados.js · el programa de sombreado de todo lo sólido de la sala de máquinas, opaco y transparente.
 //
 // En Windows, cada programa distinto con la iluminación de la nave tarda alrededor de medio segundo en compilarse, y la sala

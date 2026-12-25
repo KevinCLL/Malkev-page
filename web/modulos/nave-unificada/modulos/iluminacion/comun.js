@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // comun.js · un solo programa para casi todos los materiales de la nave.
 //
 // Three compila un programa por cada combinación de mapa, mapa emisivo, colores de vértice, caras planas y parches. Con esta luz cada uno

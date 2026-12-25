@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // nave.js · lo que el módulo sabe de la nave: su plano, qué material lleva cada cosa y cómo leer las puertas.
 // Lo usan montaje.js (capa unificada) y la sala de demostración; el resto del módulo no conoce la nave.
 import * as THREE from 'three';

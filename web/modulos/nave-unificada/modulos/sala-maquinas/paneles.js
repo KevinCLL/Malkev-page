@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // paneles.js · Hologramas, manómetros, volantes, palancas, pilotos, rótulos y dibujo 2D de la sala de máquinas.
 //
 //   crearHolo({ ancho, alto, pxPorMetro = 420, color, cilindro = null | { radio, arco }, marco = true, emisor = true, entorno, calidad })

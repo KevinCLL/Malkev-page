@@ -122,9 +122,9 @@ visita baja casi doscientos ficheros de la nave, y sin HTTP/2 el navegador los p
 
 **Si el proxy ya pone cabeceras de seguridad** a todos sus sitios, mira dos: con
 `X-Frame-Options: DENY` la nave no se abre (va en un `iframe` de la misma web; `SAMEORIGIN`
-vale), y una `Content-Security-Policy` tiene que dejar pasar `cdn.jsdelivr.net` (three.js),
-`fonts.googleapis.com` y `fonts.gstatic.com` (las letras de la nave; las de la web y la consola
-van dentro) y los vídeos de las entradas (YouTube y Vimeo).
+vale), y una `Content-Security-Policy` tiene que dejar pasar los vídeos de las entradas (YouTube
+y Vimeo) y las imágenes de otros servidores, que es donde están muchas portadas de la colección.
+Las letras y three.js van dentro de la web.
 
 **Proxy dentro de Docker** (Caddy/Nginx/Traefik en un contenedor): `127.0.0.1` no
 sirve desde dentro de otro contenedor. Une la web a la red del proxy y apunta a

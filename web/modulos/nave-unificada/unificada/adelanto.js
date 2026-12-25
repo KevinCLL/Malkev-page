@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // La tarjeta gráfica trabaja mientras se montan los módulos, y nadie la espera por el camino.
 //
 // La nave usa unos 175 sombreadores. Se pedían todos juntos cuando ya estaba montada, y quien estrenaba uno antes de tiempo (o solo

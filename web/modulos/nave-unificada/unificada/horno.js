@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Luz horneada que no hay que volver a calcular.
 //
 // El camarote calcula la luz de cada vértice lanzando rayos: varios segundos de procesador en cada visita para obtener siempre

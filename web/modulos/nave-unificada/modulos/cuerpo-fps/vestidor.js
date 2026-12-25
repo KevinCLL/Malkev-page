@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // vestidor.js · Espejo de cuerpo entero con su mando, para cambiarse de traje. Lo usa montaje.js en el pasillo.
 // Todo cuelga de un grupo: el espejo mira a +Z local y el mando queda a la izquierda de quien se mira.
 import * as THREE from 'three';

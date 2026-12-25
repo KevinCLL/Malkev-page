@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // motor.js · el motor de luz de La Malkevnia.
 //
 // Une las piezas (plano, luces, sondas de rebote, sombras, reflejos y oclusión) y las mete dentro de los

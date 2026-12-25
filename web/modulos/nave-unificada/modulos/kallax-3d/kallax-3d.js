@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Kallax 3D · módulo autónomo para La Malkevnia · v1.1
 // Las dos Kallax 5×5 de Malkev con las piezas reales del inventario. Las cajas se cogen,
 // vuelan hacia la cámara enseñando una portada y abren su ficha.
@@ -463,7 +464,7 @@ const CSS = `
 .kx-collapse{all:unset;cursor:pointer;position:absolute;right:10px;top:10px;width:24px;height:24px;display:grid;place-items:center;border-radius:6px;font-size:14px;opacity:.7}
 .kx-collapse:hover{opacity:1;background:rgba(155,123,255,.18)}
 .kx-search.min .kx-body{display:none}
-@media (max-width:720px){.kx-ui.picking .kx-search{display:none}.kx-card{top:auto;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:auto;max-height:58%;transform:translateY(30px)}.kx-search{left:8px;top:calc(8px + env(safe-area-inset-top,0px));width:calc(100% - 16px)}}
+@media (max-width:720px) and (min-height:481px){.kx-ui.picking .kx-search{display:none}.kx-card{top:auto;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:auto;max-height:58%;transform:translateY(30px)}.kx-search{left:8px;top:calc(8px + env(safe-area-inset-top,0px));width:calc(100% - 16px)}}
 @media (prefers-reduced-motion:reduce){.kx-card{transition:none}}
 `;
 let cssUsers = 0, cssEl = null;
@@ -820,7 +821,7 @@ export function init(target, opts = {}) {
   function holdPoint(rec, out) {
     const m = Math.max(rec.dims.w, rec.dims.h, rec.dims.d);
     const vt = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), ht = vt * camera.aspect;
-    const mobile = !!ui && container.clientWidth <= 720, side = !!ui && !mobile;
+    const mobile = !!ui && container.clientWidth <= 720 && container.clientHeight > 480, side = !!ui && !mobile;
     let dist = Math.max(m * 2.1 + .12, m / (ht * 2 * (mobile ? .8 : .5)));
     if (mobile) dist = Math.max(dist, m / (vt * 2 * .34));
     dist *= holdZoom;

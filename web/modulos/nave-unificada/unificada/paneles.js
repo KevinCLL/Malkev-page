@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Paneles: que la primera ficha o el primer aviso de un viaje no paren la imagen.
 //
 // Además de los sombreadores de Three, Chrome compila programas suyos para pintar y fundir el HTML: uno para el cristal esmerilado, otro
@@ -14,10 +15,13 @@
 //
 // Los paneles de a bordo no tienen cortina: se ensayan con muestras (muestras.js), al final de la carga y con la pantalla de inicio delante.
 
-import { AVISOS, fenomeno, alEmbarcar, aMano } from './muestras.js';
+import { AVISOS, fenomeno, alEmbarcar, aMano, aTrozos } from './muestras.js';
 
 // lo que pintarán las pantallas de las recreativas, que se repintan sin parar y las lleva la tarjeta: también tienen su ensayo
-const recreativas = import('../modulos/recreativas/ensayo.js').then(m => m.ensayar, () => null);
+const deRecreativas = que => import('../modulos/recreativas/ensayo.js').then(m => m[que], () => null), recreativas = deRecreativas('ensayar');
+// Para pintar solo un trozo de algo que ya estaba pintado, Chrome usa programas aparte. Le pasa al plano al cambiar de sala, a la misión en curso cuando
+// avanza, y a una recreativa en plena partida si un panel se repinta a la vez: su pantalla le sale en dos mitades. Van los últimos y no los espera nadie.
+const mitades = deRecreativas('ensayarMitades');
 
 const HOJA = `
 .mk-ensayo.mk-ensayo [hidden]{display:block!important}
@@ -28,6 +32,8 @@ const HOJA = `
 .mk-ensayo *{pointer-events:none!important}
 .mk-quieto *{transition:none!important}
 .mk-muestras{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.mk-abordo .mn-room rect{transition:none!important}
+.mk-otro .lg-rastreo *{color:#fff!important}
 .mk-abordo{position:fixed;inset:0;z-index:2147483000;overflow:hidden;opacity:.004;pointer-events:none}`;
 
 const CASI = .996;   // en pantalla no pasa de 1 sobre 255
@@ -39,7 +45,7 @@ const seFunde = c => +c.opacity < 1 || c.visibility !== 'visible' || c.animation
 
 // Chrome guarda sus programas en el disco: basta con ensayar cada cosa en la primera visita, y en las demás no se hace esperar a nadie. Se repite
 // si cambia la nave o Chrome, y a la semana por si los ha tirado. HUELLA la pone construir.py, y cambia con cualquier cambio del código.
-const CLAVE = 'malkevnia.paneles', HUELLA = 'e9a4b5a1812b', SEMANA = 7 * 864e5, version = () => `${HUELLA || window.Malkevnia?.unificada} ${navigator.userAgent}`, vistos = new Set();
+const CLAVE = 'malkevnia.paneles', HUELLA = '06263ff6501e', SEMANA = 7 * 864e5, version = () => `${HUELLA || window.Malkevnia?.unificada} ${navigator.userAgent}`, vistos = new Set();
 const memoria = () => { try { const o = JSON.parse(localStorage.getItem(CLAVE)); return o?.version === version() ? o : {}; } catch { return {}; } };
 const sabido = que => vistos.has(que) || Date.now() - memoria()[que] < SEMANA;
 const recordar = que => { vistos.add(que); try { localStorage.setItem(CLAVE, JSON.stringify({ ...memoria(), version: version(), [que]: Date.now() })); } catch { /* sin memoria: se ensaya siempre */ } };
@@ -102,13 +108,16 @@ export async function ensayarPaneles(caja, viaje, { tope = 1200 } = {}) {
  * despacio que ahí siguen cuando la tarjeta las dibuja, y luego acabadas. Al terminar la caja ya no está y la página ha salido del fotograma. Si
  * no, en un equipo sin tarjeta el primer dibujo de la nave, que es muy largo, compartiría el procesador con esas animaciones.
  */
-async function alUno(html, tope, sigue, lienzos = []) {
+async function alUno(html, tope, sigue, lienzos = [], trozos = false) {
   const m = conTestigos('mk-abordo', html); document.body.appendChild(m.caja);
   for (const c of lienzos) { c.style.cssText = 'position:absolute;left:0;top:0;width:2px;height:2px'; m.caja.appendChild(c); }
   const fin = performance.now() + tope, mueve = m.caja.getAnimations({ subtree: true }).map(a => [a, a.effect.getComputedTiming()]).filter(([, t]) => t.endTime < Infinity);
   try {
     for (const [a, t] of mueve) { a.currentTime = t.delay + t.activeDuration / 2; a.playbackRate = .01; }
     const medias = await m.paso(fin, sigue); for (const [a] of mueve) a.finish();
+    for (let n = trozos ? 4 : 0; n--;) {   // varias veces: Chrome no pinta a trozos hasta la segunda
+      m.caja.classList.toggle('mk-otro'); for (const s of m.caja.querySelectorAll('.mn-room')) s.classList.toggle('mn-room--here'); await m.paso(fin, sigue);
+    }
     return await m.paso(fin, sigue) && medias;
   } finally { m.quitar(); await cuadro(); await new Promise(r => setTimeout(r)); }
 }
@@ -138,10 +147,11 @@ export async function ensayarAMano({ sigue = () => true } = {}) {
   const alVolver = () => new Promise(r => (document.hidden ? document.addEventListener('visibilitychange', r, { once: true }) : r()));   // en otra pestaña no se pinta nada
   const rato = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 5000 }) : setTimeout(r, 200)));
   addEventListener('pointerdown', alPulsar, true);
-  for (const [que, html] of [['abordo', alEmbarcar()], ...aMano()]) {   // el primero, si la carga no lo ha esperado
+  for (const [que, html] of [['abordo', alEmbarcar()], ...aMano(), ['trozos', aTrozos()]]) {   // el primero, si la carga no lo ha esperado
     if (sabido(que)) continue;
     await alVolver(); await rato(); if (!aqui()) break;
-    if (await alUno(html, 10000, aqui, que === 'abordo' ? (await recreativas)?.() : [])) recordar(que);
+    const lienzos = await { abordo: recreativas, trozos: mitades }[que];
+    if (await alUno(html, 10000, aqui, lienzos?.(), que === 'trozos')) recordar(que);
   }
   removeEventListener('pointerdown', alPulsar, true);
 }

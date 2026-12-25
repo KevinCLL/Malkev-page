@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // fluidos.js · refrigerante, energía y partículas de la sala de máquinas de La Malkevnia.
 // Tuberías opacas y de vidrio con refrigerante animado, conductos de plasma, depósitos, fuga a presión,
 // penacho de la válvula de alivio y chispas. Todo el movimiento va en los shaders: la CPU solo avanza fases.

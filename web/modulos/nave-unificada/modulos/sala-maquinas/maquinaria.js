@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // maquinaria.js · equipos y atrezo de la sala de máquinas de La Malkevnia: bomba, intercambiador, esferas de deuterio,
 // bancos de condensadores, toberas, consolas, cuerpos de válvula, bandejas de cables, armarios y rejillas.
 //

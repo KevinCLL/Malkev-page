@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // holograma.js · La maqueta 3D del sistema (Three.js)
 //
 //   const h = new Holograma(sim, { detalle: 'puente' | 'pantalla', centro, calidad });

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // parches.js · utilidades compartidas por todo el módulo de iluminación de La Malkevnia.
 // - parchear(): encadena onBeforeCompile sin pisar lo que ya tenga el material (de otros módulos o de este).
 // - asegurarPosMundo(): añade una sola vez el varying vIlumPosMundo (posición en mundo, con instancing).

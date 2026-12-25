@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Estreno: cada pieza se dibuja una vez antes de embarcar, para que ninguna puerta dé un tirón al abrirse.
 //
 // La primera vez que se dibuja una pieza hay que mandar su geometría a la tarjeta, atarla a su sombreador y, si es el primero, estrenarlo.

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // En una pantalla de 240 Hz o más, unos 120 fotogramas por segundo y siempre al mismo paso.
 //
 // Sin esto la tarjeta dibuja todo lo que da de sí y no descansa nunca. Y como casi nunca llega a 360, un fotograma se queda en la pantalla dos

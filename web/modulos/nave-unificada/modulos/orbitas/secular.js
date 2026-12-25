@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // secular.js · Perturbaciones a largo plazo (JS puro)
 //
 // · Teoría de Laplace-Lagrange de segundo orden entre los planetas de un mismo núcleo: las

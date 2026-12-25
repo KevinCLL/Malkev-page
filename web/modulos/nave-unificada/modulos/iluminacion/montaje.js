@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // montaje.js · monta la iluminación nueva en La Malkevnia (extensión de la capa unificada; ver CONTRATO.md).
 // También sirve en la nave suelta:  import('…/iluminacion/montaje.js').then(m => m.default(window.Malkevnia))
 //

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // plano.js · la planta del escenario, leída una vez y usada por todo el motor de luz.
 //
 // La nave es una rejilla (casillas de 1,5 m: muro, suelo, ventana, puerta) y eso permite saber casi gratis
@@ -121,6 +122,41 @@ export function crearPlano({ grid, S = 1.5, H = 3, salas = [], pasillo = 'pasill
   }
 
   /**
+   * Por dónde sale la luz de cada sala: los rectángulos de casillas que se pisan, tocan las suyas y no son suyas (puertas y huecos). Las seguidas van
+   * juntas. Quien mira una lámpara desde otra sala la ve a través de alguno.
+   */
+  const salidas = [];
+  function salidasDe(s) {
+    if (salidas[s]) return salidas[s];
+    const es = (x, z) => { const t = celda(x, z); return t && t !== MURO && salaDe(x, z) !== s && (salaDe(x - 1, z) === s || salaDe(x + 1, z) === s || salaDe(x, z - 1) === s || salaDe(x, z + 1) === s); };
+    const l = []; for (let z = 0; z < ROWS; z++) for (let x = 0; x < COLS; x++) if (es(x, z)) {
+      const u = l.find(q => (q[1] === z && q[3] === z + 1 && q[2] === x) || (q[0] === x && q[2] === x + 1 && q[3] === z)); if (u) { u[2] = x + 1; u[3] = z + 1; } else l.push([x, z, x + 1, z + 1]);
+    }
+    return salidas[s] = l.map(q => q.map(v => v * S));
+  }
+  /** Casillas de fuera de su sala desde las que quizá se vea algo de una lámpara de radio r: las que la miran a través de una salida. Las demás no hace falta ni probarlas. */
+  const quiza = new Uint8Array(COLS * ROWS);
+  function mirar(x, z, r, s0, i0, i1, j0, j1) {
+    quiza.fill(0); const l = salidasDe(s0); r += 1e-4;
+    for (let b = (j0 / TPC) | 0; b <= ((j1 / TPC) | 0); b++) for (let a = (i0 / TPC) | 0; a <= ((i1 / TPC) | 0); a++) {
+      const t = grid[b][a]; if (t === MURO || !t || salaCasilla[b * COLS + a] === s0) continue;
+      // el triángulo que forman la lámpara y la casilla, y si toca la salida: por sus cuatro lados y por las dos rectas que la rozan
+      const x0 = a * S, x1 = x0 + S, z0 = b * S, z1 = z0 + S, izq = x < x0, der = x > x1, arr = z < z0, aba = z > z1;
+      let ax, az, bx, bz;
+      if (izq) { ax = arr ? x1 : x0; az = z0; bx = aba ? x1 : x0; bz = z1; } else if (der) { ax = arr ? x0 : x1; az = z0; bx = aba ? x0 : x1; bz = z1; } else { ax = x0; bx = x1; az = bz = arr ? z0 : z1; }
+      ax -= x; bx -= x; az -= z; bz -= z; const lado = ax * bz - az * bx;
+      for (const e of l) {
+        const p0 = e[0] - r - x, q0 = e[1] - r - z, p1 = e[2] + r - x, q1 = e[3] + r - z;
+        if (Math.max(x1 - x, 0) < p0 || Math.min(x0 - x, 0) > p1 || Math.max(z1 - z, 0) < q0 || Math.min(z0 - z, 0) > q1) continue;
+        // de las esquinas de la salida, la que más se mete por el lado de la casilla
+        const m = lado > 0 ? Math.max(ax * q0, ax * q1) - Math.min(az * p0, az * p1) : Math.min(ax * q0, ax * q1) - Math.max(az * p0, az * p1);
+        const n = lado > 0 ? Math.min(bx * q0, bx * q1) - Math.max(bz * p0, bz * p1) : Math.max(bx * q0, bx * q1) - Math.min(bz * p0, bz * p1);
+        if (lado > 0 ? m >= 0 && n <= 0 : lado < 0 ? m <= 0 && n >= 0 : true) { quiza[b * COLS + a] = 1; break; }
+      }
+    }
+  }
+
+  /**
    * Visibilidad en planta de una luz (0..255 por texel) con penumbra de los marcos.
    * Dentro de su propia sala (rectangular) es siempre 1. Devuelve también hasta qué salas llega.
    */
@@ -137,10 +173,13 @@ export function crearPlano({ grid, S = 1.5, H = 3, salas = [], pasillo = 'pasill
     const i0 = Math.max(0, Math.floor((x - alcance) / paso)), i1 = Math.min(W - 1, Math.ceil((x + alcance) / paso));
     const j0 = Math.max(0, Math.floor((z - alcance) / paso)), j1 = Math.min(D - 1, Math.ceil((z + alcance) / paso));
     const a2 = alcance * alcance;
+    // una lámpara metida en un muro o en el hueco de una puerta puede verse de otras maneras: entonces se prueba todo
+    if (ms.every(([a, b]) => salaDe(Math.floor(a / S), Math.floor(b / S)) === s0) && salaDe(Math.floor(x / S), Math.floor(z / S)) === s0) mirar(x, z, r, s0, i0, i1, j0, j1); else quiza.fill(1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const s = mapa[j * W + i]; if (!s) continue;
       const k = off + j * W + i;
       if (s === s0) { datos[k] = 255; continue; }
+      if (!quiza[((j / TPC) | 0) * COLS + ((i / TPC) | 0)]) continue;
       const px = (i + .5) * paso, pz = (j + .5) * paso;
       if ((px - x) * (px - x) + (pz - z) * (pz - z) > a2) continue;
       const t = grid[(j / TPC) | 0][(i / TPC) | 0]; if (t === MURO) continue;

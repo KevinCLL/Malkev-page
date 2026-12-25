@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // cuerpos.js · Del metadato del sistema a la lista de cuerpos físicos y sus órbitas (JS puro)
 //
 // Entiende el spec de sistemas-estelares (systemSpec) y metadatos propios más sencillos:

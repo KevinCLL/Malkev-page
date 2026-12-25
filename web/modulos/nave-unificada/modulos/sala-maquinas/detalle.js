@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // detalle.js · niveles de detalle por distancia para las piezas metálicas de la sala.
 // La maquinaria está modelada con chaflanes, tornillos y soldaduras que a unos metros ocupan menos de un píxel. Al montar la
 // sala se calculan versiones reducidas de cada malla juntando los vértices que caen en la misma celda, y al dibujar se elige

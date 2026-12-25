@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Ningún píxel roto llega a la pantalla.
 //
 // Una cuenta imposible en un sombreador (la raíz o la potencia de un número negativo, dividir entre cero, normalizar un vector

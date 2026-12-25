@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // montaje.js · La biblioteca dentro de La Malkevnia unificada (extensión, ver CONTRATO.md).
 // La nave ya crea y coloca la librería (integracion.js) y la deja en M.modules.libreria. Aquí se le añade lo que
 // pide una nave en primera persona:

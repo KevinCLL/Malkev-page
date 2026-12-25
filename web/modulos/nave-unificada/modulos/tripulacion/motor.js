@@ -78,7 +78,7 @@ export const PUNTOS = [
   { id: 'rack', sala: 'ordenador', en: ['x0', 1.8, 'z1', -1.6], mira: ['x0', 1.8, 'z1', 1], tipo: 'actividad', variante: 'escanear', para: ['tuerca'] },
   { id: 'terminal', sala: 'ordenador', en: ['x1', -1.6, 'cz', -.8], mira: ['cx', 0, 'cz', .3], tipo: 'actividad', variante: 'carta', para: ['vega'] },
   // Camarote y esclusa
-  { id: 'litera', sala: 'camarote', en: ['cx', 1.1, 'z0', .85], y: .52, desde: ['cx', 1.1, 'z0', 2.05], mira: ['cx', 1.1, 'z1', 0], tipo: 'descanso', para: ['gato'], peso: 2, texto: 'durmiendo en la litera de Malkev' },
+  { id: 'litera', sala: 'camarote', en: ['cx', .65, 'z0', .85], y: .52, desde: ['cx', .65, 'z0', 2.05], mira: ['cx', .65, 'z1', 0], tipo: 'descanso', para: ['gato'], peso: 2, texto: 'durmiendo en la litera de Malkev' },
   { id: 'trajes', sala: 'esclusa', en: ['x0', 1.45, 'z0', 3.3], mira: ['x0', -1, 'z0', 3.3], tipo: 'actividad', variante: 'escanear', para: ['tuerca'] },
   // Puente de mando
   { id: 'mesa-norte', sala: 'puente', en: ['cx', -2.6, 'cz', -2.2], mira: ['cx', -2.6, 'cz', 0], tipo: 'actividad', variante: 'carta', para: ['vega'], peso: 2 },

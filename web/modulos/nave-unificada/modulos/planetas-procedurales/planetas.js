@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // planetas.js · Generador de planetas procedurales de La Malkevnia (v3)
 // Módulo ES autocontenido. Depende solo de 'three' (three@0.160.0 vía importmap).
 // ARCHIVO GENERADO: se construye con `node construir.mjs` a partir de src/. No lo edites a mano.

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // montaje.js · Extensión para La Malkevnia unificada: el planetario del puente
 // Sigue malkevnia-unificada/CONTRATO.md (secciones 2, 4, 5 y 7).
 //

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // libreria-3d.js · La biblioteca de La Malkevnia (v2.1)
 // Estanterías 3D con la biblioteca real de Malkev: lomos generados desde cada portada, a escala real,
 // y un libro que se saca, se gira y enseña su ficha.
@@ -386,7 +387,7 @@ const CSS = `
 .lib3d-ficha .tecla{display:none}
 @media (hover:hover){.lib3d-ficha .tecla{display:inline}}
 .lib3d-ficha .x{position:absolute;top:10px;right:10px;padding:6px 9px}
-@media (max-width:640px){.lib3d-ficha{top:auto;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:none;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;max-height:50%;padding:14px;gap:10px;animation:none}
+@media (max-width:640px) and (min-height:481px){.lib3d-ficha{top:auto;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:none;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;max-height:50%;padding:14px;gap:10px;animation:none}
  .lib3d-ficha .cab{grid-template-columns:72px minmax(0,1fr)}.lib3d-ficha .por{width:72px}.lib3d-ficha .largo{display:none}
  .lib3d-ficha .nav a{grid-column:2;order:0;justify-self:stretch}.lib3d-ficha .nav button{min-width:44px}.lib3d-ficha a,.lib3d-ficha button{padding:12px 10px}.lib3d-ficha .x{width:44px;height:44px;padding:0;top:4px;right:4px}}
 @media (prefers-reduced-motion:reduce){.lib3d-ficha{animation:none}}

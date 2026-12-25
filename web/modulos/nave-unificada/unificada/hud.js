@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // HUD común de la capa unificada: avisos breves, píldoras de estado (el menú de pausa está en pausa.js)
 // y barra de progreso de la pantalla de carga. Todo con los tokens de la nave (--panel, --line…).
 
@@ -15,8 +16,10 @@ const CSS = `
 #mk-barra button:focus-visible{outline:2px solid var(--glow,#7fd6ff);outline-offset:2px}
 #mk-barra svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media (prefers-reduced-motion:reduce){.mk-toast{transition:none}}
-@media (max-width:640px){#mk-pildoras{top:calc(84px + env(safe-area-inset-top,0px))}#mk-toasts{bottom:calc(170px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:640px) and (min-height:481px){#mk-pildoras{top:calc(84px + env(safe-area-inset-top,0px))}#mk-toasts{bottom:calc(170px + env(safe-area-inset-bottom,0px))}}
 `;
+
+const FICHAS = '.cmr-ficha,.lib3d-ficha,.kx-card';   // las de coger algo: un recorte del corcho, un libro, una caja
 
 export function crearHud() {
   const st = document.createElement('style'); st.dataset.mk = 'hud'; st.textContent = CSS; document.head.appendChild(st);
@@ -26,25 +29,30 @@ export function crearHud() {
   // los avisos del visor abierto (la ayuda del atlas) salen en el mismo sitio: los de la nave se ponen encima. Y al llegar a un mundo
   // del universo está su ficha, con el botón de bajar: se ponen a su derecha si caben, y si no, encima
   function colocar() {
-    toasts.style.bottom = toasts.style.left = '';
+    toasts.style.bottom = toasts.style.left = toasts.style.width = '';
     let yo = toasts.getBoundingClientRect(); if (!yo.height) return;
     const f = document.querySelector('.uv-card'), r = f?.getBoundingClientRect(), mios = [...toasts.children].map(e => e.getBoundingClientRect()), izq = Math.min(...mios.map(m => m.left)), ancho = Math.max(...mios.map(m => m.width));
     if (r?.height && r.right > izq - 8 && r.top < yo.bottom + 8 && r.bottom > yo.top - 8 && getComputedStyle(f).visibility !== 'hidden') {
       if (r.right + 10 + ancho <= innerWidth - 16) toasts.style.left = Math.round(r.right + 10 + ancho / 2) + 'px'; else toasts.style.bottom = Math.round(innerHeight - r.top + 10) + 'px';
     }
+    // con una ficha al lado que lo taparía (el móvil tumbado), en el hueco que deja a su izquierda
+    const lado = [...document.querySelectorAll(FICHAS)].filter(e => e.checkVisibility?.({ checkVisibilityCSS: true }) !== false).map(e => e.getBoundingClientRect()).find(c => c.height && c.left > innerWidth * .4 && c.left < Math.max(...mios.map(m => m.right)) + 8 && c.top < yo.bottom && c.bottom > yo.top);
+    if (lado) { toasts.style.left = Math.round(lado.left / 2) + 'px'; toasts.style.width = Math.round(lado.left - 32) + 'px'; yo = toasts.getBoundingClientRect(); }
     // y por encima del aviso de la E y de los de levantarse de un asiento, que en el móvil están más arriba
     const otros = [...document.querySelectorAll('.mx-aviso:not([hidden]),#prompt:not([hidden]),body>.hud:not([id])')].map(e => e.getBoundingClientRect()).filter(r => r.height).sort((a, b) => b.bottom - a.bottom);
     for (const r of otros) if (r.top < yo.bottom + 8 && r.bottom > yo.top - 8) { toasts.style.bottom = Math.round(innerHeight - r.top + 10) + 'px'; yo = toasts.getBoundingClientRect(); }
   }
+  const pausa = document.getElementById('pause'); if (pausa) new MutationObserver(() => { if (!pausa.hidden) toasts.replaceChildren(); }).observe(pausa, { attributes: true, attributeFilter: ['hidden'] });   // el que hubiera tapaba el menú
   const aviso = document.getElementById('prompt'); if (aviso) new MutationObserver(() => { if (toasts.children.length) colocar(); }).observe(aviso, { attributes: true, attributeFilter: ['hidden'] });
-  document.addEventListener('animationstart', e => { if (toasts.firstChild && e.animationName === 'mx-aparece' && e.target.matches('.mx-aviso')) colocar(); });   // y si es la ayuda del atlas la que llega después, también
+  // y si lo que llega después es la ayuda del atlas o una ficha, también
+  for (const n of ['animationstart', 'transitionrun']) document.addEventListener(n, e => { if (toasts.firstChild && ((e.animationName === 'mx-aparece' && e.target.matches('.mx-aviso')) || e.target.matches?.(FICHAS))) { colocar(); setTimeout(colocar, 350); } });
   function toast(texto, { icono = '', titulo = '', ms = 3200 } = {}) {
     const el = document.createElement('div'); el.className = 'mk-toast';
     if (icono) { const i = document.createElement('span'); i.textContent = icono; el.appendChild(i); }
     if (titulo) { const b = document.createElement('b'); b.textContent = titulo; el.appendChild(b); }
     const s = document.createElement('span'); s.textContent = texto; el.appendChild(s);
     toasts.appendChild(el);
-    while (toasts.children.length > 3) toasts.firstChild.remove();
+    while (toasts.children.length > (innerHeight > 480 ? 3 : 1)) toasts.firstChild.remove();   // con el móvil tumbado, de uno en uno: apilados llegaban a las píldoras
     colocar(); setTimeout(colocar, 350);
     requestAnimationFrame(() => el.classList.add('on'));
     setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }, ms);
@@ -85,24 +93,25 @@ export function vigilarVolver(bus) {
 /** Los avisos de logros salen arriba, en el centro. Con la ventana estrecha (una tableta, el artefacto junto al chat) ahí llegan el
  *  nombre de la sala, el plano o el título de un modo: se ponen en el primer hueco libre, de arriba abajo, cerca del centro. */
 export function vigilarLogros(bus) {
-  const M = 10, VIAJE = '#uniWrap,.mk-modo,#surf';
+  const M = 10, VIAJE = '#uniWrap,.mk-modo,#surf', bajo = () => (innerHeight > 480 ? 1 : 1.7);   // con el móvil tumbado se busca también más abajo, sin pisar los avisos breves: arriba no queda sitio
   // lo que va pegado a la escena (rótulos de planetas y averías, mirilla, marco del casco) no estorba
-  const SUELTO = '.lg-avisos,#mk-toasts,.vl-marks,.vl-br,.vl-arrow,.vl-cross,.vl-stick,.vl-stickline,.pe-marks,.pe-ret,.pe-frame,.mkor .ns,.mkv-carto .labels,.mx-marcas';
+  const SUELTO = '.lg-avisos,.vl-marks,.vl-br,.vl-arrow,.vl-cross,.vl-stick,.vl-stickline,.pe-marks,.pe-ret,.pe-frame,.mkor .ns,.mkv-carto .labels,.mx-marcas';
+  const ENTERAS = '.uv-card,' + FICHAS;   // las fichas cuentan enteras, con su margen
   // un panel ancho y bajo, con su filete (borde u outline), cuenta entero: dentro de él no hay hueco que valga
   const panel = (e, r) => { if (r.height > innerHeight * .3 || r.height < 24) return false; const s = getComputedStyle(e); return (parseFloat(s.borderTopWidth) > 0 && parseFloat(s.borderBottomWidth) > 0) || (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0); };
   // las cajas que hay por arriba; los marcos que ocupan media pantalla no cuentan, pero lo que llevan dentro sí
   const rotulos = (nodo, l = [], hondo = 0) => {
     const tapado = nodo === document.body && document.querySelector(VIAJE);   // con un viaje abierto, los letreros de la nave siguen ahí, pero debajo
     for (const e of nodo.children) {
-      if (/^(SCRIPT|STYLE|CANVAS|IMG|VIDEO)$/.test(e.tagName) || e.matches(SUELTO) || (tapado && e.matches('.hud'))) continue;
+      if (/^(SCRIPT|STYLE|CANVAS|IMG|VIDEO)$/.test(e.tagName) || e.matches(SUELTO) || (e.id === 'mk-toasts' && innerHeight > 480) || (tapado && e.matches('.hud'))) continue;
       if (!e.getClientRects().length) { if (hondo < 7 && getComputedStyle(e).display === 'contents') rotulos(e, l, hondo + 1); continue; }   // «contents» no tiene caja, pero lo que lleva dentro sí
       let r = e.getBoundingClientRect();
-      if (!e.matches('.uv-card') && ((r.width > innerWidth * .6 && !panel(e, r)) || r.height > innerHeight * .6) || !r.width || !r.height) {
+      if (!e.matches(ENTERAS) && ((r.width > innerWidth * .6 && !panel(e, r)) || r.height > innerHeight * .6) || !r.width || !r.height) {
         if (hondo < 7) rotulos(e, l, hondo + 1);
         if (![...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())) continue;   // letra en una caja a lo ancho (el nombre de un mundo, en el móvil): cuenta lo que ocupa la letra
         const g = document.createRange(); g.selectNodeContents(e); r = g.getBoundingClientRect();
       }
-      if (r.top < innerHeight * .5 && r.width > 8 && r.height > 8 && r.bottom > 0 && e.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false) l.push(r);
+      if (r.top < innerHeight * .5 * bajo() && r.width > 8 && r.height > 8 && r.bottom > 0 && e.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false) l.push(r);
     }
     return l;
   };
@@ -111,13 +120,13 @@ export function vigilarLogros(bus) {
   const colocar = () => {
     if (!cont) return; cont.style.left = cont.style.top = cont.style.width = '';
     const yo = cont.getBoundingClientRect(), W = innerWidth, medio = W / 2; if (!yo.height) return;
-    const l = rotulos(document.body), alturas = [yo.top, ...l.map(r => r.bottom + M).filter(y => y > yo.top && y < innerHeight * .45).sort((a, b) => a - b)];
+    const l = rotulos(document.body), alturas = [yo.top, ...l.map(r => r.bottom + M).filter(y => y > yo.top && y < innerHeight * .45 * bajo()).sort((a, b) => a - b)];
     if (W <= 640 && innerHeight > 480 && !document.querySelector(VIAJE)) {      // en vertical, andando por la nave, ya tiene su lado: solo baja si ahí hay algo
       const y = alturas.find(y => !tapa(yo, l, y));
       if (y > yo.top) cont.style.top = Math.round(y) + 'px'; return;
     }
     // si a lo ancho no cabe en ningún lado, algo más estrecho; y si tampoco, más pegado a lo que haya
-    for (const aire of [M, 4]) for (const ancho of yo.width > 330 ? [yo.width, 330] : [yo.width]) for (const y of alturas) {
+    for (const aire of [M, 4]) for (const ancho of [yo.width, 330, ...(innerHeight > 480 ? [] : [270])].filter((a, i) => !i || a < yo.width)) for (const y of alturas) {
       let x = 16, c = null;
       for (const r of [...l.filter(r => r.top < y + yo.height + aire && r.bottom > y - aire).sort((a, b) => a.left - b.left), { left: W - 16 + aire, right: W }]) {
         const fin = r.left - aire; if (fin - x >= ancho) { const p = Math.min(Math.max(medio, x + ancho / 2), fin - ancho / 2); if (c === null || Math.abs(p - medio) < Math.abs(c - medio)) c = p; }

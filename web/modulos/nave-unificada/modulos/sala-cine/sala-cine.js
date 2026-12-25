@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // sala-cine.js · Sala de proyección de La Malkevnia
 // Módulo ES autocontenido para Three.js (probado con three@0.160.0). Solo depende de 'three' y 'three/addons/' (RoundedBoxGeometry).
 //

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // pantallas.js · contenido de los hologramas de la sala de máquinas: pantalla principal, banda del reactor, estaciones,
 // pantallas de la consola y balizas que señalan dónde está cada avería.
 // El aspecto (shader, marcos, trazos) es de paneles.js; aquí solo se decide qué se dibuja y cuándo.

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Sputnik · el gato astronauta de La Malkevnia (tripulación)
 // Gato cuadrúpedo low-poly con traje lavanda, botas violeta, mochila de oxígeno con dos LED,
 // collar metálico y casco de burbuja de cristal con antenita. Es el peluche que vive en la Kallax.

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /*
   vitrina.js · La vitrina de logros del puente: un armario de pared con una medalla por logro, una moneda por misión,
   una pantalla con el rango y la misión en curso y, en la balda, la maqueta de la nave con la pintura equipada.

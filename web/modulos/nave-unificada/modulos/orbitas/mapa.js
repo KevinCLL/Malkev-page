@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // mapa.js · De la física a la pantalla (JS puro)
 //
 // Un sistema a escala real es casi todo vacío: si las órbitas caben en la pantalla, los planetas

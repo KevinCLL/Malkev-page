@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Lo que cuesta de verdad en cada equipo: cuánto dura cada fase del arranque, qué pasó en cada tirón de la visita y qué fotogramas
 // llegan tarde. Se lee en window.Malkevnia.diagnostico (lo vuelca `npm run fluidez`, de la carpeta pruebas/ de la web):
 //   .arranque   [{ fase, desde, ms }]  en ms desde que se pidió la página

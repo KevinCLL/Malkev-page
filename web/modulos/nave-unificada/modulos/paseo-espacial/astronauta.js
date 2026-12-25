@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // astronauta.js · El traje, pieza a pieza: lo visten el astronauta del paseo (traje.js) y los trajes colgados de la esclusa.
 // Origen en el centro del pecho, mirando a −Z; cada tramo de brazo o pierna nace en su articulación y cuelga hacia −Y.
 import * as THREE from 'three';

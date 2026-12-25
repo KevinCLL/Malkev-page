@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // bitacora.js · Bitácora del capitán para La Malkevnia
 // Módulo ES autocontenido, sin dependencias. Three.js NO se importa: quien lo use pasa su propio THREE
 // a createHoloWall(), así comparte instancia con la nave (probado con three@0.160.0).

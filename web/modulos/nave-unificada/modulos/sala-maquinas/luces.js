@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // luces.js · luminarias de la sala de máquinas y sus charcos de luz.
 // Una luz real más encarecería todos los materiales de la nave. En su lugar, cada charco es un plano pegado al suelo o a la
 // pared que multiplica lo que tiene debajo (resultado = fondo · (1 + luz)): la textura de la nave se ve como si le diera luz.

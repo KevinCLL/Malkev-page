@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // iluminacion.js · iluminación y materiales de nueva generación para La Malkevnia.
 //
 // Punto de entrada del módulo. Reúne el motor de luz (rebote en tiempo real con sondas, sombras suaves,

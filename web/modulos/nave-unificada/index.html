@@ -5,8 +5,10 @@
 <title>La Malkevnia</title>
 <meta name="description" content="La nave de Malkev: recorre a pie sus salas (bitácora, Kallax, biblioteca, cine, ordenador de a bordo) y viaja por su universo.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
-<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@300;400;600&family=JetBrains+Mono:wght@400;500;600&family=VT323&display=swap">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="letras/orbitron-latin-wght-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="letras/exo-2-latin-wght-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="letras/jetbrains-mono-latin-wght-normal.woff2">
+<link rel="stylesheet" data-mx-fuentes href="letras/letras.css#family=Orbitron&Exo+2&VT323">
 <style>
 /* Juego a pantalla completa: lienzo 3D con HUD flotante en las esquinas. Un único look oscuro (cabina de nave). */
 :root{
@@ -127,6 +129,31 @@ html #start :is(.eb,#ctrls,#mk-carga-lista){line-height:1.32}
     </dl>
     <script>if (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches)) document.getElementById('ctrls').innerHTML = '<dt>Pulgar izquierdo</dt><dd>Caminar</dd><dt>Arrastrar a la derecha</dt><dd>Mirar alrededor</dd><dt>Usar</dt><dd>Coger cajas y libros, sentarse, consolas</dd><dt>Arriba a la derecha</dt><dd>Plano (toca una sala para ir), pausa y ajustes</dd>';</script>
     <div class="row"><button class="btn" id="go">EMBARCAR</button></div>
+    <script>/* El botón se ve antes de que lleguen los módulos. Quien lo pulsa entonces no pierde el clic: lo recoge vigilarEmbarque (unificada/arranque.js) */
+    { const b = document.getElementById('go'); b.addEventListener('click', b.mkPronto = () => { b.mkRotulo ??= b.textContent; b.setAttribute('aria-busy', 'true'); b.textContent = 'Preparando la nave · 0 %'; }); }</script>
+    <script>
+    /* Si falta una pieza sin la que la nave no arranca, o el navegador no puede con el 3D, la portada lo dice. Va aquí y no en un módulo porque lo que falla es que los módulos no llegan. */
+    {
+      const QUE = {
+        pieza: ['Falta una pieza de la nave.', ' No ha llegado todo lo que necesita para arrancar. Suele ser cosa de la conexión: prueba otra vez dentro de un momento.'],
+        sin3d: ['Este navegador no puede dibujar la nave.', ' Tiene apagado el 3D. En un ordenador se enciende en los ajustes del navegador, en «Sistema», con la aceleración por gráficos. Si ya está encendida, prueba con otro navegador.'],
+        viejo: ['Este navegador es demasiado antiguo para la nave.', ' Actualízalo o entra desde otro aparato. En un iPhone se actualiza con el sistema.'],
+      };
+      const $ = s => document.querySelector(s), nota = setTimeout(() => { if (!window.Malkevnia) $('#loadStatus').textContent = 'La conexión va despacio: la nave sigue llegando…'; }, 15000);
+      const averia = motivo => {
+        if (window.Malkevnia) return;          // la nave ya está montada: es otra cosa
+        removeEventListener('error', mirar, true); clearTimeout(nota);
+        const [que, y] = QUE[motivo], p = $('#start .card p'), viejo = $('#go'), boton = viejo.cloneNode(), b = document.createElement('b');
+        b.textContent = que; b.style.color = 'var(--text)'; p.setAttribute('role', 'alert'); p.replaceChildren(b, y);
+        for (const s of ['#ctrls', '#loadStatus', '#mk-carga', '#mk-carga-lista']) $(s)?.remove();
+        boton.removeAttribute('aria-busy'); boton.textContent = 'REINTENTAR'; boton.onclick = () => location.reload(); viejo.replaceWith(boton);
+      };
+      const mirar = e => { if (e.target?.matches?.('script[type=module]:not([src]), script[src^="unificada/"]')) averia('pieza'); else if (/WebGL context/.test(e.message)) averia('sin3d'); };
+      addEventListener('error', mirar, true);
+      // en un Safari de antes de 2023 no arranca ningún módulo, y tampoco avisa
+      if (!HTMLScriptElement.supports?.('importmap')) addEventListener('DOMContentLoaded', () => averia('viejo'));
+    }
+    </script>
     <div id="loadStatus" aria-live="polite">Encendiendo sistemas de a bordo…</div>
     <div id="mk-carga"><i></i></div>
     <ul id="mk-carga-lista" aria-label="Sistemas de a bordo"><li data-id="iluminacion">Iluminación</li><li data-id="intro">Cinemática de arranque</li><li data-id="civilizaciones">Civilizaciones</li><li data-id="sistemas-estelares">Cartografía estelar</li><li data-id="mundos-exoticos">Mundos exóticos</li><li data-id="fenomenos">Fenómenos espaciales</li><li data-id="superficies">Superficies a pie</li><li data-id="paseo-espacial">Paseo espacial</li><li data-id="libreria-3d">Biblioteca</li><li data-id="camarote">Camarote del capitán</li><li data-id="sala-maquinas">Reactor</li><li data-id="orbitas">Planetario</li><li data-id="recreativas">Recreativas</li><li data-id="sala-cine">Butacas del cine</li><li data-id="tripulacion">Tripulación</li><li data-id="cuerpo-fps">Cuerpo del capitán</li><li data-id="logros">Logros</li></ul>
@@ -141,20 +168,20 @@ html #start :is(.eb,#ctrls,#mk-carga-lista){line-height:1.32}
 <div id="fade"></div>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+{"imports":{"three":"./three/build/three.module.js","three/addons/geometries/RoundedBoxGeometry.js":"./unificada/formas.js","three/addons/":"./three/jsm/"}}
 </script>
 <!-- módulos del arranque, pedidos de golpe (construir.py) -->
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/CopyShader.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/ShaderPass.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/MaskPass.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/Pass.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/LuminosityHighPassShader.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/OutputShader.js">
+<link rel="modulepreload" href="three/build/three.module.js">
+<link rel="modulepreload" href="three/jsm/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="three/jsm/postprocessing/RenderPass.js">
+<link rel="modulepreload" href="three/jsm/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" href="three/jsm/postprocessing/OutputPass.js">
+<link rel="modulepreload" href="three/jsm/shaders/CopyShader.js">
+<link rel="modulepreload" href="three/jsm/postprocessing/ShaderPass.js">
+<link rel="modulepreload" href="three/jsm/postprocessing/MaskPass.js">
+<link rel="modulepreload" href="three/jsm/postprocessing/Pass.js">
+<link rel="modulepreload" href="three/jsm/shaders/LuminosityHighPassShader.js">
+<link rel="modulepreload" href="three/jsm/shaders/OutputShader.js">
 <link rel="modulepreload" href="unificada/previo.js">
 <link rel="modulepreload" href="modulos/rendimiento/rendimiento.js">
 <link rel="modulepreload" href="integracion.js">
@@ -185,10 +212,11 @@ html #start :is(.eb,#ctrls,#mk-carga-lista){line-height:1.32}
 <link rel="modulepreload" href="unificada/horno.js">
 <link rel="modulepreload" href="unificada/letras.js">
 <link rel="modulepreload" href="datos/filmoteca.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js">
+<link rel="modulepreload" href="three/jsm/controls/OrbitControls.js">
 <link rel="modulepreload" href="modulos/ordenador-abordo/datos-base.js">
+<link rel="modulepreload" href="unificada/entradas.js">
 <link rel="modulepreload" href="modulos/kallax-3d/kallax-data.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js">
+<link rel="modulepreload" href="unificada/formas.js">
 <link rel="modulepreload" href="modulos/planetas-procedurales/nombres.js">
 <link rel="modulepreload" href="unificada/planetas.js">
 <link rel="modulepreload" href="unificada/hud.js">
@@ -202,13 +230,14 @@ html #start :is(.eb,#ctrls,#mk-carga-lista){line-height:1.32}
 <link rel="modulepreload" href="unificada/calidad.js">
 <link rel="modulepreload" href="unificada/ir.js">
 <link rel="modulepreload" href="unificada/despedida.js">
+<link rel="modulepreload" href="unificada/apagon.js">
 <link rel="modulepreload" href="unificada/extensiones.js">
 <link rel="modulepreload" href="unificada/compas.js">
 <link rel="modulepreload" href="unificada/grabadora.js">
 <link rel="modulepreload" href="unificada/paneles.js">
 <link rel="modulepreload" href="unificada/estreno.js">
 <link rel="modulepreload" href="modulos/sala-cine/filmoteca.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="three/jsm/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="unificada/trazos.js">
 <link rel="modulepreload" href="unificada/muestras.js">
 <link rel="modulepreload" href="modulos/intro/montaje.js" fetchpriority="low">
@@ -341,7 +370,7 @@ html #start :is(.eb,#ctrls,#mk-carga-lista){line-height:1.32}
 <link rel="modulepreload" href="modulos/sala-maquinas/maquinaria.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/luces.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/orbitas/secular.js" fetchpriority="low">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Reflector.js" fetchpriority="low">
+<link rel="modulepreload" href="three/jsm/objects/Reflector.js" fetchpriority="low">
 <link rel="modulepreload" href="unificada/horno/luz.js" fetchpriority="low">
 <!-- capa unificada -->
 <link rel="stylesheet" href="unificada/estilo.css">

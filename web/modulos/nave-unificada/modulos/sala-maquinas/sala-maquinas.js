@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // sala-maquinas.js · Sala de máquinas interactiva de La Malkevnia.
 // Reactor de fusión con plasma y refrigerante simulados en GPU, tuberías, manómetros, paneles holográficos,
 // averías aleatorias y el minijuego de mantener estable el reactor con la tecla E.

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // ═════════════════════════════════════════════════════════════════════════════
 //  La Malkevnia · tripulación · hologramas
 //  · Vega — la navegante (cian → lavanda): abrigo largo abierto, pelo corto, auricular con visor.

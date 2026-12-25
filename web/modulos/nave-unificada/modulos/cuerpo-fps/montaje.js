@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // montaje.js · El cuerpo del capitán dentro de La Malkevnia unificada (extensión, ver CONTRATO.md).
 //
 // Qué conecta, sin tocar el código de la nave ni de los demás módulos:
@@ -237,7 +238,7 @@ export default async function montar(M, N = {}, opciones = {}) {
   /* ---------- teclas y botón táctil ---------- */
   // sentado en el cine se puede mirar la hora; con una ficha, la pausa o un panel delante, no
   const libre = () => embarcado && modo === 'nave' && (!M.modal || (M.player.seated && !visible(document.getElementById('pause')) && !visible(document.getElementById('panel'))));
-  const mirarReloj = () => { if (libre() && !cuerpo.presentando) cuerpo.alternarReloj(); };
+  let pistaReloj = null; const mirarReloj = () => { if (!libre() || cuerpo.presentando) return; pistaReloj?.remove(); cuerpo.alternarReloj(); };
   const tecla = e => {
     if ((e.code !== 'KeyH' && e.code !== 'KeyG') || e.ctrlKey || e.metaKey || e.altKey || e.target?.matches?.('input,textarea,select,[contenteditable]') || !libre()) return false;
     if (!e.repeat) { if (e.code === 'KeyH') mirarReloj(); else cuerpo.playGesture('saludar'); }
@@ -328,7 +329,7 @@ export default async function montar(M, N = {}, opciones = {}) {
     agacharse(dt, p, cam);
     if (consola && !visible(consola)) consola = null;
     if (tPista > 0 && embarcado && (tPista -= dt) <= 0) {
-      if (libre()) { conf.pista = true; guardar(); M.hud?.toast?.(tactil ? 'Toca «Reloj» para mirar tu muñeca. En el pasillo hay un espejo para cambiarte de traje.' : 'Pulsa H para mirar tu reloj. En el pasillo hay un espejo para cambiarte de traje.', { ms: 7000 }); } else tPista = 3;
+      if (libre()) { conf.pista = true; guardar(); pistaReloj = M.hud?.toast?.(tactil ? 'Toca «Reloj» para mirar tu muñeca. En el pasillo hay un espejo para cambiarte de traje.' : 'Pulsa H para mirar tu reloj. En el pasillo hay un espejo para cambiarte de traje.', { ms: 7000 }); } else tPista = 3;
     }
     seguirObjeto(dt); mirarReactor();
     const listo = mirarFoco(p);

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /*
   maqueta.js · Una Malkevnia en miniatura que luce la pintura equipada.
 

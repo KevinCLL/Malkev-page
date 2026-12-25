@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /**
  * Piezas comunes de la sala 3D: lienzos, texturas y fusión de geometría.
  *

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Muestras de los paneles de la nave, para ensayarlos (paneles.js) antes de que hagan falta. Llevan las clases de los de verdad, así que se
 // pintan con sus estilos, y poco texto: a Chrome solo le importa qué clase de cosa hay que pintar. Lo que ya está en la página se copia. Si un
 // panel estrena algo distinto (otra máscara, otro degradado) y vuelve a dar un tirón al abrirse, se añade aquí. Solo letras y signos que
@@ -40,6 +41,9 @@ const copia = (e, clase) => { if (!e) return ''; const c = e.cloneNode(true); c.
 
 /** Lo que sale nada más embarcar: el letrero de la sala, el plano, la mira, la ayuda, el sonido, la misión en curso con su destello, el aviso de lo que se puede usar y los de la nave. */
 export const alEmbarcar = () => ['room', 'mini', 'cross', 'help', 'sound', 'act', 'mk-pildoras'].map(id => copia(document.getElementById(id))).join('').replace('is-compacto', 'is-compacto is-flash') + '<div id="prompt" class="hud"><kbd>E</kbd>Usar</div>' + AVISOS;
+
+/** Lo que se repinta a trozos cuando algo cambia: el letrero de la sala con la misión en curso, y el plano. */
+export const aTrozos = () => ['room', 'mk-pildoras', 'mini'].map(id => copia(document.getElementById(id))).join('');
 
 /** Lo que se abre a mano, de uno en uno: la vitrina de logros, una entrada de la bitácora y el plano grande. La sala de máquinas ya ensaya sus paneles. */
 export const aMano = () => { const plano = copia(document.querySelector('#mini .mn'), 'mn mn--expanded mn--bare'); return [['vitrina', VITRINA], ['bitacora', BITACORA], plano && ['plano', `<div class="mn-overlay">${plano}</div>`]].filter(Boolean); };

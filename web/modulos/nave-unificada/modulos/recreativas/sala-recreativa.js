@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /**
  * Sala recreativa de La Malkevnia en 3D (Three.js 0.160, por import map).
  *

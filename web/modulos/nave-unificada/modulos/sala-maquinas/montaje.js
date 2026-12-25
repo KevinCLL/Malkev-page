@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // montaje.js · monta la sala de máquinas interactiva dentro de La Malkevnia (contrato de módulos v1.3).
 // La capa unificada lo carga como extensión:  export default async function montar(M)
 // También sirve en la nave sin capa: import('./modulos/sala-maquinas/montaje.js').then(m => m.default(window.Malkevnia))

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // guardado.js · la luz rebotada y las fotos de los reflejos, hechas una vez y guardadas.
 //
 // Convertir la nave en vóxeles, lanzar 193.000 rayos y fotografiar 22 puntos daba en cada visita exactamente lo mismo. Aquí se

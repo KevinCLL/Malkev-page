@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /*
   logros-malkevnia.js · El contenido: logros, misiones, rangos, pinturas del casco y temas del HUD de La Malkevnia.
 

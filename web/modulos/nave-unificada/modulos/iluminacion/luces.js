@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // luces.js · registro de luces del motor.
 //
 // Las luces siguen siendo las de Three (PointLight, SpotLight…) y mandan ellas: cualquier módulo puede

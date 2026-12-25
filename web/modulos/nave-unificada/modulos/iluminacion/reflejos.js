@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // reflejos.js · qué se refleja en cada material.
 //
 // - Sondas de reflejo: una o varias por sala. Se fotografía la escena ya iluminada en un cubo, se filtra con GGX

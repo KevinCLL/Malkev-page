@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // comun.js · utilidades compartidas por las piezas de la sala de máquinas de La Malkevnia.
 // Sin estado global: solo constantes, helpers y trozos de GLSL. Three.js r160 por import map ('three').
 import * as THREE from 'three';

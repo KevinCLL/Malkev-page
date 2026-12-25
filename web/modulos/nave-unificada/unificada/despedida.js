@@ -5,6 +5,8 @@
 // viaje aún estaba preparando sombreadores. Aquí se apunta y ya está. Una valla dice, sin esperar, cuándo se ha vaciado la cola, y entonces
 // se suelta en un momento en que nadie mira: el capitán quieto, un panel abierto o la página tapada.
 const QUIETO = 1200, TOPE = 45000, CABEN = 3, CADA = 300;   // ms parado para darlo por quieto · ms como mucho · cuántos esperan a la vez
+/** Los lienzos que se sueltan adrede: quedarse sin su 3D no es una avería (apagon.js). */
+export const soltados = new WeakSet();
 
 /**
  * despedirse({ lista, tapada, huella })
@@ -25,6 +27,7 @@ export function despedirse({ lista, tapada, huella }) {
     if ((!d.valla && calma) || cola.length > CABEN || t - d.t > TOPE) { cola.shift(); try { d.ext.loseContext(); } catch { /* ya no estaba */ } }
   }
   function dejar(gl, ext) {
+    soltados.add(gl.canvas);
     if (!lista()) return ext.loseContext();
     if (gl.isContextLost() || cola.some(d => d.gl === gl)) return;
     // el lienzo se queda como está: encogerlo para devolver antes su memoria espera a la tarjeta igual que soltarlo (0,2 s al despegar)

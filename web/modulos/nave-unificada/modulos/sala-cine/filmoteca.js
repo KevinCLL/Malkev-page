@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Filmoteca de Malkev para la sala de cine: 643 películas (Filmaffinity + TMDB), ordenadas por su nota.
 // Generado por scripts/empaquetar-filmoteca.py a partir de fichas.json. No editar a mano.
 // Pósters y fotogramas: TMDB (https://www.themoviedb.org). Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Integración de los módulos de los otros hilos en la nave La Malkevnia.
 // - Todos los módulos se descargan en paralelo al arrancar y se montan en orden.
 // - Cada bloque va en su propio try/catch: si un módulo falla, la nave sigue funcionando.
@@ -182,7 +183,7 @@ export default async function integrar(N) {
   /* ---------- Bitácora ---------- */
   await mount('Bitácora', async () => {
     const B = await pre.bit;
-    const posts = await B.loadPosts(M('modulos/bitacora/posts.json'));
+    const posts = await B.loadPosts(await (await load('unificada/entradas.js')).entradas());
     await fontsReady(B.FONTS || ['300 40px "Exo 2"', '600 40px "Exo 2"', '500 20px "JetBrains Mono"', '600 20px "JetBrains Mono"']);
     await window.Malkevnia.registerModule('bitacora', {
       mount(ctx) {

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // camarote.js · Camarote del capitán de La Malkevnia
 // Módulo ES autocontenido para Three.js (probado con three@0.160.0 por import map: 'three' y 'three/addons/').
 //
@@ -1142,7 +1143,7 @@ const CSS = `
 .cmr-sueno-saltar{position:absolute;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font:500 12px var(--fm);color:rgba(230,220,255,.6);letter-spacing:.06em;white-space:nowrap}
 .cmr-entrada{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;font-size:16px}
 @media (pointer:coarse){.cmr-btns button,.cmr-pista button{min-height:44px}}
-@media (max-width:640px){.cmr-ficha{top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));right:50%;transform:translate(50%,16px);max-height:58vh}.cmr-ficha.cmr-on{transform:translate(50%,0)}.cmr-pista{flex-wrap:wrap;justify-content:center;border-radius:18px;padding:10px 12px;text-align:center}.cmr-aviso{border-radius:18px;bottom:calc(176px + env(safe-area-inset-bottom,0px))}.cmr-pildora{top:calc(84px + env(safe-area-inset-top,0px))}}
+@media (max-width:640px) and (min-height:481px){.cmr-ficha{top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));right:50%;transform:translate(50%,16px);max-height:58vh}.cmr-ficha.cmr-on{transform:translate(50%,0)}.cmr-pista{flex-wrap:wrap;justify-content:center;border-radius:18px;padding:10px 12px;text-align:center}.cmr-aviso{border-radius:18px;bottom:calc(176px + env(safe-area-inset-bottom,0px))}.cmr-pildora{top:calc(84px + env(safe-area-inset-top,0px))}}
 @media (prefers-reduced-motion:reduce){.cmr-ficha,.cmr-aviso,.cmr-sueno,.cmr-sueno canvas,.cmr-sueno-txt p,.cmr-parpados i{transition-duration:.01s!important}}
 `;
 
@@ -2686,7 +2687,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   function ocupar(m) { modo = m; actual = null; antes = { x: jugador?.x, z: jugador?.z, eye: jugador?.eye, yaw: jugador?.yaw ?? 0, pitch: jugador?.pitch ?? 0 }; puesto.ok = false; sentar(true); }
   function correr(g) { saltar = false; guion = g; guion.next(0); }
   const campo = () => { const c = o.camera, f = Math.tan(((c?.fov ?? 72) * Math.PI) / 360); return { v: f, h: f * (c?.aspect ?? innerWidth / innerHeight) }; };
-  const estrecho = () => innerWidth <= 640 || innerWidth / innerHeight < 0.9;
+  const estrecho = () => innerWidth <= 640 && innerHeight > 480 || innerWidth / innerHeight < 0.9;
 
   /* ================================================================ sonido (perezoso: tras un gesto) */
   const son = () => { if (sonidos || !o.audio) return sonidos; try { const a = typeof o.audio === 'function' ? o.audio() : o.audio; sonidos = a ? crearSonidos(a) : null; } catch { sonidos = null; } return sonidos; };

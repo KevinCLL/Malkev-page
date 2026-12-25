@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Cambiar la resolución no deja la pantalla en negro.
 //
 // Darle otro tamaño a un lienzo lo borra. Casi todos los modos ajustan la resolución al final del fotograma, después de haber

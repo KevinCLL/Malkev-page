@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // La grabadora: mientras la nave carga, lo que los módulos dibujan en lienzos 2D se apunta aquí y lo pintan otros hilos (pintor.js).
 //
 // La nave tiene cientos de lienzos con rótulos, pantallas y carteles. Hechos en la página la paran tres veces: al dibujarlos, al acabar el

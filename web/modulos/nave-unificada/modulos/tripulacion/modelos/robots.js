@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // ═════════════════════════════════════════════════════════════════════════════
 //  La Malkevnia · tripulación · robots de servicio
 //  · Pulcro  — robot de limpieza (~0,45 m), pantalla redonda con cara de píxeles.

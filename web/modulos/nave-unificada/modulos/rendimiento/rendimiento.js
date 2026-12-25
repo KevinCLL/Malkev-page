@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /**
  * rendimiento.js · Modo rendimiento adaptable para La Malkevnia
  *

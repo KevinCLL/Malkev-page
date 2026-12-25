@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // civilizaciones.js · Civilizaciones procedurales visibles para La Malkevnia
 // Módulo ES autocontenido. Depende solo de 'three' (probado con three@0.160.0).
 // Pensado para colgarse de un planeta de planetas.js (generatePlanet), pero

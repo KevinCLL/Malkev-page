@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /**
  * Montaje de logros y misiones en La Malkevnia (versión unificada, ver CONTRATO.md).
  *

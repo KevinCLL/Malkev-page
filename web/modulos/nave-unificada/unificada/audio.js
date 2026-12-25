@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Audio compartido de La Malkevnia unificada.
 //
 // Un solo interruptor de sonido (el botón «Sonido» de la nave) manda sobre TODO lo que suena:
@@ -28,6 +29,8 @@ export function instalarRegistro() {
       queueMicrotask(() => { if (!sonidoOn && !esPrincipal(this) && this.state !== 'closed') this.suspend().catch(() => {}); });
     }
   }
+  // al salir de un viaje su contexto se cierra con órdenes a medias, y Firefox y Safari las rechazan. Si el módulo no mira la promesa, quedaba un error en la consola
+  for (const k of ['resume', 'suspend', 'close']) AudioContextMalkevnia.prototype[k] = function () { const p = Nativo.prototype[k].call(this); p?.catch(() => {}); return p; };
   AudioContextMalkevnia.__malkevnia = true;
   window.AudioContext = AudioContextMalkevnia;
   if (window.webkitAudioContext) window.webkitAudioContext = AudioContextMalkevnia;

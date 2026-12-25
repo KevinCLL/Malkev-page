@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /*
  * mapa-nave.js · Plano de la nave en tiempo real para La Malkevnia
  * Módulo ES autocontenido, sin dependencias. Dibuja en SVG un minimapa con la
@@ -19,7 +20,7 @@
 
 const NS = 'http://www.w3.org/2000/svg';
 const STYLE_ID = 'mapa-nave-css';
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 let styleRefs = 0;
 let uid = 0;
 
@@ -39,7 +40,13 @@ const CSS = `
 .mn-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 6px}
 .mn-bar b{color:var(--mn-fg);font:600 11px/1.2 var(--mn-mono);letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .mn-key{border:1px solid var(--mn-line);border-radius:4px;padding:1px 5px;font:600 9px/1.3 var(--mn-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mn-muted);flex:none}
-.mn-svg{display:block;width:100%;height:auto;overflow:visible}
+.mn-plano{position:relative;width:100%}
+.mn-svg{display:block;position:relative;width:100%;height:auto;overflow:visible}
+/* Lo que se mueve va aparte del plano, cada cosa en su capa: así Chrome la desplaza sin volver a pintar nada. */
+.mn-llamas,.mn-encima{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.mn-encima{will-change:transform}
+.mn-player{position:absolute;inset:0;transform-origin:0 0;pointer-events:none;will-change:transform}
+.mn-player svg{position:absolute;overflow:visible}
 .mn-head,.mn-legend{display:none}
 .mn--expanded .mn-bar{display:none}
 .mn--expanded .mn-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 20px;padding:18px 20px 6px}
@@ -51,7 +58,9 @@ const CSS = `
 .mn-close:hover,.mn-close:focus-visible{border-color:var(--mn-accent);outline:none;background:rgba(185,162,255,.12)}
 .mn--expanded .mn-frame{border-radius:18px;width:min(100%,max(1100px,min(70vw,1700px)));max-height:100%;display:flex;flex-direction:column}
 .mn--expanded .mn-svgwrap{padding:6px 20px 4px;min-height:0;flex:1;display:flex;align-items:center;justify-content:center}
-.mn--expanded .mn-svg{max-height:calc(100vh - 210px);max-height:calc(100dvh - 210px)}
+.mn--expanded{--mn-alto:100vh}
+@supports (height:1dvh){.mn--expanded{--mn-alto:100dvh}}
+.mn--expanded .mn-plano{width:min(100%,calc((var(--mn-alto) - 210px)*var(--mn-forma)))} /* con la forma justa del dibujo: la flecha se coloca en tantos por ciento */
 .mn--expanded .mn-legend{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:4px 20px 16px;font:400 12px var(--mn-mono);color:var(--mn-muted)}
 .mn-legend span{display:inline-flex;align-items:center;gap:7px}
 .mn-legend i{display:inline-block;flex:none}
@@ -70,7 +79,7 @@ const CSS = `
 .mn-hullin{fill:none;stroke:var(--mn-accent);stroke-opacity:.22;stroke-dasharray:calc(var(--mn-sw)*6) calc(var(--mn-sw)*5);stroke-width:var(--mn-sw)}
 .mn-engine{fill:rgba(120,96,220,.16);stroke:var(--mn-accent);stroke-opacity:.5;stroke-width:var(--mn-sw)}
 .mn-flame{fill:var(--mn-glow);opacity:.35;animation:mn-flame 2.4s ease-in-out infinite}
-.mn-flame:nth-child(3n+2){animation-delay:-.8s}.mn-flame:nth-child(3n+3){animation-delay:-1.6s}
+.mn-flame:nth-child(2){animation-delay:-1.6s}.mn-flame:nth-child(3){animation-delay:-.8s}
 @keyframes mn-flame{50%{opacity:.12}}
 .mn-gridline{stroke:var(--mn-accent);stroke-opacity:.06;stroke-width:calc(var(--mn-sw)*.6)}
 .mn-win{fill:var(--mn-glow);fill-opacity:.75}
@@ -102,8 +111,9 @@ const CSS = `
 .mn-other--captain circle{stroke:#ffe2a8;stroke-width:calc(var(--mn-sw)*1.8)}
 .mn-oname{font-family:var(--mn-mono);font-weight:600;paint-order:stroke;stroke:#0b0720;stroke-width:calc(var(--mn-sw)*2.5);stroke-linejoin:round}
 .mn-dot{fill:var(--mn-player);stroke:#1a1038;stroke-width:calc(var(--mn-sw)*1.2)}
-.mn-halo{fill:none;stroke:var(--mn-player);stroke-opacity:.5;stroke-width:var(--mn-sw);transform-box:fill-box;transform-origin:center;animation:mn-halo 2.2s ease-out infinite}
+.mn-halo{fill:none;stroke:var(--mn-player);stroke-opacity:.5;stroke-width:var(--mn-sw);animation:mn-halo 2.2s ease-out infinite}
 @keyframes mn-halo{from{transform:scale(1);opacity:.9}to{transform:scale(2.6);opacity:0}}
+@media (max-resolution:1.4dppx){.mn--compact .mn-halo{stroke-opacity:.25;stroke-width:calc(var(--mn-sw)*2)}} /* más fina que un píxel se ve a puntos */
 .mn-pulse{fill:none;stroke:var(--mn-glow);stroke-width:calc(var(--mn-sw)*2);transform-box:fill-box;transform-origin:center;animation:mn-pulse .9s ease-out forwards}
 @keyframes mn-pulse{from{transform:scale(.2);opacity:1}to{transform:scale(3);opacity:0}}
 .mn-beam{fill:none;stroke:var(--mn-glow);stroke-width:calc(var(--mn-sw)*1.4);stroke-linecap:round;animation:mn-beam .9s ease-out forwards}
@@ -287,40 +297,47 @@ export function init(container, layout, opciones = {}) {
   const barRoom = html('b', '', bar, '—');
   html('span', 'mn-key', bar, opt.keyboard && !COARSE ? 'M · plano' : 'Plano');
   const wrap = html('div', 'mn-svgwrap', frame);
-  const sv = svg('svg', { class: 'mn-svg', focusable: 'false' }, wrap);
+  const plano = html('div', 'mn-plano', wrap), llamas = svg('svg', { class: 'mn-llamas', 'aria-hidden': 'true' }, plano);
+  const sv = svg('svg', { class: 'mn-svg', focusable: 'false' }, plano);
   const legend = html('div', 'mn-legend', frame);
   legend.innerHTML = '<span><i class="mn-lg-you"></i>Tú</span><span><i class="mn-lg-door"></i>Puerta</span><span><i class="mn-lg-win"></i>Ventanal</span>' +
     '<span class="mn-lg-others" hidden><i class="mn-lg-oth"></i><b>0</b>&nbsp;visitantes</span>' +
     (COARSE ? '' : '<span class="mn-lg-keys">Flechas para elegir · Intro para ir</span>');
   const lgOthers = legend.querySelector('.mn-lg-others'), lgOthersN = lgOthers.querySelector('b');
 
-  const defs = svg('defs', null, sv);
-  const grad = svg('radialGradient', { id: gradId, cx: '0', cy: '0', r: '1', gradientUnits: 'userSpaceOnUse' }, defs);
-  svg('stop', { offset: '0', 'stop-color': '#ffffff', 'stop-opacity': '.55' }, grad);
-  svg('stop', { offset: '1', 'stop-color': '#ffffff', 'stop-opacity': '0' }, grad);
   const gGrid = svg('g', null, sv), gShip = svg('g', null, sv), gWin = svg('g', null, sv), gRooms = svg('g', null, sv);
   const gDoors = svg('g', null, sv), gBadges = svg('g', null, sv), gOthers = svg('g', null, sv);
-  const gTrail = svg('g', { class: 'mn-trail' }, sv), gFx = svg('g', null, sv);
-  const gPlayer = svg('g', { class: 'mn-player', visibility: 'hidden' }, sv);
-  const cone = svg('path', { fill: `url(#${gradId})` }, gPlayer);
-  const halo = svg('circle', { class: 'mn-halo' }, gPlayer);
-  const dot = svg('path', { class: 'mn-dot' }, gPlayer);
+  // El plano no se vuelve a pintar mientras se anda: la estela va en un dibujo encima, y la flecha y su onda, en una caja que solo se
+  // desplaza y gira. Dentro del mismo SVG, Chrome repintaba el plano entero en cada fotograma, también con el capitán quieto.
+  const encima = svg('svg', { class: 'mn-encima', 'aria-hidden': 'true' }, plano);
+  const gTrail = svg('g', { class: 'mn-trail' }, encima), gFx = svg('g', null, encima);
+  const yo = html('div', 'mn-player', plano); yo.hidden = true;
+  const cara = svg('svg', { 'aria-hidden': 'true' }, yo);
+  const grad = svg('radialGradient', { id: gradId, cx: '0', cy: '0', r: '1', gradientUnits: 'userSpaceOnUse' }, svg('defs', null, cara));
+  svg('stop', { offset: '0', 'stop-color': '#ffffff', 'stop-opacity': '.55' }, grad);
+  svg('stop', { offset: '1', 'stop-color': '#ffffff', 'stop-opacity': '0' }, grad);
+  const cone = svg('path', { fill: `url(#${gradId})` }, cara);
+  const onda = svg('svg', { class: 'mn-halo', 'aria-hidden': 'true' }, yo), halo = svg('circle', null, onda);
+  const punta = svg('svg', { 'aria-hidden': 'true' }, yo), dot = svg('path', { class: 'mn-dot' }, punta);
   const TRAIL_N = 24;
   const trailDots = Array.from({ length: TRAIL_N }, () => svg('circle', { visibility: 'hidden' }, gTrail));
 
   let roomEls = new Map(), badgeEls = new Map(), player = null, current = null, expanded = false, overlay = null;
   let trail = [], lastFocus = null, disposed = false, closeTimer = null, fitRaf = 0, counts = {};
+  let V = null; // lo que abarca el plano: { x, z, w, d }
   const others = new Map(); // id → { g, c, l, t, color }
 
   /* ---------- dibujo ---------- */
   function build() {
     const { bounds: b, unit: u, rooms, doors } = L;
-    sv.style.setProperty('--mn-sw', r2(u * 0.18));
+    plano.style.setProperty('--mn-sw', r2(u * 0.18));
     const depth = b.z1 - b.z0, m = L.fromShip ? 0 : u * 3, nose = num(opt.noseLength) ? opt.noseLength : depth * 0.3, eng = u * 6;
     const vx0 = b.x0 - m - eng * 1.4 - u * 2, vx1 = b.x1 + m + (L.hull ? nose : 0) + u * 2, vz0 = b.z0 - m - u * 2, vz1 = b.z1 + m + u * 2;
-    sv.setAttribute('viewBox', [vx0, vz0, vx1 - vx0, vz1 - vz0].map(r2).join(' '));
+    V = { x: vx0, z: vz0, w: vx1 - vx0, d: vz1 - vz0 };
+    for (const s of [llamas, sv, encima]) s.setAttribute('viewBox', [V.x, V.z, V.w, V.d].map(r2).join(' '));
+    plano.style.setProperty('--mn-forma', V.w / V.d);
     eyebrow.textContent = L.deck; title.textContent = opt.title || L.name;
-    for (const g of [gGrid, gShip, gWin, gRooms, gDoors, gBadges]) g.replaceChildren();
+    for (const g of [llamas, gGrid, gShip, gWin, gRooms, gDoors, gBadges]) g.replaceChildren();
 
     // rejilla tenue de fondo, cada 5 % del lado mayor
     const step = u * 5;
@@ -335,7 +352,7 @@ export function init(container, layout, opciones = {}) {
         const list = L.engines >= 3 ? [[-0.27, 1], [0.27, 1], [0, 1.4]] : L.engines === 2 ? [[-0.27, 1], [0.27, 1]] : [[0, 1.4]];
         for (const [k, len] of list) {
           const ez = cz + k * depth, eh = depth * (k ? 0.2 : 0.17), el = eng * len;
-          svg('rect', { class: 'mn-flame', x: r2(hx0 - el - u * 1.6), y: r2(ez - eh * 0.32), width: r2(u * 2.2), height: r2(eh * 0.64), rx: r2(u) }, gShip);
+          svg('rect', { class: 'mn-flame', x: r2(hx0 - el - u * 1.6), y: r2(ez - eh * 0.32), width: r2(u * 2.2), height: r2(eh * 0.64), rx: r2(u) }, llamas);
           svg('rect', { class: 'mn-engine', x: r2(hx0 - el), y: r2(ez - eh / 2), width: r2(el + u), height: r2(eh), rx: r2(u * 1.6) }, gShip);
         }
       }
@@ -467,6 +484,11 @@ export function init(container, layout, opciones = {}) {
     halo.setAttribute('r', r2(R * 1.1));
     cone.setAttribute('d', `M0 0 L${r2(-Math.sin(a) * C)} ${r2(-Math.cos(a) * C)} A${r2(C)} ${r2(C)} 0 0 1 ${r2(Math.sin(a) * C)} ${r2(-Math.cos(a) * C)}Z`);
     grad.setAttribute('r', r2(C));
+    // cada dibujo de la flecha, centrado en la esquina de su caja y al doble de tamaño (`mover` lo reduce): así no se ve borroso al girar
+    for (const [s, m] of [[cara, C], [onda, R * 1.1 + u * 0.2], [punta, R * 2]]) {
+      s.setAttribute('viewBox', [-m, -m, m * 2, m * 2].map(r2).join(' '));
+      s.style.cssText = `left:${-200 * m / V.w}%;top:${-200 * m / V.d}%;width:${400 * m / V.w}%;height:${400 * m / V.d}%`;
+    }
     for (const c of trailDots) c.setAttribute('r', r2(L.unit * (expanded ? 0.45 : 0.7)));
     for (const o of others.values()) sizeOther(o);
   }
@@ -502,6 +524,14 @@ export function init(container, layout, opciones = {}) {
   }
   function markHere(r, on) { const g = r && roomEls.get(r.id); if (g) { g.classList.toggle('mn-room--here', on); if (on) g.setAttribute('aria-current', 'location'); else g.removeAttribute('aria-current'); } }
 
+  // La flecha se coloca unas 60 veces por segundo como mucho: en una pantalla de 360 Hz, hacerlo en cada fotograma no se nota y gasta seis veces más.
+  let movida = 0, cita = null;
+  function mover() {
+    const { x, z, yaw } = player; movida = performance.now(); cita = null;
+    yo.style.transform = `translate(${r2((x - V.x) / V.w * 100)}%,${r2((z - V.z) / V.d * 100)}%) rotate(${r2(-normYaw(yaw) * 180 / Math.PI)}deg) scale(.5)`;
+    yo.hidden = false;
+  }
+
   function setPlayer(x, z, yaw) {
     if (disposed || !num(x) || !num(z)) return;
     if (!num(yaw)) yaw = player ? player.yaw : 0;
@@ -509,8 +539,8 @@ export function init(container, layout, opciones = {}) {
     const jump = player && Math.hypot(x - player.x, z - player.z) > L.unit * 12;
     const first = !player;
     player = { x, z, yaw };
-    gPlayer.setAttribute('transform', `translate(${r2(x)} ${r2(z)}) rotate(${r2(-normYaw(yaw) * 180 / Math.PI)})`);
-    if (first) gPlayer.removeAttribute('visibility');
+    const falta = movida + 15 - performance.now();
+    if (first || jump || falta <= 0) mover(); else cita ??= later(mover, falta);
     if (opt.trail) {
       if (jump) trail = [];
       const last = trail[trail.length - 1];
@@ -737,6 +767,10 @@ export function init(container, layout, opciones = {}) {
   frame.addEventListener('keydown', onFrameKey);
   closeBtn.addEventListener('click', e => { e.stopPropagation(); collapse('close'); });
   window.addEventListener('keydown', onKey);
+  // La onda y las llamas no paran nunca, y una animación de CSS hace revisar los estilos en cada fotograma: a 30 pasos por segundo se ven igual.
+  root.addEventListener('animationstart', e => {
+    for (const a of e.target.getAnimations?.() ?? []) { const t = a.effect.getTiming(); if (t.iterations === Infinity) a.effect.updateTiming({ easing: `steps(${Math.round(t.duration * .03)})` }); }
+  });
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleFit) : null;
   ro?.observe(root);
   const fontsDone = () => scheduleFit();

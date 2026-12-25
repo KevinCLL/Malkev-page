@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // almanaque.js · Efemérides analíticas jerárquicas (JS puro)
 //
 // Un almanaque es una foto inmutable de las órbitas del sistema: sirve para saber dónde está

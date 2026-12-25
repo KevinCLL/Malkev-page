@@ -82,13 +82,29 @@ const sueltos = salas.filter((s) => s.nave === undefined && s.modulo).map((s) =>
 const { status } = spawnSync('python3', [canon, join(destino, '..'), '--solo', sueltos.join()], { stdio: 'inherit' });
 if (status !== 0) console.warn(`[modulos] ${sueltos.join(' y ')}: sin los textos del canon (${canon})`);
 
+// La nave trae sus letras y Three.js. Los módulos sueltos usan esos mismos ficheros en vez de pedirlos a Google y a jsDelivr: si esos servidores
+// no contestan se abren igual, y quien ya ha pasado por la nave no los baja otra vez.
+const deCasa = [];
+if (existsSync(join(destino, NAVE_UNIFICADA, 'index.html'))) {
+  const portada = await readFile(join(destino, NAVE_UNIFICADA, 'index.html'), 'utf8');
+  const { imports = {} } = JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(portada)?.[1] ?? '{}');
+  const DE_FUERA = { three: 'build/three.module.js', 'three/addons/': 'examples/jsm/' };
+  for (const [nombre, ruta] of Object.entries(DE_FUERA)) {
+    if (imports[nombre]?.startsWith('./')) deCasa.push([`https://cdn.jsdelivr.net/npm/three@0.160.0/${ruta}`, `../${NAVE_UNIFICADA}/${imports[nombre].slice(2)}`]);
+  }
+  if (existsSync(join(destino, NAVE_UNIFICADA, 'letras/letras.css'))) {
+    deCasa.push([/<link rel="preconnect" href="https:\/\/fonts\.[^>]+>\s*/g, ''], [/https:\/\/fonts\.googleapis\.com\/css2\?[^"']+/g, `../${NAVE_UNIFICADA}/letras/letras.css`]);
+  }
+}
+
 // Sus enlaces a malkevnia.com van a esta misma web, también en local y en preproducción (como en src/lib/bitacora.ts).
 for (const nombre of sueltos.filter((n) => existsSync(join(destino, n)))) {
   for (const f of await readdir(join(destino, nombre), { recursive: true })) {
     if (!/\.(js|html)$/.test(f)) continue;
     const ruta = join(destino, nombre, f);
     const texto = await readFile(ruta, 'utf8');
-    const local = texto.replaceAll('https://malkevnia.com/', '/');
+    let local = texto.replaceAll('https://malkevnia.com/', '/');
+    if (f.endsWith('.html')) for (const [fuera, aqui] of deCasa) local = local.replaceAll(fuera, aqui);
     if (local !== texto) await writeFile(ruta, local);
   }
 }

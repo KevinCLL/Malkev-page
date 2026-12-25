@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Visibilidad por salas: lo que no se ve desde aquí no se dibuja.
 //
 // Three solo descarta lo que cae fuera del encuadre; los tabiques no tapan nada, así que desde el pasillo se

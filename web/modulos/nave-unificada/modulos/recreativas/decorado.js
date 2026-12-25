@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /**
  * Decorado de la sala recreativa: cuatro carteles de viaje, la máquina de refrescos y la pinza de peluches.
  * Los peluches que ganas en la pinza se quedan en el sofá (localStorage 'malkevnia:recreativas:peluches').

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // postproceso.js · del HDR a la pantalla.
 //
 // Un frame en los niveles alto y ultra:

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // volumetricos.js · el aire de la nave.
 //
 // - crearAire(): niebla ligerísima que se recorre a media resolución. Cada paso pregunta al motor qué luces

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // sombras.js · sombras suaves con el tamaño real de cada luz.
 //
 // Un único atlas de profundidad: hasta 4 huecos en perspectiva para las luces de techo más cercanas (mirando

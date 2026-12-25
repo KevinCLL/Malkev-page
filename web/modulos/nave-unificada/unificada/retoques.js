@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Los muebles de la casa: donde la nave tiene cajas provisionales (mesa y taburetes de juegos, sillón y estantería vacía
 // de la biblioteca, consola del ordenador, escritorio de la bitácora y sillón del capitán) se ponen muebles de verdad.
 //

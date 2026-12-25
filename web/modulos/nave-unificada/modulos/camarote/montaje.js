@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // montaje.js · pone el camarote del capitán en La Malkevnia (extensión de la capa unificada; ver CONTRATO.md).
 // También vale en la nave suelta:  window.MALKEVNIA_EXTRA = ['./modulos/camarote/montaje.js']  antes de cargarla.
 //

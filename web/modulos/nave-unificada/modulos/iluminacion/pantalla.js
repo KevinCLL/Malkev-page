@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // pantalla.js · lo que el motor sabe de la imagen antes de pintarla: profundidad a media resolución y,
 // a partir de ella, oclusión ambiental GTAO. Los materiales leen esta oclusión y la aplican sólo a la luz
 // indirecta (la directa ya trae sus sombras), que es lo que hace que los rincones y las juntas pesen.

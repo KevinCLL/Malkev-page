@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Nombres de Malkevnia para los generadores. El porqué de cada regla está en lore/07-nombres.md.
 // Módulo ES sin dependencias: se copia al lado del generador que lo use.
 //

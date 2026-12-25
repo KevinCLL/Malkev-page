@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /**
  * cuerpo-fps.js · La Malkevnia · v1
  *

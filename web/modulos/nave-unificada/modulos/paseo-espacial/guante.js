@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // guante.js · Guantes del traje: la mano se describe como un campo de distancias (palma, nudillos, dedos con fuelles,
 // pulgar y puño) y se malla una sola vez con «surface nets». Así los dedos nacen de la palma, los pliegues tienen su
 // sombra y no parecen tubos sueltos.

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // simulacion.js · el reactor de fusión de La Malkevnia como sistema dinámico sencillo y jugable.
 // Sin Three.js ni DOM: se puede probar en Node. Todo normalizado a 0..1; las unidades «de verdad» solo se
 // calculan para mostrarlas (ver UNIDADES).

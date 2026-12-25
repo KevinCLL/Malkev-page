@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // montaje.js · Extensión para La Malkevnia unificada: Cartografía estelar
 // Sigue /mnt/project-files/malkevnia-unificada/CONTRATO.md (secciones 2, 5 y 7).
 //

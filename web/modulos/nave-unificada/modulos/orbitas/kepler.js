@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // kepler.js · Base matemática del módulo de órbitas (JS puro, sin dependencias)
 //
 // Constantes, vectores, ecuación de Kepler, elementos orbitales, propagador universal y Lambert.

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // distribucion.js · coloca las piezas de la sala de máquinas, traza las tuberías y define los controles.
 // Coordenadas de sala: origen en el centro del suelo, +X hacia la puerta (proa), popa en −X, babor en −Z, estribor en +Z.
 // La sala mide 9 × 21 × 3 m. El reactor está en el centro; cada estación se apoya en su barandilla y el operador se pone

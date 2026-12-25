@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Menú de pausa de La Malkevnia unificada.
 // A la izquierda, lo que se hace (seguir, ir al plano, abrir el tablero o el atlas); a la derecha, los ajustes en
 // bloques plegables, de uno en uno, para que quepa todo sin una columna interminable. En el móvil, una sola columna.

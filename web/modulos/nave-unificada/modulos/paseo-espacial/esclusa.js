@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // esclusa.js · Sala de la esclusa por dentro (paseo espacial y nave navegable).
 // buildAirlockRoom(layout, { paredes, luces, calidad }) → { object, interactPoint, colliders, setState, setPressure, update, dispose }
 // buildSensorModule({ estado: 'nuevo' | 'roto' }) → modelo del módulo de sensores MS-4 (lo usan la estantería de repuestos y tareas.js)

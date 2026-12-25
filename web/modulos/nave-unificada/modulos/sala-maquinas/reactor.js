@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // reactor.js · Núcleo del reactor de fusión de La Malkevnia.
 // Plasma volumétrico en GPU, vasija de contención, tres anillos magnéticos, arcos, pozo con paralaje, collarines y boquillas.
 // Origen: suelo, en el eje del reactor. Ocupa de y = 0 a y = 3 y un círculo de 1,92 m de radio.
