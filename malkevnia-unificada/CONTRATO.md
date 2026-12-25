@@ -123,6 +123,8 @@ Nombres acordados con el hilo de Logros (son los oficiales). Quien no pueda emit
 
 Si necesitas otro evento, propónmelo y lo añado aquí antes de usarlo, para que todos lo vean con el mismo nombre.
 
+**Nombres que usa la web desde fuera** y que por eso no cambian: `#go` (el botón EMBARCAR), `#fade` (la cortina), la clase `mk-negro` en `<html>` (negro en el acto) y `Malkevnia.preparada`. Con ellos entra a bordo sin enseñar el puente a quien ya ha elegido sala.
+
 ## 5. Modos a pantalla completa (universo, vuelo libre, superficies, los que vengan)
 
 Lo más fácil es dejar que la capa lo haga todo:

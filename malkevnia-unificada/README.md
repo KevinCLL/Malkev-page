@@ -62,7 +62,7 @@ mirar dos líneas: «canon: … saltados» (si no es 0, un módulo ha reescrito 
 | `estreno.js` | Cada pieza dibujada una vez en un papel de 64×36, con su material y con los de los pases de profundidad, y las fotos de los reflejos sin pintar la nave alrededor. Quita los tirones de la primera visita a cada sala. |
 | `listos.js` | Preguntar si un sombreador está listo nunca para la página (Chrome solo lleva la cuenta de los 128 últimos programas, y por los demás espera a la tarjeta), y todos quedan guardados en el disco para la próxima visita. |
 | `despedida.js` | Al cerrar un viaje, la tarjeta gráfica no se suelta en el acto: esa orden espera a que acabe todo lo que tenga en cola (0,2 s o más). Se apunta y se hace cuando la cola está vacía y el capitán quieto, hay un panel abierto o la página no se ve. |
-| `ir.js` | `M.ir(enlace)`: ir a cualquier sitio desde fuera, esté como esté la nave. La web lo usa para cambiar de página sin volver a cargarla. |
+| `ir.js` | `M.ir(enlace)`: ir a cualquier sitio desde fuera, esté como esté la nave. La web lo usa para cambiar de página sin volver a cargarla, y EMBARCAR cuando la dirección trae un destino. |
 | `siesta.js` | `M.dormir(si)`: la nave se queda cargada, sin pedir fotogramas ni sonar, mientras se lee otra página de la web. |
 | `ensayo.js` | `M.ensayar(viaje)`: lo mismo para un viaje con escena y dibujante propios, detrás del fundido. Lo usan los museos. |
 | `fundido.js` | El viaje se prepara mientras la nave se oscurece, y no después; se destapa cuando ya está todo negro. Cinco segundos después de embarcar descarga, en ratos libres, los ficheros que solo usan los viajes. |
@@ -139,6 +139,8 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
   `node humo/quien-llama.cjs <función>` quién pide lo que tarda, y `node humo/traza-arranque.cjs URL [--tarjeta]` lo mismo con lo del navegador.
 - Pulsar dos veces seguidas lo que abre o cierra un viaje: `node humo/doble.cjs URL [caso…]`. Con las teclas y el ratón de verdad, mira que se abra uno
   solo, que al volver no quede ninguno detrás y que la pantalla no esté en negro.
+- Embarcar con un destino en la dirección (`#camarote`, `#universo-izaro`…): `node humo/destino.cjs URL [enlace…]` mira que la pantalla se ponga en negro en el
+  acto, que no se vea antes el puente y que se abra ya en su sitio.
 - Que la portada no se mueva mientras carga: `node humo/portada.cjs URL` apunta dónde está EMBARCAR en cada fotograma. Lo que se quiera añadir a la
   pantalla de inicio viene ya puesto en `index.html` (`poner_portada`, en `construir.py`), con su estilo entre las marcas «portada» de `estilo.css`.
 - `humo/cola.sh lista.txt` pasa una lista de pruebas de dos en dos. Con tres navegadores a la vez se acaba la memoria.

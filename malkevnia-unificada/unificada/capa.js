@@ -28,7 +28,7 @@ import { oscurecer, aNegro, abrirSobre } from './fundido.js';
 import { despedirse } from './despedida.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.9.3';
+const VERSION = '1.9.4';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
@@ -252,7 +252,7 @@ export default async function capa(N) {
     addEventListener('keydown', onKey, true); modos.salir = salir;
     if (op.botonSalir !== false) {
       const b = document.createElement('button'); b.className = 'btn ghost mk-salir'; b.type = 'button'; b.textContent = '⟵ Volver a la nave';
-      b.style.cssText = 'position:absolute;z-index:2;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));background:var(--panel)';
+      b.style.cssText = 'position:absolute;z-index:2;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));background:var(--panel-denso)';
       b.onclick = salir; wrap.appendChild(b);
     }
     try {
@@ -396,9 +396,12 @@ export default async function capa(N) {
       else if (destino.modo) bus.emit('destino', { modo: destino.modo, id: destino.id });   // lo atiende la extensión de ese modo
     } catch (e) { console.warn('destino', e); }
   };
-  const alEmbarcar = () => { if (!destino.vacio) setTimeout(() => cumplir(destino), 250); };
-  if ($('start')?.hidden) alEmbarcar(); else bus.once('start', alEmbarcar);
   const ir = crearIr({ M, N, modos, pausa, hayModal, aBordo: () => !!$('start')?.hidden, cumplir, cambiarDestino: d => { destino = window.MALKEVNIA_DESTINO = d; rotular(); } });
+  // Embarcar con un destino: negro en el acto, y se abre ya allí. Antes se veía el puente un momento, se oscurecía y se tardaba medio segundo más.
+  // Como siempre si sale la cinemática (se sabe cuando ya han oído `start` todos), si es el plano o si aún faltan módulos por montar.
+  let montada = false;
+  const alEmbarcar = () => { if (!destino.vacio) queueMicrotask(() => { if (modos.actual === 'intro' || destino.plano || !montada) setTimeout(() => cumplir(destino), 250); else ir(destino); }); };
+  if ($('start')?.hidden) alEmbarcar(); else bus.once('start', alEmbarcar);
   ampliar(M, { ir, dormir });
 
   /* ---------- puente con la web ---------- */
@@ -435,7 +438,7 @@ export default async function capa(N) {
   Promise.allSettled(luces.map(cargar)).then(() => Promise.allSettled(resto.map(cargar))).then(() => {
     const todos = [...new Set([...(M.failed || []), ...fallos])];
     const listo = todos.length ? `Sistemas en línea, salvo: ${todos.join(', ')}` : 'Todos los sistemas en línea';
-    acaba('módulos'); carga.terminar();
+    acaba('módulos'); carga.terminar(); montada = true;
     carga.texto(listo);
     bus.emit('loaded', { ok, fallos: todos, version: VERSION });
     const extra = N.TOUCH ? [] : [ok.includes('logros') && ['L', 'Logros y misiones'], ok.includes('cuerpo-fps') && ['H', 'Mirar el reloj'], ok.includes('cuerpo-fps') && ['G', 'Saludar']].filter(Boolean);
