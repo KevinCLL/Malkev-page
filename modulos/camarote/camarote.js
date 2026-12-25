@@ -1176,6 +1176,9 @@ uniform mat4 uVistaSala; uniform vec3 uSalaC; uniform vec3 uSalaH; uniform float
 bool cmrDentro(vec3 pv) { vec3 d = abs((uVistaSala * vec4(pv, 1.0)).xyz - uSalaC) - uSalaH; return max(d.x, max(d.y, d.z)) <= 0.0; }
 vec3 cmrLimpio(vec3 c) { return mix(vec3(0.0), min(c, vec3(24.0)), greaterThan(c, vec3(0.0))); }
 vec3 cmrNormal(vec3 n) { float l = dot(n, n); return l > 1e-12 ? n * inversesqrt(l) : vec3(0.0, 0.0, 1.0); }
+#ifdef AMBIENTE
+uniform float uRefl; uniform vec3 uRefAmb;
+#endif
 #ifdef REFLEJOS
 uniform float uRefl; uniform vec4 uRefA[${N_REFLEJOS}]; uniform vec4 uRefB[${N_REFLEJOS}]; uniform vec3 uRefCol[${N_REFLEJOS}]; uniform vec3 uRefAmb;
 // Luz de la sala vista por reflejo desde p hacia r: cada tira es un segmento grueso, más borroso cuanto más áspera es la superficie
@@ -1235,6 +1238,10 @@ irradiance += luzH.x * uLuzCol[0] + luzH.y * uLuzCol[1] + luzH.z * uLuzCol[2] + 
       .replace('#include <normal_fragment_maps>', C.normal_fragment_maps.replace('normalize( tbn * mapN )', 'cmrNormal( tbn * mapN )'))
       .replace('#include <lights_fragment_begin>', luces)
       .replace('#include <lights_fragment_maps>', /* glsl */`#include <lights_fragment_maps>
+#ifdef AMBIENTE
+{ vec2 h = clamp(vec2((uVistaSala * vec4(normal, 0.0)).y, (uVistaSala * vec4(reflect(-geometryViewDir, normal), 0.0)).y) * 0.5 + 0.5, 0.0, 1.0); h *= h;
+  radiance += (0.45 * uRefl * h.y) * uRefAmb; iblIrradiance += (uRefl * h.x) * uRefAmb; }
+#endif
 #ifdef REFLEJOS
 { mat3 g = mat3(uVistaSala); vec3 n = g * normal, r = reflect(-geometryViewDir, normal); r = g * normalize(mix(r, normal, material.roughness * material.roughness)); float a = n.y * 0.5 + 0.5;
   radiance += uRefl * cmrReflejo((uVistaSala * vec4(-vViewPosition, 1.0)).xyz, r, material.roughness); iblIrradiance += (uRefl * a * a) * uRefAmb; }
@@ -1619,20 +1626,38 @@ function encargarObras(esc) {
   if (hilo) reloj = setInterval(() => { if (++callado > 8) seRinde(); }, 1000);
   return { esc, listas, seRinde, entrega(f) { llega = f; for (const h of hechas.splice(0)) f(...h); }, *aqui() { for (const n of [...faltan]) { recibe(n, OBRAS[n](tx)); yield; } } };
 }
-// En la nave el camarote es de lo último que se monta, y cuando le tocaba encargar sus texturas todos los núcleos estaban ya compilando sombreadores:
-// tardaban varias veces más y la carga acababa esperando por ellas. Se pueden encargar antes de que exista la sala, y al montarla se recoge lo que haya.
-const escalaObras = (calidad) => (calidad === 'baja' ? 0.5 : 1); let adelantadas = null, recogidas = false;
-/** Empieza ya a pintar las texturas en otro hilo. Llamarla cuanto antes, con la calidad con la que se vaya a montar; si luego es otra, se encargan de nuevo.
-    Son unos 25 MB: si en tres minutos nadie ha montado la sala, se sueltan. */
-export function adelantar({ calidad = 'alta' } = {}) {
+/* ------------------------------------------------------------------------------------------------
+   Lo que la sala tiene que esperar: las texturas del otro hilo, la luz ya calculada y las letras. Levantarla son unas décimas; lo que tarda es
+   esto. En la nave le toca montarse cuando la tarjeta ya está compilando sombreadores, y en Windows entonces no contesta nadie: abrir un hilo o
+   recibir un fichero, que son milisegundos, tardaba de siete a nueve segundos en un equipo de cuatro núcleos, y la carga entera esperaba al
+   camarote. Pedido antes que el primer sombreador, llega enseguida. Por eso se puede encargar antes de que exista la sala; al montarla se recoge.
+   ------------------------------------------------------------------------------------------------ */
+const escalaObras = (calidad) => (calidad === 'baja' ? 0.5 : 1), espera = (ms) => new Promise((r) => setTimeout(r, ms));
+let adelantadas = null, recogidas = false, luzHecha = null, hojaLetras = null;
+/** Encarga ya texturas, luz y letras. Llamarla cuanto antes, con la calidad con la que se vaya a montar: si luego es otra, las texturas se
+    encargan de nuevo. Sin calidad no se pide la luz, que solo se puede pedir una vez. Son unos 25 MB: si en tres minutos nadie ha montado la sala, se sueltan. */
+export function adelantar({ calidad } = {}) {
+  if (calidad) traerLuz(calidad); traerLetras().catch(() => {});
   const esc = escalaObras(calidad); if (recogidas || adelantadas?.esc === esc) return; adelantadas?.seRinde(); const a = adelantadas = encargarObras(esc);
   setTimeout(() => { if (adelantadas === a) { a.seRinde(); adelantadas = null; } }, 180e3);
 }
+/** La luz de la sala ya calculada, si la nave la trae (unificada/horno.js); si no, se calcula al montarla. Se pide una vez, y se cumple cuando está. */
+export function traerLuz(calidad) { if (!luzHecha && globalThis.MALKEVNIA_HORNO?.traer) luzHecha = globalThis.MALKEVNIA_HORNO.traer('camarote', calidad); return luzHecha; }
+async function traerLetras() {
+  // `document.fonts.check` no vale para saber si está: le pregunta también al sistema, y en Windows la página esperaba hasta un segundo la respuesta
+  if (!document.fonts) return;
+  if (![...document.fonts].some((f) => /Caveat/.test(f.family))) {
+    if (!hojaLetras) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap'; hojaLetras = { l, ok: new Promise((r) => { l.onload = l.onerror = r; }) }; document.head.append(l); }
+    await Promise.race([hojaLetras.ok, espera(2500)]);
+  }
+  await Promise.race([Promise.allSettled(['600 40px Caveat', '700 40px Caveat', '700 40px Orbitron', '800 40px Orbitron', '600 40px "Exo 2"', '700 40px "Exo 2"', '800 40px "Exo 2"', '500 20px "JetBrains Mono"'].map((f) => document.fonts.load(f))), espera(4000)]);
+}
 function recogerObras(esc) { const a = adelantadas; adelantadas = null; recogidas = true; if (a?.esc === esc) return a; a?.seRinde(); return encargarObras(esc); }
 
-// Los brillos y los reflejos van dentro del sombreador: en calidad baja no se ponen, y en media los reflejos cuentan menos luces
+// Los brillos y los reflejos van dentro del sombreador. En media los reflejos cuentan menos luces; en baja no hay ni unos ni otros, y la madera y los
+// metales reflejan la luz media de la sala: sin nada que reflejar, un metal sale negro
 function conCalidad(m, calidad) {
-  const d = m.defines, { brillos, refl } = m.userData; delete d.BRILLOS; delete d.REFLEJOS; if (calidad === 'baja') return;
+  const d = m.defines, { brillos, refl } = m.userData; delete d.BRILLOS; delete d.REFLEJOS; delete d.AMBIENTE; if (calidad === 'baja') { d.AMBIENTE = 1; return; }
   if (brillos) d.BRILLOS = 1; if (refl) d.REFLEJOS = calidad === 'alta' ? N_REFLEJOS : 6;
 }
 
@@ -2888,27 +2913,20 @@ export function init(escena, sitio = {}, opciones = {}) {
   function setCalidad(c) { if (!['alta', 'media', 'baja'].includes(c) || c === calidad) return; calidad = c; if (!montado) return; manta.iter = c === 'alta' ? 7 : 5; if (polvo) { polvo.visible = c !== 'baja'; polvo.geometry.setDrawRange(0, c === 'alta' ? 150 : 70); } for (const m of ojos) { m.defines = c === 'baja' ? { CAPAS: 2 } : { CAPAS: m === ojos[0] ? 4 : 3, NEBULOSA: 1 }; m.needsUpdate = true; } for (const k in M) if (M[k].userData.brillos || M[k].userData.refl) { conCalidad(M[k], c); M[k].needsUpdate = true; } }
   function dispose() {
     if (!vivo) return; if (montado) liberar(); vivo = false; try { term?.dispose(); } catch {} sonidos?.dispose(); ui.dispose(); removeEventListener('pointerdown', pdown); removeEventListener('pointermove', pmove); removeEventListener('pointerup', pup); removeEventListener('pointercancel', pup);
-    grupo.removeFromParent(); grupo.traverse((n) => { n.geometry?.dispose?.(); }); for (const m of ojos) m.dispose(); taza?.vapor.material.dispose(); taza?.vapor2.material.dispose(); polvo?.material.dispose(); for (const p of portadas.values()) p.tex.dispose(); portadas.clear(); M?.panel?.map.dispose(); mat?.dispose(); oyentes.clear(); enlace?.remove();
+    grupo.removeFromParent(); grupo.traverse((n) => { n.geometry?.dispose?.(); }); for (const m of ojos) m.dispose(); taza?.vapor.material.dispose(); taza?.vapor2.material.dispose(); polvo?.material.dispose(); for (const p of portadas.values()) p.tex.dispose(); portadas.clear(); M?.panel?.map.dispose(); mat?.dispose(); oyentes.clear(); hojaLetras?.l.remove(); hojaLetras = null;
   }
 
   /* ================================================================ fuentes y arranque */
-  let enlace = null;
-  async function fuentes() {
-    // `document.fonts.check` no vale para saber si está: le pregunta también al sistema, y en Windows la página esperaba hasta un segundo la respuesta
-    if (!o.fuentes || !document.fonts) return; if (![...document.fonts].some((f) => /Caveat/.test(f.family))) { enlace = document.createElement('link'); enlace.rel = 'stylesheet'; enlace.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap'; const ok = new Promise((r) => { enlace.onload = enlace.onerror = r; }); document.head.append(enlace); await Promise.race([ok, espera(2500)]); }
-    await Promise.race([Promise.allSettled(['600 40px Caveat', '700 40px Caveat', `700 40px Orbitron`, `800 40px Orbitron`, `600 40px "Exo 2"`, `700 40px "Exo 2"`, `800 40px "Exo 2"`, `500 20px "JetBrains Mono"`].map((f) => document.fonts.load(f))), espera(4000)]);
-  }
   const respiro = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   // Recorre un generador sin tener al navegador parado más de una décima de fotograma largo cada vez
   const andar = async (g) => { let t0 = performance.now(); for (;;) { const r = g.next(); if (r.done) return vivo; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 8) { await respiro(); t0 = performance.now(); } if (!vivo) return false; } };
-  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   // Los papeles y las portadas se pintan una sola vez, cuando ya han llegado las letras. Mientras el otro hilo siga con las texturas no hay prisa y se las espera;
   // después, tres segundos más. Si aun así no están, se pintan con lo que haya y se repasan cuando lleguen: con letras del sistema, así que mejor que no pase
   function* papeles() { yield* papel.pintar(); yield* atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; }
   // Las texturas llegan del otro hilo; si no ha podido, o si no acaba, se pintan aquí
   const obrasListas = async () => { if (!await mat.obras.listas && vivo) await andar(mat.obras.aqui()); return vivo; };
   const listo = (async () => {
-    let letras = false; const conFuentes = fuentes().then(() => { letras = true; }, () => { letras = true; });
+    let letras = false; const conFuentes = (o.fuentes ? traerLetras() : Promise.resolve()).then(() => { letras = true; }, () => { letras = true; });
     if (!await andar(montar())) return null; const obras = obrasListas(); await Promise.race([conFuentes, obras.then(() => espera(3000))]);
     const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); if (!await obras) return null; o.progreso?.(1); emitir('listo', null); return api;
   })();

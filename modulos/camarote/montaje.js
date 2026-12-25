@@ -7,10 +7,10 @@
 //   de iluminación no los vuelva a alumbrar). La lámpara de techo de la sala baja con M.atenuar().
 // - Se usa lo que hay bajo la mirilla: una sola interacción de la nave que viaja con el jugador y cambia de rótulo.
 // - Mientras el capitán duerme, lee o usa la terminal, `player.seated` es true y el jugador acompaña a la cámara.
-import { init, adelantar } from './camarote.js';
+import { init, adelantar, traerLuz } from './camarote.js';
 
-// Las texturas de la sala empiezan a pintarse en otro hilo en cuanto se lee este fichero, sin esperar a que le toque montarse.
-// Quien lo tenga más fácil puede pedirlo antes: es la misma llamada, y la segunda no hace nada
+// Texturas, luz y letras se piden en cuanto se lee este fichero, sin esperar a que le toque montarse. En la nave conviene pedirlo todavía antes,
+// en cuanto se sabe la calidad (unificada/capa.js): es la misma llamada, y la segunda no hace nada
 adelantar({ calidad: window.Malkevnia?.calidad?.() });
 
 const SALA = 'camarote', EVENTOS = new Set(['sleep', 'item', 'teleport', 'command', 'course']);
@@ -30,7 +30,7 @@ export default async function montar(X) {
   const [ordenador] = await Promise.all([
     Promise.all([import('../ordenador-abordo/ordenador-abordo.js'), import('../ordenador-abordo/datos-malkevnia.js')])
       .then(([O, d]) => ({ init: O.init, ROOMS: O.ROOMS, datos: d.default || d })).catch(e => { console.warn('camarote: sin terminal', e); return null; }),
-    window.MALKEVNIA_HORNO?.traer?.('camarote', calidad),
+    traerLuz(calidad),
   ]);
 
   /* ---------- lámpara de techo de la sala ---------- */

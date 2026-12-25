@@ -439,27 +439,20 @@ export function init(escena, sitio = {}, opciones = {}) {
   function setCalidad(c) { if (!['alta', 'media', 'baja'].includes(c) || c === calidad) return; calidad = c; if (!montado) return; manta.iter = c === 'alta' ? 7 : 5; if (polvo) { polvo.visible = c !== 'baja'; polvo.geometry.setDrawRange(0, c === 'alta' ? 150 : 70); } for (const m of ojos) { m.defines = c === 'baja' ? { CAPAS: 2 } : { CAPAS: m === ojos[0] ? 4 : 3, NEBULOSA: 1 }; m.needsUpdate = true; } for (const k in M) if (M[k].userData.brillos || M[k].userData.refl) { conCalidad(M[k], c); M[k].needsUpdate = true; } }
   function dispose() {
     if (!vivo) return; if (montado) liberar(); vivo = false; try { term?.dispose(); } catch {} sonidos?.dispose(); ui.dispose(); removeEventListener('pointerdown', pdown); removeEventListener('pointermove', pmove); removeEventListener('pointerup', pup); removeEventListener('pointercancel', pup);
-    grupo.removeFromParent(); grupo.traverse((n) => { n.geometry?.dispose?.(); }); for (const m of ojos) m.dispose(); taza?.vapor.material.dispose(); taza?.vapor2.material.dispose(); polvo?.material.dispose(); for (const p of portadas.values()) p.tex.dispose(); portadas.clear(); M?.panel?.map.dispose(); mat?.dispose(); oyentes.clear(); enlace?.remove();
+    grupo.removeFromParent(); grupo.traverse((n) => { n.geometry?.dispose?.(); }); for (const m of ojos) m.dispose(); taza?.vapor.material.dispose(); taza?.vapor2.material.dispose(); polvo?.material.dispose(); for (const p of portadas.values()) p.tex.dispose(); portadas.clear(); M?.panel?.map.dispose(); mat?.dispose(); oyentes.clear(); hojaLetras?.l.remove(); hojaLetras = null;
   }
 
   /* ================================================================ fuentes y arranque */
-  let enlace = null;
-  async function fuentes() {
-    // `document.fonts.check` no vale para saber si está: le pregunta también al sistema, y en Windows la página esperaba hasta un segundo la respuesta
-    if (!o.fuentes || !document.fonts) return; if (![...document.fonts].some((f) => /Caveat/.test(f.family))) { enlace = document.createElement('link'); enlace.rel = 'stylesheet'; enlace.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap'; const ok = new Promise((r) => { enlace.onload = enlace.onerror = r; }); document.head.append(enlace); await Promise.race([ok, espera(2500)]); }
-    await Promise.race([Promise.allSettled(['600 40px Caveat', '700 40px Caveat', `700 40px Orbitron`, `800 40px Orbitron`, `600 40px "Exo 2"`, `700 40px "Exo 2"`, `800 40px "Exo 2"`, `500 20px "JetBrains Mono"`].map((f) => document.fonts.load(f))), espera(4000)]);
-  }
   const respiro = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   // Recorre un generador sin tener al navegador parado más de una décima de fotograma largo cada vez
   const andar = async (g) => { let t0 = performance.now(); for (;;) { const r = g.next(); if (r.done) return vivo; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 8) { await respiro(); t0 = performance.now(); } if (!vivo) return false; } };
-  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   // Los papeles y las portadas se pintan una sola vez, cuando ya han llegado las letras. Mientras el otro hilo siga con las texturas no hay prisa y se las espera;
   // después, tres segundos más. Si aun así no están, se pintan con lo que haya y se repasan cuando lleguen: con letras del sistema, así que mejor que no pase
   function* papeles() { yield* papel.pintar(); yield* atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; }
   // Las texturas llegan del otro hilo; si no ha podido, o si no acaba, se pintan aquí
   const obrasListas = async () => { if (!await mat.obras.listas && vivo) await andar(mat.obras.aqui()); return vivo; };
   const listo = (async () => {
-    let letras = false; const conFuentes = fuentes().then(() => { letras = true; }, () => { letras = true; });
+    let letras = false; const conFuentes = (o.fuentes ? traerLetras() : Promise.resolve()).then(() => { letras = true; }, () => { letras = true; });
     if (!await andar(montar())) return null; const obras = obrasListas(); await Promise.race([conFuentes, obras.then(() => espera(3000))]);
     const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); if (!await obras) return null; o.progreso?.(1); emitir('listo', null); return api;
   })();

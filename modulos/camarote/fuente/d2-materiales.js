@@ -116,20 +116,38 @@ function encargarObras(esc) {
   if (hilo) reloj = setInterval(() => { if (++callado > 8) seRinde(); }, 1000);
   return { esc, listas, seRinde, entrega(f) { llega = f; for (const h of hechas.splice(0)) f(...h); }, *aqui() { for (const n of [...faltan]) { recibe(n, OBRAS[n](tx)); yield; } } };
 }
-// En la nave el camarote es de lo último que se monta, y cuando le tocaba encargar sus texturas todos los núcleos estaban ya compilando sombreadores:
-// tardaban varias veces más y la carga acababa esperando por ellas. Se pueden encargar antes de que exista la sala, y al montarla se recoge lo que haya.
-const escalaObras = (calidad) => (calidad === 'baja' ? 0.5 : 1); let adelantadas = null, recogidas = false;
-/** Empieza ya a pintar las texturas en otro hilo. Llamarla cuanto antes, con la calidad con la que se vaya a montar; si luego es otra, se encargan de nuevo.
-    Son unos 25 MB: si en tres minutos nadie ha montado la sala, se sueltan. */
-export function adelantar({ calidad = 'alta' } = {}) {
+/* ------------------------------------------------------------------------------------------------
+   Lo que la sala tiene que esperar: las texturas del otro hilo, la luz ya calculada y las letras. Levantarla son unas décimas; lo que tarda es
+   esto. En la nave le toca montarse cuando la tarjeta ya está compilando sombreadores, y en Windows entonces no contesta nadie: abrir un hilo o
+   recibir un fichero, que son milisegundos, tardaba de siete a nueve segundos en un equipo de cuatro núcleos, y la carga entera esperaba al
+   camarote. Pedido antes que el primer sombreador, llega enseguida. Por eso se puede encargar antes de que exista la sala; al montarla se recoge.
+   ------------------------------------------------------------------------------------------------ */
+const escalaObras = (calidad) => (calidad === 'baja' ? 0.5 : 1), espera = (ms) => new Promise((r) => setTimeout(r, ms));
+let adelantadas = null, recogidas = false, luzHecha = null, hojaLetras = null;
+/** Encarga ya texturas, luz y letras. Llamarla cuanto antes, con la calidad con la que se vaya a montar: si luego es otra, las texturas se
+    encargan de nuevo. Sin calidad no se pide la luz, que solo se puede pedir una vez. Son unos 25 MB: si en tres minutos nadie ha montado la sala, se sueltan. */
+export function adelantar({ calidad } = {}) {
+  if (calidad) traerLuz(calidad); traerLetras().catch(() => {});
   const esc = escalaObras(calidad); if (recogidas || adelantadas?.esc === esc) return; adelantadas?.seRinde(); const a = adelantadas = encargarObras(esc);
   setTimeout(() => { if (adelantadas === a) { a.seRinde(); adelantadas = null; } }, 180e3);
 }
+/** La luz de la sala ya calculada, si la nave la trae (unificada/horno.js); si no, se calcula al montarla. Se pide una vez, y se cumple cuando está. */
+export function traerLuz(calidad) { if (!luzHecha && globalThis.MALKEVNIA_HORNO?.traer) luzHecha = globalThis.MALKEVNIA_HORNO.traer('camarote', calidad); return luzHecha; }
+async function traerLetras() {
+  // `document.fonts.check` no vale para saber si está: le pregunta también al sistema, y en Windows la página esperaba hasta un segundo la respuesta
+  if (!document.fonts) return;
+  if (![...document.fonts].some((f) => /Caveat/.test(f.family))) {
+    if (!hojaLetras) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap'; hojaLetras = { l, ok: new Promise((r) => { l.onload = l.onerror = r; }) }; document.head.append(l); }
+    await Promise.race([hojaLetras.ok, espera(2500)]);
+  }
+  await Promise.race([Promise.allSettled(['600 40px Caveat', '700 40px Caveat', '700 40px Orbitron', '800 40px Orbitron', '600 40px "Exo 2"', '700 40px "Exo 2"', '800 40px "Exo 2"', '500 20px "JetBrains Mono"'].map((f) => document.fonts.load(f))), espera(4000)]);
+}
 function recogerObras(esc) { const a = adelantadas; adelantadas = null; recogidas = true; if (a?.esc === esc) return a; a?.seRinde(); return encargarObras(esc); }
 
-// Los brillos y los reflejos van dentro del sombreador: en calidad baja no se ponen, y en media los reflejos cuentan menos luces
+// Los brillos y los reflejos van dentro del sombreador. En media los reflejos cuentan menos luces; en baja no hay ni unos ni otros, y la madera y los
+// metales reflejan la luz media de la sala: sin nada que reflejar, un metal sale negro
 function conCalidad(m, calidad) {
-  const d = m.defines, { brillos, refl } = m.userData; delete d.BRILLOS; delete d.REFLEJOS; if (calidad === 'baja') return;
+  const d = m.defines, { brillos, refl } = m.userData; delete d.BRILLOS; delete d.REFLEJOS; delete d.AMBIENTE; if (calidad === 'baja') { d.AMBIENTE = 1; return; }
   if (brillos) d.BRILLOS = 1; if (refl) d.REFLEJOS = calidad === 'alta' ? N_REFLEJOS : 6;
 }
 

@@ -1,0 +1,8 @@
+// Cuánto cuesta pintar cada papel, cuadro y portada del camarote.   node t-papeles.mjs [raiz] [calidad]
+import { abrir, S } from './sesion.mjs'; const [,, raiz = S + '/camarote', cal = 'alta'] = process.argv;
+const s = await abrir({ raiz, pagina: 'completa.html?calidad=' + cal, w: 320, h: 180 });
+const r = await s.p.evaluate(() => { const sale = [], mide = (n, A) => { const g = document.createElement('canvas'); g.width = A.c.width; g.height = A.c.height; const G = g.getContext('2d', { willReadFrequently: true }), e = A.esc; G.fillRect(0, 0, 1, 1);
+  A.partes.forEach(({ r: [x, y, w, h], pinta }, i) => { let mejor = [1e9, 1e9]; for (let k = 0; k < 3; k++) { const t = document.createElement('canvas'); t.width = w; t.height = h; t.getContext('2d', { willReadFrequently: true }); const t0 = performance.now(); pinta(t); t.getContext('2d').getImageData(0, 0, 1, 1); const t1 = performance.now(); G.drawImage(t, (x - 2) * e, (y - 2) * e, (w + 4) * e, (h + 4) * e); G.drawImage(t, x * e, y * e, w * e, h * e); G.getImageData(0, 0, 1, 1); const t2 = performance.now(); mejor = [Math.min(mejor[0], t1 - t0), Math.min(mejor[1], t2 - t1)]; } sale.push([n + ' ' + i, w, h, ...mejor, String(pinta).replace(/\s+/g, ' ').slice(0, 90)]); }); };
+  mide('papel', C._interno.papel); mide('favorito', C._interno.atlasFav); return sale; });
+let a = 0, b = 0; for (const x of r) { a += x[3]; b += x[4]; } console.log(`pintar ${a.toFixed(0)} ms · pasar al atlas ${b.toFixed(0)} ms · ${r.length} piezas`);
+for (const x of r.sort((p, q) => q[3] + q[4] - p[3] - p[4]).slice(0, 40)) console.log(x[0].padEnd(12), `${x[1]}x${x[2]}`.padEnd(10), x[3].toFixed(1).padStart(6), x[4].toFixed(1).padStart(6), ' ', x[5]); await s.cerrar();

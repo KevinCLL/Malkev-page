@@ -10,7 +10,8 @@ const cam = cambia(fs.readFileSync(path.join(de, R, 'camarote.js'), 'utf8'), [
   ["hilo.onmessage = (e) => recibe(...e.data);", "__m('hilo pedido'); hilo.onmessage = (e) => { const [n, , t0, t1] = e.data; __m('pinta ' + n, t1 - t0, t0 - performance.timeOrigin); __m('llega ' + n); recibe(...e.data); };"],
   ["const andar = async (g) => { let t0 = performance.now(); for (;;) { const r = g.next(); if (r.done) return vivo;", "const andar = async (g, nombre = 'montar') => { let t0 = performance.now(), hace = 0, espera = 0, veces = 0, peor = 0; const T0 = t0; for (;;) { const r = g.next(); if (r.done) { __m(nombre, performance.now() - T0, T0); __m(nombre + ': trabajando', hace + performance.now() - t0, T0); __m(nombre + ': soltando la página ' + veces + ' veces, la peor ' + Math.round(peor), espera, T0); return vivo; }"],
   ["{ await respiro(); t0 = performance.now(); }", "{ const q = performance.now(); hace += q - t0; await respiro(); t0 = performance.now(); espera += t0 - q; veces++; peor = Math.max(peor, t0 - q); }"],
-  ["const conFuentes = fuentes().then(() => { letras = true; }", "const conFuentes = fuentes().then(() => { letras = true; __m('letras'); }"],
+  ["const conFuentes = (o.fuentes ? traerLetras() : Promise.resolve()).then(() => { letras = true; }", "const conFuentes = (o.fuentes ? traerLetras() : Promise.resolve()).then(() => { letras = true; __m('letras'); }"],
+  ["luzHecha = globalThis.MALKEVNIA_HORNO.traer('camarote', calidad); return luzHecha;", "{ __m('luz pedida'); luzHecha = globalThis.MALKEVNIA_HORNO.traer('camarote', calidad); luzHecha.then(() => __m('luz recibida')); } return luzHecha;"],
   ["const aTiempo = letras; if (!vivo || !await andar(papeles()))", "const aTiempo = letras; __m('a por los papeles, letras ' + letras); if (!vivo || !await andar(papeles(), 'papeles'))"],
   ["if (!await obras) return null; o.progreso?.(1);", "__m('papeles hechos'); if (!await obras) return null; __m('listo'); o.progreso?.(1);"],
 ]);
