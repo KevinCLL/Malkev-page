@@ -7,6 +7,9 @@ import { salas } from '../lib/salas';
  * al volver a cualquier sala se despierta y va allí (web/src/scripts/nave-viva.ts).
  */
 
+/** Sin tarjeta gráfica, mientras la nave pinta o se despierta la página tarda segundos en atender: va despacio, no está parada. */
+const sinPrisa = expect.configure({ timeout: 45_000 });
+
 test('la nave se carga una vez: mientras se lee duerme, y al volver a otra sala ya está', async ({ page }, info) => {
   const sala = (slug: string) => salas.find((s) => s.slug === slug)!;
   await ponerSondas(page);
@@ -25,7 +28,7 @@ test('la nave se carga una vez: mientras se lee duerme, y al volver a otra sala 
   };
   const fotogramas = () => nave.evaluate(() => window.__humo.fotogramas);
   const dormida = async () => {
-    await expect(viva).toHaveAttribute('data-dormida', '');
+    await sinPrisa(viva).toHaveAttribute('data-dormida', '');
     await expect(viva).toBeHidden();
     // El fotograma que ya tenía pedido al dormirse puede llegar un momento después. A partir de ahí, ni uno.
     const enSegundoYMedio = async () => {
@@ -38,14 +41,14 @@ test('la nave se carga una vez: mientras se lee duerme, y al volver a otra sala 
   const despierta = async (slug: string) => {
     const { ruta, nombre, nave: sitio } = sala(slug);
     const t = Date.now();
-    await expect(viva).toBeVisible();
-    await expect(viva).not.toHaveAttribute('data-dormida');
+    await sinPrisa(viva).toBeVisible();
+    await sinPrisa(viva).not.toHaveAttribute('data-dormida');
     const vista = Date.now() - t;
     await expect
       .poll(async () => (await mensajesDeLaNave(page)).filter((m) => m.evento === 'room').at(-1)?.detalle, { message: `no aparece en ${ruta}`, timeout: 45_000 })
       .toMatchObject({ id: sitio!.replace('sala=', '') });
-    await expect(page).toHaveURL(ruta);
-    await expect(page).toHaveTitle(`${nombre} · La Malkevnia`);
+    await sinPrisa(page).toHaveURL(ruta);
+    await sinPrisa(page).toHaveTitle(`${nombre} · La Malkevnia`);
     info.annotations.push({ type: `volver a ${ruta}`, description: `a la vista en ${vista} ms, en su sitio en ${Date.now() - t} ms` });
     const antes = await fotogramas();
     await expect.poll(fotogramas, { message: 'no vuelve a pintar', timeout: 45_000 }).toBeGreaterThan(antes);
@@ -54,8 +57,8 @@ test('la nave se carga una vez: mientras se lee duerme, y al volver a otra sala 
   // A la web, por donde sale quien está a bordo.
   await page.keyboard.press('Escape');
   await nave.getByRole('link', { name: 'Volver a malkevnia.com' }).click();
-  await expect(page).toHaveURL('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Te damos la bienvenida a bordo');
+  await sinPrisa(page).toHaveURL('/');
+  await sinPrisa(page.getByRole('heading', { level: 1 })).toHaveText('Te damos la bienvenida a bordo');
   await dormida();
 
   await porElMenu('/bitacora');
@@ -68,8 +71,15 @@ test('la nave se carga una vez: mientras se lee duerme, y al volver a otra sala 
   await porElMenu('/sala-de-juegos');
   await despierta('sala-de-juegos');
 
+  // Se duerme nada más salir, antes de que llegue la otra página: sin tarjeta gráfica, cada fotograma suyo retrasa el cambio.
+  const deCamino = page.evaluate(() => new Promise<boolean>((r) => {
+    document.addEventListener('astro:after-preparation', () => r(document.querySelector('iframe')!.contentDocument!.hidden), { once: true });
+  }));
+  const t = Date.now();
   await page.goBack();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(titulo);
+  expect(await deCamino, 'la nave sigue pintando mientras llega la otra página').toBe(true);
+  await sinPrisa(page.getByRole('heading', { level: 1 })).toHaveText(titulo);
+  info.annotations.push({ type: 'volver atrás', description: `en ${Date.now() - t} ms` });
   await dormida();
   await page.goForward();
   await despierta('sala-de-juegos');
@@ -97,8 +107,8 @@ test('a quien ya ha embarcado alguna vez le basta con elegir la sala en la porta
 
   await page.getByRole('region', { name: 'Salas de la nave' }).locator(`a[href="${ruta}"]`).click();
   await expect.poll(() => ultimo('room'), { message: 'no embarca sola', timeout: 45_000 }).toMatchObject({ id: 'biblioteca' });
-  await expect(nave.getByRole('button', { name: /^EMBARCAR/ })).toBeHidden();
-  await expect(page).toHaveURL(ruta);
-  await expect(page).toHaveTitle(`${nombre} · La Malkevnia`);
+  await sinPrisa(nave.getByRole('button', { name: /^EMBARCAR/ })).toBeHidden();
+  await sinPrisa(page).toHaveURL(ruta);
+  await sinPrisa(page).toHaveTitle(`${nombre} · La Malkevnia`);
   expect([...fallos.peticiones, ...fallos.consola]).toEqual([]);
 });
