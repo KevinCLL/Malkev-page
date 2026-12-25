@@ -287,7 +287,10 @@ function kelvin(k) {
   return [f(r), f(g), f(b)];
 }
 
-export function createBackdrop(specOrOpts = {}, opts = {}) {
+export function createBackdrop(specOrOpts = {}, opts = {}) { const pasos = pasosDelFondo(specOrOpts, opts); let r; do r = pasos.next(); while (!r.done); return r.value; }
+
+/** Lo mismo, a ratos: un generador que suelta la mano a medio camino y al acabar devuelve lo que createBackdrop() */
+export function* pasosDelFondo(specOrOpts = {}, opts = {}) {
   const seed = specOrOpts.seed ?? 'malkevnia';
   const rng = makeRng(seed, 'cielo');
   const entorno = opts.entorno ?? (typeof specOrOpts.entorno === 'string' ? specOrOpts.entorno : specOrOpts.entorno?.tipo) ?? elegirEntorno(seed, specOrOpts.estrellas || []).tipo;
@@ -359,6 +362,7 @@ export function createBackdrop(specOrOpts = {}, opts = {}) {
   if (cumDir) { cu.set(0.3, 0.9, 0.31).cross(cumDir).normalize(); cv.crossVectors(cumDir, cu); }
   const alrededor = (c, u, v, ang) => { const a = rng.range(0, 6.2832); return new THREE.Vector3().addScaledVector(c, Math.cos(ang)).addScaledVector(u, Math.sin(ang) * Math.cos(a)).addScaledVector(v, Math.sin(ang) * Math.sin(a)); };
   for (let i = 0; i < N; i++) {
+    if (i % 1500 === 1499) yield;
     let d;
     if (P.conc && rng() < P.conc) {
       const lo = (rng() + rng() - 1) * Math.PI, la = P.ancho * 1.5 * Math.log(1 / Math.max(rng(), 1e-3)) * (rng() < 0.5 ? -1 : 1) * 0.6;
@@ -387,6 +391,7 @@ export function createBackdrop(specOrOpts = {}, opts = {}) {
     for (let i = 0; i < 46; i++) pon(alrededor(c0, cu, cv, 0.16 * Math.pow(rng(), 1.3)), Math.min(0.35 * Math.pow(rng(), -0.75), 7), rng.range(9000, 26000), 0.1);
   }
 
+  yield;
   /* ---------- Horno: el cielo a un cubo de textura ---------- */
   const rt = new THREE.WebGLCubeRenderTarget(res, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
   const v4 = (n) => Array.from({ length: n }, () => new THREE.Vector4());
