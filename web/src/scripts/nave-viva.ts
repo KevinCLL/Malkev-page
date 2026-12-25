@@ -112,18 +112,24 @@ async function ir(nave: Malkevnia, enlace: string) {
   embarcar();
 }
 
-/** Si a esta página se ha llegado eligiéndola en otra de la web. */
-let elegida = false;
+/** Cuándo se ha elegido esta página en otra de la web. Cero si se ha llegado por la dirección o con «atrás». */
+let elegida = 0;
+document.addEventListener('astro:before-preparation', (e) => {
+  elegida = e.navigationType === 'traverse' ? 0 : performance.now();
+});
+/** El navegador se acuerda de un clic cinco segundos. Medio se queda para que la nave encienda el sonido y pida el ratón. */
+const RECUERDO = 4500;
 /**
- * A quien ya conoce la nave no se le pide que pulse EMBARCAR: vale el clic con el que ha elegido la sala. Al navegador le dura unos segundos,
- * y sin él no dejaría capturar el ratón: si la nave no está lista a tiempo, se queda el botón.
+ * A quien ya conoce la nave no se le pide que pulse EMBARCAR: vale el clic con el que ha elegido la sala. Sin él, el navegador no dejaría
+ * capturar el ratón: si la nave no está lista a tiempo, se queda el botón.
  */
 async function embarcar() {
   const dentro = ventana();
   if (!elegida || visita.aBordo || pases() === null || !dentro?.Malkevnia?.preparada) return;
   await dentro.Malkevnia.preparada;
+  const aTiempo = elegida && performance.now() - elegida < RECUERDO && dentro.navigator.userActivation?.isActive;
   const boton = dentro.document.getElementById('go');
-  if (!elegida || pedido === undefined || !dentro.navigator.userActivation?.isActive || !boton || boton.closest('[hidden]')) return;
+  if (!aTiempo || pedido === undefined || !boton || boton.closest('[hidden]')) return;
   boton.click();
 }
 
@@ -149,7 +155,6 @@ document.addEventListener('astro:before-swap', (e) => {
   const sobra = TACTIL && e.newDocument.querySelector('iframe.suelto');
   const nave = sobra ? null : obediente();
   const seQueda = !!nave || (!sobra && naciendo());
-  elegida = e.navigationType !== 'traverse';
   e.swap = () => {
     pedido = undefined; // la dirección todavía es la de antes: no se toca hasta llegar()
     swapFunctions.deselectScripts(e.newDocument);
