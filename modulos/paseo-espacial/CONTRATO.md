@@ -17,7 +17,7 @@ Este documento manda: si algo no cuadra, se pregunta al orquestador antes de cam
 | `entorno.js` | Cielo (universo-3d), planeta de fondo, sol, destello, IBL, postproceso | orquestador |
 | `paseo-espacial.js` | `init / update / dispose`, re-exporta `buildHull` | orquestador |
 | `revelado.js` | `new Revelado(bloom)` (pase final), `haloRedondo(bloom)` y `sinResolver(renderer, pintar)` | orquestador |
-| `ritmo.js` | `porTandas(generador, { ms, vivo })` y `deUnaVez(generador)`, `compilarSinParar(renderer, [[objeto, cámara, destino?, escena con las luces?, luces que faltan?]…], { rt, vivo })`, `densidad(calidad, ancho, alto)` y `crearRitmo(calidad, { ocupado, fijo })` | orquestador |
+| `ritmo.js` | `porTandas(generador, { ms, vivo })` y `deUnaVez(generador)`, `compilarSinParar(renderer, [[objeto, cámara, destino?, escena con las luces?, luces que faltan?]…], { rt, vivo })`, `densidad(calidad, ancho, alto)`, `crearRitmo(calidad, { ocupado, fijo })` y `letras(ms)`, que hay que esperar antes de dibujar un rótulo | orquestador |
 | `estreno.js` | `estrenar(renderer, escena, cámara, { objetos, destino, turno, sombra, vivo })`: el primer dibujo de cada pieza, a oscuras | orquestador |
 | `montaje.js` | Montaje en la nave (sala `esclusa` y modo `paseo`) | orquestador |
 

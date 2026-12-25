@@ -29,7 +29,7 @@ Demo: `index.html` (vale en la raíz de un sitio o abierta desde `modulos/paseo-
 | `cielo.js` | Vía Láctea, nebulosas, estrellas y la luna Ápside: se hornean una vez en un cubemap |
 | `planeta.js` | Thalassa vista desde la órbita: nubes, islas, mar y atmósfera, horneadas una vez en texturas |
 | `revelado.js` | Último paso de la imagen (`Revelado`): suma el resplandor, pasa a color de pantalla y suaviza los bordes del casco sin tocar las estrellas; `sinResolver` pinta varias escenas con un solo resuelto de MSAA |
-| `ritmo.js` | Fluidez: trabajo a trozos entre fotograma y fotograma (`porTandas`), compilar sombreadores sin congelar la página (`compilarSinParar`), densidad de píxeles según la pantalla (`densidad`) y resolución interna que se adapta (`crearRitmo`) |
+| `ritmo.js` | Fluidez: trabajo a trozos entre fotograma y fotograma (`porTandas`), compilar sombreadores sin congelar la página (`compilarSinParar`), densidad de píxeles según la pantalla (`densidad`), resolución interna que se adapta (`crearRitmo`) y espera a las letras antes de dibujar rótulos (`letras`) |
 | `estreno.js` | `estrenar(...)`: dibuja a oscuras y por tandas todo lo que va a salir, también lo escondido, para que la primera vez de cada programa no pare la imagen. Lo usan también el vuelo libre y los fenómenos |
 | `montaje.js` | Montaje en la nave unificada (`export default montar(M)`) |
 | `CONTRATO.md` | Contrato interno entre las piezas (firmas exactas) |
