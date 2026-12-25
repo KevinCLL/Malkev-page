@@ -16,7 +16,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { crearCielo, liberarCompartido } from '../paseo-espacial/cielo.js';
 import { compilarSinParar, crearRitmo, densidad } from '../paseo-espacial/ritmo.js';
 import { Revelado, haloRedondo, sinResolver } from '../paseo-espacial/revelado.js';
-import { estrenar } from '../paseo-espacial/estreno.js';
+import { estrenar, preguntar } from '../paseo-espacial/estreno.js';
 
 /* ---------------------------------------------------------------------
    Planetas por defecto: uno por afición de Malkev.
@@ -1422,12 +1422,12 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     const [enDestino, enLienzo] = revelado.escenas(), aparte = new THREE.Scene(), plano = new THREE.PlaneGeometry();   // lo que usa el generador de reflejos
     aparte.add(new THREE.Mesh(plano, pmrem._blurMaterial), new THREE.Mesh(plano, new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false })));
     await compilarSinParar(renderer, [[scene, camera], [skyScene, skyCam], [envScene, envCam], [aparte, camera], [enDestino, camera], [enLienzo, camera, null]], { rt: composer.readBuffer, vivo: seguir });
-    await cielo.horno.listo(); if (!vivo) return;   // la luna lee el ruido, y el programa que hornea se estrena también ahora
+    await preguntar(renderer, seguir); await cielo.horno.listo(); if (!vivo) return;   // la luna lee el ruido, y el programa que hornea se estrena también ahora
     await cielo.horno.primero(async () => {   // el cielo se sigue horneando después
       const hueco = envRT; envRT = pmrem.fromScene(envScene, .02); scene.environment = envRT.texture; hueco.dispose(); plano.dispose();
       await cielo.horno.turno(true); if (!vivo) return;
-      await estrena(skyScene, skyCam); if (!vivo) return;
-      await estrena(scene, camera);
+      await estrena(skyScene, skyCam, { tapado: true }); if (!vivo) return;
+      await estrena(scene, camera, { tapado: true });
     });
     if (!vivo) return;
     await Promise.race([cielo.listo, new Promise(ok => setTimeout(ok, 4000))]); if (!vivo) return;   // la Vía Láctea ya hecha; si tarda, aparece poco a poco

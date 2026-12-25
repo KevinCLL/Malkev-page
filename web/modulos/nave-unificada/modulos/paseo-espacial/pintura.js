@@ -3,6 +3,7 @@
 // `paleta` = { casco, placas, franja, motor, cristal, rotulo?, motivo?, acentos? } y `dibujar` = dibujarCasco de modulos/logros/pintura.js
 // (opcional: sin ella la nave cambia de colores, pero no lleva el dibujo). Es la misma pintura que ya lucen el viaje y el vuelo libre.
 import * as THREE from 'three';
+import { DEL_PROCESADOR } from './ritmo.js';
 
 const rgb = h => { const n = parseInt(String(h).replace('#', ''), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 const mezcla = (a, b, t) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
@@ -33,7 +34,7 @@ export function prepararPintura({ paleta, dibujar } = {}, calidad = 'alta') {
     },
     /** Dibujo de la pintura: u = 0 en la punta de proa … 1 en popa, v = 0 en el lomo … 1 en la quilla. `claros`: rectángulos [u0, u1, v0, v1] que quedan casi lisos para que se lean los rótulos. */
     textura(claros = [], aniso = 8) {
-      const W = calidad === 'alta' ? 4096 : 2048, H = W / 2, c = document.createElement('canvas'); c.width = W; c.height = H / 2; const x = c.getContext('2d');
+      const W = calidad === 'alta' ? 4096 : 2048, H = W / 2, c = document.createElement('canvas'); c.width = W; c.height = H / 2; const x = c.getContext('2d', DEL_PROCESADOR);
       x.fillStyle = p.casco; x.fillRect(0, 0, W, H / 2);
       // de dibujarCasco solo interesa el motivo de un costado: el fondo y las franjas ya los pone este casco
       x.fillRect = () => {}; x.putImageData = () => {}; x.getImageData = () => ({ data: [] });

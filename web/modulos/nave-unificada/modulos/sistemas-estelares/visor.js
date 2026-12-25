@@ -13,7 +13,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildSystem, generateSystem, createBackdrop, LensingShader, lensUniformsFrom } from './sistemas-estelares.js';
+import { pasosDeSemilla, pasosDelSistema, pasosDelFondo, LensingShader, lensUniformsFrom } from './sistemas-estelares.js';
 import { Resplandor } from './resplandor.js';
 
 /* ------------------------------------------------------------------ */
@@ -412,30 +412,50 @@ export function crearVisor(opts = {}) {
   addEventListener('keydown', onKey);
 
   /* ---------- Carga ---------- */
-  // Un sistema con su cielo, todavía sin enseñar
-  function montar(seed) {
-    const spec = generateSystem(seed), cielo = { value: null };          // cubo del fondo: lo comparten los agujeros negros y de gusano
+  // Un sistema con su cielo, todavía sin enseñar. Va por pasos cortos: de golpe son hasta 0,1 s con la imagen parada
+  function* montar(seed) {
+    const spec = yield* pasosDeSemilla(seed), cielo = { value: null };          // cubo del fondo: lo comparten los agujeros negros y de gusano
     // Los planetas se afinan solos según lo grandes que se vean, así que pueden ir un escalón por encima del resto
     const planetas = calidad === 'alta' ? { planetDetail: spec.planetas.length > 9 ? 'media' : 'alta', planetResolucion: 1024 } : { planetDetail: calidad };
-    const s = buildSystem(spec, { detail, ...planetas, timeScale: SPEEDS[speedIdx][0], viewportHeight: innerHeight * renderer.getPixelRatio(), cielo, crearCivilizacion: opts.crearCivilizacion });
-    const f = createBackdrop(spec, { stars: calidad === 'baja' ? 3500 : 7000 });
+    const s = yield* pasosDelSistema(spec, { detail, ...planetas, timeScale: SPEEDS[speedIdx][0], viewportHeight: innerHeight * renderer.getPixelRatio(), cielo, crearCivilizacion: opts.crearCivilizacion });
+    let f = null; try { f = yield* pasosDelFondo(spec, { stars: calidad === 'baja' ? 3500 : 7000 }); } finally { if (!f) s.dispose(); }
     cielo.value = f.textura;
     return { seed, spec, sys: s, backdrop: f, soltar() { s.dispose(); f.dispose(); } };
   }
-  // Montar un sistema para la página un momento. Se hace con la imagen ya apagándose, que eso lo mueve la tarjeta: si no, se queda congelada a la vista
-  let viaje = 0;
+  // El que se está montando mientras se ve otro, a ratos entre fotograma y fotograma: un tercio de lo que dure uno, 5 ms si van a 60 por segundo.
+  // `visto`: hasta cuándo se ve el otro; lo que falte después va de golpe, que ya no se nota. `acaba` lo termina en el acto
+  let obra = null, ritmo = 1 / 60;
+  function monta(seed, ya, visto = Infinity) {
+    obra?.suelta();
+    const pasos = montar(seed); let m = null, reloj = 0; visto += performance.now();
+    const avanza = (hasta) => { while (!m) { const r = pasos.next(); if (r.done) m = r.value; else if (performance.now() > hasta) break; } return m; };
+    const rato = () => {
+      const t = performance.now();
+      try { if (!avanza(t > visto ? Infinity : t + Math.min(16, Math.max(3, ritmo * 300)))) { reloj = setTimeout(rato); return; } } catch (e) { noSale(seed, e); return; }
+      reloj = setTimeout(() => ya(m));
+    };
+    reloj = setTimeout(rato);
+    return obra = { seed, compilando: false, acaba() { clearTimeout(reloj); return avanza(Infinity); }, suelta() { clearTimeout(reloj); obra = null; if (m) m.soltar(); else pasos.return(); } };
+  }
+  // Un sistema que no se deja montar no deja la pantalla a oscuras: nos quedamos donde estábamos
+  function noSale(seed, e) {
+    obra = proxima = cruzando = null; if (!sys) throw e;
+    console.warn(`cartografía: no se ha podido montar «${seed}»`, e); toast('No hay forma de llegar a ese sistema');
+    velando = false; velo.style.opacity = '0'; controls.enabled = true; root.classList.remove('saltando', 'velando');
+  }
+  // El sistema de antes se sigue moviendo mientras se apaga la imagen (0,24 s), y el nuevo entra en cuanto está
   function viaja(seed) {
     if (velando || !listo) { cargar(seed); return; }
-    const mio = ++viaje; root.classList.add('saltando');
-    requestAnimationFrame(() => setTimeout(() => { if (!disposed && mio === viaje) cargar(seed); }, 30));
+    if (obra?.seed === seed) return;
+    root.classList.add('saltando'); monta(seed, () => cargar(seed), 260);
   }
-  let reserva = null;          // el del otro lado del agujero de gusano, que se monta mientras se cae
   function cargar(seed, llegada) {
-    seed ||= 'malkevnia'; viaje++;
-    const r = reserva; reserva = null; if (r && r.seed !== seed) r.soltar();
+    seed ||= 'malkevnia';
+    if (obra?.seed !== seed) monta(seed);
+    const o = obra; let m; try { m = o.acaba(); } catch (e) { return noSale(seed, e); }
+    const spec = m.spec; obra = null; ventaja = o.compilando ? 900 : 0;
     if (sys) { sys.dispose(); sys = null; }
     if (backdrop) { backdrop.dispose(); backdrop = null; }
-    const m = r?.seed === seed ? r : montar(seed), spec = m.spec; ventaja = m === r ? 900 : 0;
     sys = m.sys; backdrop = m.backdrop; scene.add(sys.group, backdrop.group);
     sys.setViewportHeight((root.clientHeight || innerHeight) * renderer.getPixelRatio());
     root.querySelectorAll('[data-layer]').forEach((b) => { const k = b.dataset.layer; if (k !== 'etiquetas') sys.setVisible({ [k]: b.getAttribute('aria-pressed') === 'true' }); });
@@ -445,7 +465,7 @@ export function crearVisor(opts = {}) {
     renderSystemPanel(spec);
     buildLabels();
     closeInfo();
-    focus = null; flight = null; cruzando = null;
+    focus = null; flight = null; cruzando = null; controls.enabled = true; if (!velando) velo.style.opacity = '0';          // si se cambia de rumbo cayendo por un agujero
     controls.maxDistance = Math.max(sys.extension * 4, 400);
     if (proxima?.semilla === spec.seed) llegada ??= proxima.llegada;
     proxima = null;
@@ -532,9 +552,9 @@ export function crearVisor(opts = {}) {
         if (tanda.length) avisa();
       }
       renderer.setRenderTarget(antes);
-      // Un equipo muy lento no espera a estrenarlo todo: lo que falte, al verse
+      // Tras la cortina, un equipo muy lento no espera a estrenarlo todo: lo que falte, al verse. Ya sin ella se sigue de uno en uno: soltar juntos los que faltan sería un parón
       if (!desde && !cola.length && [...faltan].every((q) => q.p.every((p) => p.isReady()))) desde = t0;
-      const sigo = cola.length || (faltan.size && !(desde && t0 - desde > 1200)); if (!sigo) faltan.clear();
+      const sigo = cola.length || (faltan.size && !(tapado && desde && t0 - desde > 1200)); if (!sigo) faltan.clear();
       alPasar();
       if (sigo) { setTimeout(vuelta, tapado ? 4 : 24); return; }
       if (aviso) gl.deleteSync(aviso);
@@ -755,13 +775,12 @@ export function crearVisor(opts = {}) {
     closeInfo(); setFocus(b); flight = null; controls.enabled = false; controls.minDistance = 0;
     cruzando = { t: 0, b, de: camera.position.clone(), semilla: b.destino.seed };
     // El sistema del otro lado se monta, se compila y se estrena ya, mientras se cae: al salir está listo. Lo que más pesa se estrena al salir, tapado por el velo
-    const suyo = cruzando;
-    try {
-      const m = reserva = montar(b.destino.seed), antesala = new THREE.Scene(); antesala.add(m.sys.group, m.backdrop.group);
+    const suyo = cruzando, suya = monta(b.destino.seed, (m) => {
+      const antesala = new THREE.Scene(); antesala.add(m.sys.group, m.backdrop.group);
       const foco = m.sys.getBody(m.sys.portada().id); foco?.asa?.preparar?.(renderer, { sincrono: false, cara: 512 });
-      compila([antesala], { luego: lejosDe(m.sys, foco), cayendo: true, sigue: () => cruzando === suyo && reserva === m });
-    } catch (e) { reserva = null; }
-    marca = 0;          // lo que se haya tardado en montarlo no cuenta como caída
+      suya.compilando = true;
+      compila([antesala], { luego: lejosDe(m.sys, foco), cayendo: true, sigue: () => cruzando === suyo && obra === suya });
+    });
   }
   function updateCamera(dt) {
     if (focus) {
@@ -969,7 +988,7 @@ export function crearVisor(opts = {}) {
   const frame = (t = performance.now()) => {
     if (otroTam) resize();
     if (disposed || !sys || !listo) return;
-    const bruto = paso(t), dt = Math.min(bruto, 0.1);
+    const bruto = paso(t), dt = Math.min(bruto, 0.1); if (dt) ritmo += (dt - ritmo) * 0.1;
     if (saltoDesde) calma = 0; else if ((calma += bruto) > 1) ajustaResolucion(bruto);      // al llegar se hornean el cielo y los planetas: eso no dice nada de lo que puede el equipo
     sys.update(dt, camera);
     updateCamera(dt);
@@ -1003,7 +1022,7 @@ export function crearVisor(opts = {}) {
     removeEventListener('keydown', onKey);
     if (opts.usarHash) removeEventListener('hashchange', onHash);
     ro.disconnect(); roBarras.disconnect();
-    sys?.dispose(); backdrop?.dispose(); reserva?.soltar();
+    sys?.dispose(); backdrop?.dispose(); obra?.suelta();
     controls.dispose();
     composer.passes.forEach((p) => p.dispose?.());
     composer.renderTarget1?.dispose(); composer.renderTarget2?.dispose(); probeta.dispose(); cuadrado.dispose();

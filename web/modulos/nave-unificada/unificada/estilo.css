@@ -90,6 +90,7 @@ html #sound:hover{border-color:var(--accent);color:var(--glow)}
 html #help{max-width:calc(100vw - 210px);box-sizing:border-box;border-radius:14px;transition:opacity .8s,visibility .8s}
 html #help.mk-fuera{opacity:0;visibility:hidden}  /* acompaña al principio y se retira (capa.js); los mandos siguen en Pausa · Controles */
 html #mini .mn{pointer-events:auto}               /* #mini es .hud (pointer-events:none) y la versión vieja del plano no lo reactivaba */
+html.mk-fuera #mini *{animation:none!important}     /* de viaje no se ve, y Chrome lo repintaba en cada fotograma (con :has() salía más caro) */
 
 @media (pointer:coarse){
   /* los botones de controles-moviles ocupan la esquina inferior derecha: Sonido va a la izquierda, bajo el nombre
@@ -333,6 +334,13 @@ html .mk-con-volver .uv-route{top:calc(64px + var(--uv-t))}
 @media (pointer:coarse){html .mk-con-volver .uv-route{top:calc(72px + var(--uv-t))}}
 @media (max-width:640px){html .mk-con-volver .uv-brand{max-width:calc(100% - 206px);overflow:hidden;text-overflow:ellipsis}html .mk-con-volver .uv-brand span{display:none}}
 
+/* cartografía en el móvil: «Volver» arriba a la derecha, el nombre a su lado y los mandos en la fila de abajo */
+@media (max-width:760px){
+  html .mkv-carto .brand{display:block;position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:calc(17px + env(safe-area-inset-top,0px));width:calc(100% - 210px);font-size:10px;line-height:1.6}
+  html .mkv-carto .controls>[data-act="exit"]{order:-1;flex:0 0 172px;margin-left:calc(100% - 172px)}
+}
+@media (max-width:760px) and (pointer:coarse){html .mkv-carto .controls>[data-act="exit"]{min-height:var(--toque)}}
+
 /* ---------- 12 · Menú de pausa (pausa.js): acciones a la izquierda, ajustes plegables a la derecha ---------- */
 html #pause .card.mk-p{max-width:1000px;grid-template-columns:minmax(230px,290px) minmax(0,1fr);gap:0 clamp(28px,6vw,76px);align-items:start}
 html .mk-p-izq{display:grid;gap:16px}
@@ -458,3 +466,86 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
 html :is(.lg-logro,.lg-entrada){content-visibility:auto;contain-intrinsic-size:auto 96px}
 html .lg-entrada{contain-intrinsic-size:auto 170px}
 html .bx-prose>:is(p,ul,ol,h2,h3,h4,pre,table,blockquote,figure){content-visibility:auto;contain-intrinsic-size:auto 5em;overflow-clip-margin:8px}
+
+/* ---------- 15 · Atlas de mundos (.mx-*): colocado y rotulado como los demás viajes ---------- */
+/* «Volver» arriba a la derecha, como en todos; el título sube a la esquina que deja libre y la ficha baja un hueco */
+html .mx-en-nave .mx-cima{left:auto;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px))}
+html .mx-en-nave{--mk-bajo-volver:calc(env(safe-area-inset-top,0px) + 62px)}
+@media (pointer:coarse){html .mx-en-nave{--mk-bajo-volver:calc(env(safe-area-inset-top,0px) + 70px)}}
+html .mx-en-nave:not(.mx-limpio):is(:not(.mx-compacto),.mx-apaisado) .mx-titulo{top:calc(14px + env(safe-area-inset-top,0px))!important}   /* el módulo lo baja con !important para dejar sitio a su «Volver» */
+html .mx-en-nave:not(.mx-compacto) :is(.mx-ficha,.mx-desplegar),html .mx-en-nave.mx-apaisado :is(.mx-lab,.mx-ficha){top:var(--mk-bajo-volver)}
+/* antetítulo, subtítulo y cabeceras */
+html .mx-visor .mx-ojal{font:600 10px/1.5 var(--f-mono);letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+html .mx-visor .mx-variante{font:400 15px/1.4 var(--f-body)}
+html .mx-visor .mx-desig{font:500 12px/1.4 var(--f-mono)}
+html .mx-visor .mx-ficha-cabeza h2{font:600 11px/1.3 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--text)}
+/* botones en píldora, con la letra de los mandos */
+html .mx-visor :is(.mx-otra,.mx-azar,.mx-regresar,.mx-desplegar,.mx-guardar,.mx-copiar,.mx-bajar,.mx-botones button,.mx-pestanas button,.mx-ir button){font:600 12px/1 var(--f-mono);letter-spacing:.04em;border-radius:999px}
+html .mx-visor .mx-ir input{border-radius:999px 0 0 999px;padding-left:18px}
+html .mx-visor .mx-ir button{border-radius:0 999px 999px 0}
+html .mx-visor .mx-rumbo{border-radius:14px}
+/* interruptor y selector, los de la pausa */
+html .mx-visor .mx-paso button{border-radius:50%}
+html .mx-visor #mx-buscar{border-radius:999px;padding-left:18px;padding-right:18px}
+/* en el móvil: «Otra versión» no cabía en su cuarto de fila, y las lunas pasaban por detrás de los botones */
+html .mx-visor.mx-compacto .mx-consola{background:var(--mx-solido)}
+html .mx-visor.mx-compacto:not(.mx-apaisado) .mx-consola{grid-template-columns:minmax(0,1.42fr) repeat(3,minmax(0,1fr))}
+html .mx-visor.mx-compacto :is(.mx-consola>button,.mx-pestanas button){letter-spacing:0}
+html .mx-visor .mx-seg{gap:2px;padding:3px;border-radius:999px;background:rgba(7,5,15,.4);overflow:visible}
+html .mx-visor .mx-seg button{min-height:30px;border:0;border-radius:999px;font:600 12px/1 var(--f-mono);color:var(--muted)}
+html .mx-visor .mx-seg button+button{border-left:0}
+html .mx-visor .mx-seg button[aria-checked=true]{background:var(--accent);color:var(--void)}
+html .mx-visor .mx-campo{width:40px;height:22px;min-height:22px;padding:0 2px;border-color:var(--line);background:rgba(7,5,15,.5)}
+html .mx-visor .mx-campo i{width:16px;height:16px;background:var(--muted)}
+html .mx-visor .mx-campo[aria-checked=true]{background:var(--accent)!important;border-color:var(--accent)!important}   /* el módulo también lo pone con !important */
+html .mx-visor .mx-campo[aria-checked=true] i{transform:translateX(18px);background:var(--void)}
+@media (pointer:coarse){html .mx-visor .mx-seg button{min-height:38px}}
+
+/* ---------- 16 · Deslizadores e interruptores de los viajes (atlas y planetario): los de la pausa ---------- */
+html :is(.mx-visor,.mkor) input[type=range]{-webkit-appearance:none;appearance:none;background:none;cursor:pointer}
+html :is(.mx-visor,.mkor) input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:rgba(170,140,255,.28)}
+html :is(.mx-visor,.mkor) input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:rgba(170,140,255,.28)}
+html :is(.mx-visor,.mkor) input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border:0;border-radius:50%;background:var(--accent);box-shadow:0 0 10px rgba(181,155,255,.5)}
+html :is(.mx-visor,.mkor) input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--accent)}
+html .mkor .cp label{justify-content:space-between}
+html .mkor input[type=checkbox]{-webkit-appearance:none;appearance:none;order:2;flex:none;position:relative;width:40px;height:22px;border:1px solid var(--line);border-radius:999px;background:rgba(7,5,15,.5);cursor:pointer;transition:background .2s,border-color .2s}
+html .mkor input[type=checkbox]::before{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
+html .mkor input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+html .mkor input[type=checkbox]:checked::before{transform:translateX(18px);background:var(--void)}
+
+/* ---------- 17 · La misma aspa en todos los paneles, y los botones del panel de la nave ---------- */
+html :is(.lg-tablero .lg-x,.mx-visor .mx-cat-cerrar,.mkor .fi .x,.mkv-carto .info .close,.mkv-carto .hoja header button,.bx-x){box-sizing:border-box;width:38px;height:38px;min-width:0;min-height:0;padding:0;display:grid;place-items:center;
+  font:400 16px/1 var(--f-body);letter-spacing:0;color:var(--text);border:1px solid var(--line);border-radius:50%}
+html :is(.lg-tablero .lg-x,.mx-visor .mx-cat-cerrar,.mkor .fi .x,.mkv-carto .info .close,.mkv-carto .hoja header button,.bx-x):hover{border-color:var(--accent);color:var(--glow);background-color:var(--accent-suave)}
+@media (pointer:coarse){html :is(.lg-tablero .lg-x,.mx-visor .mx-cat-cerrar,.mkor .fi .x,.mkv-carto .info .close,.mkv-carto .hoja header button,.bx-x){width:var(--toque);height:var(--toque)}}
+/* con algo más que hacer en el panel (bajar a pie al planeta de proa), «Cerrar» deja de ser el botón lleno, y los dos llevan la misma letra */
+html #panel #pBtns>button{font:700 13px/1.2 var(--f-display);letter-spacing:.1em;text-transform:uppercase;padding:14px 24px}
+html #panel #pBtns:has(>button.extra) #pClose{background:transparent;color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+html #panel #pBtns:has(>button.extra) #pClose:hover{box-shadow:inset 0 0 0 1px var(--accent);color:var(--glow)}
+/* los mensajes breves, por debajo del panel: a la altura de siempre tapaban sus botones */
+html #panel:not([hidden])~#mk-toasts{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+
+/* ---------- 18 · Panel de la lanzadera: museos a un lado, mundos al otro y el aspa siempre a mano ---------- */
+/* `#pBtns` se deshace para que sus piezas se coloquen en la tarjeta: en una columna, «Cerrar» quedaba al final de veinte destinos */
+html #panel .card:has(.sp-lanz){display:flex;flex-flow:row wrap;align-content:flex-start;gap:0;max-width:1080px}
+html #panel .card:has(.sp-lanz)>:is(.eb,h2,p){flex:0 0 100%;box-sizing:border-box;padding-right:56px}
+html #panel .card:has(.sp-lanz) h2{margin-top:12px}
+html #panel .card:has(.sp-lanz)>p{margin-top:8px;max-width:none}
+html #panel .card:has(.sp-lanz) #pBtns{display:contents}
+html #panel .card:has(.sp-lanz) #pClose{order:-1;position:sticky;top:14px;z-index:3;width:38px;height:38px;min-height:0;margin:0 0 -38px auto;padding:0;display:grid;place-content:center;font-size:0;background:var(--hull);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+html #panel .card:has(.sp-lanz) #pClose::before{content:'×';content:'×' / '';font:400 16px/1 var(--f-body)}
+html #panel .card:has(.sp-lanz) #pClose:hover{color:var(--glow);box-shadow:inset 0 0 0 1px var(--accent)}
+html #panel .card:has(.sp-lanz) :is(.extra.row,.sp-lanz){flex:0 0 100%;margin:22px 0 0;padding:0;border:0;min-width:0}
+html #panel .card:has(.sp-lanz) .extra.row{display:grid;gap:8px;align-content:start}
+html #panel .card:has(.sp-lanz) .extra.row::before{content:'Museos';font:700 15px/1.3 var(--f-display);letter-spacing:.05em;margin-bottom:4px}
+html #panel .card:has(.sp-lanz) .extra.row .btn{justify-self:stretch;box-sizing:border-box;width:100%;min-height:42px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px!important;
+  font:600 13px/1.25 var(--f-body);letter-spacing:.02em;text-align:left;border-radius:12px;background:rgba(7,5,15,.35)}
+html #panel .card:has(.sp-lanz) .extra.row .btn::after{content:'';flex:none;width:7px;height:7px;margin-right:2px;border:solid var(--muted);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+html #panel .card:has(.sp-lanz) .extra.row .btn:hover{border-color:var(--accent);background:var(--accent-suave)}
+@media (min-width:900px){
+  html #panel .card:has(.sp-lanz) .extra.row{flex:0 0 280px}
+  html #panel .card:has(.sp-lanz) .sp-lanz.sp-lanz{flex:1 1 0;margin-left:clamp(28px,3.500vw,48px)}
+}
+html .sp-lanz :is(input,.sp-bajar){box-sizing:border-box;min-height:42px;border-radius:999px}
+html .sp-lanz input{padding-left:18px}
+@media (pointer:coarse){html .sp-lanz :is(input,.sp-bajar){min-height:var(--toque)}html #panel .card:has(.sp-lanz) #pClose{width:var(--toque);height:var(--toque);margin-bottom:calc(var(--toque)*-1)}html #panel .card:has(.sp-lanz) .extra.row .btn{min-height:var(--toque)}}

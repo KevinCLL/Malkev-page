@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-25T04:10:51",
+ "construida": "2026-12-25T08:05:24",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -19,7 +19,7 @@
   },
   "camarote": {
    "ficheros": 2,
-   "modificado": "2026-12-24T23:35:36"
+   "modificado": "2026-12-25T05:23:53"
   },
   "civilizaciones": {
    "ficheros": 2,
@@ -71,11 +71,11 @@
   },
   "ordenador-abordo": {
    "ficheros": 2,
-   "modificado": "2026-12-24T07:23:25"
+   "modificado": "2026-12-25T05:23:53"
   },
   "paseo-espacial": {
    "ficheros": 18,
-   "modificado": "2026-12-25T00:08:36"
+   "modificado": "2026-12-25T05:18:18"
   },
   "planetas-hobby": {
    "ficheros": 1,
@@ -83,7 +83,7 @@
   },
   "planetas-procedurales": {
    "ficheros": 1,
-   "modificado": "2026-12-25T00:00:12"
+   "modificado": "2026-12-25T04:51:02"
   },
   "recreativas": {
    "ficheros": 13,
@@ -99,11 +99,11 @@
   },
   "sala-maquinas": {
    "ficheros": 16,
-   "modificado": "2026-12-25T04:02:55"
+   "modificado": "2026-12-25T05:23:14"
   },
   "sistemas-estelares": {
    "ficheros": 13,
-   "modificado": "2026-12-24T23:00:04"
+   "modificado": "2026-12-25T05:06:54"
   },
   "superficies": {
    "ficheros": 3,
@@ -115,12 +115,11 @@
   },
   "vuelo-libre": {
    "ficheros": 1,
-   "modificado": "2026-12-24T23:52:54"
+   "modificado": "2026-12-25T05:18:18"
   }
  },
  "parches": [
   "integracion.js",
-  "modulos/ordenador-abordo/ordenador-abordo.js",
   "integracion.js",
   "modulos/ordenador-abordo/ordenador-abordo.js",
   "index.html",
@@ -133,9 +132,6 @@
   "integracion.js",
   "integracion.js",
   "integracion.js",
-  "modulos/camarote/camarote.js",
-  "modulos/camarote/camarote.js",
-  "modulos/camarote/camarote.js",
   "universo-3d/universo.js",
   "modulos/libreria-3d/libreria-3d.js",
   "index.html",
@@ -177,6 +173,20 @@
   "index.html",
   "index.html",
   "modulos/recreativas/sala-recreativa.js",
+  "modulos/intro/carga.js",
+  "modulos/intro/carga.js",
+  "modulos/intro/carga.js",
+  "modulos/intro/carga.js",
+  "modulos/mundos-exoticos/montaje.js",
+  "index.html",
+  "modulos/recreativas/sala-recreativa.js",
+  "modulos/recreativas/sala-recreativa.js",
+  "modulos/recreativas/sala-recreativa.js",
+  "modulos/recreativas/sala-recreativa.js",
+  "modulos/recreativas/sala-recreativa.js",
+  "modulos/recreativas/montaje.js",
+  "modulos/recreativas/montaje.js",
+  "modulos/ordenador-abordo/ordenador-abordo.js",
   "modulos/ordenador-abordo/ordenador-abordo.js"
  ],
  "extensiones": [
@@ -199,5 +209,5 @@
  ],
  "omitidas": {},
  "canon": "canon: 137 cambios hechos en 37 ficheros, 18 ya estaban, 2 saltados",
- "precargas": 192
+ "precargas": 193
 }

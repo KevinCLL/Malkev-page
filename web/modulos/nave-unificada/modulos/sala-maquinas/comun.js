@@ -1,6 +1,8 @@
 // comun.js · utilidades compartidas por las piezas de la sala de máquinas de La Malkevnia.
 // Sin estado global: solo constantes, helpers y trozos de GLSL. Three.js r160 por import map ('three').
 import * as THREE from 'three';
+import { deGolpe, porPartes } from './fuera.js';
+export { deGolpe, porPartes };       // construir de golpe o a trozos
 
 /* ---------- Paleta (sci-fi tranquilo, tonos púrpura) ---------- */
 export const PALETA = {
@@ -251,20 +253,3 @@ export function conLetras(dibujar) {
 export function* conLetrasPorPartes(dibujar) { if (hayLetras && !tanda) yield* dibujar(); else conLetras(dibujar); }
 /** Se cumple cuando no queda ningún texto por dibujar. */
 export const textosListos = async () => { while (tanda) await tanda; };
-
-/* ---------- Construir por partes ---------- */
-// Lo que tarda en construirse se escribe como generador, con un `yield` entre faena y faena. Quien lo llama elige: de golpe…
-export const deGolpe = g => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
-// …o soltando la página cada `rato` milisegundos, para que la pantalla de carga no se pare. Con un canal de mensajes se sigue enseguida;
-// un setTimeout encadenado espera 4 ms cada vez. Los trozos hacen cola como los de los demás módulos: pidiéndolos con prioridad
-// (scheduler.postTask) la sala acaba antes, pero la nave entera tarda más.
-export async function porPartes(g, rato = 10) {
-  const canal = new MessageChannel(); let seguir = null; canal.port1.onmessage = () => seguir();
-  try {
-    for (;;) {
-      const fin = performance.now() + rato; let r;
-      do { r = g.next(); if (r.done) return r.value; } while (performance.now() < fin);
-      await new Promise(ok => { seguir = ok; canal.port2.postMessage(0); });
-    }
-  } finally { canal.port1.close(); }
-}

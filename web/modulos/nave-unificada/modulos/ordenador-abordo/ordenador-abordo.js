@@ -11,7 +11,7 @@
  * Sin dependencias. Ver README.md para la API completa.
  */
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 
 /* ---------------------------------------------------------------- temas */
 
@@ -21,6 +21,39 @@ const THEMES = {
   verde:   { bg: '#020a05', glow: '#063018', f: '#7dffa8', d: '#3d9a5d', a: '#caffdb', w: '#e6ff7a', o: '#7dffa8', l: '#a8ffe0', e: '#ff8a7a' },
   cian:    { bg: '#020a0e', glow: '#06283a', f: '#8ae8ff', d: '#4a8aa0', a: '#d4f7ff', w: '#ffd27a', o: '#7dffd0', l: '#c4edff', e: '#ff8a9a' },
 };
+
+/* -------------------------------------------- marcos, bloques y marcas */
+
+// No están en VT323: habría que pedírselos al sistema, y en Windows la página se para hasta que contesta (hasta un segundo si la tarjeta
+// está compilando sombreadores). Dibujados aquí, además, los marcos casan de una casilla a otra. Los brazos: L y R a los lados, U y D arriba y abajo.
+const SIGNOS = {
+  '═': 'LR', '║': 'UD', '╔': 'RD', '╗': 'LD', '╚': 'RU', '╝': 'LU', '╠': 'UDR', '╣': 'UDL', '╦': 'LRD', '╩': 'LRU', '╬': 'LRUD',
+  '█': [1], '▓': [0.72], '▒': [0.48], '░': [0.26],
+  '◆': 'rombo', '●': 'punto', '○': 'aro', '▸': 'derecha', '▶': 'derecha', '◀': 'izquierda', '▲': 'arriba', '▼': 'abajo',
+};
+// Casilla de w × h con el borde izquierdo en x y centrada en y
+function dibujaSigno(g, s, x, y, w, h, px) {
+  if (Array.isArray(s)) { const a = g.globalAlpha; g.globalAlpha = a * s[0]; g.fillRect(x, y - h * 0.4, w + 0.5, h * 0.78); g.globalAlpha = a; return; }
+  const cx = x + w / 2, r = w * 0.44;
+  if (s === s.toUpperCase()) {
+    // línea doble: cada brazo son dos trazos que llegan hasta el primero que se cruza por su lado, o hasta el de fuera si hace esquina
+    const t = Math.max(1, Math.round(px / 16)), d = Math.max(t, w * 0.19), hay = (b) => s.includes(b), m = t / 2;
+    for (const [b, lado, otro, menos, mas, L] of [['L', -1, 'R', 'U', 'D', w / 2], ['R', 1, 'L', 'U', 'D', w / 2], ['U', -1, 'D', 'L', 'R', h / 2], ['D', 1, 'U', 'L', 'R', h / 2]]) {
+      if (!hay(b)) continue;
+      for (const [k, cruza] of [[-1, menos], [1, mas]]) {
+        const hasta = hay(cruza) ? d - m : hay(otro) ? 0 : -d - m, a = lado > 0 ? hasta : -L - 0.5, n = L + 0.5 - hasta;
+        if (b === 'L' || b === 'R') g.fillRect(cx + a, y + k * d - m, n, t); else g.fillRect(cx + k * d - m, y + a, t, n);
+      }
+    }
+    return;
+  }
+  g.beginPath();
+  if (s === 'punto' || s === 'aro') g.arc(cx, y, r * 1.05, 0, Math.PI * 2);
+  else if (s === 'rombo') { g.moveTo(cx, y - r * 1.5); g.lineTo(cx + r * 1.3, y); g.lineTo(cx, y + r * 1.5); g.lineTo(cx - r * 1.3, y); }
+  else { const [i, j] = { derecha: [1, 0], izquierda: [-1, 0], arriba: [0, -1], abajo: [0, 1] }[s]; g.moveTo(cx + i * r, y + j * r); g.lineTo(cx - i * r * 0.7 - j * r, y - j * r * 0.7 + i * r); g.lineTo(cx - i * r * 0.7 + j * r, y - j * r * 0.7 - i * r); }
+  g.closePath();
+  if (s === 'aro') { g.strokeStyle = g.fillStyle; g.lineWidth = Math.max(1, px / 14); g.stroke(); } else g.fill();
+}
 
 /* ---------------------------------------------------------- datos base */
 
@@ -278,7 +311,7 @@ export function init(container, opts = {}) {
     let col = 0;
     for (const c of row) {
       if (col >= limit) break;
-      if (c.ch !== ' ') { tctx.fillStyle = T[c.c] || T.f; tctx.fillText(c.ch, x0 + col * charW, y); }
+      if (c.ch !== ' ') { tctx.fillStyle = T[c.c] || T.f; const x = x0 + col * charW; if (SIGNOS[c.ch]) dibujaSigno(tctx, SIGNOS[c.ch], x, y, charW, lineH, fontPx); else tctx.fillText(c.ch, x, y); }
       col++;
     }
   }
@@ -380,7 +413,7 @@ export function init(container, opts = {}) {
     if (minute !== lastMin) { lastMin = minute; textDirty = true; }
     const blink = Math.floor(t / 530);
     const fps = opts.fps || 30;
-    if (lastDraw && opts.seVe?.() === false) return;
+    if (lastDraw && opts.seVe?.() === false) return;      // nadie la mira: se pone al día en cuanto se vuelva a ver
     const need = textDirty || blink !== lastBlink || (effects && t - lastDraw > 1000 / fps);
     if (!need) return;
     lastBlink = blink; lastDraw = t;
@@ -874,7 +907,7 @@ export function init(container, opts = {}) {
     print('{d}Comprobando memoria de núcleo……………{/} {o}OK{/}'); delay(120);
     print('{d}Sincronizando reactor de éter………………{/} {o}OK{/}'); delay(120);
     print(`{d}Indexando bitácora……………………………………{/} {o}${posts.length} entradas{/}`); delay(100);
-    print(`{d}Inventariando Kallax…………………………………{/} {o}${games.length} piezas{/}`); delay(100);
+    print(`{d}Inventariando Kallax…………………………………{/} {o}${games.length} con nombre{/}`); delay(100);
     print(`{d}Cartografía de la nave………………………………{/} {o}${rooms.length} salas{/}`); delay(220);
     later(() => { speed = s; });
     print('');

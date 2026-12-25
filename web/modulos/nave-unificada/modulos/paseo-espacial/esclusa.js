@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { materialChapa } from './casco.js';
-import { deUnaVez } from './ritmo.js';
+import { DEL_PROCESADOR, deUnaVez } from './ritmo.js';
 import { vestirTraje, cascoSuelto, guantesSueltos, materialVisor } from './astronauta.js';
 
 export const PALETA = { perla: 0xe9e6ef, grafito: 0x2e2c38, violeta: 0x7a4fd0, violetaOscuro: 0x5d34a8, lila: 0xb89cf0, cian: 0x7fe3ff, ambar: 0xffc27a, rosa: 0xff6ad5 };
@@ -24,7 +24,7 @@ export function crearKit(calidad = 'alta') {
     canvas(w, h, draw, { srgb = true, repeat = null, aniso = 4 } = {}) {
       const k = mitad ? 0.5 : 1;
       const c = document.createElement('canvas'); c.width = Math.max(8, Math.round(w * k)); c.height = Math.max(8, Math.round(h * k));
-      const g = c.getContext('2d'); g.scale(k, k); draw(g, w, h);
+      const g = c.getContext('2d', DEL_PROCESADOR); g.scale(k, k); draw(g, w, h);
       const t = new THREE.CanvasTexture(c); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso;
       if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
       texs.add(t); return t;
@@ -48,7 +48,7 @@ function deInterior(m) {
 }
 
 // Fusiona por material las mallas estáticas de un grupo (menos llamadas de dibujo). Deja intactas las marcadas userData.dinamico.
-function fusionar(root, kit) {
+function* fusionar(root, kit) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const porMat = new Map(), quitar = [];
@@ -61,7 +61,7 @@ function fusionar(root, kit) {
   const m = new THREE.Matrix4();
   for (const [mat, mallas] of porMat) {
     if (mallas.length < 2) { const i = quitar.indexOf(mallas[0]); quitar.splice(i, 1); continue; }
-    const geos = mallas.map(o => {
+    yield; const geos = mallas.map(o => {
       m.multiplyMatrices(inv, o.matrixWorld);
       let g = o.geometry.clone(); g.applyMatrix4(m);
       for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
@@ -618,7 +618,7 @@ export function* tallarEsclusa(layout, opts = {}) {
 
   if (paredes) estatico.traverse(o => { if (o.isMesh) { o.receiveShadow = false; o.castShadow = false; } });
   else estatico.traverse(o => { if (o.isMesh) { o.receiveShadow = true; o.userData.sala = 'esclusa'; } });
-  yield; fusionar(estatico, kit); yield;
+  yield; yield* fusionar(estatico, kit); yield;
 
   yield;
   // ================= estado =================
@@ -632,7 +632,7 @@ export function* tallarEsclusa(layout, opts = {}) {
   const tmpC = new THREE.Color();
 
   function dibujarPantalla() {
-    const c = pantalla.canvas, g = c.getContext('2d'), k = c.width / 640, w = 640, h = 384;
+    const c = pantalla.canvas, g = c.getContext('2d', DEL_PROCESADOR), k = c.width / 640, w = 640, h = 384;
     g.setTransform(k, 0, 0, k, 0, 0);
     const kpa = presion * 101.3, txt = kpa.toFixed(1).replace('.', ',');
     const col = estado === 'ciclo' ? '#ffc27a' : estado === 'vacio' ? '#c9b4ff' : '#f0ecff';

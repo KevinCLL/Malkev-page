@@ -21,7 +21,7 @@ const COMANDOS = new Set(['atlas', 'exoticos', 'exóticos', 'mundos']);
 // Con la cortina de la nave opaca del todo, Chrome se ahorra dibujar lo que tapa, y compila lo suyo para los paneles (el cristal esmerilado, los fundidos) justo cuando
 // se abre: en Windows la imagen se para unos 100 ms. Mientras el visor los ensaya se deja un pelo menos opaca: se ve igual de negra y ya los dibuja.
 const traslucir = (si) => {
-  const f = document.getElementById('fade'); if (!f || !(f.style.opacity > 0.9)) return; // si no está echada, no se toca
+  const f = document.getElementById('fade'); if (!f || !(getComputedStyle(f).opacity > 0.9)) return; // si no está echada, no se toca
   const antes = f.style.transition; f.style.transition = 'none'; f.style.opacity = si ? 0.996 : 1; getComputedStyle(f).opacity; f.style.transition = antes;
 };
 const pintado = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); // tras el próximo fotograma

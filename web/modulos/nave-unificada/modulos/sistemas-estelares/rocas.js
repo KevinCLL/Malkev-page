@@ -50,6 +50,20 @@ void main(){
   gl_FragColor = vec4(c, 1.0);
 }`;
 
+// Todas las rocas salen de la misma esfera. Hacerla, y saber qué vértices suyos son el mismo punto, se hace una vez por cada detalle: `dir`, los puntos sin
+// repetir, y `de`, cuál le toca a cada vértice
+const esferas = new Map();
+function esfera(detalle) {
+  let e = esferas.get(detalle); if (e) return e;
+  const g = new THREE.IcosahedronGeometry(1, detalle), P = g.attributes.position.array, n = P.length / 3, vistos = new Map(), dir = [], de = new Uint16Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], k = Math.round(x * 4096) * 67108864 + Math.round(y * 4096) * 8192 + Math.round(z * 4096); let j = vistos.get(k);
+    if (j === undefined) { vistos.set(k, j = dir.length / 3); const l = Math.sqrt(x * x + y * y + z * z); dir.push(x / l, y / l, z / l); }
+    de[i] = j;
+  }
+  g.dispose(); esferas.set(detalle, e = { dir: new Float64Array(dir), de }); return e;
+}
+
 function geometria(rng, tipo, detalle) {
   if (tipo === 'cristal') {
     const n = 5 + Math.floor(rng() * 2), g = new THREE.CylinderGeometry(0.34, 0.42, 1.15, n, 1), a = new THREE.ConeGeometry(0.34, 0.5, n), b = new THREE.ConeGeometry(0.42, 0.42, n);
@@ -57,24 +71,33 @@ function geometria(rng, tipo, detalle) {
     const pos = []; for (const x of [g, a, b]) { const y = x.toNonIndexed(); pos.push(...y.attributes.position.array); y.dispose(); x.dispose(); }
     const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.computeVertexNormals(); return o;
   }
-  const g = new THREE.IcosahedronGeometry(1, detalle), P = g.attributes.position, v = new THREE.Vector3();
-  const esc = new THREE.Vector3(0.75 + rng() * 0.6, 0.6 + rng() * 0.45, 0.7 + rng() * 0.5);
-  const ondas = Array.from({ length: 9 }, (_, i) => { const f = 1.2 + i * 0.75; return [new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize().multiplyScalar(f), rng() * 6.28, 0.20 / f]; });
-  const crat = Array.from({ length: 5 }, () => [new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize(), 0.25 + rng() * 0.45, 0.06 + rng() * 0.10]);
-  const cortes = Array.from({ length: 3 }, () => [new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize(), 0.72 + rng() * 0.2]);
-  for (let i = 0; i < P.count; i++) {
-    v.fromBufferAttribute(P, i).normalize(); let k = 1;
-    for (const [d, f, a] of ondas) k += Math.sin(v.dot(d) * 2.6 + f) * a;
-    for (const [d, r, h] of crat) { const x = v.angleTo(d) / r; if (x < 1.35) k += x < 1 ? h * (x * x - 1) : h * 0.35 * (1.35 - x) / 0.35; }
-    v.multiplyScalar(k); for (const [d, c] of cortes) { const s = v.dot(d) - c; if (s > 0) v.addScaledVector(d, -s * 0.85); }     // caras partidas por choques
-    v.multiply(esc); P.setXYZ(i, v.x, v.y, v.z);
+  const { dir, de } = esfera(detalle), nd = dir.length / 3, n = de.length;
+  const ex = 0.75 + rng() * 0.6, ey = 0.6 + rng() * 0.45, ez = 0.7 + rng() * 0.5;
+  const azar = () => new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize();
+  const ondas = Array.from({ length: 9 }, (_, i) => { const f = 1.2 + i * 0.75; return [azar().multiplyScalar(f), rng() * 6.28, 0.20 / f]; });
+  const crat = Array.from({ length: 5 }, () => { const d = azar(), r = 0.25 + rng() * 0.45; return [d, r, 0.06 + rng() * 0.10, Math.cos(r * 1.35)]; });
+  const cortes = Array.from({ length: 3 }, () => [azar(), 0.72 + rng() * 0.2]);
+  const Q = new Float32Array(nd * 3);
+  for (let i = 0; i < nd; i++) {
+    let x = dir[i * 3], y = dir[i * 3 + 1], z = dir[i * 3 + 2], k = 1;
+    for (const [d, f, a] of ondas) k += Math.sin((x * d.x + y * d.y + z * d.z) * 2.6 + f) * a;
+    for (const [d, r, h, tope] of crat) { const c = x * d.x + y * d.y + z * d.z; if (c > tope) { const w = Math.acos(Math.min(c, 1)) / r; k += w < 1 ? h * (w * w - 1) : h * 0.35 * (1.35 - w) / 0.35; } }
+    x *= k; y *= k; z *= k;
+    for (const [d, c] of cortes) { const s = x * d.x + y * d.y + z * d.z - c; if (s > 0) { x -= d.x * s * 0.85; y -= d.y * s * 0.85; z -= d.z * s * 0.85; } }     // caras partidas por choques
+    Q[i * 3] = x * ex; Q[i * 3 + 1] = y * ey; Q[i * 3 + 2] = z * ez;
   }
-  // normales suaves aunque la malla no comparta vértices
-  const m = new Map(), clave = (i) => `${P.getX(i).toFixed(3)},${P.getY(i).toFixed(3)},${P.getZ(i).toFixed(3)}`;
-  g.computeVertexNormals(); const N = g.attributes.normal;
-  for (let i = 0; i < P.count; i++) { const c = clave(i), a = m.get(c) || m.set(c, [0, 0, 0]).get(c); a[0] += N.getX(i); a[1] += N.getY(i); a[2] += N.getZ(i); }
-  for (let i = 0; i < P.count; i++) { const a = m.get(clave(i)), l = Math.hypot(...a) || 1; N.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
-  return g;
+  // normales suaves: cada punto, la media de las caras que lo tocan
+  const M = new Float64Array(nd * 3);
+  for (let t = 0; t < n; t += 3) {
+    const a = de[t] * 3, b = de[t + 1] * 3, c = de[t + 2] * 3;
+    const cx = Q[c] - Q[b], cy = Q[c + 1] - Q[b + 1], cz = Q[c + 2] - Q[b + 2], ax = Q[a] - Q[b], ay = Q[a + 1] - Q[b + 1], az = Q[a + 2] - Q[b + 2];
+    let x = cy * az - cz * ay, y = cz * ax - cx * az, z = cx * ay - cy * ax; const l = Math.sqrt(x * x + y * y + z * z) || 1; x /= l; y /= l; z /= l;
+    for (const q of [a, b, c]) { M[q] += x; M[q + 1] += y; M[q + 2] += z; }
+  }
+  for (let i = 0; i < nd * 3; i += 3) { const l = Math.sqrt(M[i] * M[i] + M[i + 1] * M[i + 1] + M[i + 2] * M[i + 2]) || 1; M[i] /= l; M[i + 1] /= l; M[i + 2] /= l; }
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) for (let k = 0, q = de[i] * 3; k < 3; k++) { pos[i * 3 + k] = Q[q + k]; nor[i * 3 + k] = M[q + k]; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); return g;
 }
 
 export function crearRocas({ datos, tipo = 'asteroides', semilla = 'rocas', max = 360, alcance = 26, detalle = 3, formas = 3 }) {

@@ -8,8 +8,11 @@ const CSS = `
 .mk-toast b{font-family:var(--f-display,sans-serif);letter-spacing:.06em;color:var(--glow,#7fd6ff)}
 #mk-pildoras{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));z-index:6;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
 #mk-pildoras>*{pointer-events:auto}
-#mk-carga{height:3px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;max-width:360px}
-#mk-carga i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transition:width .4s}
+#mk-carga{position:relative;height:3px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;max-width:360px}
+#mk-carga i{display:block;height:100%;width:100%!important;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transform:scaleX(0);transform-origin:0 50%;transition:transform .4s;will-change:transform}
+#mk-carga::after{content:'';position:absolute;inset:0 auto 0 0;width:22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:mk-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite;will-change:transform}
+#mk-carga.pasos i{transition:none}#mk-carga.lista::after{display:none}
+@keyframes mk-brillo{to{transform:translateX(455%)}}
 #mk-carga-lista{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 10px;font:500 11px var(--f-mono,monospace);color:var(--muted,#a99cd6);max-width:520px}
 #mk-carga-lista li::before{content:'○ ';color:var(--muted,#a99cd6)}
 #mk-carga-lista li.ok::before{content:'● ';color:#6affc8}
@@ -20,7 +23,7 @@ const CSS = `
 #mk-barra button:active{border-color:var(--accent,#b59bff);color:var(--glow,#7fd6ff)}
 #mk-barra button:focus-visible{outline:2px solid var(--glow,#7fd6ff);outline-offset:2px}
 #mk-barra svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-@media (prefers-reduced-motion:reduce){.mk-toast,#mk-carga i{transition:none}}
+@media (prefers-reduced-motion:reduce){.mk-toast,#mk-carga i{transition:none}#mk-carga::after{animation:none}}
 @media (max-width:640px){#mk-pildoras{top:calc(84px + env(safe-area-inset-top,0px))}#mk-toasts{bottom:calc(170px + env(safe-area-inset-bottom,0px))}}
 `;
 
@@ -178,12 +181,18 @@ export function crearCarga({ alAvanzar = () => {} } = {}) {
   if (estado) estado.after(barra, lista);
   const nave = { hechos: 0, total: 12 };
   const extra = new Map();   // id → { nombre, estado }
-  let listas = 0;            // 0..1: salas preparadas, la segunda mitad de la barra
+  let listas = 0;            // 0..1: salas preparadas, el último tramo de la barra
+  let esperan = 0, montado = false, lleno = 0;   // cuántas extensiones habrá, si ya están todas, y lo que enseña la barra
+  // Al final (desde .85) la nave dibuja cada sala una vez y mide la tarjeta: ahí la barra va a pasos y el brillo se para al acabar su pasada, para no estorbar.
+  // Moviéndose a la vez, sin tarjeta gráfica se embarcaba un segundo más tarde.
+  const DIBUJA = .85; barra.addEventListener('animationiteration', () => { if (listas >= DIBUJA) barra.classList.add('lista'); });
   const pintar = () => {
-    const ex = [...extra.values()];
-    const total = nave.total + ex.length, hechos = Math.min(nave.hechos, nave.total) + ex.filter(e => e.estado !== 'cargando').length;
-    const f = Math.min(1, .5 * hechos / Math.max(1, total) + .5 * listas);
-    barra.firstChild.style.width = Math.round(100 * f) + '%'; alAvanzar(f);
+    // Cada parte ocupa en la barra lo que suele ocupar en el reloj: la nave, un 15 %; montar las salas, un 55 %; prepararlas, un 30 %. Nunca retrocede.
+    const ex = [...extra.values()], montadas = montado ? 1 : ex.filter(e => e.estado !== 'cargando').length / Math.max(1, esperan, ex.length);
+    const f = lleno = Math.max(lleno, Math.min(1, .15 * Math.min(1, nave.hechos / nave.total) + .55 * montadas + .3 * listas));
+    // El relleno y el brillo se mueven con `transform`: los lleva el compositor y siguen aunque la página, o los hilos que la pintan, estén ocupados.
+    // El ancho no se ve (la hoja lo pisa): es de donde lee el avance la cinemática (modulos/intro/apertura.js).
+    const r = barra.firstChild.style; r.width = Math.round(100 * f) + '%'; r.transform = `scaleX(${f.toFixed(4)})`; alAvanzar(f);
   };
   if (estado) {
     const leer = () => {
@@ -196,6 +205,8 @@ export function crearCarga({ alAvanzar = () => {} } = {}) {
     leer();
   }
   return {
+    /** Cuántas extensiones se van a montar. La nave ya ha dicho que todo está en línea, y aún faltan ellas. */
+    faltan(n) { esperan = n; if (estado && n && nave.hechos >= nave.total) estado.textContent = 'Abriendo las salas…'; pintar(); },
     paso(id, nombre) { extra.set(id, { nombre, estado: 'cargando' }); const li = document.createElement('li'); li.dataset.id = id; li.textContent = nombre; lista.appendChild(li); pintar(); },
     estado(id, e) {
       const x = extra.get(id); if (!x) return; x.estado = e;
@@ -203,7 +214,7 @@ export function crearCarga({ alAvanzar = () => {} } = {}) {
       pintar();
     },
     texto(t) { if (estado) estado.textContent = t; },
-    preparacion(f) { listas = f; pintar(); },
-    terminar() { nave.hechos = nave.total; pintar(); },
+    preparacion(f) { listas = f; barra.classList.toggle('pasos', f >= DIBUJA); if (f < DIBUJA) barra.classList.remove('lista'); pintar(); },
+    terminar() { nave.hechos = nave.total; montado = true; pintar(); },
   };
 }

@@ -2,12 +2,12 @@
 // Todo procedural. Lo caro (nebulosas y galaxia) se hornea una vez en un mapa cúbico, por teselas y sin bloquear la página;
 // después el cielo entero cuesta una lectura de textura por píxel.
 import * as THREE from 'three';
-import { compilarSinParar, porTandas, relevo } from './ritmo.js';
+import { adelanto, compilarSinParar, porTandas, relevo } from './ritmo.js';
 
 // ============================================================ ruido en textura 3D (R, G, B: ruido de valor; A: celdas de Worley invertidas)
 const NR = 64;
 function azar(s) { return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-let datosRuido = null, haciendoRuido = null;   // se calculan una vez por página, por partes; cada renderer solo los sube a su textura
+let datosRuido = null, obraRuido = null, haciendoRuido = null;   // se calculan una vez por página, por partes; cada renderer solo los sube a su textura
 function* calculaRuido() {
   const r = azar(20261223), n = NR, d = new Uint16Array(n * n * n * 4), hf = THREE.DataUtils.toHalfFloat;
   const tabla = new Uint16Array(1024); for (let i = 0; i < 1024; i++) tabla[i] = hf(i / 1023);
@@ -28,11 +28,13 @@ function* calculaRuido() {
   } }
   return d;
 }
+/** Para irlo calculando en ratos libres antes de que haga falta (ver `adelanto`, en ritmo.js). */
+export const ruidoPrevio = () => obraRuido ||= adelanto(calculaRuido());
 /** La textura del ruido y la promesa de que ya está llena: hasta entonces no hay que dibujar nada que la use. */
 function texturaRuido() {
-  const n = NR, t = new THREE.Data3DTexture(datosRuido, n, n, n);
+  datosRuido ||= ruidoPrevio().valor || null; const n = NR, t = new THREE.Data3DTexture(datosRuido, n, n, n);
   t.type = THREE.HalfFloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 4; t.needsUpdate = !!datosRuido;
-  const lista = datosRuido ? Promise.resolve() : (haciendoRuido ||= porTandas(calculaRuido()).then(d => { datosRuido = d; })).then(() => { t.image.data = datosRuido; t.needsUpdate = true; });
+  const lista = datosRuido ? Promise.resolve() : (haciendoRuido ||= porTandas(ruidoPrevio().acaba()).then(d => { datosRuido = d; })).then(() => { t.image.data = datosRuido; t.needsUpdate = true; });
   return [t, lista];
 }
 

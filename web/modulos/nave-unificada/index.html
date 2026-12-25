@@ -290,6 +290,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="modulos/sala-maquinas/maquinaria.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/luces.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/orbitas/secular.js" fetchpriority="low">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Reflector.js" fetchpriority="low">
 <link rel="modulepreload" href="unificada/horno/luz.js" fetchpriority="low">
 <!-- capa unificada -->
 <link rel="stylesheet" href="unificada/estilo.css">
@@ -954,7 +955,7 @@ function showPanel(eb, title, text, extra) {
   modal = true; $('pEb').textContent = eb; $('pTitle').textContent = title; $('pText').textContent = text;
   $('pBtns').querySelectorAll('.extra').forEach(n => n.remove());
   if (extra) $('pBtns').prepend(extra);
-  $('panel').hidden = false; if (locked) document.exitPointerLock(); mobileCtl?.setEnabled(false); $('pClose').focus();
+  $('panel').hidden = false; if (locked) document.exitPointerLock(); mobileCtl?.setEnabled(false); $('panel').scrollTop = 0; $('pClose').focus({ preventScroll: true });
 }
 function closePanel(fromClick = false) { $('panel').hidden = true; modal = false; for (const k in keys) keys[k] = false; mobileCtl?.setEnabled(true); lock(fromClick); }
 $('pClose').addEventListener('click', () => closePanel(true));

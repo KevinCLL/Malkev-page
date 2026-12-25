@@ -275,9 +275,12 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
     if (pasada) quitarEnsayo();                       // las letras han llegado tarde: con haberlas medido basta
   }
   /** Pinta las copias casi transparentes hasta que han salido de verdad por pantalla. Se llama con la pantalla de carga puesta y la cola de la
-      tarjeta vacía: mientras compila los sombreadores de la nave, esto esperaría detrás de todos y congelaría la página. */
+      tarjeta vacía: mientras compila los sombreadores de la nave, esto esperaría detrás de todos y congelaría la página. En otra pestaña, o con
+      la nave dormida detrás de la web, no se pinta nada: se deja para cuando se vuelva a ver, que es otro momento en el que no se nota. */
   function pintarEnsayo() {
-    const caja = ensayo; if (pasada) return; pasada = true; if (!caja) return;
+    if (pasada) return;
+    if (document.hidden) return void document.addEventListener('visibilitychange', pintarEnsayo, { once: true });
+    const caja = ensayo; pasada = true; if (!caja) return;
     dibujarCalibracion([0.4, 1.9, 0].map((fase, i) => ({ fase, desalineacion: i < 2 ? 1 : 0 })), 0, 0.5, 0, { tipo: 'calibracion', g: caja.querySelector('canvas').getContext('2d'), chips: [...caja.querySelectorAll('.smq-anillos span')] });
     // contar fotogramas no basta: una tarjeta con cola va varios por detrás. El navegador avisa cuando el texto marcado ha salido
     const sabe = globalThis.PerformanceObserver?.supportedEntryTypes?.includes('element');
