@@ -21,8 +21,11 @@
 #   carga/valla    prueba, encima de carga/pocos: la geometría no se manda a la tarjeta hasta que ha contestado a lo último que se le pidió. No cambia nada
 #                  (6b38693): los parones en ese envío salen de vez en cuando, con ella o sin ella.
 #
+#   carga/letras   prueba, encima de carga/todo: letras.js pide por adelantado también los gruesos de las letras de la casa, Arial y la del camarote. En una
+#                  traza (fc94dcc), una letra pedida en plena compilación paró la página 0,7 s.
+#
 # Lo que se busca ahora: en una de cada cuatro primeras visitas, con cualquier versión, la imagen se queda parada de 1 a 4 s mientras se compilan los
-# sombreadores, aunque la página siga trabajando. Por eso esta ronda graba trazas de Chrome, y no tiempos.
+# sombreadores, aunque la página siga trabajando. Por eso esta ronda graba trazas de Chrome, y no tiempos. Van ligeras (--ligera): las completas perdían trozos.
 # Con intro=1 va además la cinemática, que es la primera visita de verdad.
 # Se dibuja todo, pero recortado a un píxel (--punto): pintar la nave por software tapa lo que se quiere ver. Los sombreadores se compilan con el
 # Direct3D de verdad. arranque-1 y arranque-2 son dos máquinas iguales: no todas van igual de deprisa, y una sola no basta para fiarse.
@@ -34,6 +37,7 @@ nave=$1
 medir() { node carga/medir.mjs --nave "$nave" $con "$@"; }
 trazar() { node carga/traza.mjs --nave "$nave" $con "$@"; }
 case "$2" in
-  arranque-*) trazar --caso "pocos=$todo+carga/pocos?intro=0" --veces 9 --hueco 700 ;;
-  intro) trazar --caso "todo=$todo?intro=0" --veces 8 --hueco 700 ;;
+  arranque-1) trazar --ligera --caso "todo=$todo?intro=0" --veces 9 --hueco 700 ;;
+  arranque-2) trazar --ligera --caso "letras=$todo+carga/letras?intro=0" --veces 9 --hueco 700 ;;
+  intro) trazar --ligera --caso "pocos=$todo+carga/letras+carga/pocos?intro=0" --veces 9 --hueco 700 ;;
 esac

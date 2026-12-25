@@ -1,7 +1,7 @@
 // Qué hace cada hilo de Chrome mientras la imagen está parada, durante la primera visita.
 //
 //   node carga/traza.mjs --nave <carpeta> --caso todo=carga/luz+carga/todo?intro=0 [--veces 2] [--nivel ultra] [--angle d3d11-warp]
-//                        [--three carpeta] [--hueco 400] [--tarea 120] [--punto] [--ventana] [--pantalla 1280x720] [--salida carpeta]
+//                        [--three carpeta] [--hueco 400] [--tarea 120] [--punto] [--ligera] [--ventana] [--pantalla 1280x720] [--salida carpeta]
 //
 // medir.mjs dice cuándo no hay fotogramas, pero no por qué: puede ser la página, que está ocupada, o Chrome, que espera a otro. Aquí se graba
 // una traza de todo Chrome hasta que la nave está lista y, para cada hueco sin fotogramas, se dice qué tarea larga había en cada hilo y cuántos
@@ -13,15 +13,17 @@ import { parseArgs } from 'node:util';
 import { servir } from './servidor.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const { values: op } = parseArgs({ options: { nave: { type: 'string' }, caso: { type: 'string', multiple: true }, veces: { type: 'string', default: '1' }, nivel: { type: 'string', default: 'ultra' }, angle: { type: 'string' }, three: { type: 'string' }, hueco: { type: 'string', default: '400' }, tarea: { type: 'string', default: '120' }, puerto: { type: 'string', default: '4640' }, salida: { type: 'string' }, punto: { type: 'boolean' }, mudo: { type: 'boolean' }, ventana: { type: 'boolean' }, pantalla: { type: 'string', default: '640x360' } } });
+const { values: op } = parseArgs({ options: { nave: { type: 'string' }, caso: { type: 'string', multiple: true }, veces: { type: 'string', default: '1' }, nivel: { type: 'string', default: 'ultra' }, angle: { type: 'string' }, three: { type: 'string' }, hueco: { type: 'string', default: '400' }, tarea: { type: 'string', default: '120' }, puerto: { type: 'string', default: '4640' }, salida: { type: 'string' }, punto: { type: 'boolean' }, ligera: { type: 'boolean', default: false }, mudo: { type: 'boolean' }, ventana: { type: 'boolean' }, pantalla: { type: 'string', default: '640x360' } } });
 const windows = process.platform === 'win32', [width, height] = op.pantalla.split('x').map(Number), aqui = import.meta.dirname, s = (ms) => (ms / 1000).toFixed(2);
 const casos = op.caso.map((c, i) => { const [nombre, ...dir] = c.split('='), [rutas, consulta = 'intro=0'] = dir.join('=').split('?'); return { nombre, encima: rutas.split('+').filter(Boolean), consulta, puerto: Number(op.puerto) + i }; });
 for (const c of casos) await servir(op.nave, c.puerto, { encima: c.encima });
-const CATEGORIAS = ['toplevel', 'blink.user_timing', 'gpu', 'viz', 'cc', 'gpu.angle', 'blink', 'disabled-by-default-skia.shaders', 'disabled-by-default-devtools.timeline', 'devtools.timeline', 'audio', 'browser', 'startup', 'mojom', 'media', '__metadata'];
+const CATEGORIAS = ['toplevel', 'fonts', 'blink.user_timing', 'gpu', 'viz', 'cc', 'gpu.angle', 'blink', 'disabled-by-default-skia.shaders', 'disabled-by-default-devtools.timeline', 'devtools.timeline', 'audio', 'browser', 'startup', 'mojom', 'media', '__metadata'];
+// --ligera: sin una por una las órdenes de OpenGL ni lo que hace la página por dentro. Pesa diez veces menos, así que no se pierden trozos ni se estorba a lo que se mide
+const LIGERA = ['toplevel', 'fonts', 'blink.user_timing', 'gpu', 'viz', 'gpu.angle', 'disabled-by-default-skia.shaders', 'mojom', 'audio', '__metadata'];
 
 async function abrir() {
   // --enable-gpu-service-tracing: en el proceso de la tarjeta, cada orden de OpenGL sale en la traza con su nombre
-  const args = ['--ignore-gpu-blocklist', '--enable-gpu-service-tracing', ...(op.angle ? [`--use-angle=${op.angle}`] : windows ? ['--use-angle=d3d11'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-angle-features=enableParallelCompileAndLink'])];
+  const args = ['--ignore-gpu-blocklist', ...(op.ligera ? [] : ['--enable-gpu-service-tracing']), ...(op.angle ? [`--use-angle=${op.angle}`] : windows ? ['--use-angle=d3d11'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-angle-features=enableParallelCompileAndLink'])];
   for (const channel of windows ? ['chrome', 'msedge', undefined] : [undefined]) try { return await chromium.launch({ headless: !op.ventana, channel, args }); } catch (e) { if (!channel) throw e; }
 }
 let dicho = false;
@@ -35,11 +37,11 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
   // los sucesos llegan a cientos de miles: se guardan los que duran algo, y los nombres de los hilos. Los que se abren y se cierran por separado (B y E) se juntan
   const abiertos = new Map();
   cdp.on('Tracing.dataCollected', ({ value }) => { for (const e of value) {
-    if (e.ph === 'M' || /^mk-reloj/.test(e.name)) ev.push(e); else if (e.ph === 'X') { if (e.dur > 1500) ev.push(e); }
+    if (e.ph === 'M' || /^mk-reloj/.test(e.name) || (e.ph === 'X' && /^FontDataManager::on/.test(e.name))) ev.push(e); else if (e.ph === 'X') { if (e.dur > 1500) ev.push(e); }
     else if (e.ph === 'B') { const k = `${e.pid}/${e.tid}`; (abiertos.get(k) ?? abiertos.set(k, []).get(k)).push(e); }
-    else if (e.ph === 'E') { const x = abiertos.get(`${e.pid}/${e.tid}`)?.pop(); if (x && e.ts - x.ts > 1500) ev.push({ ...x, ph: 'X', dur: e.ts - x.ts }); }
+    else if (e.ph === 'E') { const x = abiertos.get(`${e.pid}/${e.tid}`)?.pop(); if (x && (e.ts - x.ts > 1500 || /^FontDataManager::on/.test(x.name))) ev.push({ ...x, ph: 'X', dur: e.ts - x.ts }); }
   } });
-  await cdp.send('Tracing.start', { transferMode: 'ReportEvents', bufferUsageReportingInterval: 0, traceConfig: { recordMode: 'recordUntilFull', traceBufferSizeInKb: 600000, includedCategories: CATEGORIAS } });
+  await cdp.send('Tracing.start', { transferMode: 'ReportEvents', bufferUsageReportingInterval: 0, traceConfig: { recordMode: 'recordUntilFull', traceBufferSizeInKb: 600000, includedCategories: op.ligera ? LIGERA : CATEGORIAS } });
   let r;
   try {
     await p.goto(`http://localhost:${caso.puerto}/index.html?${caso.consulta}`, { waitUntil: 'commit', timeout: 120_000 });
@@ -72,6 +74,11 @@ function contar(caso, vez, r, ev, perdida) {
   const suyos = X.filter((e) => /GrGLProgramBuilder::finalize|createGraphicsPipeline/.test(e.n) && e.t < r.lista).sort((x, y) => x.t - y.t);
   const paraQuien = (e) => por.get(e.h).filter((o) => o.t <= e.t && o.t + o.d >= e.t + e.d && /^Renderer|FinishPaint/.test(o.n)).at(-1)?.n.replace(/.*::/, '') ?? llama(e.h).split(' · ').at(-1);
   if (suyos.length) console.log(`   programas de Chrome para pintar: ${suyos.length}, ${Math.round(suyos.reduce((x, e) => x + e.d, 0))} ms · ` + suyos.filter((e) => e.d >= 15).slice(0, 40).map((e) => `${Math.round(e.d)} ms a los ${s(e.t)} ${paraQuien(e)}`).join(' · '));
+  // Las letras que la página le pide al sistema: cada una es una pregunta a otro proceso con la página parada, y deberían haberse pedido antes (letras.js).
+  // `FontDataManager` es del lado que pregunta, y dice qué familia; las que contesta de memoria no salen
+  const letras = X.filter((e) => (e.a?.family_name != null ? /^FontDataManager::/.test(e.n) : e.d > 15 && /FontCache::|FontUniqueNameLookup|DWriteFontProxy|FontFallback/.test(e.n)) && e.t < r.lista).sort((x, y) => x.t - y.t);
+  for (const [quien, l] of [['la página', letras.filter((e) => /CrRendererMain/.test(hilos.get(e.h) ?? ''))], ['otros hilos', letras.filter((e) => !/CrRendererMain/.test(hilos.get(e.h) ?? ''))]])
+    if (l.length) console.log(`   letras que ${quien} pide al sistema: ${l.length}, ${Math.round(l.reduce((x, e) => x + e.d, 0))} ms · ` + l.slice(0, 60).map((e) => `${e.a?.family_name ?? e.n.replace(/.*::/, '')}${/Character/.test(e.n) ? ' (signo)' : ''} ${e.d.toFixed(1)}@${s(e.t)}`).join(' · '));
   for (const [t, d] of huecos) {
     console.log(`   HUECO de ${d} ms a los ${s(t)}`);
     for (const [h, l] of por) {
