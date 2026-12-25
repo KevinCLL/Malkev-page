@@ -131,15 +131,18 @@ export function vigilarLogros(bus) {
     const cubre = y => l.reduce((n, r) => n + Math.max(0, Math.min(r.right, yo.right) - Math.max(r.left, yo.left)) * Math.max(0, Math.min(r.bottom, y + yo.height) - Math.max(r.top, y)), 0), y = alturas.reduce((a, b) => (cubre(b) < cubre(a) ? b : a));
     if (y !== yo.top) cont.style.top = Math.round(y) + 'px';
   };
-  const otraVez = () => { if (document.querySelector('.mk-ensayo')) return void setTimeout(otraVez, 120); if (cont?.children.length) colocar(); }, dosVeces = () => { otraVez(); setTimeout(otraVez, 350); };   // al abrirse un viaje, sus paneles aún están apareciendo; y mientras se ensayan (paneles.js) están todos a la vista
-  const mirar = () => { const c = document.querySelector('.lg-avisos'); if (!c) return false; cont = c; new MutationObserver(l => { if (l.some(m => m.addedNodes.length)) dosVeces(); }).observe(c, { childList: true }); colocar(); return true; };
+  const otraVez = () => { if (document.querySelector('.mk-ensayo')) return void setTimeout(otraVez, 120); if (cont?.children.length) colocar(); };   // mientras los paneles se ensayan (paneles.js) están todos a la vista
+  const pisa = () => cont?.children.length && tapa(cont.getBoundingClientRect(), rotulos(document.body));
+  // al abrirse un viaje, sus paneles aún están apareciendo, y en un equipo lento tardan más: se mira cuatro veces, y en las dos últimas solo se mueve si pisa algo
+  const variasVeces = () => { otraVez(); setTimeout(otraVez, 350); for (const ms of [900, 1800]) setTimeout(() => { if (!document.querySelector('.mk-ensayo') && pisa()) colocar(); }, ms); };
+  const mirar = () => { const c = document.querySelector('.lg-avisos'); if (!c) return false; cont = c; new MutationObserver(l => { if (l.some(m => m.addedNodes.length)) variasVeces(); }).observe(c, { childList: true }); colocar(); return true; };
   if (!mirar()) { const o = new MutationObserver(() => { if (mirar()) o.disconnect(); }); o.observe(document.body, { childList: true }); }
-  for (const e of ['modeready', 'phenomenon']) bus.on(e, dosVeces); addEventListener('resize', otraVez);
+  for (const e of ['modeready', 'phenomenon']) bus.on(e, variasVeces); addEventListener('resize', otraVez);
   bus.on('planet', () => setTimeout(otraVez, 350));   // al llegar a un mundo del universo aparece su ficha
   // a bordo, algo que aparece donde ya había un aviso (la pista de la terminal del camarote, con su botón de salir): el aviso se aparta. Si no lo tapa, se
   // queda quieto. En los viajes no se mira: allí hay rótulos que van con la escena. En el atlas sí, porque al ir de un mundo a otro esconde su título.
   // Se mira dos veces: si a la primera aún no ha salido ningún fotograma, lo que aparece sigue transparente del todo y no se cuenta
-  let ya = 0; const siTapa = otra => { ya = otra ? setTimeout(siTapa, 300) : 0; if (cont?.children.length && (!document.querySelector(VIAJE) || document.querySelector('.mx-visor')) && tapa(cont.getBoundingClientRect(), rotulos(document.body))) colocar(); };
+  let ya = 0; const siTapa = otra => { ya = otra ? setTimeout(siTapa, 300) : 0; if ((!document.querySelector(VIAJE) || document.querySelector('.mx-visor')) && pisa()) colocar(); };
   document.addEventListener('transitionrun', e => { if (!ya && e.propertyName === 'opacity' && cont?.children.length && !cont.contains(e.target)) ya = setTimeout(siTapa, 60, true); });
   // al abrir un panel el foco entra en él: durante el segundo que tarda en aparecer, los avisos se apartan de su título
   let vez = 0; const apartar = (yo, quedan) => requestAnimationFrame(() => { if (yo !== vez) return; otraVez(); if (quedan) setTimeout(apartar, 300, yo, quedan - 1); });
