@@ -121,6 +121,8 @@ node pruebas/dentro.mjs "seed=pino&tipo=tundra"                            # and
 node pruebas/negro.mjs "seed=rocio&tipo=vergel&cal=media"                  # con el bucle en marcha: cambiar de resolución o de ventana no enseña ningún fotograma negro
 node pruebas/saltos.mjs "seed=rocio&tipo=vergel&cal=media"                 # un minuto corriendo sin pintar: qué fotogramas dan demasiado trabajo a JavaScript, y qué función se lo da
 node pruebas/carga.mjs "seed=rocio&tipo=vergel&cal=alta&sonido=1"        # la carga: cuánto dura cada fase y qué función hay detrás de cada parón de la página
+node pruebas/traza.mjs "seed=rocio&tipo=vergel&cal=alta&sonido=1"        # la carga por dentro del navegador: qué hace cada hilo, y cuál tiene parada la pantalla
+pruebas/windows.sh cortina-1|cortina-2|topes-1|perfil|traza                # la carga en un Windows de GitHub, contra una versión anterior. Se lanza sola al subir un cambio en los ficheros `windows.*`
 pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"n\":\"a\",\"x\":60,\"z\":60}]"
 ```
 
@@ -131,12 +133,15 @@ pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"
   se calcula una vez por píxel y el relieve sale en otra pasada, con los bucles empezando en `uCero`. En Linux no se nota nada: hay que medirlo con `pruebas/direct3d/`.
 - Un programa que se pide por primera vez al pintar para la página. `adelantar()` los pide todos antes, incluidos los de sombra y los del postproceso; si se añade un
   objeto a la escena después de `init()`, su material no estará compilado. `pruebas/direct3d/ronda.mjs` avisa de los que lleguen tarde.
-- Pedir los cincuenta de golpe tampoco vale: en Windows ocupan todos los hilos del procesador y la página se queda sin ninguno. En el PC de Malkev eran 0,2 s, y salían en cualquier línea,
-  hasta en leer el reloj. `adelantar(8)` solo pide los que quepan para tener ocho en marcha, y la carga la llama en cada vuelta.
+- Pedir los cincuenta de golpe tampoco conviene: en Windows ocupan los hilos del procesador y la página espera su turno, parada en la línea que toque, hasta en leer el reloj. `adelantar(8)` solo
+  pide los que quepan para tener ocho en marcha, y la carga la llama en cada vuelta con la mitad de los hilos. En un Windows de cuatro hilos, y comparado con
+  pedirlos todos: con dos en marcha, un 20 % menos de parones y un 8-10 % más de carga; con uno, vez y media de carga y los mismos parones que con dos; con tres, casi todo igual. El mínimo es tres.
 - Three pinta las sombras antes de contar las luces. En una escena que nunca ha pasado por `compile()` ni se ha pintado, la primera imagen pide otro programa de sombra, para cero luces, que nadie había compilado.
 - Compilado no es listo: la tarjeta termina de preparar un programa la primera vez que lo dibuja. Lo que empieza escondido (la lluvia, los rayos, las cuevas, la sombra de un
   animal) daba el tirón a mitad del paseo. `estrenar()` dibuja una pieza de cada programa durante la carga, de tres en tres, y `despejar()` espera a la tarjeta entre tanda y
   tanda para que la barra se mueva. `pruebas/direct3d/tirones.mjs` recorre el planeta y dice qué se ha dibujado tarde y cuánto tarda cada fotograma.
+- Three pregunta por las variables de un programa la primera vez que lo usa, y la tarjeta no contesta hasta acabar lo que ya tiene encargado. Con tres programas nuevos por tanda, cada uno esperaba
+  a que se dibujase el anterior. `preguntar()` lo pide todo junto antes del primer dibujo: en Windows el parón más largo de la carga bajó de 0,33 a 0,13 s.
 - La misma semilla da otro mundo si no se dice el tipo: los enlaces de la lanzadera llevan `tipo--semilla` (`#superficie-desertico--oasis`).
 - Lluvia, nieve y arena tienen que ser más claras que el horizonte: del mismo color no se ven.
 - Un sonido corto se pierde bajo el viento si va al mismo nivel: `sonido.mjs` compara cada uno con el fondo, los graves con los graves y los agudos con los agudos.
