@@ -191,11 +191,12 @@ function* hornear(wm, hm, ax, ay, ppm, niveles, fn) {
 /** Varios `hornear` seguidos: devuelve la lista de resultados. */
 function* todos(lista) { const r = []; for (const it of lista) r.push(yield* it); return r; }
 
+let letra = null;   // api.letra, desde que se crea el juego
 /** Texto con la fuente de la recreativa dentro de un sprite en metros. */
 function rotulo(g, p, ax, ay, s, x, y, tam, color, brillo = 0) {
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.font = `${Math.max(4, Math.round(tam * p))}px "VT323", "JetBrains Mono", ui-monospace, monospace`;
+  g.font = letra(Math.max(4, Math.round(tam * p)));
   g.textAlign = 'center'; g.textBaseline = 'middle';
   if (brillo) { g.shadowColor = color; g.shadowBlur = brillo * p; }
   g.fillStyle = color;
@@ -901,6 +902,7 @@ export default {
 
   // Cielos, planeta y naves se calculan píxel a píxel la primera vez: cada `yield` es un sitio donde se puede parar
   *crear(api) {
+    letra = api.letra;
     const { ancho, alto, azar, limitar, mezclar } = api;
     const C = api.PALETA, son = api.sonido;
     const E = Math.max(1, Math.round((api.pantalla && api.pantalla.escala) || 2));
@@ -1770,9 +1772,9 @@ export default {
       gr.addColorStop(0, 'rgba(7,5,15,0.86)'); gr.addColorStop(0.55, 'rgba(7,5,15,0.55)'); gr.addColorStop(1, 'rgba(7,5,15,0)');
       g.fillStyle = gr; g.fillRect(0, 0, lMarc.width, lMarc.height);
       g.setTransform(E, 0, 0, E, 0, 0);
-      g.textBaseline = 'top';
+      g.textBaseline = 'alphabetic';
       const pon = (s, px, py, tam, color, al) => {
-        g.font = `${tam}px ${api.FUENTE}`; g.textAlign = al;
+        g.font = api.letra(tam); g.textAlign = al; py += tam * 0.8;
         g.shadowColor = 'rgba(5,3,12,0.95)'; g.shadowBlur = 3 * E; g.fillStyle = color; g.fillText(s, px, py); g.fillText(s, px, py);
         g.shadowBlur = 0; g.fillText(s, px, py);
       };

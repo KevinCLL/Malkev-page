@@ -40,6 +40,9 @@ la nave se queda con la sala provisional.
   Las teclas van a la máquina hasta que te levantas con Esc; entonces `M.resume()`.
 - Si la nave cambia de modo o te teletransporta, te levanta en el acto.
 - En el móvil apaga `M.movil` mientras juegas y saca su propio mando.
+- Un toque o un clic en la pantalla empieza la partida, o la sigue si está en pausa. Jugando no hace nada.
+- Mientras juegas, los avisos y los logros de la nave salen junto a la pantalla y no encima. Lo hace `AVISOS`, en `montaje.js`, con
+  los nombres de la nave (`#mk-toasts`, `.mk-toast`, `.lg-avisos`, `.lg-aviso`): si cambian, los avisos vuelven a salir en el centro.
 - El audio sale por `M.audio` (bus `efectos`). Mientras juegas, la nave baja la voz con `M.audio.duck`, y en Púlsar su
   música calla del todo. El botón «Sonido» de la nave también calla las máquinas (vía `M.audio.onChange`: el bus
   compartido cuelga detrás del volumen general de audio-nave y `setMuted` no lo alcanza).
@@ -70,6 +73,7 @@ juego.setActive(true);                        // alguien se pone a los mandos (d
 addEventListener('keydown', e => juego.input(e));
 addEventListener('keyup', e => juego.input(e));
 juego.input({ type: 'down', button: 'a' });   // left, right, up, down, a, b, start
+juego.input({ type: 'toque' });               // un toque en la pantalla: START si la máquina espera por ti; jugando, nada
 juego.update(dt);                             // simula y pinta; llámalo en cada fotograma
 juego.pause();                                // suelta los botones y pausa (al perder el foco, por ejemplo)
 juego.dispose();
@@ -101,12 +105,14 @@ sala.actualizar(dt, camera);                         // cada fotograma
 - `sala.colisiones` (cajas `[x0, z0, x1, z1]`), `sala.interacciones` (máquinas) y `sala.extras` (refrescos y pinza)
   con `{ x, z, r, label, run }`.
 - `sala.jugar(id)`, `sala.input(evento)`, `sala.soltar()`.
-- `sala.vista(id, camera, { tactil })` → `{ posicion, objetivo }` para poner la cámara delante de la pantalla.
+- `sala.vista(id, camera, { tactil })` → `{ posicion, objetivo }` para poner la cámara delante de la pantalla. Con `tactil` cuenta los
+  píxeles de la ventana y deja sitio al mando: si cambian las medidas de `mando-tactil.js`, cambian también aquí.
 - `sala.enRayo(ray)` → `{ maquina } | { extra } | null`, para clics.
 - `sala.setCalidad('alta' | 'media' | 'baja')`: ritmo de las pantallas en reposo (20, 15 o 10 por segundo).
 - Opciones: `casco` (paredes, ventanal y puerta propios), `luces`, `giro`, `ancho`, `fondo`, `alto`, `sonido`,
-  `calidad`, `alAviso(texto, { icono, titulo })`, `aplazar` (crea los juegos en los ratos libres del navegador; la promesa
-  `sala.preparada` avisa cuando están los seis), `cuando` (otra promesa: con `aplazar`, no se empieza ninguno hasta que se cumpla).
+  `tactil` (muebles sin los rótulos de los botones, que ya lleva el mando), `calidad`, `alAviso(texto, { icono, titulo })`,
+  `aplazar` (crea los juegos en los ratos libres del navegador; la promesa `sala.preparada` avisa cuando están los seis),
+  `cuando` (otra promesa: con `aplazar`, no se empieza ninguno hasta que se cumpla).
 
 ## Escribir un juego nuevo
 
@@ -146,6 +152,11 @@ Para los textos que saltan al sumar puntos, `relevar(nuevo, vivos)`: si uno sale
 Usa siempre `api.azar`: con la misma semilla la partida se repite y se puede probar. Después añade el juego a
 `JUEGOS` en `recreativas.js` (la sala tiene seis huecos).
 
+La letra de las pantallas es VT323, que viene de Google y puede no llegar. `api.texto` y `api.medir` cuentan con ello: la de repuesto
+sale igual de ancha y a la misma altura. Quien escriba con `fillText`, que use `api.letra(tam)` y la línea base `alphabetic`: con las
+demás, cada letra se coloca según sus propias medidas. VT323 tampoco trae ◀ ▶ ▲ ▼ ♥ ✕; `api.texto` los dibuja a puntos (`SIGNOS`, en
+`nucleo.js`). Otro signo que no traiga saldría con la letra de cada sistema: antes de usarlo, dibújalo ahí.
+
 ## Rendimiento
 
 - **Una pantalla por fotograma.** Las máquinas en reposo se turnan: en cada fotograma se pinta y se sube a la gráfica como mucho
@@ -181,7 +192,7 @@ Usa siempre `api.azar`: con la misma semilla la partida se repite y se puede pro
   `{ willReadFrequently: true }` y los pinta el procesador. Con la gráfica, Chrome preparaba un programa suyo por cada clase de
   dibujo, con la imagen parada: 24 en los primeros 40 s a bordo de la primera visita. Jugar cuesta lo mismo, porque la gráfica recibe
   cada imagen una sola vez. Los que se vuelven a pintar a media partida van con `false`, como los de arriba.
-- **Ensayo de las pantallas.** Las pantallas sí las lleva la gráfica, y entre los seis juegos piden 41 programas de Chrome. Si cada
+- **Ensayo de las pantallas.** Las pantallas sí las lleva la gráfica, y entre los seis juegos piden 42 programas de Chrome. Si cada
   máquina estrena los suyos a bordo, la imagen se para una décima en la primera visita. `ensayar()`, en `ensayo.js`, los pide todos a la
   vez: pinta un dibujo de cada clase y devuelve los lienzos. La nave los enseña al final de su carga, casi transparentes, junto con las
   muestras de sus paneles (`unificada/paneles.js`). Si un juego estrena una clase de dibujo (otra mezcla, un degradado en un trazo…),
@@ -197,10 +208,10 @@ ahí dejan también las capturas.
 ```sh
 node pruebas/probar.mjs kallax            # un juego: título, partida, piloto, pausa, récords, coste por fotograma
 node pruebas/resistencia.mjs kallax       # ocho minutos con el piloto, al azar y sin tocar nada
-node pruebas/sala.mjs [--movil [--apaisado]] [--solo paseo,jugar,extras]
+node pruebas/sala.mjs [--movil [--apaisado]] [--solo paseo,jugar,extras,directo]
 node pruebas/nave.mjs --nave /ruta/a/nave-unificada [--movil] [--juego pulsar] [--enlace]
 node pruebas/ritmo.mjs carrera             # tirones: en cuántos trozos se crea y qué fotogramas de una partida se salen
-node pruebas/textos.mjs                    # textos que se escriben encima de otro o se salen de la pantalla: ninguno
+node pruebas/textos.mjs [--sin-letras]     # textos que se escriben encima de otro o se salen de la pantalla: ninguno, ni sin VT323
 node pruebas/espera.mjs                    # cuándo se crean los juegos: tras `cuando`, nunca de viaje, y al sentarse
 node pruebas/iguales.mjs kallax --antes DIR   # la misma partida en dos copias del módulo: dice qué momentos cambian
 xvfb-run -a -s "-screen 0 1400x900x24" node pruebas/programas.mjs   # los programas de Chrome que pide cada juego detrás del ensayo: ninguno

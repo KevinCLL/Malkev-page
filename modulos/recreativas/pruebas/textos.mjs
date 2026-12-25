@@ -3,17 +3,19 @@
  * Textos que no se leen: los que se escriben encima de otro o se salen de la pantalla más de dos décimas seguidas. Mira cada fotograma
  * del título, el salón de la fama, la demostración y una partida del piloto. El texto que ya se está desvaneciendo no cuenta.
  *
- *   node pruebas/textos.mjs [<id> …] [--seg 240] [--semilla 1234]
+ *   node pruebas/textos.mjs [<id> …] [--seg 240] [--semilla 1234] [--sin-letras]
+ *
+ * Con --sin-letras, como los ve quien no recibe las de Google.
  *
  * No ve los textos pintados de antemano en un dibujo ni los que tocan una línea o un marco: para eso, las capturas de probar.mjs.
  */
 import { abrir, opcion, pedidos } from './_banco.mjs';
 
-const args = process.argv.slice(2), SEG = +opcion(args, 'seg', 240), semilla = +opcion(args, 'semilla', 1234);
+const letras = !process.argv.includes('--sin-letras'), args = process.argv.slice(2).filter(a => a !== '--sin-letras'), SEG = +opcion(args, 'seg', 240), semilla = +opcion(args, 'semilla', 1234);
 const PAISAJE = { atraque: 'HANGAR 2' };   // rótulos del decorado, que entran y salen con la cámara
 
 async function repasar(id) {
-  const b = await abrir(id, { semilla });
+  const b = await abrir(id, { semilla, letras });
   const r = await b.page.evaluate(async ([SEG, paisaje]) => {
     const B = window.__banco, g = B.game, dt = 1 / 60, { juego, api } = g._depurar, lz = g.canvas.getContext('2d'), esc = g.canvas.width / api.ancho, S = {};
     let lista = [], previa = [], fase = '', t = 0, textos = 0; const vivos = new Map(), malos = new Map(), pinta = lz.fillText;

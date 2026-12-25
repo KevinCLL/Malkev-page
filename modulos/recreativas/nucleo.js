@@ -29,7 +29,41 @@ export const PALETA = Object.freeze({
   ambar: '#ffc27a', verde: '#8affc1', rojo: '#ff6b81', blanco: '#f6f2ff', gris: '#8f84b8',
 });
 
-export const FUENTE = '"VT323", "JetBrains Mono", ui-monospace, monospace';
+const FUENTE = '"VT323", "JetBrains Mono", ui-monospace, monospace';
+let encoge = 0, metro = null;
+/**
+ * La letra de la recreativa a ese tamaño, para `ctx.font`. VT323 es muy estrecha y los marcadores cuentan con eso: si no ha llegado (un bloqueador,
+ * una red lenta), la de reserva va más pequeña para ocupar lo mismo. En cuanto llega, deja de mirarlo.
+ */
+export function letra(tam) {
+  if (encoge !== 1) {
+    metro ??= lienzo(1, 1).getContext('2d'); metro.font = `100px ${FUENTE}`;
+    encoge = AVANCE * 100 / metro.measureText('0').width; if (!(encoge < 0.95)) encoge = 1;
+  }
+  return `${encoge === 1 ? tam : (tam * encoge).toFixed(2)}px ${FUENTE}`;
+}
+
+// medidas de VT323, en partes del tamaño: lo que avanza cada letra, y del punto pedido al renglón
+const AVANCE = 0.4, RENGLON = { top: 0.8, middle: 0.3, bottom: -0.2, alphabetic: 0 };
+
+const ARRIBA = ['....#....', '...###...', '..#####..', '.#######.', '#########'];
+/**
+ * Signos a puntos. VT323 no los trae, y escritos saldrían con los de cada sistema: en el iPhone, emojis.
+ * `pantalla.texto` los pinta solo donde los encuentra; el mando del móvil los lleva en sus botones.
+ */
+export const SIGNOS = Object.freeze({
+  '▲': ARRIBA, '▼': [...ARRIBA].reverse(),
+  '◀': ['....#', '...##', '..###', '.####', '#####', '.####', '..###', '...##', '....#'], '▶': ['#....', '##...', '###..', '####.', '#####', '####.', '###..', '##...', '#....'],
+  '♥': ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'],
+  '✕': ['##...##', '###.###', '.#####.', '..###..', '.#####.', '###.###', '##...##'],
+});
+const HAY_SIGNO = new RegExp(`[${Object.keys(SIGNOS).join('')}]`), CADA_SIGNO = new RegExp(HAY_SIGNO, 'g');
+/** Pinta un signo con su esquina en (x, y) y puntos de lado q. */
+export function signo(g, s, x, y, q) {
+  SIGNOS[s].forEach((fila, j) => {
+    for (let i = 0, n = 1; i < fila.length; i += n, n = 1) { while (fila[i + n] === fila[i]) n++; if (fila[i] === '#') g.fillRect(x + i * q, y + j * q, n * q, q); }
+  });
+}
 
 /* ------------------------------------------------------------------ teclado */
 
@@ -167,6 +201,14 @@ export function crearPantalla(canvas, { ancho = 320, alto = 240, escala = 2, crt
     g.imageSmoothingEnabled = false;
   };
 
+  // cada signo, centrado en el hueco que le deja el texto y encajado en los píxeles de la pantalla
+  const encajar = v => Math.round(v * escala) / escala;
+  function signos(s, x, y, tam, alinear, max) {
+    const w = AVANCE * tam * s.length, k = max && w > max ? max / w : 1, q = Math.max(1, Math.round(tam / 14 * escala)) / escala;
+    x -= alinear === 'center' ? w * k / 2 : alinear === 'right' ? w * k : 0; y -= tam * 0.28;   // la mitad de una mayúscula
+    for (let i = 0; i < s.length; i++) { const f = SIGNOS[s[i]]; if (f) signo(g, s[i], encajar(x + (i + 0.5) * AVANCE * tam * k - f[0].length * q / 2), encajar(y - f.length * q / 2), q); }
+  }
+
   const p = {
     canvas, g, ancho, alto, escala, crt,
     reset,
@@ -205,25 +247,28 @@ export function crearPantalla(canvas, { ancho = 320, alto = 240, escala = 2, crt
     texto(s, x, y, o = {}) {
       const { tam = 16, color = PALETA.blanco, alinear = 'left', base = 'top', brillo = 0, alfa = 1, sombra = false, max } = o;
       g.save();
-      g.font = `${tam}px ${FUENTE}`;
+      g.font = letra(tam);
       g.textAlign = alinear;
-      g.textBaseline = base;
+      g.textBaseline = 'alphabetic'; y += RENGLON[base] * tam;   // con la letra de reserva, los textos se quedan en su renglón
       g.globalAlpha *= alfa;
       s = String(s);
+      const todo = HAY_SIGNO.test(s) ? s : ''; if (todo) s = s.replace(CADA_SIGNO, ' ');
       if (sombra) {
         g.fillStyle = 'rgba(0,0,0,0.7)';
         if (max) g.fillText(s, x + 1, y + 1, max); else g.fillText(s, x + 1, y + 1);
+        if (todo) signos(todo, x + 1, y + 1, tam, alinear, max);
       }
       if (brillo) { g.shadowColor = color; g.shadowBlur = 7 * escala * brillo; }
       g.fillStyle = color;
       if (max) g.fillText(s, x, y, max); else g.fillText(s, x, y);
+      if (todo) signos(todo, x, y, tam, alinear, max);
       g.restore();
     },
     /** Ancho en px lógicos de un texto. */
     medir(s, tam = 16) {
       g.save();
-      g.font = `${tam}px ${FUENTE}`;
-      const w = g.measureText(String(s)).width;
+      g.font = letra(tam);
+      const w = g.measureText(String(s).replace(CADA_SIGNO, ' ')).width;
       g.restore();
       return w;
     },
@@ -643,7 +688,7 @@ export function crearMaquina(def, canvas, opts = {}) {
   let error = null, destruida = false;
 
   const api = {
-    ancho, alto, g, pantalla, sonido, azar, PALETA, FUENTE,
+    ancho, alto, g, pantalla, sonido, azar, PALETA, letra,
     /** Mando que manda ahora (el del jugador, o el del piloto automático en la demo). */
     get entrada() { return enDemo ? mandoDemo : mando; },
     get puntos() { return puntos; },
@@ -910,7 +955,7 @@ export function crearMaquina(def, canvas, opts = {}) {
         pantalla.texto('▼', x + w / 2, y + w + 9, { tam: 14, color: info.color, alinear: 'center' });
       }
     }
-    pantalla.texto(soloLados ? '◀▶ LETRA · A ACEPTAR · B VOLVER' : '▲▼ LETRA · ◀▶ MOVER · A ACEPTAR', ancho / 2, alto - 30, { tam: 14, color: PALETA.gris, alinear: 'center', max: ancho - 12 });
+    pantalla.texto(soloLados ? '◀ ▶ LETRA · A ACEPTAR · B VOLVER' : '▲ ▼ LETRA · ◀ ▶ MOVER · A ACEPTAR', ancho / 2, alto - 30, { tam: 14, color: PALETA.gris, alinear: 'center', max: ancho - 12 });
   }
 
   function escenaJuego() {
@@ -1000,6 +1045,7 @@ export function crearMaquina(def, canvas, opts = {}) {
     return true;
   }
 
+  const jugadorEspera = () => activo && ['titulo', 'pausa', 'fin', 'salon'].includes(estado);
   function input(evt) {
     if (!evt || destruida) return false;
     let tipo = evt.type, boton = evt.button;
@@ -1011,6 +1057,8 @@ export function crearMaquina(def, canvas, opts = {}) {
       if (tipo === 'keydown' && evt.repeat) return true;
       tipo = tipo === 'keydown' ? 'down' : 'up';
     }
+    // un toque en la pantalla vale por START mientras espera por ti; jugando o escribiendo las iniciales, no hace nada
+    if (tipo === 'toque') { if (jugadorEspera()) { input({ type: 'down', button: 'start' }); mando.subir('start'); return true; } return false; }
     if (!BOTONES.includes(boton) || !activo) return false;
     if (tipo === 'down') { if (sonidoOn) { asegurarAudio(); audible(); } mando.bajar(boton); return true; }
     if (tipo === 'up') { mando.subir(boton); return true; }

@@ -29,7 +29,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #c.mirando{cursor:grabbing}
 .hud{position:fixed;z-index:5;pointer-events:none}
-#rotulo{top:calc(14px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#rotulo{top:calc(14px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
 #rotulo .eb{font:600 10px var(--f-mono);letter-spacing:.22em;color:var(--muted);text-transform:uppercase}
 #rotulo .nm{font:700 17px var(--f-display);letter-spacing:.04em;margin-top:3px}
 #rotulo .sb{font:400 13px var(--f-body);color:var(--muted);margin-top:2px}
@@ -81,7 +81,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <canvas id="c" aria-label="Sala recreativa en 3D"></canvas>
 <div id="rotulo" class="hud" hidden><div class="eb">Cubierta 1 · La Malkevnia</div><div class="nm">Sala recreativa</div><div class="sb" id="rotuloSub">Seis máquinas · partida gratis</div></div>
 <div id="prompt" class="hud" hidden></div>
-<div id="ayuda" class="hud" hidden><b>WASD</b> andar · <b>arrastrar</b> mirar · <b>←→</b> girar · <b>E</b> o <b>clic</b> en una máquina para jugar</div>
+<div id="ayuda" class="hud" hidden><b>WASD</b> andar · <b>arrastrar</b> mirar · <b>← →</b> girar · <b>E</b> o <b>clic</b> en una máquina para jugar</div>
 <div id="mandos" class="hud" hidden></div>
 <div id="aviso" class="hud" role="status"></div>
 <button id="sonido" type="button" hidden>Sonido: sí</button>
@@ -105,7 +105,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 
 <script type="module">
 import * as THREE from 'three';
-import { JUEGOS, listGames, crearMandoTactil, esTactil, configurarSonido, cargarFuentes } from './recreativas.js';
+import { JUEGOS, listGames, crearMandoTactil, esTactil, alTocar, configurarSonido, cargarFuentes } from './recreativas.js';
 import { crearSala } from './sala-recreativa.js';
 
 const $ = id => document.getElementById(id);
@@ -158,7 +158,7 @@ function avisar(texto, { icono = '', titulo = '' } = {}) {
   clearTimeout(relojAviso); relojAviso = setTimeout(() => caja.classList.remove('on'), 3800);
 }
 
-const sala = crearSala({ juegos: JUEGOS, casco: true, calidad: TOUCH ? 'media' : 'alta', alUsar: m => jugar(m), alAviso: avisar });
+const sala = crearSala({ juegos: JUEGOS, casco: true, calidad: TOUCH ? 'media' : 'alta', tactil: TOUCH, alUsar: m => jugar(m), alAviso: avisar });
 scene.add(sala.grupo);
 
 /* ---------- jugador ---------- */
@@ -219,6 +219,7 @@ const soltarArrastre = e => {
 };
 canvas.addEventListener('pointerup', soltarArrastre);
 canvas.addEventListener('pointercancel', soltarArrastre);
+alTocar(() => { if (modo === 'jugando') sala.input({ type: 'toque' }); });   // en la pantalla de título o en pausa, tocar la máquina es START
 
 // lo que tienes delante: una máquina, la de refrescos o la pinza
 function buscarAlcance() {
@@ -254,17 +255,20 @@ if (TOUCH) {
 const mando = crearMandoTactil({ onInput: evt => sala.input(evt), onSalir: () => salir(), zIndex: 30 });
 
 /* ---------- sonido: ambiente de la nave (si está) + máquinas ---------- */
-let ambiente = null, sonidoOn = true, volMusica = null;
+let ambiente = null, naveSuena = null, sonidoOn = true, volMusica = null;
+// se baja y se calcula en ratos libres, detrás de la portada: todo junto al pulsar «Entrar» para la imagen
+const libre = () => new Promise(r => { if (window.requestIdleCallback) requestIdleCallback(r, { timeout: 1000 }); else setTimeout(r, 30); });
+const audioNave = sala.preparada.then(libre).then(() => importar(['../audio-nave/audio-nave.js', './vendor/audio-nave.js'])).then(m => m && (m.default || m));
+audioNave.then(A => { naveSuena = A; return A?.preparar?.({ ceder: libre }); }).catch(e => console.warn('ambiente', e));
 async function arrancarAudio() {
-  ambiente = await importar(['../audio-nave/audio-nave.js', './vendor/audio-nave.js']);
-  if (!ambiente) return;
+  const A = naveSuena || await audioNave;   // sin esperar nada si ya está: el sonido tiene que empezar dentro del clic
+  if (!A) return;
   try {
-    const A = ambiente.default || ambiente;
     await A.init({ room: 'recreativa' });
     configurarSonido({ contexto: () => A.getAnalyser?.()?.context || null });
     volMusica = A.getVolume?.('musica');
     ambiente = A;
-  } catch (e) { console.warn('ambiente', e); ambiente = null; }
+  } catch (e) { console.warn('ambiente', e); }
 }
 $('sonido').addEventListener('click', () => {
   sonidoOn = !sonidoOn;
@@ -281,9 +285,8 @@ function musica(m) {
 /* ---------- entrar y salir de una máquina ---------- */
 function textoMandos(m) {
   const b = m.info.mando.botones || {};
-  const dirs = { cuatro: '◀▶▲▼', horizontal: '◀ ▶', vertical: '▲ ▼', ninguna: '' }[m.info.mando.direcciones || 'cuatro'];
-  const partes = [];
-  if (dirs) partes.push(`<b>${dirs}</b> flechas o WASD`);
+  const dirs = { cuatro: '<b>Flechas</b> o <b>WASD</b>', horizontal: '<b>Flechas</b> o <b>A</b> y <b>D</b>', vertical: '<b>Flechas</b> o <b>W</b> y <b>S</b>', ninguna: '' }[m.info.mando.direcciones || 'cuatro'];
+  const partes = dirs ? [dirs] : [];
   if (b.a) partes.push(`<b>A</b> ${b.a.toLowerCase()} (Espacio o Z)`);
   if (b.b) partes.push(`<b>B</b> ${b.b.toLowerCase()} (X)`);
   partes.push('<b>START</b> Intro', '<b>Esc</b> levantarte');

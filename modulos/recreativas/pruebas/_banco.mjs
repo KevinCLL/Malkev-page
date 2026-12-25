@@ -18,8 +18,9 @@ const VENTANA = motor => ({ headless: false, args: ['--use-gl=angle', '--use-ang
 /**
  * Devuelve { page, base, navegador, errores, cerrar() }. Sin `id`, abre una página en blanco servida desde el mismo sitio.
  * `ventana`: 'graphite' o 'ganesh', para que los lienzos los pinte de verdad la gráfica con ese motor.
+ * `letras`: con false, las de Google no llegan, como detrás de un bloqueador.
  */
-export async function abrir(id, { raiz = MODULO, semilla = 1234, ventana = null } = {}) {
+export async function abrir(id, { raiz = MODULO, semilla = 1234, ventana = null, letras = true } = {}) {
   const servidor = http.createServer((req, res) => {
     const f = path.join(raiz, decodeURIComponent(new URL(req.url, 'http://x').pathname));
     if (req.url === '/_vacia') { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>x</title>'); return; }
@@ -34,6 +35,7 @@ export async function abrir(id, { raiz = MODULO, semilla = 1234, ventana = null 
   page.on('pageerror', e => errores.push(e.stack || e.message));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, ruta => {
     const u = ruta.request().url();
+    if (!letras) return ruta.abort();
     try {
       if (u.includes('googleapis')) return ruta.fulfill({ contentType: 'text/css', body: fs.readFileSync(path.join(FUENTES, 'fonts.css'), 'utf8') });
       return ruta.fulfill({ contentType: 'font/woff2', body: fs.readFileSync(path.join(FUENTES, u.replace('https://fonts.gstatic.com/', '').replace(/\//g, '_'))) });

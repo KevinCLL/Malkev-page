@@ -84,6 +84,10 @@ try {
     info.directo = { maquina: await page.evaluate(() => window.__sala.sala.activa.id), jugando: await estado() };
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     info.directo.sinFoco = await estado();
+    // tocar la pantalla sigue la partida, y jugando no hace nada
+    const { width, height } = page.viewportSize(), toque = async () => { await (MOVIL ? page.touchscreen.tap(width / 2, height * 0.3) : page.mouse.click(width / 2, height * 0.4)); await espera(400); return estado(); };
+    info.directo.toques = [await toque(), await toque()];
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     await espera(300); await foto('17-directo');
     if (MOVIL) await page.tap('.rm-mando .salir'); else await page.keyboard.press('Escape');
     await modo('andar');

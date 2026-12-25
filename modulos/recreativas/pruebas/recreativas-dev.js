@@ -12,5 +12,5 @@ const V = [
 export const JUEGOS = V.map(v => ({ ...ejemplo, ...v }));
 export function listGames() { return JUEGOS.map(fichaDe); }
 export function createGame(id, canvas, o) { return crearMaquina(JUEGOS.find(j => j.id === id), canvas, o); }
-export { crearMandoTactil, esTactil } from './mando-tactil.js';
+export { crearMandoTactil, esTactil, alTocar } from './mando-tactil.js';
 export { BOTONES, PALETA, AYUDA_TECLADO, teclaABoton, configurarSonido, asegurarAudio, cargarFuentes, leerRecords, borrarRecords, crearMaquina, fichaDe } from './nucleo.js';
