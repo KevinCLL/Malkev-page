@@ -152,6 +152,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
     mandos = opts.controles.init(el, { zIndex: opts.zTactil ?? 32, ui: opts.tactil ? true : 'auto', onMove: (x, y) => { tactil.x = x; tactil.y = y; }, onLook: (dy, dp) => { st.yaw += dy; st.pitch = clamp(st.pitch + dp, -1.45, 1.45); }, onTap: () => { if (!terrenal() && modo !== 'desembarco') T.saltar = true; else usar(); }, buttons: [
       { id: 'saltar', label: 'Saltar', ariaLabel: 'Saltar; mantener para el propulsor', onPress() { if (!terrenal()) { T.saltar = true; return; } saltar = true; tactil.salto = true; }, onRelease() { tactil.salto = false; } },
       { id: 'usar', label: 'Usar', ariaLabel: 'Usar o escanear', onPress() { usar(); } }, { id: 'luz', label: 'Luz', ariaLabel: 'Linterna', onPress() { linterna(); } }] });
+    [...document.querySelectorAll('.cm-root')].pop()?.style.setProperty('z-index', opts.zTactil ?? 32);   // en la propia caja: la nave tiene una regla (html .cm-root) que los deja debajo del planeta
   }
 
   /* --- secuencias --- */

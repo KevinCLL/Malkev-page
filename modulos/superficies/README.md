@@ -143,6 +143,8 @@ pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"
   tanda para que la barra se mueva. `pruebas/direct3d/tirones.mjs` recorre el planeta y dice qué se ha dibujado tarde y cuánto tarda cada fotograma.
 - Three pregunta por las variables de un programa la primera vez que lo usa, y la tarjeta no contesta hasta acabar lo que ya tiene encargado. Con tres programas nuevos por tanda, cada uno esperaba
   a que se dibujase el anterior. `preguntar()` lo pide todo junto antes del primer dibujo: en Windows el parón más largo de la carga bajó de 0,33 a 0,13 s.
+- La nave fija la capa de los mandos táctiles con una regla suya (`html .cm-root`, a 20) y el viaje va en la 30: con pedir otro `zIndex` al crearlos
+  no basta, y los botones quedaban debajo del planeta. Se pone en el `style` de la caja. En la demo suelta no se nota; `interfaz.mjs` con `NAVE=` lo mira.
 - La misma semilla da otro mundo si no se dice el tipo: los enlaces de la lanzadera llevan `tipo--semilla` (`#superficie-desertico--oasis`).
 - Lluvia, nieve y arena tienen que ser más claras que el horizonte: del mismo color no se ven.
 - Un sonido corto se pierde bajo el viento si va al mismo nivel: `sonido.mjs` compara cada uno con el fondo, los graves con los graves y los agudos con los agudos.
