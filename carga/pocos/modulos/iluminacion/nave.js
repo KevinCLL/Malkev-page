@@ -51,8 +51,9 @@ export function vestirNave(M, { scene = M.scene } = {}) {
   // y ningún color baja de un 3 % de albedo (el carbón ronda el 4 %): más oscuro no existe y se come la luz
   function detallar(m) {
     if (!m || vistos.has(m)) return; vistos.add(m);
-    // copia de un material ya vestido (m.clone() se lleva los colores pero no el parche)
-    if (m.isMeshStandardMaterial && m.userData.ilumTipo && m.userData.ilumOpc && !tieneParche(m, 'mapeo')) { materiales.texturizar(m, m.userData.ilumTipo, m.userData.ilumOpc); deshacer.push(() => quitar(m)); return; }
+    // el que ya dice cómo va vestido: porque lo pide su dueño (el terciopelo del cine) o por ser copia de otro (m.clone() se lleva lo apuntado, pero no el
+    // parche). Al deshacer solo se quita el parche: lo apuntado no es de aquí, y hace falta para cuando se vuelva a encender la luz.
+    if (m.isMeshStandardMaterial && m.userData.ilumTipo && m.userData.ilumOpc && !tieneParche(m, 'mapeo')) { materiales.texturizar(m, m.userData.ilumTipo, m.userData.ilumOpc); deshacer.push(() => quitarParche(m, 'mapeo')); return; }
     if (!m.isMeshStandardMaterial || obra.has(m) || m.userData.ilumTipo || m.userData.ilumIgnorar || m.userData.ilumCristal || Object.values(mats).includes(m)) return;
     const antes = { color: m.color.clone(), roughness: m.roughness, metalness: m.metalness };
     const suyo = loSuyo(m), conMapa = suyo.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || suyo.emissiveMap || suyo.vertexColors || m.roughness < .15;
