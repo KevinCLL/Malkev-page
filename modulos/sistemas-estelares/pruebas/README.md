@@ -53,7 +53,7 @@ Para comparar dos copias del módulo, se ponen las dos en `modulos/` y se nombra
 | `pasos.cjs sistemas-estelares crisol` | Cuánto dura cada trozo al montar un sistema por partes, y de qué línea sale. Uno largo es una pieza que no cede: la imagen se para lo que dure. Sin semillas, los veinte destinos. |
 | `rumbo.cjs` | Cambiar de idea a medio viaje: pedir otro sistema antes de que esté el primero, caer por un agujero y elegir otro destino, cerrar a medias, o pedir uno que no se deja montar. |
 | `iguales.mjs se se2 100` | Que dos copias del módulo monten lo mismo: los destinos y cien semillas más, pieza a pieza (sitios, geometrías, copias y variables). Es la buena al reescribir algo para que cueste menos. Admite también dos carpetas `modulos` enteras. |
-| `pasos-otros.cjs <carpeta modulos>` | No es una prueba: pone en una copia de la nave el cambio que hace que los planetas y los mundos exóticos también se monten por partes, para medir cuánto se gana. |
+| `pasos-otros.cjs <carpeta modulos>` | No es una prueba: pone en una copia de la nave el cambio que hace que los planetas y los mundos exóticos también se monten por partes. Con `PASOS=1`, la parte `nave` de `windows.sh` mide también esa copia. |
 | `cuantos.cjs crisol se se2` | Cuántos programas se enlazan hasta que se levanta la cortina, y si alguno se repite. |
 | `apaga.cjs` | Al viajar desde los botones, la imagen se apaga antes de montar el sistema; y qué pasa al pulsar dos veces, pedir otro a media espera o cerrar. |
 | `atributos.cjs crisol z4` | Atributos de enteros que Direct3D no sabe leer con el sombreador ya compilado. |
