@@ -26,6 +26,8 @@ button:disabled{opacity:.6;cursor:progress;transform:none}
 button:focus-visible{outline:2px solid var(--glow);outline-offset:3px}
 .err{position:fixed;inset:0;display:none;place-items:center;padding:16px;text-align:center;z-index:30;background:var(--void)}
 @media (max-width:560px){.keys{grid-template-columns:1fr}}
+.vl-root{transition:opacity .9s}
+body:not(.vuela) .vl-root{opacity:0;pointer-events:none}   /* con la portada delante, los mandos no se ven */
 </style>
 </head>
 <body>
@@ -64,7 +66,7 @@ try {
   vuelo.preparado.then(() => { const b = document.getElementById('go'); b.disabled = false; b.textContent = 'Despegar'; });
 } catch (e) { console.error(e); document.getElementById('err').style.display = 'grid'; }
 document.getElementById('go').addEventListener('click', () => {
-  document.getElementById('intro').classList.add('out');
+  document.getElementById('intro').classList.add('out'); document.body.classList.add('vuela');
   vuelo?.start();
 });
 window.__vuelo = vuelo;
