@@ -160,7 +160,7 @@ registerPlanetTypes(REGISTRO_EXOTICOS);
 // o, con otra proporción: registrarEn(registerPlanetTypes, { pesoTotal: 30 })
 ```
 
-`REGISTRO_EXOTICOS = { origen, tipos: { id: { nombre, peso, zonas, familia, exotico } }, planetSpec, generatePlanet }`. Los pesos suman 54 y los del núcleo 100, así que uno de cada tres mundos sale exótico. Cuando sale uno exótico, planetas.js delega en `planetSpec`/`generatePlanet` de este módulo con `opts.tipo` (y `temperatura`, `lunas`, `acopladoMarea`, `contexto`, `civilizacion` si su sistema los decide). Ninguna clave choca con las del núcleo.
+`REGISTRO_EXOTICOS = { origen, tipos: { id: { nombre, peso, zonas, familia, exotico } }, planetSpec, generatePlanet, pasosDe }`. `pasosDe` da el mismo mundo a trozos, para quien construye un sistema entero con la imagen en marcha. Los pesos suman 54 y los del núcleo 100, así que uno de cada tres mundos sale exótico. Cuando sale uno exótico, planetas.js delega en `planetSpec`/`generatePlanet` de este módulo con `opts.tipo` (y `temperatura`, `lunas`, `acopladoMarea`, `contexto`, `civilizacion` si su sistema los decide). Ninguna clave choca con las del núcleo.
 
 ## En la nave unificada
 
