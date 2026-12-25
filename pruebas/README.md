@@ -13,6 +13,7 @@ Lo que se comprueba en cada pull request (`.github/workflows/ci.yml`) y cómo la
 | Carga | En qué se va el tiempo hasta estar a bordo y hasta que se abre cada viaje, en la primera visita y en la segunda | `npm run carga` |
 | Recorrido | Anda sola por toda la nave, en una ventana de verdad, y dice qué causa cada salto | `npm run recorrido` |
 | Páginas | Del clic en una sala de la portada a estar dentro, y de una página a otra con la nave ya cargada | `npm run paginas` |
+| Paneles | Los parones con la página libre: qué prepara Chrome la primera vez que pinta un panel, y qué panel es | `npm run paneles` |
 | Cuadros negros | Baja a los planetas y busca píxeles rotos y bloques que se quedan en negro | `npm run cuadros` |
 | Sombreadores | Cuáles tardan en compilarse, sala por sala | `npm run sombreadores` |
 | Docker | El despliegue de `web/DESPLIEGUE.md`, con las imágenes y los docker-compose de verdad | `npm run docker` |
@@ -146,6 +147,27 @@ bastante más que al embarcar, algo no se suelta.
 `npm run paginas` entra en la web por la portada y elige una sala: enseguida, con el ratón ya puesto en ella medio segundo o dos,
 y con el teclado. Dice cuándo se ve la nave, cuándo se está dentro y si la portada se paró mientras tanto. Después va de una sala
 a otra pasando por la portada, con la nave ya cargada.
+
+## Paneles
+
+```bash
+npm run paneles                                   # embarcar y los ocho viajes: medio minuto cada uno
+npm run paneles -- paseo atlas --segunda          # solo esos, y otra vez con el mismo perfil, como quien vuelve otro día
+npm run paneles -- universo --fenomenos asteroides,erupcion --detalle   # y qué compila Chrome al salir cada aviso
+```
+
+Para los parones «libres» del recorrido. Chrome compila un programa suyo la primera vez que pinta un tipo de panel (un cristal, una
+esquina que recorta, algo que se funde) y mientras tanto no enseña nada nuevo. Entra en cada viaje con el perfil vacío, graba lo que
+hace el proceso de la tarjeta gráfica y dice cuántos programas se compilan detrás de la cortina y cuántos ya a la vista, que son los
+que se notan. De cada parón a la vista dice en qué se fue el tiempo y qué acababa de aparecer en pantalla.
+
+En un ordenador sin tarjeta cada programa tarda unas milésimas y no para nada, pero se cuentan igual: con `--detalle` sale cada uno,
+qué se estaba dibujando y qué acababa de aparecer. En Linux necesita una ventana, aunque sea de mentira:
+`xvfb-run -a -s "-screen 0 1920x1080x24" npm run paneles -- atlas`.
+
+Se arreglan enseñando antes una copia del panel, casi transparente, debajo de la cortina (`unificada/paneles.js`). Un mismo cristal
+son varios programas: a medio fundir o ya quieto, moviéndose, cerca del borde de la pantalla. Lo que está a `opacity: 0` o tapado
+del todo no se pinta, así que tampoco se prepara.
 
 ## Cuadros negros
 

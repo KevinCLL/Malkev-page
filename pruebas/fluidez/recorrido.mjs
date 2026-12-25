@@ -73,9 +73,9 @@ async function medir(nombre, f) {
   try { await f(); } finally {
     await en('preparar');
     const g = await perfil?.parar(), l = await p.evaluate((d) => window.__piloto.parones(d), desde);
-    for (const { sitio, a, b: hasta, estrenos } of l) {
+    for (const { sitio, a, b: hasta, tapado, estrenos } of l) {
       const r = g?.entre(a, hasta, 5);
-      parones.push({ sitio, ms: Math.round(hasta - a), a, desde: +((a - desde) / 1000).toFixed(1), ocupado: r?.ocupado, modulos: r?.modulos.slice(0, 4), funciones: r?.funciones, estrenos });
+      parones.push({ sitio, ms: Math.round(hasta - a), tapado, a, desde: +((a - desde) / 1000).toFixed(1), ocupado: r?.ocupado, modulos: r?.modulos.slice(0, 4), funciones: r?.funciones, estrenos });
     }
     if (g && l.some((x) => x.b - x.a > 200)) writeFileSync(join(salida, `${nombre}.cpuprofile`), JSON.stringify(g.perfil));
     await apuntarMemoria(`tras ${nombre.replace('-', ' ')}`);
@@ -170,14 +170,14 @@ async function viaje(id) {
     await en('superficie: despegar'); await p.evaluate(() => window.Malkevnia.superficies.instancia.superficie.debug.jugador.subir());
     await p.waitForFunction(() => window.Malkevnia.modos.actual === 'nave', null, { timeout: 60_000 }).catch(() => console.log('  superficie: el despegue no acaba en la nave'));
   }
-  const x = await p.evaluate((desde) => ({ listo: window.__piloto.listo, ...window.__piloto.extra, marcas: performance.getEntriesByType('mark').filter((m) => m.startTime >= desde).map((m) => [m.name, m.startTime]) }), t0);
+  const x = await p.evaluate((desde) => ({ listo: window.__piloto.listo, vista: window.__piloto.cuadros.find((c) => c[0] >= window.__piloto.listo && !c[5])?.[0], ...window.__piloto.extra, marcas: performance.getEntriesByType('mark').filter((m) => m.startTime >= desde).map((m) => [m.name, m.startTime]) }), t0);
   await recoger(); await en('preparar'); await apuntarMemoria(`en ${id}`); await en(`${id}: salir`);
   const t1 = await p.evaluate(() => performance.now()); await volver(p); const t2 = await p.evaluate(() => performance.now());
   await esperar(2500); await en(''); await recoger();
   const s = (v) => (v ? +((v - t0) / 1000).toFixed(1) : undefined);
   const enElSalto = x.salta && (await p.evaluate(([d, h]) => window.__piloto.parones(d).filter((q) => q.a < h).map((q) => Math.round(q.b - q.a)).join(' '), [x.salta, x.llega ?? Infinity]));
   if (x.marcas.length) console.log(`  ${id}: ${x.marcas.map(([n, t]) => `${n.replace(/^.*:/, '')} ${s(t)}`).join(' · ')}`); // las que deja el propio viaje, en segundos
-  entradas.push({ viaje: id, 'se abre s': s(x.listo), 'se ve la nave s': s(x.visible), 'primer salto s': s(x.salta), 'llega s': s(x.llega), 'más de 50 ms en el salto': enElSalto || undefined, 'volver s': +((t2 - t1) / 1000).toFixed(1) });
+  entradas.push({ viaje: id, 'listo s': s(x.listo), 'se levanta la cortina s': s(x.vista), 'se ve la nave s': s(x.visible), 'primer salto s': s(x.salta), 'llega s': s(x.llega), 'más de 50 ms en el salto': enElSalto || undefined, 'volver s': +((t2 - t1) / 1000).toFixed(1) });
 }
 
 const probar = async (nombre, f) => {
@@ -201,7 +201,7 @@ writeFileSync(join(salida, 'recorrido.json'), JSON.stringify({ inicio, fin, ...d
 const { largos, resumen: { periodo, por } } = datos;
 delete por.preparar;
 console.log(`\nLa pantalla da un fotograma cada ${periodo.toFixed(1)} ms (${Math.round(1000 / periodo)} por segundo). Al acabar: calidad ${fin.calidad} ${fin.escala} %, lienzo ${fin.lienzo}`);
-console.table(Object.entries(por).map(([sitio, s]) => ({ sitio, s: Math.round(s.ms / 1000), fps: Math.round((1000 * s.cuadros) / s.ms), 'llegan tarde': s.tarde, 'por minuto': Math.round((60_000 * s.tarde) / s.ms), 'más de 100 ms': s.tirones, 'peor ms': Math.round(s.peor), 'el paso tiembla %': s.temblor == null ? '' : Math.round(s.temblor * 100) })));
+console.table(Object.entries(por).map(([sitio, s]) => ({ sitio, s: Math.round(s.ms / 1000), fps: Math.round((1000 * s.cuadros) / s.ms), 'llegan tarde': s.tarde, 'de ellos, tapados': s.tapados || '', 'por minuto': Math.round((60_000 * s.tarde) / s.ms), 'más de 100 ms': s.tirones, 'peor ms': Math.round(s.peor), 'el paso tiembla %': s.temblor == null ? '' : Math.round(s.temblor * 100) })));
 if (entradas.length) console.table(entradas);
 console.table(memorias);
 
@@ -230,10 +230,11 @@ if (!perfil) {
   console.log('\nFotogramas de más de 50 ms, según el navegador:');
   for (const [q, g] of Object.entries(lentos).sort((x, y) => y[1].ms - x[1].ms).slice(0, 25)) console.log(`  ${String(g.n).padStart(4)}×  peor ${String(g.peor).padStart(4)} ms  ${q}`);
 } else {
-  console.log(`\nCada parón de más de 50 ms (${parones.length}) y qué se hacía. «Libre» es que la página no hacía nada: esperaba a la tarjeta o al navegador.`);
+  const suma = (l) => `${l.length}, ${l.reduce((n, x) => n + x.ms, 0)} ms`;
+  console.log(`\nCada parón de más de 50 ms (${suma(parones)}; a la vista, ${suma(parones.filter((x) => !x.tapado))}) y qué se hacía. «Libre» es que la página no hacía nada: esperaba a la tarjeta o al navegador. Con la cortina echada no se ven.`);
   for (const x of parones.sort((q, r) => r.ms - q.ms).slice(0, 60)) {
     const nombres = Object.entries(x.estrenos.reduce((o, n) => ({ ...o, [n]: (o[n] ?? 0) + 1 }), {})).map(([n, v]) => (v > 1 ? `${n} ×${v}` : n));
-    console.log(describir(x.ms, `${x.sitio}, a los ${x.desde} s`, x));
+    console.log(describir(x.ms, `${x.sitio}, a los ${x.desde} s${x.tapado ? ', con la cortina echada' : ''}`, x));
     if (nombres.length) console.log(`           estrena ${x.estrenos.length} sombreadores, ${x.estrenos.filter((n) => n[0] === '*').length} sin compilar antes (*): ${nombres.slice(0, 16).join(' · ')}${nombres.length > 16 ? ' …' : ''}`);
   }
 }

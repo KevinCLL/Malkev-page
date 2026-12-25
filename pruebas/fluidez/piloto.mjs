@@ -10,12 +10,15 @@ export function piloto() {
   P.en = (nombre = '') => { sitio = nombre; P.marcas.push([performance.now(), nombre]); };
   const salaDe = (x, z) => M().layout.rooms.find((r) => x >= r.x && x <= r.x + r.width && z >= r.z && z <= r.z + r.depth)?.id ?? 'pasillo';
   const numero = (n) => { const i = sitios.indexOf(n); return i >= 0 ? i : sitios.push(n) - 1; };
+  /** Si algo tapa la pantalla entera: la cortina de la nave o la pantalla de carga de un viaje. Lo que se pare entonces no lo ve nadie. */
+  const opaco = (e) => !!e && +getComputedStyle(e).opacity > 0.9;
+  P.tapa = () => { const f = document.getElementById('fade'), c = document.querySelector('.mkc:not(.mkc-dentro):not(.mkc-fuera)'); return (+f?.style.opacity > 0.9 && opaco(f)) || (c?.offsetWidth > 0 && opaco(c)); };
   let tareas = new Set();
   const latir = (t) => {
     raf(latir);
     const m = M(), j = m?.player, modo = m?.modos?.actual;
     const donde = sitio || (!j || !m.layout ? 'carga' : modo && modo !== 'nave' ? modo : salaDe(j.x, j.z));
-    P.cuadros.push([t, numero(donde), j?.x ?? 0, j?.z ?? 0, j?.moving ? 1 : 0]);
+    P.cuadros.push([t, numero(donde), j?.x ?? 0, j?.z ?? 0, j?.moving ? 1 : 0, P.tapa() ? 1 : 0]);
     for (const f of tareas) f(t);
   };
   raf(latir);
@@ -46,12 +49,12 @@ export function piloto() {
     G.useProgram = function (pr) { if (pr && !vistos.has(pr)) { vistos.add(pr); P.estrenos.push([performance.now(), nombres.get(pr) ?? '?', enlazados.get(pr) ?? 0]); } return useProgram.call(this, pr); };
   }
 
-  /** Los fotogramas de más de `min` ms desde esa hora: dónde, entre qué dos momentos, qué programas se estrenaron y cuáles se compilaron ahí mismo. */
+  /** Los fotogramas de más de `min` ms desde esa hora: dónde, entre qué dos momentos, si algo los tapaba, qué programas se estrenaron y cuáles se compilaron ahí mismo. */
   P.parones = (desde, min = 50) => {
     const l = [];
     for (let i = 1; i < P.cuadros.length; i++) {
       const a = P.cuadros[i - 1][0], b = P.cuadros[i][0], donde = sitios[P.cuadros[i][1]];
-      if (b >= desde && b - a > min && donde !== 'preparar') l.push({ sitio: donde, a, b, estrenos: P.estrenos.filter((e) => e[0] >= a && e[0] < b).map((e) => (e[2] >= a ? '*' : '') + e[1]) });
+      if (b >= desde && b - a > min && donde !== 'preparar') l.push({ sitio: donde, a, b, tapado: !!(P.cuadros[i - 1][5] && P.cuadros[i][5]), estrenos: P.estrenos.filter((e) => e[0] >= a && e[0] < b).map((e) => (e[2] >= a ? '*' : '') + e[1]) });
     }
     return l;
   };
@@ -137,9 +140,9 @@ export function piloto() {
   P.resumen = (desde = 0) => {
     const c = P.cuadros.filter((q) => q[0] >= desde), pasos = c.slice(1).map((q, i) => q[0] - c[i][0]).filter((d) => d > 1 && d < 60).sort((a, b) => a - b), periodo = pasos[Math.floor(pasos.length * 0.4)] || 16.7, por = {};
     for (let i = 1; i < c.length; i++) {
-      const dt = c[i][0] - c[i - 1][0], n = sitios[c[i][1]], s = (por[n] ??= { cuadros: 0, ms: 0, tarde: 0, tirones: 0, peor: 0, perdido: 0, temblor: [], t0: c[i][0] });
+      const dt = c[i][0] - c[i - 1][0], n = sitios[c[i][1]], s = (por[n] ??= { cuadros: 0, ms: 0, tarde: 0, tapados: 0, tirones: 0, peor: 0, perdido: 0, temblor: [], t0: c[i][0] });
       s.cuadros++; s.ms += dt; if (dt > s.peor) s.peor = dt;
-      if (dt > periodo * 1.5) { s.tarde++; s.perdido += dt - periodo; if (dt > 100) s.tirones++; }
+      if (dt > periodo * 1.5) { s.tarde++; if (c[i][5] && c[i - 1][5]) s.tapados++; s.perdido += dt - periodo; if (dt > 100) s.tirones++; }
       // andando en línea recta, cada fotograma debería avanzar lo mismo que el anterior
       if (i > 2 && c[i][4] && c[i - 1][4] && c[i - 2][4]) {
         const a = Math.hypot(c[i][2] - c[i - 1][2], c[i][3] - c[i - 1][3]) / dt, b = Math.hypot(c[i - 1][2] - c[i - 2][2], c[i - 1][3] - c[i - 2][3]) / (c[i - 1][0] - c[i - 2][0]);

@@ -20,6 +20,7 @@
     "carga": "node fluidez/carga.mjs",
     "recorrido": "node fluidez/recorrido.mjs",
     "paginas": "node fluidez/paginas.mjs",
+    "paneles": "node fluidez/paneles.mjs",
     "cuadros": "node fluidez/cuadros.mjs",
     "sombreadores": "node fluidez/sombreadores.mjs"
   },
