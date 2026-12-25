@@ -64,7 +64,7 @@ jobs:
   # En un Mac, Safari dibuja con Metal y le quita el 3D a la página si la tarjeta tarda 15 s en contestar. Solo a mano, desde la pestaña
   # Actions: GitHub no siempre tiene un Mac libre, y entonces el trabajo sale cancelado.
   mac:
-    name: webkit · macos-latest · ${{ matrix.parte }}
+    name: webkit en un Mac
     if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
