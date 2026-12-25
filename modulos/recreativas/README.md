@@ -199,6 +199,10 @@ demás, cada letra se coloca según sus propias medidas. VT323 tampoco trae ◀ 
   `pruebas/programas.mjs` dice cuál falta en el ensayo.
 - **Un fotograma por tarea.** Si se pintan dos seguidos en la misma, Chrome puede partirlos por la mitad, y para el trozo que no empieza
   tapando la pantalla usa otros programas. Por eso `preparar()` pinta la demostración y el título en ratos distintos.
+- **Pantallas partidas.** También las parte cualquier otro dibujo de la página que le llegue a Chrome con una pantalla a medias: un
+  aviso, el plano. Entre los seis juegos son otros 36 programas. Pasa pocas veces (una de cada ocho, al preparar la carrera a bordo),
+  pero puede tocar en mitad de una partida. `ensayarMitades()` los pide igual que `ensayar()`, y es para cuando nadie espera: la
+  pantalla de inicio, detrás de todo lo demás. `pruebas/programas.mjs` parte aposta cada fotograma, siempre por otro sitio.
 
 ## Pruebas
 
