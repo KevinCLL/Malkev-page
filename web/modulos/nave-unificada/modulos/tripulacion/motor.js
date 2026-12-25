@@ -584,7 +584,9 @@ function* levantar(scene, layout, opciones = {}) {
   // baja la resolución), de lejos mengua a medias, y se recoloca para no salirse de la pantalla ni quedar bajo lo que la página pinta por
   // encima del 3D (`letreros` y `aviso`, el de la E). `baja` es lo que baja respecto a su altura natural; `lado`, lo que se aparta de quien
   // habla, en anchos de bocadillo; y `talla`, lo que encoge si entero no cabe en ninguna parte.
-  const medida = { y: 0, ancho: 0, baja: 0, lado: 0, talla: 1 };
+  // `porFondo` es el ancho por cada metro de fondo: con él, `anchoEn` da el que toca a la altura a la que de verdad está el bocadillo.
+  const medida = { y: 0, ancho: 0, baja: 0, lado: 0, talla: 1, porFondo: 0, fondo0: 0, fondoY: 0 };
+  const anchoEn = (m, y) => m.porFondo ? m.porFondo * Math.max(.05, m.fondo0 + y * m.fondoY) : m.ancho;
   const pisan = (l, t, r, b, q) => Math.max(0, Math.min(r, q.right) - Math.max(l, q.left)) * Math.max(0, Math.min(b, q.bottom) - Math.max(t, q.top));
   // En píxeles. El natural, sobre la cabeza, si ahí no lo tapa nada; si no, el que menos se aleje de él sin quedar tapado ni tapar la cara. El último elegido
   // tiene ventaja, para que no vaya y venga entre dos parecidos.
@@ -609,7 +611,7 @@ function* levantar(scene, layout, opciones = {}) {
     return mejor;
   }
   function medirBocadillo(a) {
-    const alto = a.modelo.altura || 1, techo = a.y + (a.modo === 'descanso' && alto < .7 ? alto * .8 : alto), cam = obs.cam; medida.baja = medida.lado = 0; medida.talla = 1;
+    const alto = a.modelo.altura || 1, techo = a.y + (a.modo === 'descanso' && alto < .7 ? alto * .8 : alto), cam = obs.cam; medida.baja = medida.lado = medida.porFondo = 0; medida.talla = 1;
     const d = obs.hay ? Math.max(.5, Math.hypot(a.x - obs.x, a.z - obs.z)) : 2.6;
     if (!cam) { medida.y = Math.max(techo + .2, a.y + (alto < .7 ? .95 : 0)); medida.ancho = 1.15 * sujetar(d / 2.6, .62, 1.25); return medida; }
     const t = Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1), hp = globalThis.innerHeight || 720;
@@ -628,17 +630,19 @@ function* levantar(scene, layout, opciones = {}) {
     let y = techo + .08 + ancho * .05;
     if (abajo > -1.4) y = Math.max(y, Math.min(obs.y + delante * Math.tan(abajo), techo + 1));
     if (arriba < 1.4) y = Math.min(y, Math.max(obs.y + delante * Math.tan(arriba) - h, techo - .9));   // antes de salirse por arriba, le tapa la cara
+    // El bocadillo no está a la altura de la cabeza, sino donde se vea: mirando a Pulcro desde encima queda mucho más cerca que él, y con el fondo de la cabeza tapaba la pantalla.
+    const c = Math.cos(obs.pitch), n = Math.sin(obs.pitch); medida.porFondo = ancho / hondo; medida.fondo0 = dh * c - obs.y * n; medida.fondoY = n;
     if (dh > .05) {
-      const f = hp / (2 * t), c = Math.cos(obs.pitch), n = Math.sin(obs.pitch), fondo = yw => Math.max(.05, dh * c + (yw - obs.y) * n), u = f / fondo(y), W = hp * cam.aspect, x = W / 2 + (ez * obs.fx - ex * obs.fz) * u;
-      const medio = ancho / 2 * u * a.boc.anchoPanel, py = yw => hp / 2 - f * ((yw - obs.y) * c - dh * n) / fondo(yw), lejos = Math.abs(x - W / 2) - 2.2 * f;
+      const f = hp / (2 * t), fondo = yw => Math.max(.05, dh * c + (yw - obs.y) * n), u = f / fondo(y), v = f / hondo, W = hp * cam.aspect, x = W / 2 + (ez * obs.fx - ex * obs.fz) * u;
+      const medio = ancho / 2 * v * a.boc.anchoPanel, py = yw => hp / 2 - f * ((yw - obs.y) * c - dh * n) / fondo(yw), lejos = Math.abs(x - W / 2) - 2.2 * f;
       let p = sujetar(x, 8 + medio, W - 8 - medio);
       if (lejos > 0) { p += Math.sign(x - W / 2) * lejos; a.boc.sitio = null; }   // ya está a la espalda de quien mira: el bocadillo, que se quedaba en el borde, se va por ahí
       else {
         const cara = { left: x - .15 * u, right: x + .15 * u, top: py(techo), bottom: py(techo - Math.min(.3, alto * .4)) };
-        const s = buscarSitio(a.boc, x, py(y), medio, h * u, W, hp, cara, obs.aviso ? [...obs.letreros || [], obs.aviso] : obs.letreros || []);
+        const s = buscarSitio(a.boc, x, py(y), medio, h * v, W, hp, cara, obs.aviso ? [...obs.letreros || [], obs.aviso] : obs.letreros || []);
         p = s.x; medida.talla = s.talla; medida.baja = y - (obs.y + dh * Math.tan(obs.pitch + Math.atan(t * (1 - 2 * s.y / hp))));
       }
-      medida.lado = (x - p) / (ancho * medida.talla * u);
+      medida.lado = (x - p) / (ancho * medida.talla * v);
     }
     medida.y = y; medida.ancho = ancho;
     return medida;
@@ -1095,7 +1099,7 @@ function* levantar(scene, layout, opciones = {}) {
     if (a.boc.activo) {
       const m = medirBocadillo(a), b = a.boc, k = b.t < .1 && b.hablando ? 1 : Math.min(1, dt * 7); b.baja += (m.baja - b.baja) * k; b.talla += (m.talla - b.talla) * k; b.apartar(b.lado + (m.lado - b.lado) * k);
       b.sprite.position.set(a.x, m.y - b.baja + Math.sin(reloj * 1.3 + a.x) * .01, a.z);
-      a.boc.update(dt, m.ancho * b.talla);
+      a.boc.update(dt, anchoEn(m, b.sprite.position.y) * b.talla);
     }
     const it = a.interaccion;
     it.x = a.x; it.z = a.z;

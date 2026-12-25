@@ -106,6 +106,9 @@ letra. Las máquinas del CI tienen cuatro, así que en esta prueba, y en Linux e
 `puertas.spec.ts` pinta cada puerta dos veces, la segunda con las piezas en el orden contrario. Si cambia algún punto, es que dos piezas
 ocupan el mismo sitio y parpadean al pasar.
 
+`bocadillos.spec.ts` atraviesa a los cinco tripulantes mientras hablan: su bocadillo, que es un panel oscuro, tiene que medir siempre lo mismo
+en la pantalla.
+
 `tarjeta.spec.ts` le quita el 3D a la página, como cuando se reinicia la tarjeta gráfica. En un ordenador la nave tiene que seguir donde
 estaba. En un móvil, que gasta menos memoria porque suelta las imágenes ya pintadas, se vuelve a cargar en la misma sala.
 
