@@ -5,7 +5,7 @@
 #   topes-1, topes-2       lo mismo con dos sombreadores en marcha y con uno solo, para saber cuánto pesa eso
 #   traza                  qué tiene parado a cada hilo del navegador mientras la cortina no se mueve
 set -eu
-AQUI=$(cd "$(dirname "$0")" && pwd); ANTES=${ANTES:-38a276d27bafef505e9f220a59c086c0dec79f48}; cd "$AQUI/../../.."; W=${W:-w}; mkdir -p $W/test $W/cmp $W/modulos/superficies $W/modulos/planetas-procedurales $W/saco
+AQUI=$(cd "$(dirname "$0")" && pwd); ANTES=${ANTES:-8e22f0b8982f3a5706df02796c0177c5184f0dd5}; cd "$AQUI/../../.."; W=${W:-w}; mkdir -p $W/test $W/cmp $W/modulos/superficies $W/modulos/planetas-procedurales $W/saco
 sacar() { git fetch -q ${CI:+--depth 1} origin "$1"; git archive FETCH_HEAD "$2" | tar -x -C $W/saco; }  # fuera de GitHub, sin --depth: dejaría cortada la historia de la copia
 sacar "$ANTES" modulos/superficies/superficies.js; mv $W/saco/modulos/superficies/superficies.js $W/cmp/antes.js; cp modulos/superficies/superficies.js $W/cmp/ahora.js; cp modulos/superficies/superficies.js $W/modulos/superficies/
 sacar claude/project-thread-a3mem9 modulos/planetas-procedurales/planetas.js; mv $W/saco/modulos/planetas-procedurales/planetas.js $W/modulos/planetas-procedurales/; cp -r modulos/superficies/pruebas/* $W/test/

@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [topes-1, topes-2]
+        parte: [cortina-1, cortina-2, traza]
     defaults:
       run:
         shell: bash

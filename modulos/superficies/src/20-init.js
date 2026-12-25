@@ -54,6 +54,16 @@ function esperarProgramas(renderer, mats, vivo, alAvanzar) {
   const limite = now() + 60000, total = faltan.size; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const p of faltan) if (p.isReady()) faltan.delete(p); alAvanzar?.(total ? 1 - faltan.size / total : 1); if (!faltan.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
 }
 
+/**
+ * Pregunta de una vez por las variables de todos los programas, con la tarjeta ya libre. Three lo hace al usar cada uno por primera vez, y entonces la página se
+ * queda esperando a que la tarjeta acabe lo que se acaba de dibujar con el anterior, que también era nuevo.
+ */
+async function preguntar(renderer, mats, vivo) {
+  const todos = new Set(); for (const m of mats) for (const p of renderer.properties?.get(m).programs?.values() || []) todos.add(p);
+  await despejar(renderer, vivo); let t = now();
+  for (const p of todos) { if (!vivo()) return; p.getUniforms(); p.getAttributes(); if (now() - t > 8) { await respiro(); t = now(); } }
+}
+
 /** Suelta la página para que pinte y atienda, y sigue enseguida: con setTimeout, el navegador añade 4 ms a cada vuelta, y en una carga son cuarenta. */
 const respiro = () => new Promise((r) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); r(); }; port2.postMessage(0); });
 /** Espera a que la tarjeta termine lo que tiene encargado, sin parar la página: así la pantalla de carga puede pintarse entre un encargo y otro. */
@@ -306,7 +316,8 @@ function* montar(renderer, scene, camera, planeta, opts) {
   async function precalentar(alAvanzar) {
     if (destruido || opts.render === false) return;
     for (let k; !destruido && (k = adelantar(Math.max(3, HILOS() - 1))) < 1;) { alAvanzar?.(k * 0.25); await new Promise((r) => setTimeout(r, 8)); } // los que no dio tiempo a pedir con el terreno
-    await esperarProgramas(renderer, adelantar(), () => !destruido, (k) => alAvanzar?.(0.25 + k * 0.25)); if (destruido) return;
+    const mats = adelantar(), vivo = () => !destruido; await esperarProgramas(renderer, mats, vivo, (k) => alAvanzar?.(0.25 + k * 0.25)); if (destruido) return;
+    await preguntar(renderer, mats, vivo); if (destruido) return;
     await estrenar((k) => alAvanzar?.(0.5 + 0.35 * k)); if (destruido) return;
     const p0 = camera.position.clone(), r0 = camera.rotation.clone(); let n = 0;
     for (const a of [base.vista, base.vista + 2.1, base.vista + 4.2]) {
