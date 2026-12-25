@@ -143,7 +143,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
   on(window, 'keydown', (e) => {
     if (!vivo || pausado || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return; if (PROPIAS.has(e.code)) e.preventDefault(); if (e.repeat) return; tecla.add(e.code);
     if (!terrenal() && modo !== 'desembarco') { if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') T.saltar = true; return; }
-    if (e.code === 'Space') saltar = true; else if (e.code === 'KeyE') usar(); else if (e.code === 'KeyF') linterna(); else if (e.code === 'KeyL') volver(); else if (e.code === 'KeyT') { T.rapido = !T.rapido; opts._tiempo?.(T.rapido ? 60 : 1); hud?.aviso(T.rapido ? 'Tiempo acelerado: un día en segundos (T para volver)' : 'Tiempo normal', 'tiempo'); } else if (e.code === 'KeyH') hud?.ayuda?.();
+    if (e.code === 'Space') saltar = true; else if (e.code === 'KeyE') usar(); else if (e.code === 'KeyF') linterna(); else if (e.code === 'KeyL') volver(); else if (e.code === 'KeyT') { T.rapido = !T.rapido; opts._tiempo?.(T.rapido ? 60 : 1); hud?.aviso(T.rapido ? 'Tiempo acelerado: un día en segundos (T para volver)' : 'Tiempo normal', null); } else if (e.code === 'KeyH') hud?.ayuda?.();
   });
   on(window, 'keyup', (e) => tecla.delete(e.code));
   function linterna() { st.linterna = !(st.linterna ?? U.uNight.value > 0.55); audio?.pitido?.('clic'); }
