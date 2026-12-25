@@ -1,0 +1,58 @@
+---
+import Nave from '../layouts/Nave.astro';
+import Marco from './Marco.astro';
+import { sala as buscarSala } from '../lib/salas';
+import { conVersion, montaje } from '../lib/modulos';
+
+/**
+ * Esqueleto común de una sala. Monta lo que le toque (ver montaje()): la nave unificada
+ * abierta en esta sala, a pantalla completa, o el módulo suelto bajo la cabecera de la web;
+ * si aún no hay nada, enseña un marcador y lo que haya en el slot (contenido provisional
+ * servido desde Astro).
+ *
+ * La nave va fuera de la página (slot «nave» del layout) y sigue cargada al cambiar a otra:
+ * de eso, y de que la dirección siga al visitante, se ocupa scripts/nave-viva.ts.
+ */
+interface Props { slug: string }
+const s = buscarSala(Astro.props.slug);
+const m = montaje(s);
+const src = m ? conVersion(m.src) : '';
+---
+{m ? (
+  <Nave titulo={s.nombre} descripcion={s.resumen} sala={s.slug} inmersivo cabecera={!m.unificada}>
+    <h1 class="solo-lectores">{s.nombre}</h1>
+    {m.unificada && (
+      <div id="nave-viva" slot="nave" data-nave={s.nave}>
+        <Marco {src} titulo={s.nombre} />
+        <a class="volver panel" href="/">◂ Puente</a>
+      </div>
+    )}
+    {!m.unificada && <Marco {src} titulo={s.nombre} class="suelto" />}
+    {!m.unificada && <script>import '../scripts/modulo-suelto';</script>}
+  </Nave>
+) : (
+  <Nave titulo={s.nombre} descripcion={s.resumen} sala={s.slug}>
+    <section class="cabecera">
+      <p class="etiqueta">{s.cubierta}</p>
+      <h1><span aria-hidden="true">{s.icono}</span> {s.nombre}</h1>
+      <p class="resumen">{s.resumen}</p>
+    </section>
+    <slot />
+    {(s.modulo || s.nave !== undefined) && (
+      <aside class="obras panel">
+        <p class="etiqueta">Sala en obras</p>
+        <p>Por ahora hay un andamio y buena voluntad.</p>
+      </aside>
+    )}
+  </Nave>
+)}
+
+<style>
+  .solo-lectores { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cabecera h1 { font-size: clamp(28px, 5vw, 44px); margin: 6px 0 8px; }
+  .resumen { color: var(--muted); max-width: 60ch; margin: 0 0 28px; }
+  .obras { margin-top: 32px; padding: 16px 18px; border-style: dashed; }
+  .obras p { margin: 0 0 6px; }
+  .obras p:last-child { color: var(--muted); }
+  code { font-family: var(--f-mono); font-size: 0.88em; color: var(--glow); }
+</style>

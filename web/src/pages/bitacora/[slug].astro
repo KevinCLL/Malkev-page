@@ -1,0 +1,51 @@
+---
+import Nave from '../../layouts/Nave.astro';
+import Comentarios from '../../components/Comentarios.vue';
+import { hayCatalogo, leerEntrada } from '../../lib/bitacora';
+
+const e = await leerEntrada(Astro.params.slug!);
+if (!e) return Astro.rewrite('/404');
+// La portada de los posts antiguos es la primera imagen de su texto: así no sale dos veces.
+const portada = e.portada && !e.html?.includes(e.portada) ? e.portada : null;
+const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'Europe/Madrid' });
+---
+<Nave titulo={e.titulo} descripcion={e.descripcion || undefined} sala="bitacora">
+  <article class="entrada">
+    <a class="volver" href="/bitacora">◂ Bitácora</a>
+    <p class="etiqueta"><time datetime={e.fecha.toISOString()}>{fmt.format(e.fecha)}</time></p>
+    <h1>{e.titulo}</h1>
+    {portada && <img class="portada" src={portada} alt="" />}
+    <div class="cuerpo" set:html={e.html} />
+    {e.etiquetas.length > 0 && (
+      <ul class="tags">{e.etiquetas.map((t) => <li>#{t}</li>)}</ul>
+    )}
+    {hayCatalogo && <Comentarios client:visible slug={e.slug} />}
+  </article>
+</Nave>
+
+<style>
+  .entrada { max-width: 72ch; margin: 0 auto; }
+  .volver { font: 13px var(--f-mono); text-decoration: none; }
+  h1 { font-size: clamp(26px, 5vw, 40px); margin: 6px 0 20px; }
+  .portada { width: 100%; border-radius: 12px; border: 1px solid var(--line); margin-bottom: 20px; }
+  /* El HTML de las entradas: el de los posts de Jekyll y el que escribe el editor del panel (TipTap),
+     que mete un <p> dentro de cada punto de lista y de cada celda. */
+  .cuerpo { overflow-wrap: break-word; }
+  .cuerpo :global(img), .cuerpo :global(video) { max-width: 100%; height: auto; border-radius: 8px; }
+  .cuerpo :global(iframe) { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; }
+  .cuerpo :global(audio) { display: block; width: 100%; }
+  .cuerpo :global(:is(ul, ol)) { padding-left: 1.5em; }
+  .cuerpo :global(li) { margin: 0.3em 0; }
+  .cuerpo :global(:is(li, td, th) > p) { margin: 0; }
+  .cuerpo :global(:is(li, td, th) > p + p) { margin-top: 0.6em; }
+  .cuerpo :global(blockquote) { margin: 1.4em 0; padding: 6px 18px; border-left: 3px solid var(--accent); color: var(--muted); }
+  .cuerpo :global(blockquote > :first-child) { margin-top: 0; }
+  .cuerpo :global(blockquote > :last-child) { margin-bottom: 0; }
+  .cuerpo :global(hr) { margin: 2.4em 0; border: 0; border-top: 1px solid var(--line); }
+  .cuerpo :global(:is(code, kbd)) { padding: 2px 6px; background: var(--hull); border-radius: 5px; font: 0.86em var(--f-mono); }
+  .cuerpo :global(pre) { overflow-x: auto; padding: 14px; background: var(--hull); border-radius: 8px; font: 14px/1.6 var(--f-mono); }
+  .cuerpo :global(pre code) { padding: 0; background: none; font: inherit; }
+  .cuerpo :global(table) { display: block; overflow-x: auto; border-collapse: collapse; }
+  .cuerpo :global(:is(td, th)) { border: 1px solid var(--line); padding: 6px 10px; }
+  .tags { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 32px 0 0; font: 13px var(--f-mono); color: var(--muted); }
+</style>
