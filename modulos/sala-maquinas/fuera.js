@@ -284,21 +284,26 @@ function taller() {
 // página despierta, se le ayuda: lo pendiente se calcula aquí, una tarea por turno y de la última a la primera. Él va por el otro lado, y
 // vale lo que llegue antes.
 const SILENCIO = 8;
-let local = null, hilo = null, roto = false, mudo = false, numero = 0, descanso = 0, reloj = 0, quieto = 0, ayudando = false;
+// El hilo se abre con su propio código. La dirección de un Blob hay que pedírsela al navegador, y en Windows, con los núcleos ocupados, ha
+// llegado a parar la página cinco segundos; una `data:` no le pregunta a nadie. El Blob queda para donde no dejen abrir hilos desde `data:`.
+const DIRECCIONES = [c => 'data:text/javascript,' + encodeURIComponent(c), c => URL.createObjectURL(new Blob([c], { type: 'text/javascript' }))];
+let local = null, hilo = null, direccion = 0, contesta = false, roto = false, mudo = false, numero = 0, descanso = 0, reloj = 0, quieto = 0, ayudando = false;
 const encargos = new Map(), esperan = [];      // número → { tarea, datos, listo }
 /** La misma tarea, en el acto y en este hilo. */
 export const aqui = (tarea, datos) => (local ||= taller())[tarea](datos);
 
 function abrir() {
-  if (hilo || roto) return hilo;
-  try {
-    const url = URL.createObjectURL(new Blob([`const T=(${taller})();onmessage=e=>{const{id,tarea,datos}=e.data,r=T[tarea](datos),t=[];for(const v of Object.values(r))for(const q of Array.isArray(v)?v:[v])if(q&&q.buffer)t.push(q.buffer);postMessage({id,r},t)};`], { type: 'text/javascript' }));
-    hilo = new Worker(url); URL.revokeObjectURL(url);
-    hilo.onmessage = e => { quieto = 0; mudo = false; cerrar(e.data.id, e.data.r); };
-    hilo.onerror = e => { e.preventDefault?.(); roto = true; cerrarHilo(); ayudar(); };
-  } catch { roto = true; hilo = null; }
+  while (!hilo && !roto) try {
+    const url = DIRECCIONES[direccion](`const T=(${taller})();onmessage=e=>{const{id,tarea,datos}=e.data,r=T[tarea](datos),t=[];for(const v of Object.values(r))for(const q of Array.isArray(v)?v:[v])if(q&&q.buffer)t.push(q.buffer);postMessage({id,r},t)};`);
+    hilo = new Worker(url); if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+    hilo.onmessage = e => { contesta = true; quieto = 0; mudo = false; cerrar(e.data.id, e.data.r); };
+    hilo.onerror = e => { e.preventDefault?.(); cerrarHilo(); descartar(); if (abrir()) for (const [id, { tarea, datos }] of encargos) mandar(id, tarea, datos); else ayudar(); };
+  } catch { hilo = null; descartar(); }
   return hilo;
 }
+// esa dirección no vale: se prueba la siguiente, salvo que el hilo ya hubiera contestado y el fallo sea de una tarea
+function descartar() { if (contesta || ++direccion >= DIRECCIONES.length) roto = true; }
+const mandar = (id, tarea, datos) => hilo.postMessage({ id, tarea, datos });
 function cerrarHilo() { try { hilo?.terminate(); } catch { /* ya estaba cerrado */ } hilo = null; }
 // cuenta segundos de página despierta: si estaba parada, los mensajes del otro hilo están en la cola y no es que calle
 function vigilar() {
@@ -327,8 +332,8 @@ function ayudar() {
 export function encargar(tarea, datos, listo) {
   const id = ++numero; clearTimeout(descanso); encargos.set(id, { tarea, datos, listo });
   if (typeof Worker === 'undefined') roto = true;
-  const w = abrir(); if (!w) return ayudar();
-  w.postMessage({ id, tarea, datos }); vigilar(); if (mudo) ayudar();
+  if (!abrir()) return ayudar();
+  mandar(id, tarea, datos); vigilar(); if (mudo) ayudar();
 }
 /** Se cumple cuando no queda ningún encargo a medias. */
 export const alDia = () => new Promise(ok => { if (encargos.size) esperan.push(ok); else ok(); });

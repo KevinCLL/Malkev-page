@@ -32,9 +32,7 @@ export default async function montar(M) {
     intensidadLuz: () => nucleo?.factor ?? 1, intensidadSala: () => techo?.factor ?? 1,
   });
 
-  // Las texturas y los niveles de detalle los calcula otro hilo y llegan después. Con el telón echado la sala entra ya en la nave y pide sus
-  // sombreadores, que es lo que más tarda; si la nave se está viendo, espera a estar entera
-  if (!M.adelanto) await sala.lista;
+  await sala.lista;                 // texturas y niveles de detalle que se calculan en otro hilo mientras se montan los demás módulos
   const montado = await M.registerModule('maquinas', {
     mount(c) {
       ctx = c;
@@ -53,8 +51,6 @@ export default async function montar(M) {
     },
     unmount() { sala.dispose(); },
   }, { replace: true });
-
-  if (M.adelanto) { M.adelanto.alMontar('sala-maquinas'); await sala.lista; }
 
   // la luz del reactor ocupa el sitio de la provisional en la lista que usa la capa de iluminación
   if (nucleo && sala.luz) nucleo.luz = sala.luz;

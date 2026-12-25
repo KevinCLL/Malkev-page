@@ -117,7 +117,10 @@ parada de emergencia.
   sola en cuanto se ha dibujado una vez: así ninguna avería se prepara en mitad del paseo ni sale en las fotos de reflejo.
 - El ruido de las texturas, los niveles de detalle y los ruidos del sonido se calculan en otro hilo (`fuera.js`). Si el
   navegador no deja abrirlo, o si en ocho segundos no contesta, los calcula la página, de uno en uno, con el mismo código y
-  el mismo resultado.
+  el mismo resultado. Se abre desde una dirección `data:`, porque la de un Blob hay que pedírsela al navegador y en Windows,
+  con los sombreadores compilándose, la página se queda parada hasta que contesta.
+- Los textos solo usan signos que traen Orbitron, Exo 2 y JetBrains Mono. Cualquier otro (una flecha, un subíndice) se le
+  pide al sistema, y es la misma espera. `pruebas/letras.mjs` los encuentra.
 - La sala se construye en unos doscientos trozos de pocos milisegundos. Una pieza que tarde más de 10 ms se escribe como
   generador (`function*`, con un `yield` entre faena y faena); `porPartes` y `deGolpe`, en `comun.js`, lo recorren.
   `pruebas/pasos.mjs` dice qué trozos se pasan.
@@ -152,3 +155,4 @@ Las pruebas y las herramientas están en la rama `claude/project-thread-lz7nq4` 
 | `pruebas/pasos.mjs`, `pruebas/frio.mjs` | Cuánto dura cada trozo de la construcción, y dos versiones construidas en frío, una frente a otra. |
 | `pruebas/carga.mjs`, `pruebas/perfil.mjs` | En qué se va el tiempo al construirla y en un momento concreto. |
 | `pruebas/carga-ab.mjs`, `pruebas/tareas.mjs` | La carga de la nave entera con dos versiones de un módulo, y de quién es cada parón de la página. |
+| `pruebas/letras.mjs` | Qué signos y qué letras le pide la nave al sistema, módulo a módulo. |

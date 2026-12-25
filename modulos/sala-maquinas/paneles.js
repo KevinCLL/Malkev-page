@@ -883,8 +883,10 @@ function pintarEsfera(g, S, { titulo, unidad, min, max, zonas, decimales, lectur
   for (let i = 0; i <= n; i++) {
     const v = min + i * paso, fr = frac(v), a = angDe(fr);
     marca(fr, 0.725, 0.862, 0.026, color(PALETA.texto));
-    g.font = fuente(tn, 'mono', 600); g.fillStyle = color(PALETA.texto);
-    g.fillText(numero(v, decimales), Math.sin(a) * R * 0.565, -Math.cos(a) * R * 0.565 + R * 0.012);
+    const t = numero(v, decimales), punta = lectura && Math.abs(Math.cos(a) + Math.SQRT1_2) < 0.02;   // los dos de abajo van por fuera de la lectura y del título
+    g.font = fuente(punta ? Math.min(tn, R * 0.165) : tn, 'mono', 600); g.fillStyle = color(PALETA.texto);
+    if (punta) g.fillText(t, Math.sign(Math.sin(a)) * (R * 0.37 + Math.max(g.measureText(t).width, R * 0.2) / 2), R * 0.362);
+    else g.fillText(t, Math.sin(a) * R * (t.length > 2 ? 0.53 : 0.565), -Math.cos(a) * R * 0.565 + R * 0.012);   // con tres cifras, un poco más adentro: «0,4» tocaba su raya y parecía «−0,4»
   }
   // título bajo el eje y, en el hueco de la escala, la lectura con su unidad: la aguja nunca los tapa
   texto(g, unidad, 0, R * (lectura ? 0.855 : 0.62), { tam: R * (lectura ? 0.15 : 0.19), fuente: 'mono', peso: 600, color: ETIQUETA, alinear: 'center', base: 'middle', max: R * 0.6 });
