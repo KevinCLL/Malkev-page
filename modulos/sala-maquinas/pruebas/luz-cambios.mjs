@@ -8,7 +8,8 @@ const a = process.argv.slice(2), op = (n, d) => { const i = a.indexOf('--' + n);
 const S = await servir(a[0].split('+'), { three: op('three', '') }), nav = await abrir(), page = await (await nav.newContext({ viewport: { width: 480, height: 270 }, locale: 'es-ES' })).newPage(), avisos = new Map();
 page.on('pageerror', e => avisos.set('excepción ' + e.message + (e.stack || '').split('\n')[1], 1)); page.on('console', m => { if (m.text().startsWith('PASO ')) return console.log(m.text().slice(5)); if (['error', 'warning'].includes(m.type()) && !/GPU stall|Automatic fallback|GL Driver|KHR_parallel|404/.test(m.text())) avisos.set(m.text().slice(0, 600), 1); });
 await page.addInitScript(nivel => {
-  window.MALKEVNIA_DEPURAR = true; try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: nivel, dinamica: false })); } catch { /* sin almacén */ }
+  window.MALKEVNIA_DEPURAR = true; Element.prototype.requestPointerLock = async () => {};      // sin ventana, Chromium inventa miles de movimientos de ratón por segundo si lo consigue
+  try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: nivel, dinamica: false })); } catch { /* sin almacén */ }
   const real = performance.now.bind(performance), dreal = Date.now.bind(Date), azar = Math.random; let quieto = null, s = 1; window.__quieto = v => { quieto = v ? [real(), dreal()] : null; };
   performance.now = () => (quieto ? quieto[0] : real()); Date.now = () => (quieto ? quieto[1] : dreal()); Math.random = () => (quieto ? (s = (s * 16807) % 2147483647) / 2147483647 : azar());
   const cola = new Map(), nativo = window.requestAnimationFrame.bind(window), cancela = window.cancelAnimationFrame.bind(window); let id = 0, libre = true;

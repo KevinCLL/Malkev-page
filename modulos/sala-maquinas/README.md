@@ -55,7 +55,7 @@ construye la sala de una vez y la devuelve en el acto: unas décimas de segundo 
 | `visibleDesde` | `(x, z) => bool`: si devuelve falso, la sala no se dibuja. `distanciaVisible` lo decide por metros. |
 | `luzReactor` | `false` para no crear la luz del núcleo. |
 | `intensidadLuz`, `intensidadSala` | Multiplicadores (número o función) para apagones y cambios de ambiente. |
-| `entorno` | Mapa de entorno para los metales. `null` para no usar ninguno. |
+| `entorno` | `false` para que los metales no reflejen la sala. |
 | `averias` | `false` para que no haya averías al azar. Las de `forzarAveria` siguen funcionando. |
 | `duracionTurno` | Segundos de la guardia (180). |
 | `semilla` | Hace que las averías se repitan igual. |

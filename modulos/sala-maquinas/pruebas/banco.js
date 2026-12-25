@@ -15,7 +15,6 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { crearEntorno } from '../comun.js';
 
 export function crearBanco({ camara = [3.5, 1.8, 3.5], objetivo = [0, 1.3, 0], sala = true, bloom = true, luzReactor = true } = {}) {
   document.body.style.cssText = 'margin:0;overflow:hidden;background:#05030c;font-family:"Exo 2",system-ui,sans-serif;color:#e9e2ff';
@@ -83,7 +82,7 @@ export function crearBanco({ camara = [3.5, 1.8, 3.5], objetivo = [0, 1.3, 0], s
   const clock = new THREE.Clock();
   let frames = 0, tFijo = null;
   const banco = {
-    THREE, scene, camera, renderer, composer, controls, luz, entorno: crearEntorno(renderer),
+    THREE, scene, camera, renderer, composer, controls, luz, entorno: true,
     deslizador, boton, ocultarPanel, alFrame: fn => hooks.push(fn),
     set: (n, v) => ctl[n]?.(v), pulsar: n => ctl[n]?.(),
     // fija el tiempo (para capturas deterministas) o lo libera con null

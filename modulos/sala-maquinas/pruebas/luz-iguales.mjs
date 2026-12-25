@@ -11,7 +11,8 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(0).padStar
 const S = await servir(a[0].split('+'), { three: op('three', '') }), nav = await abrir(), page = await (await nav.newContext({ viewport: { width: W, height: H }, locale: 'es-ES' })).newPage(), avisos = new Map();
 page.on('pageerror', e => avisos.set('excepción ' + e.message, 1)); page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|Automatic fallback|GL Driver|KHR_parallel|404/.test(m.text())) avisos.set(m.text().slice(0, 600), 1); });
 await page.addInitScript(nivel => {
-  window.MALKEVNIA_DEPURAR = true;
+  window.MALKEVNIA_DEPURAR = true; Element.prototype.requestPointerLock = async () => {};      // sin ventana, Chromium inventa miles de movimientos de ratón por segundo si lo consigue
+ 
   try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: nivel, dinamica: false })); } catch { /* sin almacén */ }
   const real = performance.now.bind(performance), dreal = Date.now.bind(Date), azar = Math.random; let quieto = null, s = 1; window.__quieto = v => { quieto = v ? [real(), dreal()] : null; };
   performance.now = () => (quieto ? quieto[0] : real()); Date.now = () => (quieto ? quieto[1] : dreal()); Math.random = () => (quieto ? (s = (s * 16807) % 2147483647) / 2147483647 : azar());

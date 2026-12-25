@@ -3,8 +3,8 @@
 // En Windows, cada programa distinto con la iluminación de la nave tarda alrededor de medio segundo en compilarse, y la sala
 // llevaba doce. Cada pieza conserva su acabado, pero dentro de un mismo programa: el uniform smqClase dice qué rama le toca.
 // Three reparte un programa entre dos materiales solo si coincide todo lo que entra en su clave (qué mapas llevan, vertexColors,
-// defines, transparent, side…), así que aquí esas opciones son iguales para todos: las texturas van en uniforms propios, el mapa
-// de entorno lo llevan todos (con fuerza 0 si la pieza no lo quiere) y los atributos que a una geometría le falten valen cero.
+// defines, transparent, side…), así que aquí esas opciones son iguales para todos: las texturas van en uniforms propios, el
+// reflejo de la sala lo llevan todos (con fuerza 0 si la pieza no lo quiere) y los atributos que a una geometría le falten valen cero.
 import * as THREE from 'three';
 import { GLSL_RAMPA_PLASMA, sanearSolido } from './comun.js';
 
@@ -12,13 +12,26 @@ const OPACO = { metal: 0, conducto: 1, reactor: 2, maquina: 3, rejilla: 4, pieza
 const TRANSPARENTE = { calco: 0, pintura: 1, vidrio: 2 };
 export const R_ANILLO = 0.92;          // radio de los anillos del reactor: el bobinado se dibuja alrededor
 
-let comun = null, liso = null;
-// Mapa de entorno de la sala: lo llevan también las piezas que no piden reflejos
-export const ponerEntorno = e => { comun = e || null; };
+let liso = null;
 function blanco() {
   if (!liso) { liso = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); liso.needsUpdate = true; liso.userData.compartido = true; }
   return liso;
 }
+
+// Lo que reflejan los metales: el techo de la sala encendido, visto desde el centro (una pirámide de luz lavanda de catorce grados para arriba),
+// y lo demás casi a oscuras. Cuanto más áspera la pieza, más se funde el borde. Es lo que daba un mapa de entorno de Three con las luces de la
+// sala, pero sin hacerlo: pintarlo paraba la página una décima de segundo, y leerlo costaba otras dos de compilador en cada programa.
+const REFLEJO = /* glsl */`uniform float smqRefl;
+vec3 smqCielo(vec3 d, float r){
+  float s = .9701 * d.y - .2425 * max(abs(d.x), abs(d.z));
+  return mix(vec3(.006, .0037, .016), vec3(1.2285, .7212, 2.1992), 1. / (1. + exp(-s * (1. + .3 * s * s) / (.02 + r * r * (.95 - .6 * r)))));
+}`;
+const REFLEJO_2 = /* glsl */`#include <lights_fragment_maps>
+{
+  float a = material.roughness; vec3 r = normalize(mix(reflect(-geometryViewDir, geometryNormal), geometryNormal, a * a));
+  radiance += smqRefl * smqCielo(inverseTransformDirection(r, viewMatrix), a);
+  iblIrradiance += PI * smqRefl * smqCielo(inverseTransformDirection(geometryNormal, viewMatrix), 1.);
+}`;
 
 // Pulsos de plasma que corren por el conducto de energía
 export const GLSL_PULSOS = GLSL_RAMPA_PLASMA + /* glsl */`
@@ -83,6 +96,7 @@ precision highp sampler3D;
 uniform float smqClase, smqDetalle, smqTiempo, smqActividad, smqNivel, smqResalte, smqTR, smqAR; uniform vec2 smqTam; uniform vec3 smqEmi, smqAcento, smqOrigen, smqLineal;
 uniform sampler2D smqTex; uniform sampler3D smqVolumen;
 varying vec4 vPin, vDat, vLuz; varying vec3 vObj, vNob; varying vec2 vTex;
+${REFLEJO}
 ${GLSL_PULSOS}`;
 // Color, rugosidad, metal y emisión de cada clase
 const FRAG_COLOR = /* glsl */`
@@ -203,17 +217,18 @@ function compilarOpaco(sh) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = smqRug;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = smqMet;')
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL).replace('#include <emissivemap_fragment>', FRAG_LUZ)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= smqEsp; material.specularF90 *= smqEsp;')
+      .replace('#include <lights_fragment_maps>', REFLEJO_2)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(smqTope));');
   });
 }
 /**
  * Material opaco de la sala. clase: metal | conducto | reactor | maquina | rejilla | pieza | rotulo.
- * reflejo: fuerza del mapa de entorno. textura: la 2D de esa clase (rugosidad, desgaste o el dibujo del rótulo). u: sus uniforms.
+ * entorno: si refleja la sala; reflejo: con cuánta fuerza. textura: la 2D de esa clase (rugosidad, desgaste o el dibujo del rótulo). u: sus uniforms.
  * Lo demás son propiedades de MeshStandardMaterial que no cambian de programa (roughness, metalness, polygonOffset…).
  */
 export function opaco(clase, { entorno = null, reflejo = 1, textura = null, u = {}, ...props } = {}) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, ...props, vertexColors: true, envMap: entorno || comun, envMapIntensity: entorno ? reflejo : 0 });
-  m.userData.u = { smqVolumen: { value: null }, smqTex: { value: textura }, ...u, smqClase: { value: OPACO[clase] } };
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, ...props, vertexColors: true });
+  m.userData.u = { smqVolumen: { value: null }, smqTex: { value: textura }, ...u, smqRefl: { value: entorno ? reflejo : 0 }, smqClase: { value: OPACO[clase] } };
   m.onBeforeCompile = compilarOpaco; m.customProgramCacheKey = () => 'sala-opaco';
   m.userData.ilumTipo = 'propio';      // ya trae su textura en el shader: que el módulo de iluminación no le ponga otra
   return m;
@@ -231,7 +246,7 @@ function compilarTransparente(sh) {
       .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
 if (smqClase < .5) { vTin = vec4(pow(aCol.rgb, vec3(2.2)), aCol.a); vCal = vec3(aMat.y, aMat.w, aEsp); int cn = int(aMat.z * 255. + .5); vBri = aMat.x * 4. * (cn == 0 ? vec3(1.) : smqLuz[cn]); }
 else { vTin = vec4(1.); vCal = vec3(smqClase > 1.5 ? 1. : 0., 0., 1.); vBri = vec3(0.); }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float smqClase; varying vec4 vTin; varying vec3 vCal; varying vec3 vBri;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float smqClase; varying vec4 vTin; varying vec3 vCal; varying vec3 vBri;\n' + REFLEJO)
       .replace('#include <map_fragment>', /* glsl */`
 bool smqCalco = smqClase < .5; vec4 smqTx = texture2D(map, vMapUv); vec3 smqTinta = smqTx.rgb * vTin.rgb;
 if (smqCalco) diffuseColor = vec4(smqTinta * (1. - vCal.x), clamp((smqTx.a - .006) * 1.01, 0., 1.) * vTin.a);
@@ -240,14 +255,15 @@ else if (smqClase < 1.5) diffuseColor.a *= smqTx.g;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = smqCalco ? vCal.y : roughness;')
       .replace('#include <emissivemap_fragment>', 'if (smqCalco) totalEmissiveRadiance = smqTinta * vBri;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= vCal.z; material.specularF90 *= vCal.z;')
+      .replace('#include <lights_fragment_maps>', REFLEJO_2)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (smqCalco) reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.35));')
       .replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.rgb *= gl_FragColor.a; gl_FragColor.a *= 1. - vCal.x;');
   });
 }
 // clase: calco | pintura | vidrio. La salida va premultiplicada en las tres.
 export function transparente(clase, { entorno = null, reflejo = 1, mapa = null, u = {}, ...props } = {}) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...props, map: mapa || blanco(), envMap: entorno || comun, envMapIntensity: entorno ? reflejo : 0, transparent: true, premultipliedAlpha: true, depthWrite: false });
-  m.userData.u = { ...u, smqClase: { value: TRANSPARENTE[clase] } };
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...props, map: mapa || blanco(), transparent: true, premultipliedAlpha: true, depthWrite: false });
+  m.userData.u = { ...u, smqRefl: { value: entorno ? reflejo : 0 }, smqClase: { value: TRANSPARENTE[clase] } };
   m.onBeforeCompile = compilarTransparente; m.customProgramCacheKey = () => 'sala-transparente';
   m.userData.ilumTipo = 'propio';
   return m;

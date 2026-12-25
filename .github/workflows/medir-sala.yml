@@ -1,5 +1,5 @@
-# Compara en Windows la nave con lo que hay en esta rama y sin ello: cuánto tarda en cargar, lo que cuesta pintarla y si sale la misma imagen. Con el
-# Chrome de la máquina y el Direct3D que no necesita tarjeta gráfica. Cada máquina se lleva una parte (están contadas en ronda.sh). Solo corre en la
+# Compara en Windows la nave con lo que hay en esta rama y sin ello: cuánto tarda en cargar y si sale la misma imagen. Con el Chrome de la máquina y el
+# Direct3D que no necesita tarjeta gráfica. Cada máquina se lleva una parte (están contadas en ronda.sh). Solo corre en la
 # rama de la sala, y solo si cambia este fichero o la ronda de medidas.
 name: Medir la sala de máquinas
 on:
@@ -15,19 +15,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [carga-1, carga-2, carga-3, coste, ultra-1, ultra-2, alto-1, alto-2, medio, bajo, cambios-alto, cambios-ultra]
+        parte: [carga-1, carga-2, carga-3, sala-ultra, sala-alto, sala-medio, sala-bajo, libros-ultra, libros-medio]
     defaults:
       run:
         shell: bash
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
-      # la nave 1.9.3 construida está en la rama de las pruebas, y la herramienta que mide la carga, en la del hilo de la carga
+      # la nave 1.9.4 construida está en la rama de las pruebas, y la herramienta que mide la carga, en la del hilo de la carga
       - uses: actions/checkout@v7
         with:
-          ref: 6ea35146123a2c4abfc18dc3b4193fde746c608e
+          ref: a3c851f0a65ff059a784ad6842eeca8eee41b19e
           path: nave
           sparse-checkout: web/modulos
+      # la sala 1.3.4, tal como está dentro de esa nave salvo los textos del lore
+      - uses: actions/checkout@v7
+        with:
+          ref: df0d4d74446e07f455fd7ae6bb8accae6b546c22
+          path: sala-antes
+          sparse-checkout: modulos/sala-maquinas
       - uses: actions/checkout@v7
         with:
           ref: da43e3d6cc7a79d4676f8ae9a19850911c38a99b

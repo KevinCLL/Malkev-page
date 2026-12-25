@@ -13,7 +13,8 @@ const con = async () => {
 };
 const S = await servir(a[0].split('+'), { three: op('three', '') }), nav = await con(), page = await (await nav.newContext({ viewport: { width: W, height: H }, locale: 'es-ES' })).newPage(); page.on('pageerror', e => console.log('ERROR', e.message));
 await page.addInitScript(nivel => {
-  window.MALKEVNIA_DEPURAR = true; try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: nivel, dinamica: false })); } catch { /* sin almacén */ }
+  window.MALKEVNIA_DEPURAR = true; Element.prototype.requestPointerLock = async () => {};      // sin ventana, Chromium inventa miles de movimientos de ratón por segundo si lo consigue
+  try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: nivel, dinamica: false })); } catch { /* sin almacén */ }
   const real = performance.now.bind(performance), dreal = Date.now.bind(Date); let quieto = null; window.__quieto = v => { quieto = v ? [real(), dreal()] : null; }; window.__reloj = real;
   performance.now = () => (quieto ? quieto[0] : real()); Date.now = () => (quieto ? quieto[1] : dreal());
   const cola = new Map(), nativo = window.requestAnimationFrame.bind(window), cancela = window.cancelAnimationFrame.bind(window); let id = 0, libre = true;

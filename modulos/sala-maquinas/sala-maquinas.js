@@ -10,8 +10,7 @@
 //
 // API completa en README.md. La nave usa montaje.js, que envuelve todo esto.
 import * as THREE from 'three';
-import { PALETA, liberar, sanear, crearEntorno, clamp01, suavizar, deGolpe, porPartes, tirarMoldes, textosListos } from './comun.js';
-import { ponerEntorno } from './acabados.js';
+import { PALETA, liberar, sanear, clamp01, suavizar, deGolpe, porPartes, tirarMoldes, textosListos } from './comun.js';
 import { crearSimulacion, NOMBRES, UNIDADES } from './simulacion.js';
 import { reactorPorPartes } from './reactor.js';
 import * as P from './paneles.js';
@@ -22,7 +21,7 @@ import { construir } from './distribucion.js';
 import { crearDetalle, encargarNiveles } from './detalle.js';
 import { alDia } from './fuera.js';
 
-export const VERSION = '1.3.4';
+export const VERSION = '1.3.5';
 const CLAVE = 'malkevnia.sala-maquinas.v1';
 const MEDIDAS = { ancho: 9, fondo: 21, alto: 3 };    // la sala para la que está pensada la distribución
 const ALCANCE = 2.7;                                  // metros desde la cámara para apuntar a un control
@@ -49,8 +48,7 @@ function* levantar(scene, roomTransform = {}, opts = {}) {
 
   const renderer = opts.renderer || null;
   let camera = opts.camera || null;
-  const entorno = opts.entorno !== undefined ? opts.entorno : crearEntorno(renderer);
-  ponerEntorno(entorno);
+  const entorno = opts.entorno ?? true;       // si los metales reflejan la sala
   const leerCalidad = () => (typeof opts.calidad === 'function' ? opts.calidad() : opts.calidad) || 'alta';
   let calidad = leerCalidad();
   const conDom = typeof document !== 'undefined';

@@ -32,7 +32,7 @@ principal (`simulacion.js`, `sala-maquinas.js`). Cada pieza visual o sonora la h
    **Sin reservas de memoria por frame** (reutiliza vectores) y **sin leer píxeles** de canvas o GPU.
 4. Unidades: metros. Y arriba. Suelo y = 0, techo y = 3,0 m. Los objetos miran a +Z salvo que se diga otra cosa.
 5. Opciones comunes: `calidad` (`'alta'` por defecto, `'media'`, `'baja'`; ver `nivelCalidad/porCalidad` en comun.js) y
-   `entorno` (THREE.Texture o null): ponlo como `envMap` en tus materiales metálicos (envMapIntensity 0,5–1). En pruebas, `banco.entorno`.
+   `entorno` (si la pieza refleja la sala): pásalo a `opaco()` o `transparente()`, de acabados.js, con `reflejo` de 0,5 a 1. En pruebas, `banco.entorno`.
 6. **Bloom de la nave**: UnrealBloom (fuerza 0,55, radio 0,5, umbral 0,82) y tono ACES (exposición 1,05).
    Lo que deba brillar: material con `toneMapped: false` y color multiplicado por 1,2–3 (helper `glow()` de comun.js).
    Superficies grandes por debajo del umbral, para no lavar la imagen.
