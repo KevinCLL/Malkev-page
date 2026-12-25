@@ -20,6 +20,9 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const { values: op } = parseArgs({ options: { lista: { type: 'string' }, angle: { type: 'string' }, salida: { type: 'string', default: 'medidas-carga' }, modos: { type: 'string', default: 'todos,uno,hilo' }, puerto: { type: 'string', default: '4590' } } });
 const windows = process.platform === 'win32', salida = path.resolve(op.salida); fs.mkdirSync(salida, { recursive: true });
 
+// vale también unificada/horno/gemelos.json, que lleva los de los cuatro niveles: el lienzo se pide entonces como el de la lista de siempre
+const lista = JSON.parse(fs.readFileSync(op.lista, 'utf8'));
+if (!lista.ext) { const { ext, atributos } = JSON.parse(fs.readFileSync(new URL('./sombreadores-ultra.json', import.meta.url), 'utf8')); Object.assign(lista, { ext, atributos }); }
 const COMPILAR = `
 const { ext, atributos, lineas, p } = await (await fetch('/lista.json')).json(), l = lineas.split('\\n');
 const poner = (q) => { const o = []; for (let i = 0; i < q.length; i += 2) for (let k = 0; k < q[i + 1]; k++) o.push(l[q[i] + k]); return o.join('\\n'); };
@@ -50,7 +53,7 @@ window.nombres = nombres; window.compilar = (cupo) => compilar(document.createEl
 window.enHilo = (cupo) => new Promise((ok, mal) => { const w = new Worker('/hilo.js', { type: 'module' }); w.onmessage = (e) => ok(e.data); w.onerror = (e) => mal(new Error(e.message)); w.postMessage(cupo); });
 </script>`;
 const HILO = `let cupo; const c = new Promise((r) => { onmessage = (e) => r(e.data); }); const { compilar } = await import('/compilar.js'); postMessage(await compilar(new OffscreenCanvas(4, 4), await c));`;
-const cosas = { '/': ['text/html', PAGINA], '/compilar.js': ['text/javascript', COMPILAR], '/hilo.js': ['text/javascript', HILO], '/lista.json': ['application/json', fs.readFileSync(op.lista)] };
+const cosas = { '/': ['text/html', PAGINA], '/compilar.js': ['text/javascript', COMPILAR], '/hilo.js': ['text/javascript', HILO], '/lista.json': ['application/json', JSON.stringify(lista)] };
 await new Promise((ok) => http.createServer((q, r) => { const c = cosas[q.url]; if (!c) return r.writeHead(404).end(); r.writeHead(200, { 'Content-Type': c[0] + '; charset=utf-8' }).end(c[1]); }).listen(Number(op.puerto), '127.0.0.1', ok));
 
 const abrir = async (perfil) => {

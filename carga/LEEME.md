@@ -31,7 +31,6 @@ Lo que se está probando, cada cosa en una carpeta que se pone por encima de la 
   - `unificada/grabadora.js` y `pintor.js`: lo que los módulos dibujan en lienzos 2D mientras se carga se apunta y lo pintan otros hilos. Solo se
     abre con más de cuatro núcleos; con `?grabadora=1` se abre siempre y con `?grabadora=0`, nunca. `&pintores=2` dice cuántos hilos.
   - Sin `unificada/muestrario.js`: con la 1.9.4 ya no hacía falta y retrasaba el nacimiento de la nave.
-- `gemelos/` y `paredes/`: lo mismo antes de dejar de borrar programas durante la carga. Solo está para comparar.
 - `grab/`, sobre la 1.9.2: la grabadora sola.
 
 Lo que ya va en la nave, y lo que no acortaba la carga, se ha borrado de aquí: está en la historia de esta rama hasta 9e2181b.

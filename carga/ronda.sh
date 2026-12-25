@@ -6,14 +6,12 @@
 #                lienzo; las letras de la web, al abrir la página; las paredes, nada más nacer la nave y con un tercio menos de trabajo. Fuera el
 #                muestrario de los lienzos 2D. Con más de cuatro núcleos, además, los lienzos 2D los pintan otros hilos. Para quitar cosas:
 #                gemelos=0 y grabadora=0; gemelos=todos los pide de golpe.
-#   carga/gemelos + carga/paredes   lo mismo antes del último arreglo: borraba programas durante la carga. En una traza se vio que borrar uno deja
-#                parada a la tarjeta, y con ella la imagen, hasta que lo tiene acabado.
 #
 # Con intro=1 va además la cinemática, que es la primera visita de verdad.
 # Se dibuja todo, pero recortado a un píxel (--punto): pintar la nave por software tapa lo que se quiere ver. Los sombreadores se compilan con el
 # Direct3D de verdad. arranque-1 y arranque-2 son dos máquinas iguales: no todas van igual de deprisa, y una sola no basta para fiarse.
 set -eu
-todo=carga/luz+carga/todo viejo=carga/luz+carga/gemelos+carga/paredes
+todo=carga/luz+carga/todo
 con="--angle d3d11-warp --nivel ultra --punto"
 nave=$1
 medir() { node carga/medir.mjs --nave "$nave" $con "$@"; }
@@ -21,6 +19,8 @@ trazar() { node carga/traza.mjs --nave "$nave" $con "$@"; }
 case "$2" in
   arranque-*) medir --caso "luz=carga/luz?intro=0" --caso "todo=$todo?intro=0" --veces 3 --visitas 2 ;;
   intro) medir --caso "luz=carga/luz?intro=1" --caso "todo=$todo?intro=1" --veces 3 --visitas 2 ;;
-  traza-1) trazar --caso "viejo=$viejo?intro=0" --caso "todo=$todo?intro=0" --veces 2 ;;
-  traza-2) trazar --caso "viejo=$viejo?intro=1" --caso "todo=$todo?intro=1" --caso "golpe=$todo?intro=0&gemelos=todos" --veces 2 ;;
+  traza-1) trazar --caso "luz=carga/luz?intro=0" --caso "todo=$todo?intro=0" --veces 2 ;;
+  traza-2) trazar --caso "luz=carga/luz?intro=1" --caso "todo=$todo?intro=1" --veces 2 ;;
+  # cuánto cuesta cada sombreador de la lista, de uno en uno y sin la nave: con eso se sabe cuáles no pueden ir todos juntos
+  pesos-*) node carga/sombreadores.mjs --lista carga/todo/unificada/horno/gemelos.json --angle d3d11-warp --modos uno ;;
 esac

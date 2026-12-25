@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [arranque-1, arranque-2, intro, traza-1, traza-2]
+        parte: [pesos-1, pesos-2]
     defaults:
       run:
         shell: bash

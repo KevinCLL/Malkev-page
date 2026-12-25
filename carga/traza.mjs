@@ -1,7 +1,7 @@
 // Qué hace cada hilo de Chrome mientras la imagen está parada, durante la primera visita.
 //
 //   node carga/traza.mjs --nave <carpeta> --caso todo=carga/luz+carga/todo?intro=0 [--veces 2] [--nivel ultra] [--angle d3d11-warp]
-//                        [--three carpeta] [--hueco 400] [--tarea 120] [--punto] [--salida carpeta]
+//                        [--three carpeta] [--hueco 400] [--tarea 120] [--punto] [--ventana] [--pantalla 1280x720] [--salida carpeta]
 //
 // medir.mjs dice cuándo no hay fotogramas, pero no por qué: puede ser la página, que está ocupada, o Chrome, que espera a otro. Aquí se graba
 // una traza de todo Chrome hasta que la nave está lista y, para cada hueco sin fotogramas, se dice qué tarea larga había en cada hilo y cuántos
@@ -13,8 +13,8 @@ import { parseArgs } from 'node:util';
 import { servir } from './servidor.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const { values: op } = parseArgs({ options: { nave: { type: 'string' }, caso: { type: 'string', multiple: true }, veces: { type: 'string', default: '1' }, nivel: { type: 'string', default: 'ultra' }, angle: { type: 'string' }, three: { type: 'string' }, hueco: { type: 'string', default: '400' }, tarea: { type: 'string', default: '120' }, puerto: { type: 'string', default: '4640' }, salida: { type: 'string' }, punto: { type: 'boolean' }, mudo: { type: 'boolean' } } });
-const windows = process.platform === 'win32', aqui = import.meta.dirname, s = (ms) => (ms / 1000).toFixed(2);
+const { values: op } = parseArgs({ options: { nave: { type: 'string' }, caso: { type: 'string', multiple: true }, veces: { type: 'string', default: '1' }, nivel: { type: 'string', default: 'ultra' }, angle: { type: 'string' }, three: { type: 'string' }, hueco: { type: 'string', default: '400' }, tarea: { type: 'string', default: '120' }, puerto: { type: 'string', default: '4640' }, salida: { type: 'string' }, punto: { type: 'boolean' }, mudo: { type: 'boolean' }, ventana: { type: 'boolean' }, pantalla: { type: 'string', default: '640x360' } } });
+const windows = process.platform === 'win32', [width, height] = op.pantalla.split('x').map(Number), aqui = import.meta.dirname, s = (ms) => (ms / 1000).toFixed(2);
 const casos = op.caso.map((c, i) => { const [nombre, ...dir] = c.split('='), [rutas, consulta = 'intro=0'] = dir.join('=').split('?'); return { nombre, encima: rutas.split('+').filter(Boolean), consulta, puerto: Number(op.puerto) + i }; });
 for (const c of casos) await servir(op.nave, c.puerto, { encima: c.encima });
 const CATEGORIAS = ['toplevel', 'blink.user_timing', 'gpu', 'viz', 'cc', 'gpu.angle', 'blink', 'disabled-by-default-skia.shaders', 'disabled-by-default-devtools.timeline', 'devtools.timeline', '__metadata'];
@@ -22,11 +22,11 @@ const CATEGORIAS = ['toplevel', 'blink.user_timing', 'gpu', 'viz', 'cc', 'gpu.an
 async function abrir() {
   // --enable-gpu-service-tracing: en el proceso de la tarjeta, cada orden de OpenGL sale en la traza con su nombre
   const args = ['--ignore-gpu-blocklist', '--enable-gpu-service-tracing', ...(op.angle ? [`--use-angle=${op.angle}`] : windows ? ['--use-angle=d3d11'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-angle-features=enableParallelCompileAndLink'])];
-  for (const channel of windows ? ['chrome', 'msedge', undefined] : [undefined]) try { return await chromium.launch({ headless: true, channel, args }); } catch (e) { if (!channel) throw e; }
+  for (const channel of windows ? ['chrome', 'msedge', undefined] : [undefined]) try { return await chromium.launch({ headless: !op.ventana, channel, args }); } catch (e) { if (!channel) throw e; }
 }
 let dicho = false;
 for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
-  const b = await abrir(), cdp = await b.newBrowserCDPSession(), ev = [], c = await b.newContext({ viewport: { width: 640, height: 360 }, locale: 'es-ES' }), p = await c.newPage();
+  const b = await abrir(), cdp = await b.newBrowserCDPSession(), ev = [], c = await b.newContext({ viewport: { width, height }, locale: 'es-ES' }), p = await c.newPage();
   if (!dicho) { dicho = true; const { gpu } = await cdp.send('SystemInfo.getInfo'); console.log(`${b.version()} · ${gpu.auxAttributes?.glRenderer ?? '?'} · ${Object.entries(gpu.featureStatus ?? {}).map(([k, v]) => `${k}=${v}`).join(' ')}`); }
   if (op.mudo) await p.addInitScript(() => { window.__mudo = true; }); if (op.punto) await p.addInitScript(() => { window.__punto = true; });
   await p.addInitScript({ path: path.join(aqui, 'sonda.js') }); await p.addInitScript(() => performance.mark(`mk-reloj-${performance.now()}`));
