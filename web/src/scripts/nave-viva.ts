@@ -278,8 +278,7 @@ if (!TACTIL && !equipo.connection?.saveData && equipo.hardwareConcurrency >= 4 &
     if (location.pathname !== '/' || !quedan || adelantada || caja()) return;
     if (document.hidden) return document.addEventListener('visibilitychange', enLaPortada, { once: true });
     pases(quedan - 1);
-    if ('requestIdleCallback' in window) requestIdleCallback(adelantar, { timeout: 1000 });
-    else setTimeout(adelantar, 500); // Safari
+    setTimeout(adelantar, 200); // con la portada ya pintada. `requestIdleCallback` no llega: siempre hay algo moviéndose
   });
 }
 
