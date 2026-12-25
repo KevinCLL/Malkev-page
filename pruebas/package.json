@@ -18,6 +18,7 @@
     "arranque": "node --test --test-reporter=spec \"arranque/*.test.mjs\"",
     "fluidez": "node fluidez/medir.mjs",
     "carga": "node fluidez/carga.mjs",
+    "comparar": "node fluidez/comparar.mjs",
     "recorrido": "node fluidez/recorrido.mjs",
     "paginas": "node fluidez/paginas.mjs",
     "portada": "node fluidez/portada.mjs",

@@ -144,3 +144,21 @@ test('los rótulos que pinta otro hilo salen como los que pinta la página', asy
   expect(distintos, 'lienzos que no se ven como los pinta la página').toEqual([]);
   expect([...fallos.peticiones, ...fallos.consola]).toEqual([]);
 });
+
+test('un lienzo que hace falta mientras el otro hilo lo está pintando no deja ningún error', async ({ page }) => {
+  const fallos = vigilarFallos(page);
+  await page.goto('/modulos/nave-unificada/version.json'); // cualquier página de la web vale: aquí solo se usa la grabadora
+  const visto = await page.evaluate(async () => {
+    const { abrirGrabadora } = (await import('/modulos/nave-unificada/unificada/grabadora.js' as string)) as { abrirGrabadora: () => Grabadora };
+    const g = abrirGrabadora(), lienzo = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), ctx = g.contexto(lienzo)!;
+    ctx.fillStyle = '#ff00aa';
+    ctx.fillRect(0, 0, 64, 64);
+    const recogido = g.acabar(); // como al embarcar: se le piden al hilo los que falten
+    lienzo.toDataURL(); // y antes de que lleguen, la página necesita este, que es el último
+    await recogido;
+    await new Promise((listo) => setTimeout(listo, 300));
+    return [...lienzo.getContext('2d')!.getImageData(32, 32, 1, 1).data];
+  });
+  expect(visto).toEqual([255, 0, 170, 255]);
+  expect([...fallos.peticiones, ...fallos.consola]).toEqual([]);
+});

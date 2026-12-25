@@ -10,12 +10,13 @@ const META = 1000 / 120;            // ms: lo que se busca que dure cada fotogra
 const DUDA = 5.8;                   // ms: si llegan más seguidos que esto, puede ser una pantalla rápida y se mide. A 165 Hz pasan 6,06
 const VENTANA = 60, CORTOS = 20;    // cuántos fotogramas se miran cada vez, y cuántos tienen que llegar así de seguidos
 const MUESTRAS = 40, OCIOSO = 120;  // pasos que se miden de una vez; y dibujos sin saltarse ninguno para dejarlo: ya no hace falta
+const MIOS = 2 ** 40;               // desde aquí, los números que damos nosotros; los del navegador son mucho más bajos
 const HZ = [240, 280, 300, 360, 480, 500, 540];
 
 /** Envuelve `requestAnimationFrame` y `cancelAnimationFrame`, los del navegador. */
 export function acompasar(pedir, cancelar, tope = !/[?&]tope=0/.test(globalThis.location?.search || '')) {
   let rapida = false, duda = DUDA, antes = 0, vistos = 0, cortos = 0;                 // ¿es rápida?
-  let cola = new Map(), tanda = null, numero = 2 ** 40, pedido = false;               // si lo es, lo que espera su turno,
+  let cola = new Map(), tanda = null, numero = MIOS, pedido = false;                  // si lo es, lo que espera su turno,
   let dibujado = 0, saltado = 0, seguidos = 0, espera = DUDA, muestras = [], dura = 0;  // cuándo le toca, y lo que dura un paso
 
   function mirar(t) {
@@ -47,7 +48,8 @@ export function acompasar(pedir, cancelar, tope = !/[?&]tope=0/.test(globalThis.
   }
   return {
     pedir(f) { if (!rapida) return pedir(t => { mirar(t); f(t); }); cola.set(++numero, f); if (!tanda) seguir(); return numero; },
-    cancelar(n) { if (!cola.delete(n) && !tanda?.delete(n)) cancelar(n); },
+    // el navegador solo mira los 32 bits de abajo: cancelar un número de los nuestros, ya atendido, le quitaría a otro el suyo (y si era `paso`, no volvía a dibujarse nada)
+    cancelar(n) { if (!cola.delete(n) && !tanda?.delete(n) && !(n > MIOS)) cancelar(n); },
     get rapida() { return rapida; },
     /** Los hercios de la pantalla, solo mientras se le marca el paso: ahí contando fotogramas saldrían los que se dibujan. */
     get hz() { const h = 1000 / dura, cual = HZ.reduce((a, b) => (Math.abs(b - h) < Math.abs(a - h) ? b : a)); return !rapida || !dura ? 0 : Math.abs(cual / h - 1) < .04 ? cual : Math.round(h); },

@@ -11,6 +11,7 @@ Lo que se comprueba en cada pull request (`.github/workflows/ci.yml`) y cómo la
 | Lighthouse | La portada sigue siendo ligera, rápida y accesible | `npm run lighthouse` |
 | Fluidez | Los fotogramas por segundo de cada sala, en un ordenador con tarjeta gráfica (en el CI no la hay) | `npm run fluidez` |
 | Carga | En qué se va el tiempo hasta estar a bordo y hasta que se abre cada viaje, en la primera visita y en la segunda | `npm run carga` |
+| Comparar | Cuál de dos naves carga antes en un mismo ordenador | `npm run comparar` |
 | Recorrido | Anda sola por toda la nave, en una ventana de verdad, y dice qué causa cada salto | `npm run recorrido` |
 | Páginas | Del clic en una sala de la portada a estar dentro, y de una página a otra con la nave ya cargada | `npm run paginas` |
 | Portada | Si se nota en ella que la nave se está cargando detrás | `npm run portada` |
@@ -95,6 +96,9 @@ núcleos los pinta en otro hilo (`unificada/grabadora.js`), y un fallo ahí no d
 letra. Las máquinas del CI tienen cuatro, así que en esta prueba, y en Linux en todas, el navegador dice tener ocho
 (`lib/prueba3d.ts`). En las demás de Windows dice la verdad: se prueban los dos caminos. Con `NUCLEOS=0`, en Linux también.
 
+`compas.spec.ts` prueba el paso que la nave se marca en pantallas de 240 Hz o más (`unificada/compas.js`). El navegador de las pruebas
+va siempre a 60, así que usa uno de mentira: con él se ve que dibuja siempre igual de seguido y que nada la deja parada.
+
 ## Fluidez
 
 Con la web abierta (`node probar`), en un ordenador con tarjeta gráfica:
@@ -117,6 +121,10 @@ tiempo. `(program)` es el navegador por dentro: casi siempre, esperando a la tar
 
 De los primeros segundos ya a bordo cuenta cada parón de más de 60 ms, cuándo cae y qué se hacía. Ahí Chrome termina de preparar lo
 que enseña por primera vez, y eso solo se ve bien en una ventana: `npm run carga -- --ventana --a-bordo 10 --viajes ''`.
+
+`npm run comparar -- --a http://… --b http://…` dice cuál de dos naves carga antes. Las abre por parejas, una detrás de otra, porque de
+un ordenador a otro la misma nave puede tardar el doble: lo que cuenta es la diferencia dentro de cada pareja. Cada una la sirve su
+web: `MODULOS_DIR=… PORT=4491 node dist/server/entry.mjs`, desde `web/`.
 
 ## Recorrido
 
