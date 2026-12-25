@@ -7,7 +7,7 @@
 //
 // Aquí se pinta un muestrario con dibujos y paneles de esas mismas clases nada más abrirse la página, mientras se descarga lo demás: la
 // tarjeta no tiene otra cosa que hacer. Más tarde no sirve, porque esperaría detrás de los sombreadores de la nave. Este fichero no importa
-// nada, para llegar el primero.
+// nada, para llegar el primero. Como Chrome los guarda, se hace una vez y se apunta: en las demás visitas no cuesta nada.
 //
 // Lo que siga saliendo a la vista lo cuenta humo/a-bordo.cjs, con el dibujo y el módulo de donde viene. Si es de un lienzo que se pinta o se
 // repinta a bordo, se añade aquí un dibujo como ese.
@@ -121,7 +121,7 @@ const PANELES = `<div class="mk-mu" style="left:16px;top:14px"><p elementtiming=
 const espera = ms => new Promise(r => setTimeout(r, ms));
 /** Enseña los paneles casi transparentes (al 1 %; con 0 no los dibuja) hasta que el navegador dice que han salido por pantalla. */
 async function ensayarPaneles(tope = 1500) {
-  if (document.hidden || !document.body) return;
+  if (document.hidden || !document.body) return false;   // dormida detrás de la web no se pinta nada: queda para la próxima
   const hoja = Object.assign(document.createElement('style'), { textContent: HOJA }), caja = Object.assign(document.createElement('div'), { innerHTML: PANELES, inert: true }); caja.setAttribute('aria-hidden', 'true');
   let visto = false; const o = window.PerformanceObserver?.supportedEntryTypes?.includes('element') ? new PerformanceObserver(l => { visto ||= l.getEntries().some(e => e.identifier === 'mk-muestras'); }) : null;
   o?.observe({ type: 'element', buffered: true }); document.head.append(hoja); document.body.append(caja);
@@ -135,4 +135,13 @@ const turno = () => new Promise(r => { const c = new MessageChannel(); c.port1.o
 
 async function ensayarLienzos() { for (const _ of muestrario()) await turno(); }
 
-globalThis.MALKEVNIA_MUESTRARIO ||= Promise.allSettled([ensayarPaneles(), ensayarLienzos()]);
+/** Se repite si cambian Chrome o el muestrario (el número), y a la semana por si su caché se ha vaciado. */
+const DE = `1 ${navigator.userAgent}`, SEMANA = 7 * 864e5;
+async function unaVez(que, ensayo) {
+  const clave = `malkevnia.muestrario.${que}`;
+  try { const [dia, ...de] = (localStorage.getItem(clave) || '').split(' '); if (Date.now() - dia < SEMANA && de.join(' ') === DE) return; } catch { /* sin memoria: se ensaya siempre */ }
+  if (await ensayo() === false) return;
+  try { localStorage.setItem(clave, `${Date.now()} ${DE}`); } catch { /* sin memoria */ }
+}
+
+globalThis.MALKEVNIA_MUESTRARIO ||= Promise.allSettled([unaVez('paneles', ensayarPaneles), unaVez('lienzos', ensayarLienzos)]);
