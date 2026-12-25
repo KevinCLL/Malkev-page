@@ -68,13 +68,18 @@ const npm = (nombre, orden, cwd) => ejecutar(nombre, `npm ${orden}`, [], { cwd, 
 const node = (nombre, script, cwd, env) => ejecutar(nombre, process.execPath, [script], { cwd, env });
 
 const servidores = [];
+/** Cómo acaba un programa al que se le ha pedido que se cierre: bien, con el código que pone Windows a Ctrl+C, o por un aviso. */
+const PEDIDO = [0, 0xC000013A, 'SIGINT', 'SIGTERM', 'SIGHUP'];
 /** Un servidor que se queda en marcha. Si se cae él solo, se cierra todo y se dice por qué. */
 function servidor(nombre, args, cwd, env) {
   const registro = join(REGISTROS, `${nombre}.log`);
   writeFileSync(registro, '');
   const p = lanzar(registro, process.execPath, args, { cwd, env });
-  p.on('exit', async (codigo) => {
-    await esperar(500); // Ctrl+C les llega a todos a la vez, y un servidor puede haberse ido antes de que se entere este programa
+  p.on('exit', async (codigo, aviso) => {
+    // Ctrl+C les llega a todos a la vez, y un servidor puede haberse ido antes de que se entere este programa. Eso no es caerse, y
+    // decirlo sería peor que callar: con un clic dentro de la consola, quien escribe en ella se queda esperando y no se cierra nunca.
+    if (PEDIDO.includes(aviso ?? codigo)) return cerrar();
+    await esperar(2000); // y si lo que se le va es la base de datos, se cae de verdad
     if (cerrando) return;
     console.error(`\n  ✗ Se ha parado «${nombre}» (código ${codigo}):\n\n${ultimas(registro)}\n\n  Todo lo que escribió está en ${registro}`);
     cerrar(1);

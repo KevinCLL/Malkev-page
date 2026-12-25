@@ -6,12 +6,13 @@
 //   npm run recorrido -- salas menus                 solo esas partes: salas, menus, viajes, una sala (biblioteca) o un viaje (universo)
 //   npm run recorrido -- superficie --mundo vergel--rocio --viaje 40    baja a ese planeta y lo recorre un minuto
 //   npm run recorrido -- --web http://…  --salida carpeta  --sin-ventana  --pantalla 3440x1440  --calidad ultra  --sin-perfil
+//   npm run recorrido -- paseo --visitante carpeta      guarda ahí lo que guarde el navegador: con la misma, es quien vuelve otro día
 //
 // La ventana se mueve sola y no captura el ratón. Lo que falsea la medida es taparla entera, minimizarla o jugar a algo a la vez.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { arrastrar, embarcar, navegador, pedirViaje, sinCandado, volver } from './comun.mjs';
+import { arrastrar, embarcar, navegador, navegadorConPerfil, pedirViaje, sinCandado, volver } from './comun.mjs';
 import { memoria } from './memoria.mjs';
 import { grabador } from './perfil.mjs';
 import { piloto } from './piloto.mjs';
@@ -20,7 +21,7 @@ const { values: op, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     web: { type: 'string', default: 'http://localhost:4480' }, salida: { type: 'string', default: 'recorrido' }, 'sin-ventana': { type: 'boolean' }, pantalla: { type: 'string', default: '1920x1080' },
-    calidad: { type: 'string' }, angle: { type: 'string' }, viaje: { type: 'string', default: '20' }, mundo: { type: 'string' }, 'sin-perfil': { type: 'boolean' },
+    calidad: { type: 'string' }, angle: { type: 'string' }, viaje: { type: 'string', default: '20' }, mundo: { type: 'string' }, 'sin-perfil': { type: 'boolean' }, visitante: { type: 'string' },
   },
 });
 const VIAJES = ['superficie', 'universo', 'vuelo', 'sistema', 'orbitas', 'atlas', 'paseo', 'museo'];
@@ -29,8 +30,10 @@ const partes = positionals.length ? positionals : ['salas', 'menus', 'viajes'], 
 const [width, height] = op.pantalla.split('x').map(Number), ventana = !op['sin-ventana'], salida = resolve(op.salida), EN_VIAJE = Number(op.viaje) * 1000;
 mkdirSync(salida, { recursive: true });
 
-const b = await navegador(op.angle, { ventana });
-const contexto = await b.newContext(ventana ? { viewport: null, locale: 'es-ES' } : { viewport: { width, height }, locale: 'es-ES' });
+const contexto = op.visitante
+  ? await navegadorConPerfil(resolve(op.visitante), op.angle, { ventana, pantalla: { width, height } })
+  : await (await navegador(op.angle, { ventana })).newContext({ viewport: ventana ? null : { width, height }, locale: 'es-ES' });
+const b = contexto.browser();
 await contexto.addInitScript(sinCandado);
 await contexto.addInitScript(piloto);
 if (op.calidad) await contexto.addInitScript((preset) => localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset })), op.calidad);

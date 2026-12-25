@@ -111,6 +111,7 @@ tiempo. `(program)` es el navegador por dentro: casi siempre, esperando a la tar
 npm run recorrido                      # la nave entera, los menús y los viajes: unos diez minutos
 npm run recorrido -- salas menus       # solo esas partes, o un viaje: universo, paseo…
 npm run recorrido -- superficie --mundo vergel--rocio --viaje 40   # un minuto andando por ese planeta
+npm run recorrido -- paseo --visitante carpeta   # y otra vez con la misma carpeta: quien vuelve otro día
 ```
 
 Lo más parecido a sentarse delante. Abre una ventana, embarca y anda sola de sala en sala: cruza las puertas, mira
@@ -122,10 +123,13 @@ al final los agrupa por causa: la pieza que se entretuvo, una puerta, un sombrea
 cuánto varía lo que se avanza de un fotograma al siguiente andando en línea recta; por debajo del 5 % no se nota.
 
 De cada parón de más de 50 ms dice además qué función se llevó el tiempo y qué sombreadores se estrenaron en ese fotograma, con un
-`*` en los que se compilaron ahí mismo. Los parones «libres» son de la tarjeta: suele estar terminando de preparar un sombreador
-que se dibuja por primera vez, aunque se compilara antes. El perfil entero queda en un `.cpuprofile`, que se abre en Chrome
-(Rendimiento), y `node fluidez/pila.mjs <perfil> getProgramParameter` dice quién llamó a esa función cada vez. Apuntarlo frena
-un poco la página; con `--sin-perfil` se mide sin él.
+`*` en los que se compilaron ahí mismo. En los parones «libres» la página no hacía nada: la tarjeta termina de preparar un sombreador
+que se dibuja por primera vez, o Chrome prepara los suyos para un panel que aún no había enseñado. Los guarda en su perfil, así que
+con el mismo `--visitante` la segunda vez no deberían salir. Con `--sin-ventana`, Chrome puede frenar él solo en Windows: un parón
+libre solo es de fiar si también sale con ventana.
+
+El perfil del procesador queda en un `.cpuprofile`, que se abre en Chrome (Rendimiento), y `node fluidez/pila.mjs <perfil>
+getProgramParameter` dice quién llamó a esa función cada vez. Apuntarlo frena un poco la página; con `--sin-perfil` se mide sin él.
 
 Al final van los avisos y los errores de la consola del navegador, con el sitio donde salieron. En Windows hay cosas que la tarjeta
 se niega a pintar sin que falle nada: solo se notan ahí.

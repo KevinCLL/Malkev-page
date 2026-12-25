@@ -103,16 +103,21 @@ describe('La web entera con «node probar»', { timeout: 600_000 }, () => {
     assert.equal((await pedir('/bitacora/avila-y-el-nandu')).status, 200);
   });
 
-  for (const clic of process.platform === 'win32' ? [false, true] : [false]) {
-    it(`con Ctrl+C se cierra sola y tampoco deja nada${clic ? ', aunque alguien haya hecho clic dentro de su consola' : ''}`, async () => {
+  const WINDOWS = process.platform === 'win32';
+  for (const [aunque, como] of [
+    ['', {}],
+    [', aunque alguien haya hecho clic dentro de su consola', { clic: true }],
+    [', aunque sus servidores se enteren antes que ella', { clic: WINDOWS, antes: true }],
+  ]) {
+    it(`con Ctrl+C se cierra sola y tampoco deja nada${aunque}`, { skip: como.clic && !WINDOWS }, async () => {
       await copia.cerrar();
-      const consola = abrirEnConsola([join(RAIZ, 'probar', 'arrancar.mjs'), '--sin-navegador', '--puerto', '4470', '--datos', DATOS], { clic });
+      const consola = abrirEnConsola([join(RAIZ, 'probar', 'arrancar.mjs'), '--sin-navegador', '--puerto', '4470', '--datos', DATOS], como);
       let lista = false;
       for (let i = 0; i < 240 && !lista; i++) { lista = (await pedir('/api/salud').catch(() => null))?.ok; if (!lista) await esperar(500); }
       assert.ok(lista, `no arranca:\n${consola.dicho.join('\n')}`);
       const codigo = await consola.ctrlC(), dicho = consola.dicho.join('\n');
       assert.equal(codigo, 0, `no se cierra bien:\n${dicho}`);
-      if (clic) assert.match(dicho, /^seleccionando [1-9]/m, 'el clic no ha tenido efecto, así que esto no prueba nada');
+      if (como.clic) assert.match(dicho, /^seleccionando [1-9]/m, 'el clic no ha tenido efecto, así que esto no prueba nada');
       assert.equal(existsSync(join(DATOS, 'postgres', 'postmaster.pid')), false, 'PostgreSQL sigue en marcha');
       await assert.rejects(pedir('/'), 'el puerto sigue ocupado');
       copia = await arrancar();

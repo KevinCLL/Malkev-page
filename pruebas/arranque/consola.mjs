@@ -16,6 +16,7 @@ $k = Add-Type -PassThru -Name Consola -Namespace Mk -MemberDefinition '
   [DllImport("kernel32.dll")] public static extern uint GetConsoleProcessList(uint[] pids, uint caben);
   [DllImport("kernel32.dll")] public static extern bool GetConsoleSelectionInfo(int[] info);
   [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+  [DllImport("kernel32.dll")] public static extern bool TerminateProcess(IntPtr p, uint codigo);
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr ventana, uint que, IntPtr a, IntPtr b);'
 # Las máquinas del CI lanzan sus programas sordos al Ctrl+C, y eso se hereda.
 $null = $k::SetConsoleCtrlHandler([IntPtr]::Zero, $false)
@@ -31,36 +32,50 @@ if ($env:MK_CLIC) {
   $null = $k::GetConsoleSelectionInfo($s)
   [Console]::Out.WriteLine("seleccionando $($s[0])")
 }
+function EnSuConsola {
+  $l = New-Object uint32[] 64
+  $n = $k::GetConsoleProcessList($l, 64)
+  Get-CimInstance Win32_Process | Where-Object { $l[0..($n - 1)] -contains $_.ProcessId }
+}
 $null = $k::SetConsoleCtrlHandler([IntPtr]::Zero, $true)
+if ($env:MK_ANTES) {
+  EnSuConsola | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -notmatch 'arrancar' } | ForEach-Object {
+    [Console]::Out.WriteLine("antes $($_.CommandLine)")
+    try { $null = $k::TerminateProcess((Get-Process -Id $_.ProcessId).Handle, [uint32]3221225786) } catch {} # 0xC000013A, o ya no estaba
+  }
+  Start-Sleep -Seconds 3
+}
 $null = $k::GenerateConsoleCtrlEvent(0, 0)
 if ($p.WaitForExit(30000)) { [Console]::Out.WriteLine("cerrada $($p.ExitCode)") }
 else {
-  $l = New-Object uint32[] 64
-  $n = $k::GetConsoleProcessList($l, 64)
-  Get-CimInstance Win32_Process | Where-Object { $l[0..($n - 1)] -contains $_.ProcessId } | ForEach-Object { [Console]::Out.WriteLine("vivo $($_.ProcessId) de $($_.ParentProcessId): $($_.CommandLine)") }
+  EnSuConsola | ForEach-Object { [Console]::Out.WriteLine("vivo $($_.ProcessId) de $($_.ParentProcessId): $($_.CommandLine)") }
   [Console]::Out.WriteLine('colgada')
   taskkill /T /F /PID $p.Id | Out-Null
 }
 `;
 
-/** Con `clic`, la consola se queda como al hacer clic dentro: Windows se pone a seleccionar texto y hace esperar a quien escriba en ella. */
-export function abrirEnConsola(args, { clic = false } = {}) {
+/**
+ * Con `clic`, la consola se queda como al hacer clic dentro: Windows se pone a seleccionar texto y hace esperar a quien escriba en ella.
+ * Con `antes`, el aviso les llega a los servidores unos segundos antes que a quien los lanzó, como en un ordenador muy cargado.
+ */
+export function abrirEnConsola(args, { clic = false, antes = false } = {}) {
   const dicho = [];
   if (process.platform !== 'win32') {
     const p = spawn(process.execPath, args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     for (const flujo of [p.stdout, p.stderr]) createInterface({ input: flujo }).on('line', (l) => dicho.push(l));
     const fin = once(p, 'exit').then(([codigo]) => codigo);
     const ctrlC = async () => {
-      // El aviso les llega a todos a la vez, y a veces los servidores se van antes de que se entere quien los lanzó: aquí, siempre.
-      for (const hijo of spawnSync('pgrep', ['-P', String(p.pid)], { encoding: 'utf8' }).stdout.match(/\d+/g) ?? []) process.kill(Number(hijo), 'SIGINT');
-      await esperar(100);
-      process.kill(-p.pid, 'SIGINT');
+      if (antes) {
+        for (const hijo of spawnSync('pgrep', ['-P', String(p.pid)], { encoding: 'utf8' }).stdout.match(/\d+/g) ?? []) process.kill(Number(hijo), 'SIGINT');
+        await esperar(3000);
+      }
+      if (p.exitCode === null) process.kill(-p.pid, 'SIGINT');
       return fin;
     };
     return { dicho, fin, ctrlC };
   }
   const p = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', POWERSHELL], {
-    env: { ...process.env, MK_NODE: process.execPath, MK_ARGS: args.map((a) => `"${a}"`).join(' '), MK_CLIC: clic ? '1' : '' }, stdio: ['pipe', 'pipe', 'pipe'],
+    env: { ...process.env, MK_NODE: process.execPath, MK_ARGS: args.map((a) => `"${a}"`).join(' '), MK_CLIC: clic ? '1' : '', MK_ANTES: antes ? '1' : '' }, stdio: ['pipe', 'pipe', 'pipe'],
   });
   for (const flujo of [p.stdout, p.stderr]) createInterface({ input: flujo }).on('line', (l) => dicho.push(l));
   const fin = once(p, 'close').then(() => { const l = dicho.find((x) => x.startsWith('cerrada ')); return l ? Number(l.slice(8)) : null; });
