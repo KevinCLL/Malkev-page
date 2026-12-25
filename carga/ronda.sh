@@ -5,6 +5,8 @@
 #   carga/todo     lo de este hilo, junto, para la 1.9.6; va encima de carga/195. Las letras de la web se piden al abrir la página; las paredes, nada más
 #                  nacer la nave y con un tercio menos de trabajo; con más de cuatro núcleos, los lienzos 2D los pinta otro hilo; y en cuanto están los
 #                  sombreadores se pregunta por las variables de todos.
+#                  Desde 6350340 va también sin la pregunta por los altavoces de previo.js, como la 1.9.6: no servía de nada, y en un Windows lento Chrome
+#                  repasa además las cámaras, que son diez segundos de disco y de procesador en mitad de la carga.
 #   carga/cola     prueba, encima de carga/todo: en la primera visita los sombreadores no salen todos a la vez mientras se montan las salas, porque ocupan
 #                  todos los núcleos y la página va a menos de la mitad. En la segunda visita no hace nada. Lo que se puede poner en ?cola=:
 #                    final   ninguno hasta que están las salas, y entonces todos, los más largos primero
