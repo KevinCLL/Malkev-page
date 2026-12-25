@@ -192,6 +192,34 @@ jobs:
           path: pruebas/informe
           retention-days: 14
 
+  # Solo para esta medida: cuánto tarda en cargar la 1.9.7 frente a la 1.9.6 (2e38f26), por parejas y en tres máquinas
+  comparar:
+    name: Carga de la 1.9.7 y la 1.9.6 · ${{ matrix.maquina }}
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/preparar
+        with:
+          navegador: false
+      - name: La 1.9.6
+        run: |
+          git fetch --depth 1 origin 2e38f26debfba19cd51fff2885fbe9e525953882
+          mkdir vieja && git archive FETCH_HEAD:web/modulos | tar -x -C vieja
+          grep construida vieja/nave-unificada/version.json web/modulos/nave-unificada/version.json
+      - name: Comparar
+        working-directory: web
+        env: { HOST: 127.0.0.1, NODE_ENV: production, DATABASE_URL: '', CATALOGO_API_URL: '' }
+        run: |
+          MODULOS_DIR=../vieja PORT=4491 node dist/server/entry.mjs > ../a.log 2>&1 &
+          PORT=4492 node dist/server/entry.mjs > ../b.log 2>&1 &
+          for p in 4491 4492; do curl -s --retry 40 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:$p/api/salud; done
+          cd ../pruebas && npm run -s comparar -- --a http://127.0.0.1:4491 --b http://127.0.0.1:4492 --parejas 6 --pantalla 960x540 --angle d3d11-warp
+
   lighthouse:
     name: Lighthouse de la portada
     runs-on: ubuntu-latest
