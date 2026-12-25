@@ -10,9 +10,8 @@ const CSS = `
 #mk-pildoras>*{pointer-events:auto}
 #mk-barra{position:fixed;z-index:6;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:8px;pointer-events:none}
 #mk-barra[hidden]{display:none}
-#mk-barra button{pointer-events:auto;width:46px;height:46px;display:grid;place-items:center;padding:0;border-radius:14px;border:0;background:var(--panel-hud,rgba(18,12,36,.8));color:var(--text,#e9e2ff);-webkit-tap-highlight-color:transparent}
-#mk-barra button:not(:focus-visible){outline:1px solid var(--line,rgba(170,140,255,.28));outline-offset:-1px}
-#mk-barra button:active{outline-color:var(--accent,#b59bff);color:var(--glow,#7fd6ff)}
+#mk-barra button{pointer-events:auto;width:46px;height:46px;display:grid;place-items:center;padding:0;border-radius:14px;border:1px solid var(--line,#46386f);background:var(--panel-hud,rgba(18,12,36,.8));color:var(--text,#e9e2ff);-webkit-tap-highlight-color:transparent}
+#mk-barra button:active{border-color:var(--accent,#b59bff);color:var(--glow,#7fd6ff)}
 #mk-barra button:focus-visible{outline:2px solid var(--glow,#7fd6ff);outline-offset:2px}
 #mk-barra svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media (prefers-reduced-motion:reduce){.mk-toast{transition:none}}
