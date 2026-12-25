@@ -6,6 +6,7 @@
 #   marcas-* qué hace el camarote en cada momento de la carga (marcas.mjs), y lo mismo con sus papeles pintados por la tarjeta
 #   variantes-* el camarote sin una de sus partes, para saber cuál deja quieta la pantalla (variantes.mjs)
 #   traza-*  qué hace cada hilo de Chrome mientras la página está parada (traza.mjs), con esa variante o con «ahora»
+#   espera-* ventana-* con y sin las recreativas esperando a que la nave esté lista: pintan en la tarjeta con la cola llena
 #   ventana-* como primera-*, con un Chrome con ventana: sin ella baja a un fotograma por segundo y la «pantalla quieta» engaña
 # Se dibuja todo, recortado a un píxel (--punto): estas máquinas no tienen tarjeta gráfica. Los sombreadores se compilan con el Direct3D de verdad.
 set -eu
@@ -13,6 +14,7 @@ n=nave/web/modulos/nave-unificada; c=capas; W=mio/modulos/camarote/pruebas/windo
 # La nave es la 1.9.1. Encima, y en todos los casos igual, lo que cambia la 1.9.2 en la carga, tal como lo entregó su hilo
 mkdir -p $c && cp -r $L/v192 $c/base
 node $W/capas.mjs $n $c $c/base
+python $W/recreativas-esperan.py $c/espera/modulos/recreativas
 medir="node medidor/carga/medir.mjs --nave $n --angle d3d11-warp --nivel ultra --punto --espera 1500 --salida medidas"
 case "$1" in
   sola-*)  $medir --caso "ahora=$c/base" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --veces 4 --visitas 2 ;;
@@ -21,10 +23,12 @@ case "$1" in
   variantes-*) node $W/variantes.mjs $c/nuevo $c/variantes; casos=(); for x in google letra sinhtml nada; do casos+=(--caso "$x=$c/base+$c/nuevo+$c/variantes/$x+$c/pronto"); done
     $medir "${casos[@]}" --veces 3 --visitas 1 ;;
   traza-*) node $W/variantes.mjs $c/nuevo $c/variantes; x=${1#traza-}; case $x in *-ventana) export VENTANA=1; x=${x%-ventana} ;; esac
-    case $x in ahora) capas=$c/base ;; pronto) capas=$c/base+$c/nuevo+$c/pronto ;; *) capas=$c/base+$c/nuevo+$c/variantes/$x+$c/pronto ;; esac
+    case $x in ahora) capas=$c/base ;; pronto) capas=$c/base+$c/nuevo+$c/pronto ;; espera) capas=$c/base+$c/nuevo+$c/pronto+$c/espera ;; *) capas=$c/base+$c/nuevo+$c/variantes/$x+$c/pronto ;; esac
     node --max-old-space-size=8000 $W/traza.mjs $n medidas "$1=$capas"; exit 0 ;;
   ventana-*) sed -i 's/headless: true/headless: false/' $L/medir.mjs; grep -c 'headless: false' $L/medir.mjs
     $medir --caso "ahora=$c/base" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --veces 4 --visitas 1 ;;
+  espera-*) sed -i 's/headless: true/headless: false/' $L/medir.mjs
+    $medir --caso "ahora=$c/base" --caso "ahora-espera=$c/base+$c/espera" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --caso "pronto-espera=$c/base+$c/nuevo+$c/pronto+$c/espera" --veces 3 --visitas 1 ;;
   marcas-*) casos=(); for x in pronto tarjeta; do node $W/marcas.mjs $c/nuevo $c/marcas-$x $x; casos+=(--caso "$x=$c/base+$c/nuevo+$c/marcas-$x+$c/pronto"); done
     $medir "${casos[@]}" --veces 3 --visitas 2 ;;
 esac

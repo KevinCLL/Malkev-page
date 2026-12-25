@@ -1,7 +1,7 @@
 // Prepara lo que se pone encima de la nave construida para probar en ella el camarote de esta rama sin construir otra.
 //   node capas.mjs <nave construida> <destino> [capa con los cambios que ya lleva la nave]
 // nuevo: el camarote, con la terminal · pronto: además, la nave encarga sus texturas, su luz y sus letras nada más saber la calidad
-// (una línea en unificada/capa.js)
+// (una línea en unificada/capa.js) · espera: las recreativas no crean sus juegos hasta que la nave está lista (recreativas-esperan.py)
 import fs from 'node:fs'; import path from 'node:path';
 const [,, nave, destino, base = nave] = process.argv, modulos = path.resolve(import.meta.dirname, '../../..');
 const lee = (...r) => fs.readFileSync(path.join(...r), 'utf8'), pon = (t, ...r) => { const f = path.join(destino, ...r); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); console.log(f, t.length); };
@@ -14,3 +14,4 @@ let suya = deLaNave('modulos', T); suya = cambia(suya, '/* ---------------------
 pon(cambia(suya, suya.split('\n').find((l) => l.includes('tctx.fillText(c.ch, x0 + col * charW, y)')), linea), 'nuevo/modulos', T);
 const L = '  try { RP?.onChange?.(', pronto = `  import('../modulos/camarote/camarote.js').then(m => m.adelantar?.({ calidad: calidad() }), () => {});\n`;
 pon(cambia(deLaNave('unificada/capa.js'), L, pronto + L), 'pronto/unificada/capa.js');
+for (const f of ['sala-recreativa.js', 'montaje.js']) pon(deLaNave('modulos/recreativas', f), 'espera/modulos/recreativas', f);

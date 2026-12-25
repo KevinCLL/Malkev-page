@@ -14,6 +14,12 @@ p.on('response', (r) => { if (r.status() >= 400) apunta('http ' + r.status() + '
 await p.route('**://cdn.jsdelivr.net/npm/three@0.160.0/**', (r) => { const u = new URL(r.request().url()).pathname.replace('/npm/three@0.160.0/', ''); r.fulfill({ path: path.join(S, 'cdn/three', u), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }); });
 await p.route('**://fonts.googleapis.com/**', (r) => r.fulfill({ path: path.join(S, 'cdn/fuentes', /family=Caveat/.test(r.request().url()) && !/Orbitron/.test(r.request().url()) ? 'caveat.css' : 'base.css'), contentType: 'text/css', headers: { 'access-control-allow-origin': '*' } }));
 await p.route('**://fonts.gstatic.com/**', (r) => { const f = path.join(S, 'cdn/fuentes', new URL(r.request().url()).pathname.slice(1).replaceAll('/', '_')); fs.existsSync(f) ? r.fulfill({ path: f, contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' } }) : r.abort(); });
+// El ratón capturado, de mentira: con el de verdad, Chromium sin ventana inventa miles de movimientos por segundo y se come la memoria en dos minutos
+await p.addInitScript(() => {
+  let quien = null; const avisa = () => setTimeout(() => document.dispatchEvent(new Event('pointerlockchange')), 0);
+  Object.defineProperty(document, 'pointerLockElement', { get: () => quien, configurable: true });
+  Element.prototype.requestPointerLock = function () { if (quien !== this) { quien = this; avisa(); } return Promise.resolve(); }; document.exitPointerLock = () => { if (quien) { quien = null; avisa(); } };
+});
 await p.addInitScript((cal) => {
   if (cal) try { localStorage.setItem('camarote.calidad', cal); } catch {}
   const cola = new Map(); let id = 0; const pn = performance.now.bind(performance); let extra = 0, ult = 0; performance.now = () => pn() + extra;
