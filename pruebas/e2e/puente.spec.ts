@@ -53,6 +53,43 @@ test.describe('Puente de mando', () => {
     const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(sobra, 'píxeles que se salen de la pantalla').toBeLessThanOrEqual(0);
   });
+
+  test('en una pantalla muy ancha se ve entera sin bajar', async ({ page }) => {
+    await page.setViewportSize({ width: 3440, height: 1305 });
+    await page.goto('/');
+    await expect(page.getByRole('region', { name: 'Salas de la nave' }).getByRole('link').last()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('region', { name: 'Últimas anotaciones' }).getByRole('listitem').last()).toBeInViewport({ ratio: 1 });
+  });
+
+  test('la nave se adelanta sola a quien ya ha embarcado, y a los demás al posar el ratón', async ({ page }) => {
+    // Un ordenador normal y una nave de mentira: aquí solo importa cuándo se empieza a cargar.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
+      Object.defineProperty(navigator, 'deviceMemory', { value: 8 });
+    });
+    await page.route('**/modulos/nave-unificada/**', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>La nave</title>' }));
+    const nave = page.locator('#nave-viva iframe');
+    const pases = (n?: string) => page.evaluate((x) => { if (x) localStorage.setItem('malkevnia.pases', x); return localStorage.getItem('malkevnia.pases'); }, n);
+    const niAlRato = async () => {
+      await page.waitForTimeout(1_500); // se decide en el primer rato libre, y como mucho al segundo
+      await expect(nave).toHaveCount(0);
+    };
+
+    await page.goto('/');
+    await niAlRato();
+    await page.getByRole('region', { name: 'Salas de la nave' }).locator('a[href="/biblioteca"]').hover();
+    await expect(nave).toHaveCount(1);
+
+    await pases('2'); // lo que le queda a quien embarcó hace una portada
+    for (const quedan of ['1', '0']) {
+      await page.goto('/');
+      await expect(nave).toHaveCount(1);
+      await expect(page.locator('#nave-viva')).toBeHidden();
+      expect(await pases()).toBe(quedan);
+    }
+    await page.goto('/'); // tres sin embarcar: solo viene a leer
+    await niAlRato();
+  });
 });
 
 test.describe('Servidor', () => {

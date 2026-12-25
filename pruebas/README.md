@@ -13,6 +13,7 @@ Lo que se comprueba en cada pull request (`.github/workflows/ci.yml`) y cómo la
 | Carga | En qué se va el tiempo hasta estar a bordo y hasta que se abre cada viaje, en la primera visita y en la segunda | `npm run carga` |
 | Recorrido | Anda sola por toda la nave, en una ventana de verdad, y dice qué causa cada salto | `npm run recorrido` |
 | Páginas | Del clic en una sala de la portada a estar dentro, y de una página a otra con la nave ya cargada | `npm run paginas` |
+| Portada | Si se nota en ella que la nave se está cargando detrás | `npm run portada` |
 | Paneles | Los parones con la página libre: qué prepara Chrome la primera vez que pinta un panel, y qué panel es | `npm run paneles` |
 | Cuadros negros | Baja a los planetas y busca píxeles rotos y bloques que se quedan en negro | `npm run cuadros` |
 | Sombreadores | Cuáles tardan en compilarse, sala por sala | `npm run sombreadores` |
@@ -148,6 +149,13 @@ bastante más que al embarcar, algo no se suelta.
 `npm run paginas` entra en la web por la portada y elige una sala: enseguida, con el ratón ya puesto en ella medio segundo o dos,
 y con el teclado. Dice cuándo se ve la nave, cuándo se está dentro y si la portada se paró mientras tanto. Después va de una sala
 a otra pasando por la portada, con la nave ya cargada.
+
+Con `--portada 2,5` mira la portada esos segundos sin tocar nada antes de elegir. A quien ya ha embarcado alguna vez la nave se le
+carga sola al abrirla, así que ahí se hace pasar por uno de ellos.
+
+`npm run portada` dice si eso se nota: cuánto tarda la portada en atender mientras la nave se carga detrás y cuánto se para la imagen.
+Son cosas distintas, porque las estrellas y los motores se mueven aunque la página esté ocupada. La visita 1, con el navegador recién
+instalado, dice cómo sería cargársela también a quien entra por primera vez.
 
 ## Paneles
 
