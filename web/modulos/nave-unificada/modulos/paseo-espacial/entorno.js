@@ -199,7 +199,7 @@ export function* prepararEntorno(renderer, scene, camera, opts = {}) {
     mSombra.dispose(); g.dispose();
   }
   /** Con la escena ya montada: prepara todos los programas sin parar la página. Hasta que se resuelve no conviene pintar. */
-  const compilar = () => pedido ||= preparar().catch(e => console.warn('[paseo] preparar', e)).then(avisar);
+  const compilar = () => pedido ||= sky.horno.deprisa(preparar()).catch(e => console.warn('[paseo] preparar', e)).then(avisar);
   /** Las luces que aún no han llegado a la escena; su número entra en la clave de cada programa. */
   function faltan() {
     const hay = {}; scene.traverseVisible(o => { if (o.isLight) hay[o.type] = (hay[o.type] || 0) + 1; });

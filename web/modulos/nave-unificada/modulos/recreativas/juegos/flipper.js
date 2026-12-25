@@ -832,10 +832,10 @@ export default {
     const COL_PLANETA = [C.rosa, C.cian, C.ambar];
     const COL_SECTOR = [C.lila, C.ambar, C.cian, C.rosa];   // N-A-V-E, estrellas, anillo, planetas
 
-    function lienzo(w, h) {
+    function lienzo(w, h, una = true) {
       const c = document.createElement('canvas');
       c.width = Math.ceil(w * E); c.height = Math.ceil(h * E);
-      const x = c.getContext('2d');
+      const x = c.getContext('2d', { willReadFrequently: una });   // se pinta una vez: con el procesador, Chrome no prepara programas para ello
       x.setTransform(E, 0, 0, E, 0, 0);
       x.imageSmoothingEnabled = false;
       return [c, x];
@@ -1176,7 +1176,7 @@ export default {
     const lTitulo = document.createElement('canvas');
     lTitulo.width = TW * 6; lTitulo.height = TH * (N_T / 6);
     {
-      const c = lTitulo.getContext('2d'), n = TW * TH, q = 0.16;
+      const c = lTitulo.getContext('2d', { willReadFrequently: true }), n = TW * TH, q = 0.16;
       const jA = new Int32Array(n), aA = new Int32Array(n), wA = new Float32Array(n), kA = new Float32Array(n);
       const jB = new Int32Array(n), aB = new Int32Array(n), wB = new Float32Array(n), sombra = new Uint8Array(n);
       const ang = (y, x) => Math.floor((Math.atan2(y, x) / TAU + 1) * NA) % NA;
@@ -1269,7 +1269,7 @@ export default {
 
     /* ============================================================ matriz de puntos y misiones */
 
-    const [lDmd, dm] = lienzo(DMD_W, DMD_H);
+    const [lDmd, dm] = lienzo(DMD_W, DMD_H, false);   // este se repinta: lo lleva la tarjeta
     const dmd = { a: null, b: null, c: null, t: 9 };
     /** Repinta el texto de la matriz solo cuando cambia. */
     function pintarDmd(a, b, color) {

@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-25T08:35:02",
+ "construida": "2026-12-25T09:16:32",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -19,7 +19,7 @@
   },
   "camarote": {
    "ficheros": 2,
-   "modificado": "2026-12-25T08:34:18"
+   "modificado": "2026-12-25T08:55:25"
   },
   "civilizaciones": {
    "ficheros": 2,
@@ -75,11 +75,11 @@
   },
   "paseo-espacial": {
    "ficheros": 18,
-   "modificado": "2026-12-25T05:18:18"
+   "modificado": "2026-12-25T09:03:47"
   },
   "planetas-hobby": {
    "ficheros": 1,
-   "modificado": "2026-12-24T23:30:17"
+   "modificado": "2026-12-25T08:51:45"
   },
   "planetas-procedurales": {
    "ficheros": 1,
@@ -87,7 +87,7 @@
   },
   "recreativas": {
    "ficheros": 13,
-   "modificado": "2026-12-24T23:43:25"
+   "modificado": "2026-12-25T09:16:26"
   },
   "rendimiento": {
    "ficheros": 1,
@@ -115,7 +115,7 @@
   },
   "vuelo-libre": {
    "ficheros": 1,
-   "modificado": "2026-12-25T05:18:18"
+   "modificado": "2026-12-25T09:03:47"
   }
  },
  "parches": [

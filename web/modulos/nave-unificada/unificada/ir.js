@@ -27,7 +27,7 @@ export function crearIr({ M, N, modos, pausa, hayModal, aBordo, cambiarDestino, 
     for (let i = 0; i < 4 && hayModal(); i++) { tecla(); await espera(120); }
   };
   const ir = async enlace => {
-    const d = leerDestino({ search: '', hash: '#' + String(enlace ?? '').replace(/^#/, '') });
+    const d = enlace?.vacio === undefined ? leerDestino({ search: '', hash: '#' + String(enlace ?? '').replace(/^#/, '') }) : enlace;   // o ya leído, el de la dirección (capa.js)
     if (!aBordo()) return cambiarDestino(d);
     if (d.vacio) return pausa.cerrar();
     apagar();
@@ -35,7 +35,8 @@ export function crearIr({ M, N, modos, pausa, hayModal, aBordo, cambiarDestino, 
       await despejar();
       const sitio = d.sala && M.layout?.rooms?.find(r => r.id === d.sala)?.spawn;
       if (sitio) { M.teleport(sitio.x, sitio.z, sitio.yaw); M.player.pitch = 0; await hasta(() => N.lastRoom?.id === d.sala, 1500); }
-      else { cumplir(d); if (!d.plano) await hasta(() => modos.actual !== 'nave' || !$('panel').hidden, 20000); }   // el panel es para decir que no se ha podido abrir
+      // el panel es para decir que no se ha podido abrir; las recreativas se juegan en su sala, sin salir de la nave
+      else { cumplir(d); if (!d.plano) await hasta(() => modos.actual !== 'nave' || !$('panel').hidden || (d.modo === 'recreativas' && N.lastRoom?.id === 'recreativa'), 20000); }
       await espera(120);
     } finally { raiz.classList.remove('mk-negro'); }
   };

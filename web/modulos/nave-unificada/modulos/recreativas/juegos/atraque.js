@@ -221,7 +221,7 @@ export default {
       const c = document.createElement('canvas');
       c.width = Math.ceil(w * E);
       c.height = Math.ceil(h * E);
-      const g = c.getContext('2d');
+      const g = c.getContext('2d', { willReadFrequently: true });   // se pinta una vez: con el procesador, Chrome no prepara programas para ello
       g.setTransform(E, 0, 0, E, 0, 0);
       return { c, g };
     }
