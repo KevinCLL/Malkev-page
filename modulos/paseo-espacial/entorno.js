@@ -7,9 +7,9 @@ import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { crearCielo } from './cielo.js';
 import { crearPlaneta } from './planeta.js';
-import { compilarSinParar, crearRitmo, deUnaVez, marca, pedir } from './ritmo.js';
+import { DEL_PROCESADOR, compilarSinParar, crearRitmo, deUnaVez, marca, pedir } from './ritmo.js';
 import { Revelado, haloRedondo, sinResolver } from './revelado.js';
-import { estrenar } from './estreno.js';
+import { estrenar, preguntar } from './estreno.js';
 
 // Hacia el sol: proa, por encima y a estribor (ilumina el lomo y el flanco de la esclusa; el planeta queda en cuarto).
 export const SUN_DIR = new THREE.Vector3(0.62, 0.55, 0.56).normalize();
@@ -26,7 +26,7 @@ class DosEscenasPass extends Pass {
 }
 
 function lienzo(n, dibujar) {
-  const c = document.createElement('canvas'); c.width = c.height = n; dibujar(c.getContext('2d'), n);
+  const c = document.createElement('canvas'); c.width = c.height = n; dibujar(c.getContext('2d', DEL_PROCESADOR), n);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
@@ -188,6 +188,7 @@ export function* prepararEntorno(renderer, scene, camera, opts = {}) {
     const fondo = d => [[skyScene, bgCamera, d], [bgScene, bgCamera, d]];
     await compilarSinParar(renderer, [[scene, camera], ...(sun.castShadow ? [[con(mSombra), camera, mini, scene]] : []), ...fondo(mini), [reflejos, bgCamera, mini],
       ...(composer ? [[enDestino, bgCamera, mini], [enLienzo, bgCamera, null], [flare.fScene, flare.fCam, mini]] : fondo(null))], { rt: sitio, vivo: seguir }); marca('compilado');
+    await preguntar(renderer, seguir); marca('preguntado');
     await sky.horno.listo(); marca('ruido'); if (!vivo) return;   // la luna y el planeta leen el ruido, y los programas que hornean se estrenan también ahora
     const estrena = async L => { for (const [escena, camara, destino] of L) { await estrenar(renderer, escena, camara, { destino, turno, vivo: seguir, sombra: escena === scene && sun.castShadow ? sun : null }); if (!vivo) return; } };
     await sky.horno.primero(async () => {   // el cielo y el planeta se siguen horneando después

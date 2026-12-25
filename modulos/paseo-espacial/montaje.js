@@ -3,7 +3,7 @@
 // 2) «Ponerse el traje» o la compuerta abren el modo a pantalla completa 'paseo' (M.modos.entrar si existe; si no, a mano).
 // 3) Al volver, el capitán sigue en la esclusa.
 import * as THREE from 'three';
-import { preparar, LAYOUT_POR_DEFECTO, puntoDeRegreso, buildHatchDoor, liberarCompartido, densidad } from './paseo-espacial.js';
+import { adelantar, preparar, LAYOUT_POR_DEFECTO, puntoDeRegreso, buildHatchDoor, liberarCompartido, densidad } from './paseo-espacial.js';
 import { tallarEsclusa } from './esclusa.js';
 import { porTandas, letras, marca } from './ritmo.js';
 
@@ -21,9 +21,9 @@ async function pinturaDelHangar(M) {
 /**
  * Renderer, escena y cámara propios sobre `canvas` (o uno nuevo dentro de `container`). Se resuelve con { paseo, renderer, start, stop, dispose } cuando ya está todo
  * preparado y con el primer fotograma hecho, sin parar la página mientras. Con `vivo()` falso a medio montar lo suelta todo y se resuelve con null.
- * `telon: false` si quien llama ya tapa la espera; `pintura` puede ser una promesa.
+ * `telon: false` si quien llama ya tapa la espera; `pintura` puede ser una promesa; `previo`, lo que ya esté adelantado (ver `adelantar`, en paseo-espacial.js).
  */
-export async function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_POR_DEFECTO, planeta, pintura, onReturn, vivo = () => true, telon = true }) {
+export async function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_POR_DEFECTO, planeta, pintura, previo, onReturn, vivo = () => true, telon = true }) {
   marca('empieza'); const q = calidad || (esTactil() ? 'media' : 'alta');
   const propio = !canvas;
   const c = canvas || Object.assign(document.createElement('canvas'), { style: 'display:block;width:100%;height:100%;touch-action:none' });
@@ -54,7 +54,7 @@ export async function crearModo({ container, canvas, calidad, audio, layout = LA
     renderer.dispose(); renderer.forceContextLoss();
     if (propio) c.remove();
   }
-  try { paseo = await preparar(renderer, scene, camera, { layout, container, calidad: q, audio: au, planeta, pintura: await pintura, onReturn, vivo, telon }); } catch (e) { dispose(); throw e; }
+  try { paseo = await preparar(renderer, scene, camera, { layout, container, calidad: q, audio: au, planeta, pintura: await pintura, previo, onReturn, vivo, telon }); } catch (e) { dispose(); throw e; }
   if (!paseo) { dispose(); return null; }
   marca('listo');
   return {
@@ -87,6 +87,28 @@ export default async function montar(M) {
     unmount() { sala?.dispose(); hoja?.dispose(); sala = hoja = null; },
   }, { replace: true });
 
+  // ---------- estando en la esclusa se adelanta en ratos libres lo que el paseo no necesita de la tarjeta, y así se abre antes. Fuera de ella, a los 20 s se olvida
+  let previo = null, dentro = false, olvido = 0;
+  const cual = () => [calidad(), M.logros?.hangar?.equipped?.('casco')?.id].join('|'), rato = f => (globalThis.requestIdleCallback ? requestIdleCallback(f, { timeout: 60 }) : setTimeout(() => f({ didTimeout: true }), 30));
+  async function adelanta() {
+    if (activo || !dentro) return;
+    const clave = cual(); if (previo?.clave === clave) return;
+    const p = previo = { clave, pintura: await pinturaDelHangar(M) }; p.obra = adelantar({ calidad: calidad(), layout, pintura: p.pintura });
+    const paso = d => {
+      if (previo !== p) return;   // ya lo está usando el paseo, o se ha olvidado
+      const ms = d.didTimeout ? 4 : Math.min(6, d.timeRemaining() - 3);   // en un equipo sin ratos libres, un poco cada 60 ms
+      try { if (p.obra.avanza(performance.now() + ms)) return marca('adelantado'); } catch (e) { console.warn('[paseo] adelantar', e); p.obra = null; return; }
+      rato(paso);
+    };
+    rato(paso);
+  }
+  const alCambiar = e => {
+    dentro = e.detail?.id === (hatch.room || 'esclusa'); clearTimeout(olvido);
+    if (dentro) setTimeout(adelanta, 700); else olvido = setTimeout(() => { previo = null; }, 20000);
+  };
+  addEventListener('malkevnia:room', alCambiar);
+  const loPrevio = () => { const p = previo; previo = null; return p?.obra && p.clave === cual() ? p : null; };
+
   // enlace directo (#paseo): la capa avisa al embarcar; si embarcaste antes de que esto cargara, el aviso ya pasó
   const llevar = () => { const p = puntoDeRegreso(layout); M.teleport?.(p.x, p.z, p.yaw); entrar(); };
   const alDestino = e => { if (e.detail?.modo === 'paseo') llevar(); };
@@ -96,8 +118,8 @@ export default async function montar(M) {
     if (activo) return; activo = true; marca('pulsado');
     // Se monta en una caja suelta, que se cuelga cuando la nave ya está en negro: su fundido dura más de medio segundo y esa espera se aprovecha.
     const caja = document.createElement('div'); caja.style.cssText = 'position:absolute;inset:0;background:#000';
-    let obra = null, colgada = false, fuera = false, volver = null;
-    const empezar = () => obra ||= crearModo({ container: caja, calidad: calidad(), audio: M.audio, layout, pintura: pinturaDelHangar(M), telon: false, onReturn: r => volver?.(r), vivo: () => !fuera && (!colgada || caja.isConnected) });
+    let obra = null, colgada = false, fuera = false, volver = null; const hecho = loPrevio();
+    const empezar = () => obra ||= crearModo({ container: caja, calidad: calidad(), audio: M.audio, layout, pintura: hecho ? hecho.pintura : pinturaDelHangar(M), previo: hecho?.obra, telon: false, onReturn: r => volver?.(r), vivo: () => !fuera && (!colgada || caja.isConnected) });
     const crear = ({ contenedor, salir }) => { volver = salir; contenedor.appendChild(caja); colgada = true; return empezar(); };
     const pronto = setTimeout(() => empezar().catch(() => {}), 120);   // con el fundido ya en marcha; si falla, se cuenta al esperarla en `crear`
     try {
@@ -108,7 +130,7 @@ export default async function montar(M) {
     } catch (e) {
       console.error('[paseo]', e);
       M.showPanel?.('Esclusa', 'Compuerta bloqueada', 'El ciclo de la esclusa no ha respondido. Inténtalo de nuevo en un momento.');
-    } finally { activo = false; fuera = true; clearTimeout(pronto); obra?.then(m => m?.dispose(), () => {}); }
+    } finally { activo = false; fuera = true; clearTimeout(pronto); obra?.then(m => m?.dispose(), () => {}); setTimeout(adelanta, 2500); }
   }
 
   // Sin capa unificada: lo mismo que hacen el universo y el vuelo libre en la nave.
@@ -143,5 +165,5 @@ export default async function montar(M) {
   }
 
   if (document.getElementById('start')?.hidden && (/^#?paseo$/i.test(location.hash) || /[#?&]modo=paseo\b/.test(location.hash + location.search))) llevar();
-  return { entrar, dispose() { removeEventListener('malkevnia:destino', alDestino); handle?.unmount?.(); } };
+  return { entrar, dispose() { removeEventListener('malkevnia:destino', alDestino); removeEventListener('malkevnia:room', alCambiar); dentro = false; previo = null; handle?.unmount?.(); } };
 }

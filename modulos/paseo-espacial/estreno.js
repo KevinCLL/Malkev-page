@@ -1,9 +1,16 @@
 // estreno.js · La primera vez que se dibuja con un programa la tarjeta acaba de prepararlo, y mientras tanto la imagen se para.
 // Aquí se dibuja todo una vez antes de que haga falta: también lo escondido, en un destino diminuto y por tandas.
 import * as THREE from 'three';
+import { porTandas } from './ritmo.js';
 
 const CAPA = 31, vista = new THREE.Vector4();
 const seVe = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+
+/**
+ * Lo primero que hace three con un programa es preguntar por sus variables, y la tarjeta no contesta hasta acabar lo que tenga pendiente: si se dibuja con varios
+ * seguidos, la página se para en cada uno. Aquí se pregunta por todos con la cola vacía. Llámalo cuando ya estén compilados.
+ */
+export const preguntar = (renderer, vivo) => porTandas((function* () { for (const p of [...renderer.info.programs]) if (p.isReady()) { p.getUniforms(); p.getAttributes(); yield; } })(), { vivo });
 
 /**
  * estrenar(renderer, escena, camara, { objetos, destino, turno, sombra, vivo }) → Promise
@@ -16,9 +23,10 @@ const seVe = o => { for (; o; o = o.parent) if (!o.visible) return false; return
 export async function estrenar(renderer, escena, camara, { objetos = escena, destino = null, turno, sombra = null, vivo = () => true } = {}) {
   const ojo = camara.clone(false), cosas = [], vistos = new Set(); ojo.layers.set(CAPA);
   objetos.traverse(o => { if (o.material) cosas.push(o); });
+  let caben = 2;   // programas nuevos por tanda: más si la tarjeta los despacha deprisa, menos si se atasca
   for (let i = 0; i < cosas.length;) {
-    const tanda = []; let nuevos = 0;   // dos programas nuevos por tanda, como mucho
-    while (i < cosas.length && tanda.length < 24 && nuevos < 2) { const o = cosas[i++], p = renderer.properties.get(o.userData.mat || o.material).currentProgram; tanda.push(o); if (!vistos.has(p)) { vistos.add(p); nuevos++; } }
+    const tanda = [], t0 = performance.now(); let nuevos = 0;
+    while (i < cosas.length && tanda.length < 12 * caben && nuevos < caben) { const o = cosas[i++], p = renderer.properties.get(o.userData.mat || o.material).currentProgram; tanda.push(o); if (!vistos.has(p)) { vistos.add(p); nuevos++; } }
     const suelto = objetos !== escena && !objetos.parent, antes = [], toca = new Set(), rt0 = renderer.getRenderTarget(); if (suelto) escena.add(objetos);
     escena.traverse(o => { if (o.isLight) { const v = seVe(o); antes.push([o, o.visible, o.frustumCulled, o.layers.mask]); o.userData.seVe = v; } });
     for (const o of tanda) for (let p = o; p; p = p.parent) toca.add(p);
@@ -34,5 +42,6 @@ export async function estrenar(renderer, escena, camara, { objetos = escena, des
       if (suelto) escena.remove(objetos);
     }
     await turno(true); if (!vivo()) return;
+    const ms = performance.now() - t0; if (ms < 16) caben = Math.min(16, caben * 2); else if (ms > 45) caben = Math.max(1, caben >> 1);
   }
 }

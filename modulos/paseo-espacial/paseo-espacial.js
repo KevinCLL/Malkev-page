@@ -11,13 +11,13 @@
 import * as THREE from 'three';
 import { buildHull, buildHatchDoor, tallarCasco } from './casco.js';
 import { buildAirlockRoom, tallarEsclusa } from './esclusa.js';
-import { prepararEVA } from './traje.js';
+import { prepararEVA, tallarTraje } from './traje.js';
 import { prepararTareas } from './tareas.js';
 import { createHUD } from './hud.js';
 import { createAudio } from './sonido.js';
 import { createEnvironment, prepararEntorno, SUN_DIR } from './entorno.js';
-import { liberarCompartido } from './cielo.js';
-import { densidad, deUnaVez, letras, marca, porTandas } from './ritmo.js';
+import { liberarCompartido, ruidoPrevio } from './cielo.js';
+import { adelanto, densidad, deUnaVez, letras, marca, porTandas } from './ritmo.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 export { buildHull, buildHatchDoor, buildAirlockRoom, SUN_DIR, liberarCompartido, densidad };
@@ -67,17 +67,17 @@ class Paseo {
 
   /** Monta todas las piezas, por partes. Los programas se van pidiendo según llega cada una, para que la tarjeta los prepare mientras se modela lo demás. */
   *montar() {
-    const { renderer, scene, camera, opts, container, calidad, layout } = this, sol = opts.sunDir || SUN_DIR, touch = opts.movil !== false && tactil();
+    const { renderer, scene, camera, opts, container, calidad, layout } = this, sol = opts.sunDir || SUN_DIR, previo = opts.previo || adelantar({ ...opts, calidad, layout }), touch = opts.movil !== false && tactil();
     const visor = () => { this.hud = createHUD({ container, opts: { onRequestLock: () => this.capturar(), touch, onToggle: k => this._conmutar(k) } }); };
     if (opts.telon !== false) { visor(); this.hud.espera('Preparando el traje…'); yield; }   // hasta el primer fotograma, el visor en negro
     const env = this.env = yield* prepararEntorno(renderer, scene, camera, { calidad, planeta: opts.planeta, universoUrl: opts.universoUrl, sunDir: opts.sunDir, resolucion: opts.resolucion, adaptar: opts.adaptar, luces: { SpotLight: calidad === 'baja' ? 1 : 2, PointLight: 3 } });
     marca('entorno'); yield;
-    this.hull = yield* tallarCasco(layout, { calidad, ventanas: opts.ventanas || 'interior', pintura: opts.pintura, sol });
+    this.hull = yield* previo.casco.acaba();
     env.casco(this.hull); scene.add(this.hull.object); yield* env.adelanta(this.hull.object); marca('casco');
-    this.room = yield* tallarEsclusa(layout, { paredes: true, luces: true, calidad });
+    this.room = yield* previo.sala.acaba();
     scene.add(this.room.object); yield* env.adelanta(this.room.object); marca('esclusa');
     this.eva = yield* prepararEVA({ scene, camera, dom: renderer.domElement, container, hull: this.hull,
-      opts: { sunDir: sol, tether: { max: opts.cable ?? 90 }, oxygen: opts.oxigeno ?? 1200, calidad, movil: opts.movil ?? 'auto', invertY: !!opts.invertirY } });
+      opts: { piezas: previo.traje, sunDir: sol, tether: { max: opts.cable ?? 90 }, oxygen: opts.oxigeno ?? 1200, calidad, movil: opts.movil ?? 'auto', invertY: !!opts.invertirY } });
     const h = this.hull.anchors.hatch;
     this.eva.teleport(h.inside.clone(), h.center.clone());
     marca('traje'); yield;
@@ -201,6 +201,15 @@ class Paseo {
     c.fov = a.fov; c.near = a.near; c.far = a.far; c.updateProjectionMatrix();
     if (c.parent !== a.camParent) { c.parent?.remove(c); a.camParent?.add(c); }
   }
+}
+
+/**
+ * Lo del paseo que no necesita a la tarjeta: el casco, la esclusa, el traje y el ruido del cielo. Se puede ir haciendo antes de salir, en ratos libres, con `avanza(hasta)`, y dárselo
+ * a `preparar` en `opts.previo`, acabado o a medias. Vale para una sola salida. Las opciones, las mismas: calidad, layout, ventanas, pintura y sunDir.
+ */
+export function adelantar({ calidad = calidadPorDefecto(), layout = LAYOUT_POR_DEFECTO, ventanas = 'interior', pintura, sunDir = SUN_DIR } = {}) {
+  const casco = adelanto(tallarCasco(layout, { calidad, ventanas, pintura, sol: sunDir })), sala = adelanto(tallarEsclusa(layout, { paredes: true, luces: true, calidad })), traje = adelanto(tallarTraje(calidad));
+  return { casco, sala, traje, avanza: hasta => casco.avanza(hasta) && sala.avanza(hasta) && traje.avanza(hasta) && ruidoPrevio().avanza(hasta) };
 }
 
 let actual = null;

@@ -6,6 +6,12 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 /** Apunta en el navegador cuándo acaba cada parte de la entrada, para medirla desde fuera: performance.getEntriesByType('mark'), las que empiezan por «paseo:». */
 export const marca = parte => { try { performance.mark('paseo:' + parte); } catch { /* sin medidas */ } };
 
+/**
+ * Para `getContext('2d', …)`: que el lienzo lo pinte el procesador. Con la tarjeta, el navegador compila programas suyos, que esperan detrás de todos los del paseo
+ * (más de un segundo la primera vez) y mientras tanto no atiende a nadie.
+ */
+export const DEL_PROCESADOR = { willReadFrequently: true };
+
 /** Los rótulos se dibujan una sola vez, así que las letras de la casa tienen que haber llegado antes. Si están, no espera; si no llegan en `ms`, se sigue sin ellas. */
 export function letras(ms = 1500) {
   const F = globalThis.document?.fonts; if (!F?.load) return Promise.resolve();
@@ -18,6 +24,20 @@ let canal = null; const relevos = [];
 export const relevo = () => new Promise(r => { if (!canal) { canal = new MessageChannel(); canal.port1.onmessage = () => relevos.shift()?.(); } relevos.push(r); canal.port2.postMessage(0); });
 /** Acaba de una vez un trabajo escrito por partes y devuelve su resultado. */
 export function deUnaVez(partes) { let r; do r = partes.next(); while (!r.done); return r.value; }
+/** `yield AHORA_NO`: lo que viene detrás es largo o necesita a la tarjeta, así que no se hace en ratos libres. */
+export const AHORA_NO = 'ahora no';
+/**
+ * Un trabajo por partes que se puede ir adelantando en ratos libres, con `avanza(hasta)` (en el reloj de performance.now; al menos da un paso), y acabar después desde
+ * donde se quedó, con `yield* acaba()`. `avanza` dice si ya no queda nada que adelantar: porque está hecho o porque lo siguiente es un AHORA_NO.
+ */
+export function adelanto(partes) {
+  let fin = null, alto = false; const paso = () => { const r = partes.next(); if (r.done) fin = r; else alto = r.value === AHORA_NO; return r.done; };
+  return {
+    get hecho() { return !!fin; }, get valor() { return fin?.value; },
+    avanza(hasta) { if (!fin && !alto) do paso(); while (!fin && !alto && performance.now() < hasta); return !!fin || alto; },
+    *acaba() { while (!fin && !paso()) yield; return fin.value; },
+  };
+}
 /** El mismo trabajo sin parar la página: en tandas de `ms`. Se resuelve con su resultado, o con null si `vivo()` deja de ser cierto. */
 export async function porTandas(partes, { ms = 8, vivo = () => true } = {}) {
   for (;;) {
