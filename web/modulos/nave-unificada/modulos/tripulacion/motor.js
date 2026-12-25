@@ -295,7 +295,7 @@ class Bocadillo {
     this.claro = hex(new THREE.Color(color).lerp(new THREE.Color(0xffffff), .45));
     this.k = resolucion; this.Wc = Math.round(512 * this.k); this.Hc = Math.round(256 * this.k);
     this.canvas = document.createElement('canvas'); this.canvas.width = this.Wc; this.canvas.height = this.Hc;
-    this.ctx = this.canvas.getContext('2d');
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: false });   // se repinta mientras alguien habla: lo pinta la tarjeta, también si se crea durante la carga
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.generateMipmaps = false; this.tex.minFilter = THREE.LinearFilter;
     this.mat = new THREE.SpriteMaterial({ map: this.tex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, opacity: 0 });
@@ -458,14 +458,14 @@ function sombraCompartida() {
  * @param {object} layout        layout.json de la nave ({ rooms, doors, ship }) o { rooms } si se pasa `grid`
  * @param {object} opciones      ver README.md
  */
-export function crearTripulacion(scene, layout, opciones = {}) {
+function* levantar(scene, layout, opciones = {}) {
   const o = {
     reparto: REPARTO, puntos: PUNTOS, calidad: 'alta', colliders: [], grid: null, tile: 1.5,
     bocadillos: 'mundo', radioBocadillos: 11, onEvento: null, onHablar: null, audio: null,
     ...opciones,
   };
   const D = o.dialogos || {}, PAREJAS = o.parejas || [];
-  const nav = new Navegacion(layout, { grid: o.grid, tile: o.tile, colliders: o.colliders });
+  const nav = new Navegacion(layout, { grid: o.grid, tile: o.tile, colliders: o.colliders }); yield;
   const raiz = new THREE.Group(); raiz.name = 'tripulacion'; raiz.userData.module = raiz.userData.movil = true; scene.add(raiz);
   const geoSombra = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const matSombra = new THREE.MeshBasicMaterial({ map: sombraCompartida(), transparent: true, depthWrite: false, toneMapped: false });
@@ -497,7 +497,7 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     if (s) { if (p.desde) p.desde = resolver(s, p.desde); if (p.mira) p.mira = resolver(s, p.mira); }
     if (p.y > 0 && p.desde) {
       const ap = nav.masCercano(p.desde[0], p.desde[1], .3, .7);
-      p.ax = ap ? ap.x : p.desde[0]; p.az = ap ? ap.z : p.desde[1]; p.soporte = !!ap && tieneSoporte(p); puntos.push(p);
+      p.ax = ap ? ap.x : p.desde[0]; p.az = ap ? ap.z : p.desde[1]; p.soporte = !!ap && tieneSoporte(p); puntos.push(p); yield;
       continue;
     }
     const q = nav.masCercano(p.x, p.z, .32, .9);
@@ -1058,7 +1058,7 @@ export function crearTripulacion(scene, layout, opciones = {}) {
 
   /* ---------- arranque ---------- */
   for (const def of o.reparto) {
-    const a = crearAgente(def); if (!a) continue;
+    const a = crearAgente(def); yield; if (!a) continue;
     a.turno = agentes.length % 3; agentes.push(a);
     const p = puntos.find(q => q.id === def.inicio && (!(q.y > 0) || q.soporte));
     if (p) {
@@ -1159,4 +1159,14 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     }
   }
   return api;
+}
+
+// suelta la página un instante; con setTimeout encadenado se esperan 4 ms cada vez
+const respiro = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+/** La tripulación entera, de una vez. */
+export function crearTripulacion(...args) { const obra = levantar(...args); let r; do r = obra.next(); while (!r.done); return r.value; }
+/** Lo mismo sin parar la página: suelta el hilo cada pocos milisegundos. Lo usa la nave mientras carga. */
+export async function crearPorPartes(...args) {
+  const obra = levantar(...args);
+  for (;;) { const fin = performance.now() + 8; let r; do { r = obra.next(); if (r.done) return r.value; } while (performance.now() < fin); await respiro(); }
 }

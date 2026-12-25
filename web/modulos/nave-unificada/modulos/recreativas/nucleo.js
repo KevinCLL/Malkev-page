@@ -124,7 +124,8 @@ export function crearPantalla(canvas, { ancho = 320, alto = 240, escala = 2, crt
   canvas.width = ancho * escala;
   canvas.height = alto * escala;
   const W = canvas.width, H = canvas.height;
-  const g = canvas.getContext('2d');
+  // La nave pinta los lienzos con el procesador mientras carga; decirlo aquí deja en la gráfica este, que se repinta sin parar.
+  const g = canvas.getContext('2d', { willReadFrequently: false });
 
   // líneas de barrido: la última fila de cada línea lógica, oscurecida
   const patron = lienzo(1, Math.max(2, escala));

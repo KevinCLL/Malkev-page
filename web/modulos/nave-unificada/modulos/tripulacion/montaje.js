@@ -2,7 +2,7 @@
 // Extensión según malkevnia-unificada/CONTRATO.md (§2 y §7): export default async function montar(M) → { dispose }.
 // Usa la escena, el bucle (M.onFrame), la rejilla (M.grid, M.tile), las interacciones (M.addInteract)
 // y el audio compartido (M.audio) de la nave. Emite malkevnia:cat y malkevnia:crew.
-import { init } from './tripulacion.js';
+import { initPorPartes } from './tripulacion.js';
 
 const PUERTA = 4, ALTO_PANEL = 2.3 / 2;
 
@@ -22,7 +22,7 @@ export default async function montar(M, opciones = {}) {
     else dispatchEvent(new CustomEvent('malkevnia:' + nombre, { detail: detalle }));
   };
 
-  const crew = init(M.scene, { rooms: salas }, {
+  const crew = await initPorPartes(M.scene, { rooms: salas }, {
     grid: M.grid, tile: T, colliders,
     calidad: M.calidad?.() || 'alta',
     bocadillos: 'mundo',

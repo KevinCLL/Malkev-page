@@ -16,7 +16,7 @@ import { estrenar } from './estreno.js';
 import { crearHUD } from './hud.js';
 import { crearAudio, SOSTENIDOS } from './audio.js';
 
-export const VERSION = '1.1.1';
+export const VERSION = '1.1.2';
 
 /** Catálogo de tipos (metadatos para menús). El código de cada uno vive en ./tipos/<id>.js */
 export const TIPOS = [

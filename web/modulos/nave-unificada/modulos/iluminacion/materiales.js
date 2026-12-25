@@ -307,12 +307,12 @@ export const materiales = {
   /** Vidrio. 'ventana': lámina fina que sólo refleja; 'grueso': bloque que refracta; 'gema': tallado e irisado. */
   cristal({ tipo = 'ventana', color = 0xcfd8ff, ior, grosor, irisado, opacidad, ...o } = {}) {
     const c = { ventana: { ior: 1.52, grosor: 0, irisado: 0, opacidad: .035, roughness: .06 }, grueso: { ior: 1.45, grosor: .35, irisado: .1, opacidad: .06, roughness: .06 }, gema: { ior: 1.9, grosor: .5, irisado: .55, opacidad: .06, roughness: .05, facetas: 1 } }[tipo] || {};
-    const m = std({ color: 0x9fa8d8, metalness: 0, roughness: c.roughness, opacity: opacidad ?? c.opacidad, side: tipo === 'ventana' ? THREE.DoubleSide : THREE.FrontSide, ...MEZCLA_CRISTAL, ...o });
+    const m = std({ color: 0x9fa8d8, metalness: 0, roughness: c.roughness, opacity: opacidad ?? c.opacidad, side: tipo === 'ventana' ? THREE.DoubleSide : THREE.FrontSide, forceSinglePass: true, ...MEZCLA_CRISTAL, ...o });
     return parcheCristal(m, { ior: ior ?? c.ior, grosor: grosor ?? c.grosor, irisado: irisado ?? c.irisado, tinte: color, facetas: c.facetas });
   },
   /** Vidrio holográfico: se ve por los bordes, con líneas de barrido y un punto irisado. */
   holoCristal({ color = 0x8f7bff, intensidad = 1, ...o } = {}) {
-    const m = std({ color: 0x100c1c, metalness: 0, roughness: .12, opacity: .05, side: THREE.DoubleSide, ...MEZCLA_CRISTAL, ...o });
+    const m = std({ color: 0x100c1c, metalness: 0, roughness: .12, opacity: .05, side: THREE.DoubleSide, forceSinglePass: true, ...MEZCLA_CRISTAL, ...o });
     return parcheCristal(m, { ior: 1.45, irisado: .6, tinte: color, holo: intensidad });
   },
   /** Difusor de lámpara: emissive y emissiveIntensity mandan. */

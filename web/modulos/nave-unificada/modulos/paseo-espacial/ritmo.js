@@ -3,6 +3,12 @@
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
 
+/** Los rótulos se dibujan una sola vez, así que las letras de la casa tienen que haber llegado antes. Si están, no espera; si no llegan en `ms`, se sigue sin ellas. */
+export function letras(ms = 1500) {
+  const F = globalThis.document?.fonts; if (!F?.load) return Promise.resolve();
+  return Promise.race([Promise.allSettled(['700 40px Orbitron', '400 20px "JetBrains Mono"', '600 20px "JetBrains Mono"'].map(f => F.load(f, 'AÓº·0'))), espera(ms)]);
+}
+
 // ---------- trabajo por partes: un generador que se para (`yield`) cada pocos milisegundos
 let canal = null; const relevos = [];
 /** Deja que la página atienda lo suyo (pintar, el ratón) y sigue enseguida; un setTimeout espera 4 ms como poco. */

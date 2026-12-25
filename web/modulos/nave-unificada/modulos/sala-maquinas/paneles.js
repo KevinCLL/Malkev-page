@@ -50,8 +50,7 @@
 //           medir(ctx, s, { tam, fuente, peso }) · numero(v, decimales) con coma · color(c) · alfa(c, a) · fuente(tam, tipo, peso) · tipos
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { PALETA, liberar, texturaCanvas, clamp01, suavizar } from './comun.js';
+import { PALETA, liberar, texturaCanvas, clamp01, suavizar, deGolpe } from './comun.js';
 import { opaco, transparente } from './acabados.js';
 
 const TAU = Math.PI * 2;
@@ -556,7 +555,22 @@ function barrido(n, centro, lateral, seccion, nv = 12, exp = 0.5) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
-const caja = (w, h, d, r = 0.01, x = 0, y = 0, z = 0, seg = 1) => new RoundedBoxGeometry(w, h, d, seg, r).translate(x, y, z);
+// Caja de cantos redondos: la misma que RoundedBoxGeometry, pero sin las uv, que vestir() tira y eran casi todo lo que costaba.
+const cubos = new Map();
+function caja(w, h, d, r = 0.01, x = 0, y = 0, z = 0, seg = 1) {
+  const n = seg * 2 + 1, m = 0.5 / n; let Q = cubos.get(n);
+  if (!Q) cubos.set(n, Q = new THREE.BoxGeometry(1, 1, 1, n, n, n).toNonIndexed().attributes.position.array);
+  r = Math.min(w / 2, h / 2, d / 2, r);
+  const p = new Float32Array(Q.length), q = new Float32Array(Q.length), X = w / 2 - r, Y = h / 2 - r, Z = d / 2 - r;
+  for (let i = 0; i < Q.length; i += 3) {
+    const sx = Math.sign(Q[i]), sy = Math.sign(Q[i + 1]), sz = Math.sign(Q[i + 2]);
+    let a = Q[i] - sx * m, b = Q[i + 1] - sy * m, c = Q[i + 2] - sz * m, k = 1 / (Math.sqrt(a * a + b * b + c * c) || 1); a *= k; b *= k; c *= k;
+    p[i] = X * sx + a * r; p[i + 1] = Y * sy + b * r; p[i + 2] = Z * sz + c * r; p[i] += x; p[i + 1] += y; p[i + 2] += z;
+    q[i] = a; q[i + 1] = b; q[i + 2] = c; a = q[i]; b = q[i + 1]; c = q[i + 2]; k = 1 / Math.sqrt(a * a + b * b + c * c); q[i] = a * k; q[i + 1] = b * k; q[i + 2] = c * k;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q, 3));
+  return g;
+}
 // Cilindro con el eje en Z (6 lados = tuerca, con sombreado plano)
 function pivote(r, alto, lados, x = 0, y = 0, z = 0, giro = 0) {
   let g = new THREE.CylinderGeometry(r * 0.9, r, alto, lados).rotateX(Math.PI / 2).rotateZ(giro);
@@ -946,7 +960,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-const geoCaja = () => {
+function* geoCaja() {
   const l = [
     // caja trasera, bisel pulido y labio interior con luz
     vestir(torno([[0, -0.44], [0.8, -0.44], [0.8, -0.44], [0.9, -0.36], [0.9, -0.36], [0.9, -0.1], [0.9, -0.1], [0.985, -0.1], [0.985, -0.1], [1, -0.075]], 40), METAL, 0.8, 0.45),
@@ -957,8 +971,8 @@ const geoCaja = () => {
     vestir(new THREE.CylinderGeometry(0.115, 0.115, 0.16, 16).translate(0, -1.12, -0.22), METAL, 0.9, 0.4),
   ];
   for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + TAU / 12; l.push(vestir(pivote(0.03, 0.03, 6, Math.cos(a) * 0.92, Math.sin(a) * 0.92, 0.132, a), METAL, 0.9, 0.35)); }
-  return fundir(l);
-};
+  yield; return fundir(l);
+}
 
 export function crearManometro({ radio = 0.1, titulo = '', unidad = '', min = 0, max = 100, zonas = [], decimales = 0, entorno = null, vastago = 0, lectura = true } = {}) {
   const group = new THREE.Group(); group.name = 'manometro';
@@ -966,7 +980,7 @@ export function crearManometro({ radio = 0.1, titulo = '', unidad = '', min = 0,
   const claves = ['man-caja', 'man-esfera-geo', 'man-cristal', 'man-cifras', 'man-esfera:' + JSON.stringify(cfg)];
   const escala = new THREE.Group(); escala.scale.setScalar(radio); group.add(escala);
 
-  let geo = tomar(claves[0], geoCaja);
+  let geo = molde(claves[0]);
   if (vastago > 0) {                        // tubo de apoyo opcional, en metros por debajo del borde
     const l = vastago / radio, extra = fundir([geo.clone(), vestir(new THREE.CylinderGeometry(0.115, 0.115, l, 16).translate(0, -1 - l / 2, -0.22), METAL, 0.9, 0.4), vestir(new THREE.CylinderGeometry(0.2, 0.2, 0.09, 20).translate(0, -1 - l + 0.045, -0.22), METAL_CLARO, 0.95, 0.32)]);
     geo = extra;
@@ -1025,7 +1039,7 @@ export function crearManometro({ radio = 0.1, titulo = '', unidad = '', min = 0,
 /* =====================================================================================
    Volante de válvula
    ===================================================================================== */
-const geoVolante = () => {
+function* geoVolante() {
   const zAro = 0.14, l = [];
   l.push(vestir(toro(0.92, 0, TAU, 60, 8, 0.05, zAro), METAL_CLARO, 0.95, 0.3, 0, 1));
   for (let i = 0; i < 5; i++) {
@@ -1036,7 +1050,9 @@ const geoVolante = () => {
     l.push(vestir(toro(0.92, a - 0.09, a + 0.09, 6, 12, u => (u < 0.1 || u > 0.9 ? 0.049 : 0.063), zAro), ACERO, 1, 0.26, 0, 1));
     // radio acodado: sale del cubo y sube hasta el aro
     l.push(vestir(barrido(12, u => { const r = 0.14 + 0.76 * u, k = u * u * (3 - 2 * u); return [c * r, s * r, zAro * k]; }, [-s, c, 0], u => [0.062 - 0.022 * u, 0.036 - 0.008 * u], 12), METAL_CLARO, 0.92, 0.34, 0, 0.45));
+    if (i === 2) yield;
   }
+  yield;
   // cubo, tapa de color con tornillo central y muesca que delata el giro
   l.push(vestir(torno([[0, -0.12], [0.17, -0.12], [0.17, -0.12], [0.205, -0.085], [0.205, 0.045], [0.18, 0.075], [0.18, 0.075], [0.165, 0.075]], 32), METAL, 0.9, 0.35, 0, 0.3));
   l.push(vestir(torno([[0.168, 0.07], [0.168, 0.09], [0.168, 0.09], [0.15, 0.09]], 32), 0xffffff, 0, 1, -1.15, 0));
@@ -1044,13 +1060,13 @@ const geoVolante = () => {
   l.push(vestir(pivote(0.05, 0.05, 6, 0, 0, 0.125), ACERO, 1, 0.25));
   l.push(vestir(caja(0.024, 0.055, 0.012, 0.005, 0, 0.099, 0.116), 0xffffff, 0, 0.6, 0.85));
   l.push(vestir(caja(0.05, 0.085, 0.03, 0.012, 0, 0.92, zAro + 0.062), 0xffffff, 0, 1, -1.35, 0));
-  return fundir(l);
-};
+  yield; return fundir(l);
+}
 
 export function crearVolante({ radio = 0.2, color: c = PALETA.cian, entorno = null } = {}) {
   const group = new THREE.Group(); group.name = 'volante';
   const claves = ['volante', 'volante-halo'];
-  const rueda = new THREE.Mesh(tomar(claves[0], geoVolante), materialPieza(entorno, c));
+  const rueda = new THREE.Mesh(molde(claves[0]), materialPieza(entorno, c));
   rueda.scale.setScalar(radio);
   const halo = crearHalo(tomar(claves[1], () => new THREE.RingGeometry(0.6, 1.4, 64)), c, 0);
   halo.scale.setScalar(radio); halo.position.z = radio * 0.14;
@@ -1068,13 +1084,15 @@ export function crearVolante({ radio = 0.2, color: c = PALETA.cian, entorno = nu
    Palanca
    ===================================================================================== */
 const PIVOTE_Z = 0.15, GIRO_PALANCA = 0.92;          // rad a cada lado de la horizontal
-const geoPlaca = () => {
+function* geoPlaca() {
   const l = [
     vestir(caja(0.44, 0.92, 0.05, 0.022, 0, 0, 0.025, 3), METAL, 0.82, 0.42),
     vestir(caja(0.38, 0.86, 0.012, 0.006, 0, 0, 0.052), 0x34295c, 0.7, 0.5),
     vestir(caja(0.13, 0.6, 0.012, 0.006, 0, 0, 0.056), NEGRO, 0.3, 0.6),
     vestir(caja(0.018, 0.62, 0.03, 0.007, -0.074, 0, 0.062), METAL_CLARO, 0.95, 0.3),
     vestir(caja(0.018, 0.62, 0.03, 0.007, 0.074, 0, 0.062), METAL_CLARO, 0.95, 0.3),
+  ];
+  yield; l.push(
     // horquilla y eje
     vestir(caja(0.036, 0.2, 0.19, 0.016, -0.105, 0, 0.14, 2), METAL_CLARO, 0.92, 0.32),
     vestir(caja(0.036, 0.2, 0.19, 0.016, 0.105, 0, 0.14, 2), METAL_CLARO, 0.92, 0.32),
@@ -1084,12 +1102,13 @@ const geoPlaca = () => {
     // testigos: arriba se enciende en reposo, abajo con la palanca bajada
     vestir(caja(0.2, 0.034, 0.014, 0.006, 0, 0.375, 0.06), 0xffffff, 0, 1, -11.5),
     vestir(caja(0.2, 0.034, 0.014, 0.006, 0, -0.375, 0.06), 0xffffff, 0, 1, -1.5),
-  ];
+  );
+  yield;
   for (let i = -3; i <= 3; i++) for (const s of [-1, 1]) l.push(vestir(caja(i % 3 ? 0.03 : 0.05, 0.009, 0.004, 0.0015, s * (i % 3 ? 0.125 : 0.135), i * 0.09, 0.059), ETIQUETA, 0, 1, 0.55));
   for (const x of [-0.175, 0.175]) for (const y of [-0.415, 0.415]) l.push(vestir(pivote(0.021, 0.02, 6, x, y, 0.062, 0.3), ACERO, 1, 0.3));
-  return fundir(l);
-};
-const geoBrazo = () => {
+  yield; return fundir(l);
+}
+function* geoBrazo() {
   const l = [
     vestir(pivote(0.075, 0.13, 24).rotateY(Math.PI / 2), METAL_CLARO, 0.95, 0.3, 0, 0.6),
     vestir(barrido(8, u => [0, 0, 0.04 + 0.5 * u], [1, 0, 0], u => [0.040 - 0.012 * u, 0.030 - 0.006 * u], 12), ACERO, 1, 0.27, 0, 0.6),
@@ -1101,15 +1120,22 @@ const geoBrazo = () => {
   p.push([0.045, 0.79]);
   l.push(vestir(torno(p, 24), 0x241a40, 0.15, 0.6, 0, 1));
   l.push(vestir(torno(Array.from({ length: 11 }, (_, i) => { const a = -1.05 + (Math.PI / 2 + 1.05) * i / 10; return [Math.max(0, Math.cos(a) * 0.074), 0.845 + Math.sin(a) * 0.066]; }), 28), 0xffffff, 0.35, 0.28, -0.34, 1));
-  return fundir(l);
-};
+  yield; return fundir(l);
+}
+// Las mallas que comparten todas las palancas, volantes y manómetros: quien construye por partes las pide antes que la primera pieza,
+// y las demás se las encuentran hechas
+const DE_TODOS = { 'palanca-placa': geoPlaca, 'palanca-brazo': geoBrazo, volante: geoVolante, 'man-caja': geoCaja };
+const molde = clave => tomar(clave, () => deGolpe(DE_TODOS[clave]()));
+export function* prepararPiezas() {
+  for (const clave in DE_TODOS) { if (almacen.has(clave)) continue; const valor = yield* DE_TODOS[clave](); if (!almacen.has(clave)) { valor.userData.compartido = true; almacen.set(clave, { valor, usos: 0 }); } yield; }
+}
 
 export function crearPalanca({ largo = 0.35, color: c = PALETA.ambar, entorno = null } = {}) {
   const group = new THREE.Group(); group.name = 'palanca';
   const claves = ['palanca-placa', 'palanca-brazo', 'palanca-halo'];
   const escala = new THREE.Group(); escala.scale.setScalar(largo); group.add(escala);
-  const placa = new THREE.Mesh(tomar(claves[0], geoPlaca), materialPieza(entorno, c));
-  const brazo = new THREE.Mesh(tomar(claves[1], geoBrazo), materialPieza(entorno, c));
+  const placa = new THREE.Mesh(molde(claves[0]), materialPieza(entorno, c));
+  const brazo = new THREE.Mesh(molde(claves[1]), materialPieza(entorno, c));
   brazo.position.z = PIVOTE_Z; brazo.rotation.x = -GIRO_PALANCA;
   const halo = crearHalo(tomar(claves[2], () => new THREE.PlaneGeometry(0.84, 1.32)), c, 1, [0.22, 0.46]);
   halo.position.z = 0.03;

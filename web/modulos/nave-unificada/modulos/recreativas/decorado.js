@@ -2,7 +2,7 @@
  * Decorado de la sala recreativa: cuatro carteles de viaje, la máquina de refrescos y la pinza de peluches.
  * Los peluches que ganas en la pinza se quedan en el sofá (localStorage 'malkevnia:recreativas:peluches').
  *
- *   const d = crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso });
+ *   const d = yield* crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso });
  *   d.colisiones   // cajas locales [x0, z0, x1, z1]
  *   d.extras       // [{ id, x, z, r, label, run }] en coordenadas locales
  *   d.actualizar(dt)
@@ -127,10 +127,10 @@ const CARTELES = [
 const CW = 480, CH = 720;
 
 /** Los cuatro carteles en una sola textura de 1920 × 720. */
-export function pintarCarteles(c, semilla = 7) {
+export function* pintarCarteles(c, semilla = 7) {
   let s = semilla; const azar = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   const g = c.getContext('2d');
-  CARTELES.forEach((v, i) => {
+  for (const [i, v] of CARTELES.entries()) {
     g.save(); g.translate(i * CW, 0);
     g.beginPath(); g.rect(0, 0, CW, CH); g.clip();
     g.fillStyle = '#efe4d0'; g.fillRect(0, 0, CW, CH);
@@ -144,7 +144,8 @@ export function pintarCarteles(c, semilla = 7) {
     g.strokeStyle = 'rgba(60,40,20,.10)'; g.lineWidth = 2; for (const y of [CH / 3, CH * 2 / 3]) { g.beginPath(); g.moveTo(0, y); g.lineTo(CW, y + 2); g.stroke(); } g.beginPath(); g.moveTo(CW / 2, 0); g.lineTo(CW / 2 + 1, CH); g.stroke();
     for (let k = 0; k < 1400; k++) { g.fillStyle = k % 2 ? 'rgba(40,20,10,.10)' : 'rgba(255,250,235,.10)'; g.fillRect(azar() * CW, azar() * CH, 1.5, 1.5); }
     g.restore();
-  });
+    yield;
+  }
 }
 
 /* ------------------------------------------------------------------ máquina de refrescos */
@@ -245,14 +246,14 @@ const facil = t => t * t * (3 - 2 * t);
 
 /* ------------------------------------------------------------------ montaje */
 
-export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = null }) {
+export function* crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = null }) {
   const colisiones = [], extras = [], sonido = crearSonido();
   const avisar = (texto, op) => { try { alAviso?.(texto, op); } catch (e) { console.error(e); } };
   const sonar = f => { asegurarAudio(); sonido._audible(true); f(sonido); };
   const pieza = (padre, geo, mat, x = 0, y = 0, z = 0) => { const m = fijar(new THREE.Mesh(geo, mat)); disponer.push(geo); m.position.set(x, y, z); padre.add(m); return m; };
 
   /* ----- carteles: dos junto a la puerta y dos en los costados */
-  const lienzoCarteles = lienzo(CW * 4, CH); pintarCarteles(lienzoCarteles);
+  const lienzoCarteles = lienzo(CW * 4, CH); yield* pintarCarteles(lienzoCarteles);
   const texCarteles = texturaDe(lienzoCarteles);
   const matCarteles = new THREE.MeshStandardMaterial({ map: texCarteles, emissive: 0xffffff, emissiveMap: texCarteles, emissiveIntensity: 0.26, roughness: 0.85 });
   disponer.push(texCarteles, matCarteles);
@@ -268,13 +269,16 @@ export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nul
     pieza(g, colorear(new THREE.BoxGeometry(0.3, 0.008, 0.045), '#ffe2b8', 1.5), mats.neones, 0, ch / 2 + 0.066, 0.052);
   });
 
+  yield;
   /* ----- máquina de refrescos (izquierda, junto a la puerta) */
   const refrescos = new THREE.Group();
   { const an = 0.86, al = 1.86, fo = 0.68;
     refrescos.position.set(-W + fo / 2 + 0.03, 0, 3.02); refrescos.rotation.y = Math.PI / 2; grupo.add(refrescos);
     pieza(refrescos, new THREE.BoxGeometry(an, al, fo), mats.cuerpo, 0, al / 2, 0);
     pieza(refrescos, new THREE.BoxGeometry(an + 0.02, 0.05, fo + 0.02), mats.canto, 0, 0.025, 0);
+    yield;
     const c = lienzo(512, 1100); pintarRefrescos(c);
+    yield;
     const tex = texturaDe(c), mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); mat.color.setScalar(0.92); disponer.push(tex, mat);
     pieza(refrescos, new THREE.PlaneGeometry(an - 0.03, al - 0.07), mat, 0, al / 2 + 0.015, fo / 2 + 0.002);
     for (const s of [-1, 1]) pieza(refrescos, colorear(new THREE.BoxGeometry(0.012, al - 0.06, 0.012), '#7fd6ff', 1.5), mats.neones, s * (an / 2 - 0.006), al / 2 + 0.015, fo / 2 + 0.004);
@@ -288,13 +292,16 @@ export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nul
     } });
   }
 
+  yield;
   /* ----- pinza (derecha, junto a la puerta) */
   const an = 0.88, suelo = 0.79, techo = 1.62, ALTO = 1.36, BOCA = { x: -0.25, z: 0.25 };
   const pinza = new THREE.Group(); pinza.position.set(W - an / 2 - 0.03, 0, 2.98); pinza.rotation.y = -Math.PI / 2; grupo.add(pinza);
   colisiones.push([W - an - 0.03, 2.98 - an / 2, W, 2.98 + an / 2]);
   const cPinza = lienzo(512, 648); pintarPinza(cPinza);
+  yield;
   const texPinza = texturaDe(cPinza), matPinza = new THREE.MeshBasicMaterial({ map: texPinza, toneMapped: false }); matPinza.color.setScalar(0.92);
-  const matCristal = new THREE.MeshStandardMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.09, roughness: 0.08, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
+  // de una cara, y cada cristal puesto por los dos lados: con DoubleSide se dibuja en dos pasadas y con un programa más, que en Windows tarda 0,6 s en compilar
+  const matCristal = new THREE.MeshStandardMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.09, roughness: 0.08, metalness: 0.2, depthWrite: false });
   const matDentro = colorSeguro(new THREE.MeshBasicMaterial({ name: 'recreativas:pinza', vertexColors: true, toneMapped: false }));
   disponer.push(texPinza, matPinza, matCristal, matDentro);
   pieza(pinza, new THREE.BoxGeometry(an, suelo, an), mats.cuerpo, 0, suelo / 2, 0);
@@ -308,7 +315,8 @@ export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nul
   // las marquesinas de los lados, que son las que se ven al entrar
   for (const s of [-1, 1]) pieza(pinza, recorte(new THREE.PlaneGeometry(an - 0.02, 0.29), corte, 1), matPinza, s * (an / 2 + 0.002), techo + 0.15, 0).rotation.y = s * Math.PI / 2;
   const cristales = [[0, an / 2 - 0.012, 0], [0, -an / 2 + 0.012, 0], [an / 2 - 0.012, 0, Math.PI / 2], [-an / 2 + 0.012, 0, Math.PI / 2]];
-  for (const [x, z, ry] of cristales) pieza(pinza, new THREE.PlaneGeometry(an - 0.06, techo - suelo), matCristal, x, (techo + suelo) / 2, z).rotation.y = ry;
+  for (const vuelta of [Math.PI, 0]) for (const [x, z, ry] of cristales) pieza(pinza, new THREE.PlaneGeometry(an - 0.06, techo - suelo), matCristal, x, (techo + suelo) / 2, z).rotation.y = ry + vuelta;
+  yield;
   // luz de dentro, suelo y boca del premio (color en los vértices: una sola malla)
   pieza(pinza, colorear(new THREE.PlaneGeometry(an - 0.08, an - 0.08), '#ffd9ee', 1.25), matDentro, 0, techo - 0.004, 0).rotation.x = Math.PI / 2;
   pieza(pinza, colorear(new THREE.PlaneGeometry(an - 0.08, an - 0.08), '#5a2358'), matDentro, 0, suelo + 0.002, 0).rotation.x = -Math.PI / 2;
@@ -318,8 +326,10 @@ export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nul
   pieza(pinza, colorear(tubo(esquinas, 0.007), '#ff6ad5', 1.6), mats.neones);
   pieza(pinza, colorear(new THREE.PlaneGeometry(1.7, 1.4), '#ff6ab0'), mats.charcos, 0, 0.0065, an / 2 + 0.42).rotation.x = -Math.PI / 2;
 
+  yield;
   // el montón de pulpos
   const geoPeluche = geometriaPeluche(); disponer.push(geoPeluche);
+  yield;
   const monton = [];
   for (let capa = 0; capa < 3; capa++) {
     const n = capa === 0 ? 5 : capa === 1 ? 4 : 2, paso = 0.142, ini = -(n - 1) * paso / 2;
@@ -336,6 +346,7 @@ export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nul
   monton.forEach((p, i) => { colocar(peluches, i, p); peluches.setColorAt(i, new THREE.Color(COLORES[p.color])); });
   pinza.add(peluches);
 
+  yield;
   // carro, cable y garra (sin mapa de entorno, un metal de verdad saldría negro: este lleva algo de luz propia)
   const matGarra = new THREE.MeshStandardMaterial({ color: 0xd6d2ec, roughness: 0.35, metalness: 0.25, emissive: 0x4a4468, emissiveIntensity: 0.9 }); disponer.push(matGarra);
   const rail = new THREE.Mesh(unir([new THREE.BoxGeometry(an - 0.08, 0.014, 0.014).translate(0, 0, -0.035), new THREE.BoxGeometry(an - 0.08, 0.014, 0.014).translate(0, 0, 0.035)]), matGarra);
@@ -358,16 +369,24 @@ export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nul
     if (carga.userData.cogida) carga.position.set(g.x, g.y - 0.165, g.z);
   };
 
+  yield;
   /* ----- peluches ganados: se sientan en el sofá */
   const leer = () => { try { const v = JSON.parse(localStorage.getItem(CLAVE) || '[]'); return Array.isArray(v) ? v.filter(n => COLORES[n]).slice(0, SITIOS) : []; } catch { return []; } };
   let ganados = leer();
-  const matSuave = colorSeguro(new THREE.MeshStandardMaterial({ name: 'recreativas:peluches', vertexColors: true, roughness: 0.95, emissive: 0x1a1026 })); disponer.push(matSuave);
+  // El sombreado de los vértices pasa a una tira de grises: con un mapa corriente comparten programa con las demás piezas de la nave
+  const CLARO = 2.6, PASOS = 64, geoLana = geoPeluche.clone(), tira = new Uint8Array(PASOS * 4).fill(255);
+  for (let i = 0; i < PASOS; i++) { const v = i / (PASOS - 1); tira.fill(Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)), i * 4, i * 4 + 3); }
+  { const luz = geoLana.attributes.color, uv = geoLana.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (0.5 + Math.min(1, luz.getX(i) / CLARO) * (PASOS - 1)) / PASOS, 0.5); geoLana.deleteAttribute('color'); }
+  const texLana = new THREE.DataTexture(tira, PASOS, 1); texLana.colorSpace = THREE.SRGBColorSpace; texLana.minFilter = texLana.magFilter = THREE.LinearFilter; texLana.needsUpdate = true;
+  const lanas = COLORES.map(c => { const m = new THREE.MeshStandardMaterial({ name: 'recreativas:peluches', map: texLana, roughness: 0.95, emissive: 0x1a1026 }); m.color.set(c).multiplyScalar(CLARO); return m; });
+  disponer.push(geoLana, texLana, ...lanas);
   const zS = -D + 1.45;
-  const sitios = [[-0.72, 0.5, 0.1, 0.35], [0.7, 0.5, 0.06, -0.3], [-0.3, 0.5, 0.02, 0.1], [0.26, 0.5, 0.14, -0.15], [-1.04, 0.62, -0.05, 0.6], [1.04, 0.62, 0.02, -0.5], [0.05, 0.82, -0.33, 0]].map(([x, y, z, giro]) => ({ x, y, z: zS + z, giro, ladeo: 0 }));
-  const enSofa = new THREE.InstancedMesh(geoPeluche, matSuave, SITIOS); enSofa.frustumCulled = false; grupo.add(enSofa); disponer.push(enSofa);
-  const sentar = () => { sitios.forEach((p, i) => { const hay = ganados[i] !== undefined; colocar(enSofa, i, p, hay ? UNO : NADA); enSofa.setColorAt(i, new THREE.Color(COLORES[ganados[i] ?? 0])); }); enSofa.instanceColor.needsUpdate = true; enSofa.visible = ganados.length > 0; };
+  const sitios = [[-0.72, 0.5, 0.1, 0.35], [0.7, 0.5, 0.06, -0.3], [-0.3, 0.5, 0.02, 0.1], [0.26, 0.5, 0.14, -0.15], [-1.04, 0.62, -0.05, 0.6], [1.04, 0.62, 0.02, -0.5], [0.05, 0.82, -0.33, 0]].map(([x, y, z, giro]) => ({ x, y, z: zS + z, giro }));
+  const enSofa = sitios.map(p => { const m = new THREE.Mesh(geoLana, lanas[0]); m.position.set(p.x, p.y, p.z); m.rotation.y = p.giro; grupo.add(m); return m; });
+  const sentar = () => enSofa.forEach((m, i) => { m.visible = ganados[i] !== undefined; if (m.visible) m.material = lanas[ganados[i]]; });
   sentar();
 
+  yield;
   /* ----- guion de la pinza */
   let guion = null, intentos = 0, paseo = azar() * 100, tiempo = 0;
   const espera = [];
@@ -440,7 +459,7 @@ export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nul
     colisiones, extras, actualizar, echar,
     get peluches() { return ganados.slice(); },
     /** Repinta los textos cuando llegan las fuentes. */
-    redibujar() { pintarCarteles(lienzoCarteles); texCarteles.needsUpdate = true; refrescos.userData.pintar(); cPinza.getContext('2d').setTransform(1, 0, 0, 1, 0, 0); pintarPinza(cPinza); texPinza.needsUpdate = true; },
+    *redibujar() { yield* pintarCarteles(lienzoCarteles); texCarteles.needsUpdate = true; yield; refrescos.userData.pintar(); yield; cPinza.getContext('2d').setTransform(1, 0, 0, 1, 0, 0); pintarPinza(cPinza); texPinza.needsUpdate = true; },
     dispose() { sonido._cerrar(); espera.length = 0; },
   };
 }

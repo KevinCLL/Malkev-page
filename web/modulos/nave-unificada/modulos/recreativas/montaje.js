@@ -18,7 +18,7 @@
  * No hace falta para arrancar: si falla, la nave sigue igual con la sala provisional.
  */
 import { JUEGOS, crearMandoTactil, esTactil, configurarSonido } from './recreativas.js';
-import { crearSala } from './sala-recreativa.js';
+import { crearSalaPorTandas } from './sala-recreativa.js';
 
 const OJO = 1.65;                 // altura de los ojos de la nave (EYE en nave-3d/index.html)
 const ENTRAR = 0.7, SALIR = 0.55; // segundos que tarda la cámara en acercarse y en volver
@@ -203,22 +203,25 @@ export default async function montar(M) {
 
   mando = crearMandoTactil({ onInput: evt => sala?.input(evt), onSalir: () => salir(), zIndex: 20 });
 
+  let quitada = false;
   const handle = await M.registerModule('recreativa', {
-    mount(ctx) {
+    async mount(ctx) {
       const r = ctx.room;
       if (!r) throw new Error('recreativas: la nave no tiene sala «recreativa»');
-      sala = crearSala({
+      const nueva = await crearSalaPorTandas({
         juegos: JUEGOS, casco: false, luces: false, calidad: calidad(), aplazar: true,
         origen: { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }, ancho: r.x1 - r.x0, fondo: r.z1 - r.z0, alto: r.height || 3,
         alUsar: entrar,
         alAviso: (texto, op) => M.hud?.toast?.(texto, op),
       });
+      if (quitada) { nueva.dispose(); return; }   // la han desmontado mientras se hacía
+      sala = nueva;
       ctx.group.add(sala.grupo);
       sala.colisiones.forEach(c => ctx.addCollider(...c));
       for (const it of [...sala.interacciones, ...sala.extras]) ctx.addInteract(it);
       ctx.onFrame((t, dt) => { animar(dt); sala.actualizar(dt, M.camera); });
     },
-    unmount() { salir(true); sala?.dispose(); sala = null; },
+    unmount() { quitada = true; salir(true); sala?.dispose(); sala = null; },
   }, { replace: true });
   encender = M.atenuar?.('recreativa', 0.55) || null;   // a media luz mandan los neones y las pantallas
   destinoPerdido();

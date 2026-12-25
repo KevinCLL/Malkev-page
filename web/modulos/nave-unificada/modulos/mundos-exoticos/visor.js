@@ -17,6 +17,8 @@
 //   alBajar(meta)            si existe, la ficha enseña «Bajar a pie» y llama aquí
 //   telon                    lo que espera, ya con todo listo, antes de llegar al primer mundo: ms (en la nave, 350, lo que tarda en abrirse el
 //                            fundido) o una función que devuelve una promesa
+//   alEnsayar(si)            avisa de que va a ensayar los paneles con el telón echado: si lo que los tapa es opaco del todo, Chrome no los dibuja y el
+//                            ensayo no sirve de nada (en la nave, montaje.js la deja al 99,6 % mientras dura)
 //   depurar                  true = three comprueba cada sombreador (para la página en cada estreno: solo para desarrollar)
 //
 // `raiz` puede no estar todavía en la página: así la nave lo va preparando mientras funde a negro. El primer mundo no llega hasta que se cuelga.
@@ -270,17 +272,17 @@ export function crearVisor(raiz, opciones = {}) {
   };
   const extDe = (v) => Math.max(1, v.extent ?? 1, v.rings ? (v.rings.second?.outer ?? v.rings.outer) * 0.8 : 1);
   /** Construye un mundo a ratos cortos, para que lo que hay en pantalla no se pare, y lo manda compilar. Resuelve en null si `sigue` se desdice a medias. */
-  async function fabricar(e, sigue, respiro) {
+  async function fabricar(e, sigue, respiro, tope) {
     await (respiro?.() ?? pausa(0)); const m = sigue() && await generatePlanetPorPasos(e.seed, { ...opcionesDe(e), lightDirection: lightDir }, { sigue, respiro }); if (!m) return null;
     m.setLightColor(new THREE.Color(ESTRELLAS[estrella].color));
     if (campo) m.gravedad?.mostrar(true);
-    lanzar(m); return m;
+    await lanzar(m, sigue, tope); return m;
   }
   // Todo mundo se compila y se dibuja una vez en pequeño antes de enseñarlo, para que al aparecer no pare la imagen (ver crearPreparador, en postpro.js).
   // `lanzar` manda compilar con el destino HDR puesto, que es para el que valen los programas; `estrenar` los va dibujando según están.
   const destino = () => (pp.ajustes.activo ? pp.objetivo : null), aparte = new THREE.Scene();
   const chico = guardarFondo(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: pp.objetivo.samples }));
-  function lanzar(m) { try { prep.conservar(prep.lanzar(m.group, camera, scene, destino())); } catch (err) { console.warn('[atlas] compilación:', err); } }
+  async function lanzar(m, sigue, tope) { try { prep.conservar(await prep.lanzar(m.group, camera, scene, destino(), { sigue, tope })); } catch (err) { console.warn('[atlas] compilación:', err); } }
   async function estrenar(m, sigue) {
     if (!pp.ajustes.activo) return pausa(0); // sin búfer HDR se pintaría en el lienzo, a la vista
     if (!m.group.parent) aparte.add(m.group);
@@ -289,7 +291,8 @@ export function crearVisor(raiz, opciones = {}) {
   // Lo que se ve siempre (cielo, estrellas, sol y posprocesado). Hasta que no está, no se pinta nada.
   let baseLista = false;
   const base = (async () => {
-    await pausa(0); const mats = [...prep.lanzar(escNeb, camCubo.children[0], escNeb, cubos[0]), ...prep.lanzar(scene, camera, scene, destino()), ...pp.lanzar(prep)];
+    await pausa(0); if (caja.isConnected) await cuadro(); // que la página pinte antes sus paneles
+    const mats = [...await prep.lanzar(escNeb, camCubo.children[0], escNeb, cubos[0]), ...await prep.lanzar(scene, camera, scene, destino()), ...await pp.lanzar(prep)];
     await prep.esperar(mats); if (!vivo) return;
     if (pp.ajustes.activo) { await prep.estrenar(scene, camera, chico); if (!vivo) return; pp.estrenar(); await prep.despejar(); }
   })().catch((err) => console.warn('[atlas] preparación:', err));
@@ -304,10 +307,24 @@ export function crearVisor(raiz, opciones = {}) {
   /* ---------- Viajes ---------- */
   // `listo` se cumple antes de llegar al primer mundo: la nave abre su fundido con el hiperespacio puesto y se le ve venir
   const telon = opciones.telon ?? (enNave ? 350 : 0); let abrirTelon = () => (typeof telon === 'function' ? telon() : telon ? pausa(telon) : null);
+  const SALUDO = tactil ? 'Arrastra para girar el mundo y toca una luna para visitarla' : 'Arrastra para girar el mundo, pulsa una luna para visitarla y usa ← → para saltar a otro';
+  // La primera vez que Chrome pinta o funde un panel de cierta manera compila un programa suyo, y en Windows la imagen se para mientras tanto. Lo que va a aparecer
+  // después (el título y las etiquetas fundiéndose, el primer aviso) se ensaya con el telón echado y casi transparente: unos fotogramas al salir a la página, mientras
+  // se fabrica el mundo, y otros al final, con los textos de verdad.
+  const fingida = document.createElement('div'); fingida.className = 'mx-marca'; fingida.innerHTML = '<i></i><span><b>La Malkevnia</b><small>1,00 g</small></span>';
+  let general = false; // el ensayo del final, que manda sobre el primero
+  function ensayo(si) {
+    const a = $('.mx-aviso'); if (si === caja.classList.contains('mx-ensayo')) return; caja.classList.toggle('mx-ensayo', si);
+    for (const e of [a, fingida]) if (si) e.setAttribute('aria-hidden', 'true'); else e.removeAttribute('aria-hidden');
+    if (si) { a.textContent = SALUDO; caja.append(fingida); } else fingida.remove();
+    a.hidden = !si; opciones.alEnsayar?.(si || general);
+  }
+  const cuadros = async (n) => { while (n-- > 0) await cuadro(); };
+  enPagina.then(() => { if (vivo && !general) { ensayo(true); return cuadros(6); } }).then(() => { if (!general) ensayo(false); });
   let saludar = () => {
     let nuevo = true; try { nuevo = !localStorage.getItem(CLAVE_ATLAS + ':visto'); localStorage.setItem(CLAVE_ATLAS + ':visto', '1'); } catch { /* sin almacén */ }
     // en la nave espera un poco: ahí la bitácora anota antes el mundo en el mismo sitio de la pantalla
-    if (nuevo) setTimeout(() => { if (vivo && cat.hidden && !caja.classList.contains('mx-limpio')) avisar(tactil ? 'Arrastra para girar el mundo y toca una luna para visitarla' : 'Arrastra para girar el mundo, pulsa una luna para visitarla y usa ← → para saltar a otro', 6500); }, enNave ? 3600 : 0);
+    if (nuevo) setTimeout(() => { if (vivo && cat.hidden && !caja.classList.contains('mx-limpio')) avisar(SALUDO, 6500); }, enNave ? 3600 : 0);
   };
   // fase: quieto | salir (el mundo pasa de largo) | saltar (hiperespacio, mientras se fabrica el siguiente) | llegar
   const viaje = { fase: 'saltar', t: 0, dur: 1, lado: 1, fin: null, promesa: Promise.resolve(), desde: new THREE.Vector3() };
@@ -391,7 +408,7 @@ export function crearVisor(raiz, opciones = {}) {
     if (usarHash) { try { history.replaceState(null, '', '#' + clave()); } catch { /* sin historial: se queda el hash anterior */ } }
     opciones.onMundo?.(m.meta);
     await cuadro();
-    if (abrirTelon) { avisarListo(m.meta); await abrirTelon(); }
+    if (abrirTelon) { general = true; ensayo(true); await cuadros(3); ensayo(false); await cuadros(2); avisarListo(m.meta); await abrirTelon(); }
     if (!sigue()) return null; // otro viaje se lo lleva: ya está puesto en la escena y lo quita él
     abrirTelon = null; caja.classList.remove('mx-viajando'); m.group.visible = true;
     if (reducido) { viaje.fase = 'quieto'; canvas.style.opacity = '1'; } else await fase('llegar', LLEGADA);
@@ -432,14 +449,15 @@ export function crearVisor(raiz, opciones = {}) {
   function reservar() {
     if (!vivo || reserva || viaje.fase !== 'quieto' || calidad === 'baja' || document.hidden) return;
     const rumbo = PASOS[ultimo[0]](ultimo[1]), e = completo(rumbo), r = { paso: ultimo.join(), rumbo, clave: clave(e), campo, sigue: () => vivo, prisa: false };
-    const libre = () => (r.prisa || !globalThis.requestIdleCallback ? pausa(r.prisa ? 0 : 24) : new Promise((f) => requestIdleCallback(f, { timeout: 60 })));
-    reserva = r; r.obra = fabricar(e, () => r.sigue(), libre); r.obra.catch(() => {}); // si falla, se entera quien lo pida
+    // cada rato dura lo que le sobre al fotograma, y se compila con la mitad de los hilos: lo que se está mirando va primero
+    const libre = () => (r.prisa || !globalThis.requestIdleCallback ? pausa(r.prisa ? 0 : 24) : new Promise((f) => requestIdleCallback((d) => f(Math.min(6, d.timeRemaining() - 2)), { timeout: 60 })));
+    reserva = r; r.obra = fabricar(e, () => r.sigue(), libre, () => (r.prisa ? prep.HILOS : Math.max(1, prep.HILOS >> 1))); r.obra.catch(() => {}); // si falla, se entera quien lo pida
   }
   function tomarReserva(k, sigue) {
     const r = reserva; reserva = null; if (!r) return null;
     if (r.clave !== k) { r.sigue = () => false; r.obra.then((m) => m?.dispose(), () => {}); return null; }
     r.sigue = sigue; r.prisa = true;
-    return r.obra.then((m) => { if (m?.gravedad && campo !== r.campo) { m.gravedad.mostrar(campo); lanzar(m); } return m; });
+    return r.obra.then(async (m) => { if (m?.gravedad && campo !== r.campo) { m.gravedad.mostrar(campo); await lanzar(m, sigue); } return m; });
   }
   function atras() { const e = visto.pop(); if (e) irA(e, { recordar: false }); else avisar('No hay nada antes: este es el primer mundo que visitas'); }
 
@@ -763,11 +781,11 @@ export function crearVisor(raiz, opciones = {}) {
   });
 
   /* ---------- Mandos ---------- */
-  function avisar(txt, ms = 2600) { const a = $('.mx-aviso'); a.textContent = txt; a.hidden = false; clearTimeout(avisar.t); avisar.t = setTimeout(() => { a.hidden = true; }, ms); }
+  function avisar(txt, ms = 2600) { ensayo(false); const a = $('.mx-aviso'); a.textContent = txt; a.hidden = false; clearTimeout(avisar.t); avisar.t = setTimeout(() => { a.hidden = true; }, ms); }
   async function ponerCampo(v) {
     campo = !!v; if (!campo) zonaActiva = -1; pintarMandos();
     const m = mundo; if (!m?.gravedad) return;
-    if (campo) { m.gravedad.preparar(); lanzar(m); await estrenar(m, () => vivo && mundo === m); if (!campo || mundo !== m) return; } // la primera vez hay que hacer la capa y compilarla
+    const sigue = () => vivo && mundo === m; if (campo) { m.gravedad.preparar(); await lanzar(m, sigue); await estrenar(m, sigue); if (!campo || mundo !== m) return; } // la primera vez hay que hacer la capa y compilarla
     m.gravedad.mostrar(campo);
   }
   function ponerVel(v) { vel = v; $$('.mx-vel button').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.v === v))); }
@@ -846,7 +864,7 @@ export function crearVisor(raiz, opciones = {}) {
   if (usarHash) on(window, 'hashchange', () => { const d = leerClave(location.hash); if (d && clave({ ...d, tipo: d.tipo || pickExoticType(d.seed) }) !== clave()) irA(d); });
 
   $('.mx-estrellas').innerHTML = ESTRELLAS.map((e, i) => `<button type="button" role="radio" title="${esc(e.nombre)}" aria-label="${esc(e.nombre)}" aria-checked="${i === 0}" data-i="${i}" style="--c:${e.color}"></button>`).join('');
-  $('.mx-civs').innerHTML = CIVILIZACIONES.map(c => `<button type="button" role="radio" data-v="${c.nivel}" title="${esc(c.nombre)}" aria-label="Nivel ${c.nivel}: ${esc(c.nombre)}" aria-checked="false">${c.nivel}</button>`).join('');
+  $('.mx-civs').innerHTML = CIVILIZACIONES.map(c => `<button type="button" role="radio" data-v="${c.nivel}" title="${esc(c.nombre)}" aria-label="Nivel ${c.nivel}: ${esc(c.nombre)}" aria-checked="${c.nivel === 0}">${c.nivel}</button>`).join('');
   $('.mx-cat-n').textContent = String(TIPOS.length);
 
   /* ---------- Tamaño y resolución adaptable ---------- */
@@ -860,7 +878,10 @@ export function crearVisor(raiz, opciones = {}) {
     renderer.setPixelRatio(pr); renderer.setSize(W, H, false); pp.setSize(W * pr, H * pr); uPx.value = pr;
     camera.aspect = W / H; encuadrar(true); if (mundo && !Number.isNaN(distObjetivo)) camera.position.setLength(distObjetivo);
   }
-  const ro = new ResizeObserver(() => { redimensionar(); if (caja.isConnected) avisarPagina(); }); ro.observe(caja);
+  // Dar tamaño a un lienzo lo borra, y este observador avisa con el fotograma ya pintado: si se cambiara aquí, saldría uno en negro. Solo se apunta, y el
+  // fotograma siguiente lo hace antes de pintar. Lo mismo con la resolución: `adaptar` va al principio del bucle.
+  let porMedir = false;
+  const ro = new ResizeObserver(() => { porMedir = true; }); ro.observe(caja);
   const roTitulo = new ResizeObserver(medirTitulo); roTitulo.observe($('.mx-titulo')); // cambia con cada nombre y al llegar las letras
   const ritmo = { s: 0, n: 0, bien: 0, techo: Infinity, libre: 0 };
   function adaptar(dt) {
@@ -877,6 +898,8 @@ export function crearVisor(raiz, opciones = {}) {
   redimensionar();
   renderer.setAnimationLoop(() => {
     const real = reloj.getDelta(), dt = Math.min(real, opciones.pasoMax || 0.1);
+    if (porMedir) { porMedir = false; redimensionar(); if (caja.isConnected) avisarPagina(); }
+    adaptar(real);
     uTiempo.value += dt;
     animarViaje(dt);
     animarCielo(dt);
@@ -885,7 +908,6 @@ export function crearVisor(raiz, opciones = {}) {
     solMat.uniforms.uFuerza.value = 1 - uSalto.value;
     if (mundo) { mundo.update(dt * vel); tiempo += dt * vel; }
     if (cat.hidden && baseLista && medida.en) { pintar(); animarMarcas(); } // con el catálogo delante no hace falta pintar el mundo
-    adaptar(real);
   });
 
   /* ---------- Arranque ---------- */
@@ -1015,13 +1037,13 @@ const CSS = `
 .mx-marca-n { font-family: var(--mx-titular); font-weight: 500; font-size: 14px; letter-spacing: 0.04em; color: var(--mx-tenue); }
 .mx-visor .mx-volver { background: var(--mx-panel); padding-left: 9px; }
 
-.mx-titulo { position: absolute; top: calc(var(--mx-ar) + 62px); left: var(--mx-iz); width: min(430px, 40vw); z-index: 2; pointer-events: none; transition: opacity 0.35s, transform 0.5s; text-shadow: 0 1px 14px rgba(7, 6, 13, 0.75); }
+.mx-titulo { position: absolute; top: calc(var(--mx-ar) + 62px); left: var(--mx-iz); width: min(430px, 40vw); z-index: 2; pointer-events: none; transition: opacity 0.35s; text-shadow: 0 1px 14px rgba(7, 6, 13, 0.75); }
 .mx-ojal { color: var(--mx-accent); }
 .mx-nombre { font-family: var(--mx-titular); font-weight: 500; font-size: clamp(1.7rem, 2.75vw, 2.5rem); line-height: 1.12; margin: 4px 0 8px !important; text-wrap: balance; overflow-wrap: break-word; }
 .mx-variante { font-weight: 300; font-size: 1.24rem; line-height: 1.3; color: var(--mx-dato); }
 .mx-desig { color: var(--mx-tenue); font-size: 13.5px; margin-top: 7px !important; }
 .mx-visor .mx-regresar { pointer-events: auto; margin-top: 14px; background: var(--mx-panel); padding-left: 9px; }
-.mx-viajando .mx-titulo { opacity: 0; transform: translateX(-14px); }
+.mx-viajando .mx-titulo { opacity: 0; }
 .mx-viajando .mx-ficha-cuerpo { opacity: 0.25; }
 .mx-ficha-cuerpo { transition: opacity 0.3s; }
 
@@ -1144,6 +1166,11 @@ const CSS = `
 .mx-nada { color: var(--mx-tenue); }
 
 .mx-aviso { position: absolute; left: var(--mx-cx, 50%); transform: translateX(-50%); top: calc(var(--mx-ar) + 18px); width: max-content; max-width: min(460px, var(--mx-cw, 80%)); text-wrap: balance; background: var(--mx-solido); border: 1px solid var(--mx-linea2); border-radius: 10px; padding: 9px 16px; font-size: 14px; text-align: center; z-index: 8; animation: mx-aparece 0.25s; }
+
+/* ensayo, con el telón echado: lo que luego se verá fundirse. Se mueve de verdad, porque Chrome no usa el mismo programa para un panel quieto que para uno a medio fundir */
+.mx-ensayo .mx-titulo, .mx-ensayo .mx-aviso, .mx-ensayo > .mx-marca { opacity: 0.01; transition: none; animation: mx-ensaya 0.3s linear infinite alternate; }
+.mx-ensayo > .mx-marca { transform: translate(40.3px, 60.7px); }
+@keyframes mx-ensaya { from { opacity: 0.01; translate: -6.4px; } to { opacity: 0.02; } }
 
 /* contemplar: solo el mundo y su nombre */
 .mx-limpio .mx-lab, .mx-limpio .mx-ficha, .mx-limpio .mx-consola, .mx-limpio .mx-cima, .mx-limpio .mx-desplegar, .mx-limpio .mx-desig { display: none !important; }

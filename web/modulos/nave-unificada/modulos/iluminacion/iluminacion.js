@@ -21,10 +21,12 @@ import { crearAire, holograma, polvo, volumetricos } from './volumetricos.js';
 import { NIVELES, RASGOS, nivel, nombreNivel, rasgos } from './niveles.js';
 import { U, CAPAS, parchear, quitarParche, tieneParche, asegurarPosMundo, cadaMaterial, esPBR } from './parches.js';
 
-export const VERSION = '2.5.1';
+export const VERSION = '2.5.3';
 
 const motores = new Map();          // escena → pipeline
 let ultima = null;
+// suelta la página un instante; con setTimeout encadenado se esperan 4 ms cada vez
+const respiro = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 
 /**
  * Monta el pipeline sobre un renderer, una escena y una cámara que ya existen. No crea renderer ni bucle.
@@ -40,8 +42,9 @@ let ultima = null;
  *   horno     luz rebotada y fotos ya hechas (exportarHorno), o una promesa; si no son de este plano, se calculan
  *   variables ids de las salas cuya foto hay que repetir en cada visita, porque lo que se ve desde ellas cambia
  *   autoHorno false: no se rehace el rebote solo cuando llegan muebles nuevos
+ *   aPartes   true: calcula qué alumbra cada lámpara (unos 2 ms por lámpara) soltando la página entre unas y otras; hay que esperar a `listo`
  * @returns pipeline { frame, update, render, setNivel, set, setSala, setGradacion, setPerfil, setVista, registrar,
- *                     motor, hornear, nivel, rasgos, perfiles, perfilActual, dispose }
+ *                     motor, hornear, listo, nivel, rasgos, perfiles, perfilActual, dispose }
  */
 export function setupPipeline(renderer, scene, camera, tier = 'alto', opts = {}) {
   let motor = null, dt = 1 / 60, ras = {};
@@ -90,16 +93,18 @@ export function setupPipeline(renderer, scene, camera, tier = 'alto', opts = {})
     }
     const { geo, cam, hueso } = taller, rt = renderer.getRenderTarget();
     try {
-      for (const donde of ['imagen', 'pantalla']) {
-        const s = new THREE.Scene();
+      // Los pases de profundidad ven las luces que se quedan en Three (luces.js), y el número de luces cuenta para elegir el programa.
+      const fijas = []; scene.traverse(o => { if (o.isLight && o.layers.isEnabled(CAPAS.OPACO)) fijas.push(o); });
+      for (const donde of ['imagen', 'mallas', 'pantalla']) {
+        const s = new THREE.Scene(); if (donde === 'mallas') for (const l of fijas) s.add(l.clone(false));
         for (const { material: m, tipo } of p.internos()) {
-          if ((tipo === 'pantalla') !== (donde === 'pantalla')) continue;
+          if (tipo !== donde) continue;
           s.add(new THREE.Mesh(geo, m));
           if (tipo !== 'mallas') continue;
           const varias = new THREE.InstancedMesh(geo, m, 1), deColores = new THREE.InstancedMesh(geo, m, 1); deColores.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
           hueso.material = m; s.add(varias, deColores, hueso);
         }
-        if (s.children.length) { renderer.setRenderTarget(donde === 'imagen' ? taller.rt : null); renderer.compile(s, cam); }
+        if (s.children.length) { renderer.setRenderTarget(donde === 'pantalla' ? null : taller.rt); renderer.compile(s, cam); }
       }
     } finally { renderer.setRenderTarget(rt); }
   };
@@ -129,8 +134,9 @@ export function setupPipeline(renderer, scene, camera, tier = 'alto', opts = {})
   const cerrar = p.dispose;
   p.dispose = () => { cerrar(); if (taller) { taller.geo.dispose(); taller.hueso.geometry.dispose(); taller.rt.dispose(); taller = null; } if (motores.get(scene) === p) motores.delete(scene); if (ultima === p) ultima = null; };
   motores.set(scene, p); ultima = p;
-  scene.updateMatrixWorld(); motor.escanear(); motor.luces.actualizar({ maxVis: 99 });
-  motor.hornear({ inmediato: opts.hornear === true });
+  const { luces } = motor, hornear = () => { motor.hornear({ inmediato: opts.hornear === true }); };
+  scene.updateMatrixWorld(); motor.escanear(); luces.actualizar({ maxVis: opts.aPartes ? 0 : 99 });
+  p.listo = opts.aPartes ? (async () => { while (luces.pendientes()) { await respiro(); luces.actualizar({ maxVis: 3 }); } hornear(); })() : Promise.resolve(hornear());
   return p;
 }
 export { setupPipeline as crearPipeline };

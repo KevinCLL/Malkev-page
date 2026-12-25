@@ -435,7 +435,7 @@ export function crearVisor(opts = {}) {
     const r = reserva; reserva = null; if (r && r.seed !== seed) r.soltar();
     if (sys) { sys.dispose(); sys = null; }
     if (backdrop) { backdrop.dispose(); backdrop = null; }
-    const m = r?.seed === seed ? r : montar(seed), spec = m.spec;
+    const m = r?.seed === seed ? r : montar(seed), spec = m.spec; ventaja = m === r ? 900 : 0;
     sys = m.sys; backdrop = m.backdrop; scene.add(sys.group, backdrop.group);
     sys.setViewportHeight((root.clientHeight || innerHeight) * renderer.getPixelRatio());
     root.querySelectorAll('[data-layer]').forEach((b) => { const k = b.dataset.layer; if (k !== 'etiquetas') sys.setVisible({ [k]: b.getAttribute('aria-pressed') === 'true' }); });
@@ -458,7 +458,7 @@ export function crearVisor(opts = {}) {
 
   // Los sombreadores se compilan en segundo plano antes de pintar el primer fotograma, y ya no se sueltan al cambiar
   // de sistema: ni tirón al llegar ni vuelta a compilar en el siguiente salto.
-  let listo = false, turno = 0, saltoDesde = 0, programas = 0;
+  let listo = false, turno = 0, saltoDesde = 0, ventaja = 0, programas = 0;          // ventaja: los ms que lo nuevo lleva ya compilándose, si se viene de un agujero de gusano
   const guardados = new WeakSet();
   // Three borra un programa cuando se suelta el último material que lo usa: el primero de cada clase no se suelta
   const guarda = (o) => {
@@ -474,26 +474,29 @@ export function crearVisor(opts = {}) {
   }
   // Prepara lo que cuelga de unas escenas y lo que pintan aparte (el cielo se hornea fuera), sin que la página se pare. En Windows cada programa tarda, y
   // Chrome compila los suyos (el texto, los paneles) con los mismos hilos: con cincuenta nuestros en la cola, la página entera se queda parada hasta que le
-  // toca el turno. Así que hay tantos en marcha como hilos y ninguno esperando detrás, y los de `luego` van los últimos. Con `estrena`, cada uno se dibuja además
-  // una vez en un destino de 4×4 en cuanto está: la tarjeta no termina de prepararlo hasta entonces, y si se estrenan treinta en el primer fotograma, o uno
-  // al girar la cámara, sale un tirón. Entre tanda y tanda se espera a que la tarjeta acabe
+  // toca el turno. Así que hay tantos en marcha como hilos y ninguno esperando detrás, y los de `luego` van los últimos. Cada uno se dibuja además una vez en un
+  // destino de 4×4 en cuanto está: la tarjeta no termina de prepararlo hasta entonces, y si se estrenan treinta en el primer fotograma, o uno al girar la cámara,
+  // sale un tirón. Entre tanda y tanda se espera a que la tarjeta acabe. Lo que más tarda en compilarse es también lo que más le cuesta estrenar (las nubes de una
+  // tormenta, 0,4 s en una RTX 3090): si ya hay algo a la vista, espera un rato por si la tarjeta lo adelanta por su cuenta, y con `cayendo` no se estrena
   const nucleos = navigator.hardwareConcurrency || 4;
   const estrenados = new WeakSet(), probeta = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: composer.renderTarget1.samples });
   const programasDe = (m) => [...renderer.properties.get(m).programs?.values() || []], todas = new THREE.Layers(); todas.enableAll();
-  function compila(escenas, { luego = null, estrena = true, sigue = () => true, alPasar = () => {}, alAcabar = () => {} } = {}) {
+  function compila(escenas, { luego = null, cayendo = false, sigue = () => true, alPasar = () => {}, alAcabar = () => {} } = {}) {
     const gl = renderer.getContext(), cola = [], enMarcha = new Set(), faltan = new Set(), vistos = new Map(), ensayos = new Map(); let aviso = null, desde = 0;
+    const avisa = () => { aviso = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); };
     const mete = (e, c) => e.traverse((o) => {
       for (const m of [o.material].flat()) {
         if (!m) continue;
         const k = [m.uuid, o.type, !!o.isInstancedMesh, !!o.instanceColor, Object.keys(o.geometry?.attributes || {})].join(), ya = vistos.get(k);
         if (ya) { if (luego?.has(ya.o) && !luego.has(o)) ya.o = o; continue; }
-        const q = { o, m, c, e, p: [], bucles: (m.fragmentShader?.match(/\bfor\s*\(/g) || []).length }; vistos.set(k, q); cola.push(q);
+        const q = { o, m, c, e, p: [], t: 0, ya: 0, bucles: (m.fragmentShader?.match(/\bfor\s*\(/g) || []).length }; vistos.set(k, q); cola.push(q);
       }
     });
     for (const e of escenas) e.traverse((o) => { for (const [e2, c] of o.userData.sombreadores?.(renderer) || []) mete(e2, c); });      // primero lo que más tarda
     for (const e of escenas) mete(e, camera);
     // Lo que alarga un sombreador en Windows son sus bucles. De lo que se va a ver, primero lo que más tarda; de lo demás, al revés, para que un mundo lento no haga esperar a los otros
-    if (luego) cola.sort((a, b) => luego.has(a.o) - luego.has(b.o) || (luego.has(a.o) ? a.bucles - b.bucles : b.bucles - a.bucles));
+    // Cayendo por un agujero de gusano nadie espera todavía, así que lo más lento va delante siempre
+    if (luego) cola.sort((a, b) => luego.has(a.o) - luego.has(b.o) || (luego.has(a.o) && !cayendo ? a.bucles - b.bucles : b.bucles - a.bucles));
     const doble = (o, mas) => Object.create(o, { children: { value: [] }, visible: { value: true }, frustumCulled: { value: false }, ...mas }), nada = { value() {} };
     const dibuja = ({ o, c, e }) => {
       let q = ensayos.get(e);          // una copia de su escena que solo tiene las luces y lo que toca: así sale el mismo programa
@@ -503,25 +506,30 @@ export function crearVisor(opts = {}) {
     };
     const vuelta = () => {
       if (disposed || !sigue()) return;
-      const antes = renderer.getRenderTarget(), t0 = performance.now(); let n = 0;
-      const tapado = !listo, caben = tapado ? Math.max(3, Math.min(12, nucleos - 1)) : Math.max(2, Math.min(4, nucleos >> 2));          // ya a la vista, con más calma
+      const antes = renderer.getRenderTarget(), t0 = performance.now();
+      const tapado = !listo, caben = tapado ? Math.max(3, Math.min(12, nucleos - 1)) : Math.max(2, Math.min(8, nucleos >> 1));          // ya a la vista, con más calma
       for (const p of enMarcha) if (!renderer.info.programs.includes(p) || p.isReady()) enMarcha.delete(p);
       renderer.setRenderTarget(composer.renderTarget1);          // con el mismo destino que al pintar: si no, saldría otra variante
       while (cola.length && enMarcha.size < caben && performance.now() - t0 < 6) {
         const q = cola.shift(), n1 = renderer.info.programs.length;
         renderer.compile({ traverse: (f) => f(q.o), traverseVisible() {} }, q.c, q.e);          // solo él, con las luces de su escena
         for (const p of renderer.info.programs.slice(n1)) enMarcha.add(p);
-        guarda(q.o); q.p = programasDe(q.m).filter((p) => !estrenados.has(p)); if (estrena && q.p.length) faltan.add(q);
+        guarda(q.o); q.t = t0; q.p = programasDe(q.m).filter((p) => !estrenados.has(p)); if (q.p.length) faltan.add(q);
       }
       if (faltan.size && (!aviso || gl.getSyncParameter(aviso, gl.SYNC_STATUS) === gl.SIGNALED)) {
         if (aviso) { gl.deleteSync(aviso); aviso = null; }
+        const tanda = [];
         for (const q of faltan) {
-          if (n === (tapado ? 4 : 1) || (n && performance.now() - t0 > 8)) break;
+          if (tanda.length === (tapado ? 4 : 1)) break;
           q.p = q.p.filter((p) => !estrenados.has(p) && renderer.info.programs.includes(p)); if (!q.p.every((p) => p.isReady())) continue;
+          q.ya ||= t0; if (!tapado && q.ya - q.t > 300 && (cayendo || t0 - q.ya < 600)) continue;
           faltan.delete(q); if (!q.p.length || ![q.o.material].flat().includes(q.m)) continue;
-          for (const p of q.p) { p.getUniforms(); estrenados.add(p); } dibuja(q); n++;
+          for (const p of q.p) estrenados.add(p); tanda.push(q);
         }
-        if (n) { aviso = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
+        // Primero se pregunta por todos y luego se dibujan: la tarjeta no contesta hasta que acaba lo que ya se le ha mandado, y dibujar uno por primera vez puede costarle
+        for (const q of tanda) for (const p of q.p) p.getUniforms();
+        for (const q of tanda) dibuja(q);
+        if (tanda.length) avisa();
       }
       renderer.setRenderTarget(antes);
       // Un equipo muy lento no espera a estrenarlo todo: lo que falte, al verse
@@ -532,7 +540,7 @@ export function crearVisor(opts = {}) {
       if (aviso) gl.deleteSync(aviso);
       alAcabar();
     };
-    vuelta();
+    avisa(); vuelta();
     return {          // lo que falta: algo que no cuelga de esa escena (el cielo, el posproceso), algo que es cosa de poco o que ya solo espera turno para estrenarse, o una pieza
       fuera: (e) => cola.some((q) => q.e !== e) || [...faltan].some((q) => q.e !== e),
       turno: () => [...cola, ...faltan].some((q) => q.bucles < 5 || (q.p.length && q.p.every((p) => p.isReady()))),
@@ -546,12 +554,13 @@ export function crearVisor(opts = {}) {
     if (!pintada) { pintada = true; requestAnimationFrame(() => setTimeout(() => { if (!disposed && mio === turno) prepara(mio); })); } else prepara(mio);
   }
   let pintada = false;
+  // Lo que puede llegar después: los demás planetas y las lunas del que se viene a ver
+  const lejosDe = (s, foco) => { const l = new Set(); for (const b of s.bodies) if (b.tipo === 'planeta') b.object3D.traverse((o) => { if (b !== foco) l.add(o); else if (o.name.startsWith('luna:')) o.traverse((q) => l.add(q)); }); return l; };
   function prepara(mio) {
     // Si se llega a un planeta, se hornea antes que los demás (el horno de planetas.js atiende por orden de llegada)
     const asa = focus?.asa; asa?.preparar?.(renderer, { sincrono: false, cara: 512 });
     let desde = 0, compilado = false; apartados.clear();
-    const lejos = new Set();          // lo que puede llegar después: los demás planetas y las lunas del que se viene a ver
-    for (const b of sys.bodies) if (b.tipo === 'planeta') b.object3D.traverse((o) => { if (b !== focus) lejos.add(o); else if (o.name.startsWith('luna:')) o.traverse((q) => lejos.add(q)); });
+    const lejos = lejosDe(sys, focus);
     const falta = compila([efectos, scene], { luego: lejos,
       sigue: () => mio === turno, alAcabar: () => { compilado = true; },
       alPasar: () => { if (!apartados.size) return; const f = falta.pieza(); for (const [o, capas] of apartados) if (!f(o)) { o.layers.mask = capas; apartados.delete(o); } },
@@ -567,7 +576,7 @@ export function crearVisor(opts = {}) {
     const mira = () => {
       if (disposed || mio !== turno) return;
       const ya = performance.now();
-      if (!compilado && ya - saltoDesde < 12000 && !sinEsperar(ya - saltoDesde)) { setTimeout(mira, 12); return; }
+      if (!compilado && ya - saltoDesde < 12000 && !sinEsperar(ya - saltoDesde + ventaja)) { setTimeout(mira, 12); return; }
       if (asa && asa.listo === false && ya - (desde ||= ya) < 1500) { setTimeout(mira, 20); return; }
       listo = true; marca = 0;
     };
@@ -745,12 +754,12 @@ export function crearVisor(opts = {}) {
     if (cruzando || !b?.destino) return;
     closeInfo(); setFocus(b); flight = null; controls.enabled = false; controls.minDistance = 0;
     cruzando = { t: 0, b, de: camera.position.clone(), semilla: b.destino.seed };
-    // El sistema del otro lado se monta y se compila ya, mientras se cae: al salir está listo
+    // El sistema del otro lado se monta, se compila y se estrena ya, mientras se cae: al salir está listo. Lo que más pesa se estrena al salir, tapado por el velo
     const suyo = cruzando;
     try {
       const m = reserva = montar(b.destino.seed), antesala = new THREE.Scene(); antesala.add(m.sys.group, m.backdrop.group);
-      m.sys.getBody(m.sys.portada().id)?.asa?.preparar?.(renderer, { sincrono: false, cara: 512 });
-      compila([antesala], { estrena: false, sigue: () => cruzando === suyo && reserva === m });
+      const foco = m.sys.getBody(m.sys.portada().id); foco?.asa?.preparar?.(renderer, { sincrono: false, cara: 512 });
+      compila([antesala], { luego: lejosDe(m.sys, foco), cayendo: true, sigue: () => cruzando === suyo && reserva === m });
     } catch (e) { reserva = null; }
     marca = 0;          // lo que se haya tardado en montarlo no cuenta como caída
   }
@@ -964,6 +973,7 @@ export function crearVisor(opts = {}) {
     if (saltoDesde) calma = 0; else if ((calma += bruto) > 1) ajustaResolucion(bruto);      // al llegar se hornean el cielo y los planetas: eso no dice nada de lo que puede el equipo
     sys.update(dt, camera);
     updateCamera(dt);
+    if (!listo) return;          // se acaba de salir por el otro lado de un agujero de gusano: lo nuevo no se pinta hasta que estén sus sombreadores
     if (!cruzando) controls.update(dt);
     backdrop.update(camera, renderer.getPixelRatio() * (root.clientHeight || innerHeight) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
     lensUniformsFrom(sys.lenses, camera, lensPass.uniforms); lensPass.enabled = lensPass.uniforms.uCount.value > 0;

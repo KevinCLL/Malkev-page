@@ -753,7 +753,7 @@ export default {
     }
 
     // la nebulosa se gira a media resolución y solo de vez en cuando: así casi no cuesta
-    const medio = lienzo(ancho, alto), mg = medio.getContext('2d');
+    const medio = lienzo(ancho, alto), mg = medio.getContext('2d', { willReadFrequently: false });
     let nebTurno = 0, nebDe = 0, nebA = 0, nebK = 1, nebClave = '';
     function dibujarNebulosa(g, t, tema, cx, cy, tam, fuerza) {
       if (tema !== nebA) { nebDe = nebA; nebA = tema; nebK = 0; }

@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { crearMaquina, leerRecords, fichaDe, rgba, teclaABoton } from './nucleo.js';
-import { lienzo, texturaDe, fijar, fundir, colorear, colorSeguro, tubo } from './piezas.js';
+import { lienzo, texturaDe, fijar, fundir, colorear, colorSeguro, tubo, deUnaVez, porTandas } from './piezas.js';
 import { crearDecorado } from './decorado.js';
 
 const FUENTE_TITULO = '"Orbitron", "Exo 2", system-ui, sans-serif';
@@ -240,17 +240,17 @@ function pintarFrontal(c, info) {
 }
 
 /** Cartel de neón «SALA RECREATIVA». */
-function pintarNeon(c) {
+function* pintarNeon(c) {
   const g = c.getContext('2d'), W = c.width, H = c.height;
   g.clearRect(0, 0, W, H);
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  const linea = (txt, y, tam, col, blur) => {
+  const linea = function* (txt, y, tam, col, blur) {
     g.font = `700 ${tam}px ${FUENTE_TITULO}`;
     g.lineWidth = 5; g.lineJoin = 'round';
-    for (const b of [blur * 2, blur, blur / 2]) { g.shadowColor = col; g.shadowBlur = b; g.strokeStyle = col; g.strokeText(txt, W / 2, y); }
+    for (const b of [blur * 2, blur, blur / 2]) { g.shadowColor = col; g.shadowBlur = b; g.strokeStyle = col; g.strokeText(txt, W / 2, y); yield; }
     g.shadowBlur = 0; g.strokeStyle = '#fff4fd'; g.lineWidth = 2; g.strokeText(txt, W / 2, y);
   };
-  linea('SALA RECREATIVA', H * 0.4, ajustarTexto(g, 'SALA RECREATIVA', W - 80, 120, FUENTE_TITULO), '#ff6ad5', 26);
+  yield* linea('SALA RECREATIVA', H * 0.4, ajustarTexto(g, 'SALA RECREATIVA', W - 80, 120, FUENTE_TITULO), '#ff6ad5', 26);
   g.font = `400 54px ${FUENTE_RETRO}`;
   g.shadowColor = '#7fd6ff'; g.shadowBlur = 20; g.fillStyle = '#bfefff';
   g.fillText('★ PARTIDA GRATIS · 1 JUGADOR ★', W / 2, H * 0.8);
@@ -337,7 +337,7 @@ const PERFIL = [
 const ANCHO = 0.72, LADO = 0.03, INTERIOR = ANCHO - LADO * 2;
 const PANTALLA_ABAJO = new THREE.Vector2(0.12, 1.08), PANTALLA_ARRIBA = new THREE.Vector2(0.02, 1.60);
 
-function crearMueble(info, maquina, mats, azar) {
+function* crearMueble(info, maquina, mats, azar) {
   const grupo = new THREE.Group();
   grupo.name = 'recreativa-' + info.id;
   const [c1, c2] = info.colores;
@@ -348,6 +348,7 @@ function crearMueble(info, maquina, mats, azar) {
   const geoLado = new THREE.ExtrudeGeometry(forma, { depth: LADO, bevelEnabled: false });
   geoLado.rotateY(-Math.PI / 2);
   const artTex = texturaDe(pintarLateral(info, azar));
+  yield;
   artTex.repeat.set(1 / 0.82, 1 / 1.88); artTex.offset.set(0.40 / 0.82, 0);
   artTex.wrapS = artTex.wrapT = THREE.ClampToEdgeWrapping;
   const matArte = new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.55, metalness: 0.1 });
@@ -358,6 +359,7 @@ function crearMueble(info, maquina, mats, azar) {
     grupo.add(m);
   }
 
+  yield;
   // neón por el canto delantero de los laterales
   const geoNeon = colorear(tubo(PERFIL.slice(1, 10).map(([z, y]) => new THREE.Vector3(0, y, z)), 0.0065), c1, 1.6);
   disponer.push(geoNeon);
@@ -365,8 +367,10 @@ function crearMueble(info, maquina, mats, azar) {
 
   const caja = (w, h, d, x, y, z, mat) => { const geo = new THREE.BoxGeometry(w, h, d); disponer.push(geo); const m = fijar(new THREE.Mesh(geo, mat)); m.position.set(x, y, z); grupo.add(m); return m; };
 
+  yield;
   // cuerpo inferior con la puerta de monedas
   const frontal = lienzo(256, 320); pintarFrontal(frontal, info);
+  yield;
   const texFrontal = texturaDe(frontal); const matFrontal = new THREE.MeshStandardMaterial({ map: texFrontal, roughness: 0.6, metalness: 0.25 });
   disponer.push(texFrontal, matFrontal);
   const cuerpo = caja(INTERIOR, 0.84, 0.70, 0, 0.42, -0.05, mats.cuerpo);
@@ -381,6 +385,7 @@ function crearMueble(info, maquina, mats, azar) {
   caja(ANCHO, 0.02, 0.56, 0, 1.89, -0.12, mats.cuerpo); // tapa
   caja(INTERIOR, 0.24, 0.12, 0, 1.76, 0.06, mats.cuerpo); // caja de la marquesina
 
+  yield;
   // panel de mandos inclinado
   const pIni = new THREE.Vector2(0.42, 0.97), pFin = new THREE.Vector2(0.16, 1.05);
   const largo = pIni.distanceTo(pFin), ang = Math.atan2(pFin.y - pIni.y, pIni.x - pFin.x);
@@ -389,6 +394,7 @@ function crearMueble(info, maquina, mats, azar) {
   panel.rotation.x = ang; // sube hacia el fondo
   grupo.add(panel);
   const lienzoPanel = lienzo(512, 256); pintarPanel(lienzoPanel, info);
+  yield;
   const texPanel = texturaDe(lienzoPanel); const matPanel = new THREE.MeshStandardMaterial({ map: texPanel, roughness: 0.5, metalness: 0.2 });
   disponer.push(texPanel, matPanel);
   const geoPanel = new THREE.BoxGeometry(ANCHO - 0.01, 0.06, largo + 0.02);
@@ -399,6 +405,7 @@ function crearMueble(info, maquina, mats, azar) {
   // frontal del panel (hasta el cuerpo)
   caja(INTERIOR, 0.075, 0.13, 0, 0.88, 0.36, mats.cuerpo);
 
+  yield;
   // palanca y botones (coordenadas sobre la tabla: x de −w/2 a w/2, z de +largo/2 (frente) a −largo/2)
   // (u, v) normalizados como en pintarPanel: v = 0 arriba (fondo), v = 1 abajo (frente)
   const enPanel = (u, v) => new THREE.Vector3((u - 0.5) * (ANCHO - 0.01), 0, (v - 0.5) * largo);
@@ -434,6 +441,7 @@ function crearMueble(info, maquina, mats, azar) {
   if (bot.b) ponerBoton('b', 0.84, 0.42, c2);
   ponerBoton('start', 0.93, 0.80, '#efe9ff', true);
 
+  yield;
   // marco de la pantalla (bisel con hueco) y pantalla CRT
   const vert = info.alto > info.ancho;
   const sw = vert ? 0.33 : 0.50, sh = vert ? 0.44 : 0.375;
@@ -457,6 +465,7 @@ function crearMueble(info, maquina, mats, azar) {
   const geoFondo = new THREE.PlaneGeometry(hw * 2 + 0.07, hh * 2 + 0.07); disponer.push(geoFondo);
   const fondo = fijar(new THREE.Mesh(geoFondo, mats.negro)); fondo.position.z = -0.022; bisel.add(fondo);
 
+  yield;
   const textura = new THREE.CanvasTexture(maquina.canvas);
   textura.colorSpace = THREE.SRGBColorSpace;
   textura.generateMipmaps = true;
@@ -474,8 +483,10 @@ function crearMueble(info, maquina, mats, azar) {
   pantalla.position.z = -0.016;
   bisel.add(pantalla);
 
+  yield;
   // marquesina
   const lienzoMarq = lienzo(1024, 384); pintarMarquesina(lienzoMarq, info);
+  yield;
   const texMarq = texturaDe(lienzoMarq);
   const matMarq = new THREE.MeshBasicMaterial({ map: texMarq, toneMapped: false });
   matMarq.color.setScalar(1.15);
@@ -491,9 +502,9 @@ function crearMueble(info, maquina, mats, azar) {
   charco.rotation.x = -Math.PI / 2; charco.position.set(0, 0.006, 0.78);
   grupo.add(charco);
 
-  const redibujar = () => {
-    pintarMarquesina(lienzoMarq, info); texMarq.needsUpdate = true;
-    pintarPanel(lienzoPanel, info); texPanel.needsUpdate = true;
+  const redibujar = function* () {
+    pintarMarquesina(lienzoMarq, info); texMarq.needsUpdate = true; yield;
+    pintarPanel(lienzoPanel, info); texPanel.needsUpdate = true; yield;
     pintarFrontal(frontal, info); texFrontal.needsUpdate = true;
   };
 
@@ -520,7 +531,13 @@ function crearMueble(info, maquina, mats, azar) {
  *  alAviso(texto, { icono, titulo })  mensajes de la máquina de refrescos y de la pinza
  *  onEstado(maquina, estado, anterior)
  */
-export function crearSala(opciones = {}) {
+export function crearSala(opciones = {}) { return deUnaVez(hacerSala(opciones)); }
+
+/** La misma sala sin parar la página más de `ms` seguidos: se hace en tandas cortas. Devuelve una promesa. */
+export function crearSalaPorTandas(opciones = {}, ms = 8) { return porTandas(hacerSala(opciones), ms); }
+
+/** El trabajo de crearSala por partes: un generador que cede el paso cada pocos milisegundos. */
+export function* hacerSala(opciones) {
   const {
     juegos = [], giro = 0, ancho = 9, fondo = 7.5, alto = 3, casco = true, luces = casco,
     sonido = true, alUsar = null, onEstado = null, aplazar = false,
@@ -550,6 +567,7 @@ export function crearSala(opciones = {}) {
   };
   disponer.push(radial, ...Object.values(mats));
 
+  yield;
   /* ----- casco: suelo, paredes, techo y ventanal (solo en la demo suelta) */
   const colisionesLocales = [];
   const locales = [];
@@ -620,9 +638,11 @@ export function crearSala(opciones = {}) {
       [-W, D - 0.05, W, D + 0.3]);
   }
 
+  yield;
   /* ----- moqueta (también en la nave, un pelo por encima del suelo) */
   {
     const can = pintarMoqueta(azar);
+    yield;
     const tex = texturaDe(can, { repetir: true });
     tex.repeat.set(ancho / 1.7, fondo / 1.7);
     const mat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.32, roughness: 0.95 });
@@ -633,6 +653,7 @@ export function crearSala(opciones = {}) {
     grupo.add(suelo);
   }
 
+  yield;
   /* ----- tiras de LED en el techo y rodapiés */
   {
     const tira = (largo, x, y, z, ry, color) => {
@@ -645,8 +666,10 @@ export function crearSala(opciones = {}) {
     tira(fondo - 0.2, W - 0.04, 0.05, 0, Math.PI / 2, '#b59bff');
   }
 
+  yield;
   /* ----- cartel de neón (pared izquierda, sobre las máquinas) */
-  const lienzoNeon = lienzo(1024, 300); pintarNeon(lienzoNeon);
+  const lienzoNeon = lienzo(1024, 300); yield* pintarNeon(lienzoNeon);
+  yield;
   const texNeon = texturaDe(lienzoNeon);
   {
     const mat = new THREE.MeshBasicMaterial({ map: texNeon, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
@@ -659,9 +682,11 @@ export function crearSala(opciones = {}) {
     grupo.add(fijar(tabla), neon);
   }
 
+  yield;
   /* ----- Salón de la fama (pared derecha, sobre las máquinas) */
   const infos = juegos.map(fichaDe);
   const lienzoSalon = lienzo(1280, 520); pintarSalon(lienzoSalon, infos);
+  yield;
   const texSalon = texturaDe(lienzoSalon);
   {
     const mat = new THREE.MeshBasicMaterial({ map: texSalon, toneMapped: false });
@@ -676,6 +701,7 @@ export function crearSala(opciones = {}) {
   const alRecord = () => refrescarSalon();
   window.addEventListener('recreativas:record', alRecord);
 
+  yield;
   /* ----- sofá frente al ventanal y plantas */
   {
     const matSofa = new THREE.MeshStandardMaterial({ color: 0x4b2a7a, roughness: 0.92, metalness: 0 });
@@ -684,14 +710,15 @@ export function crearSala(opciones = {}) {
     const z0 = -D + 1.45;
     const rb = (w, h, d, x, y, z, mat) => { const geo = new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.3); disponer.push(geo); const m = fijar(new THREE.Mesh(geo, mat)); m.position.set(x, y, z); grupo.add(m); return m; };
     rb(2.3, 0.36, 0.86, 0, 0.18, z0, matSofa);              // base
-    rb(2.3, 0.62, 0.22, 0, 0.5, z0 - 0.34, matSofa);         // respaldo (de espaldas al ventanal, mirando a las máquinas)
-    rb(0.22, 0.5, 0.86, -1.04, 0.36, z0, matSofa);           // brazos
-    rb(0.22, 0.5, 0.86, 1.04, 0.36, z0, matSofa);
-    rb(0.9, 0.14, 0.6, -0.47, 0.42, z0 + 0.06, matCojin);    // cojines del asiento
-    rb(0.9, 0.14, 0.6, 0.47, 0.42, z0 + 0.06, matCojin);
-    rb(0.86, 0.4, 0.12, -0.47, 0.66, z0 - 0.2, matCojin);    // cojines del respaldo
-    rb(0.86, 0.4, 0.12, 0.47, 0.66, z0 - 0.2, matCojin);
+    yield; rb(2.3, 0.62, 0.22, 0, 0.5, z0 - 0.34, matSofa);         // respaldo (de espaldas al ventanal, mirando a las máquinas)
+    yield; rb(0.22, 0.5, 0.86, -1.04, 0.36, z0, matSofa);           // brazos
+    yield; rb(0.22, 0.5, 0.86, 1.04, 0.36, z0, matSofa);
+    yield; rb(0.9, 0.14, 0.6, -0.47, 0.42, z0 + 0.06, matCojin);    // cojines del asiento
+    yield; rb(0.9, 0.14, 0.6, 0.47, 0.42, z0 + 0.06, matCojin);
+    yield; rb(0.86, 0.4, 0.12, -0.47, 0.66, z0 - 0.2, matCojin);    // cojines del respaldo
+    yield; rb(0.86, 0.4, 0.12, 0.47, 0.66, z0 - 0.2, matCojin);
     colisionesLocales.push([-1.2, z0 - 0.48, 1.2, z0 + 0.48]);
+    yield;
     // plantas alienígenas en las esquinas del ventanal
     const geoMaceta = new THREE.CylinderGeometry(0.2, 0.15, 0.42, 20);
     const geoHoja = new THREE.ConeGeometry(0.05, 0.7, 8);
@@ -724,10 +751,11 @@ export function crearSala(opciones = {}) {
     const l3 = new THREE.PointLight(0xb59bff, 6, 8, 1.6); l3.position.set(0, 2.7, D - 1.4); grupo.add(l3);
   }
 
+  yield;
   /* ----- máquinas */
   const huecosZ = [-1.6, -0.35, 0.9];
   const maquinas = [];
-  juegos.slice(0, 6).forEach((def, i) => {
+  for (const [i, def] of juegos.slice(0, 6).entries()) {
     const izquierda = i < 3;
     const z = huecosZ[izquierda ? i : i - 3];
     const x = izquierda ? -W + 0.43 : W - 0.43;
@@ -737,7 +765,8 @@ export function crearSala(opciones = {}) {
       escala: 2, crt: false, sonido, semilla: 1000 + i * 77, aplazar,
       onEstado: (estado, anterior) => { try { onEstado?.(m, estado, anterior); } catch (e) { console.error(e); } },
     });
-    const mueble = crearMueble(ctl.info, ctl, mats, azar);
+    yield;
+    const mueble = yield* crearMueble(ctl.info, ctl, mats, azar);
     mueble.grupo.position.set(x, 0, z);
     mueble.grupo.rotation.y = ry;
     grupo.add(mueble.grupo);
@@ -751,12 +780,13 @@ export function crearSala(opciones = {}) {
       pulsados: new Set(),
     };
     maquinas.push(m);
-  });
+    yield;
+  }
 
   /* ----- decorado: carteles, refrescos y pinza; después, una sola malla por material con todo lo que no se mueve */
-  const decorado = crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso: opciones.alAviso || null });
+  const decorado = yield* crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso: opciones.alAviso || null });
   colisionesLocales.push(...decorado.colisiones);
-  fundir(grupo, disponer);
+  yield* fundir(grupo, disponer);
 
   /* ----- transformaciones a coordenadas del mundo */
   const tmp = new THREE.Vector3();
@@ -954,6 +984,7 @@ export function crearSala(opciones = {}) {
     if (tareas.length && ms >= 2) { try { if (tareas[0](ms) !== false) tareas.shift(); } catch (e) { console.error(e); tareas.shift(); } }
     if (tareas.length) encargo = enRato(faena); else avisar();
   }
+  const aRatos = hacer => { let partes = null; return ms => { partes ??= hacer(); const fin = performance.now() + ms; do { if (partes.next().done) return true; } while (performance.now() < fin); return false; }; };
   const encargar = (...t) => { tareas.push(...t); if (!encargo && !cerrada) encargo = enRato(faena); };
 
   // los rótulos llevan Orbitron y VT323: se pintan ya, y otra vez cuando lleguen si aún no estaban
@@ -966,7 +997,7 @@ export function crearSala(opciones = {}) {
     clearTimeout(tardando);
     if (cerrada) return;
     if (aplazar) encargar(...maquinas.map(m => ms => { const lista = m.juego.preparar(ms); if (lista) m.textura.needsUpdate = true; return lista; }));
-    if (tarde) encargar(...maquinas.map(m => m.redibujar), decorado.redibujar, () => { rotuloPuerta?.(); pintarNeon(lienzoNeon); texNeon.needsUpdate = true; }, refrescarSalon);
+    if (tarde) encargar(...[...maquinas.map(m => m.redibujar), decorado.redibujar, function* () { rotuloPuerta?.(); yield* pintarNeon(lienzoNeon); texNeon.needsUpdate = true; }].map(aRatos), refrescarSalon);
     if (!tareas.length) avisar();
   });
 

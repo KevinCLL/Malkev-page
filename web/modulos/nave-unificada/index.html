@@ -151,9 +151,11 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="unificada/retoques.js">
 <link rel="modulepreload" href="unificada/visibilidad.js">
 <link rel="modulepreload" href="unificada/adelanto.js">
+<link rel="modulepreload" href="unificada/ritmo.js">
 <link rel="modulepreload" href="unificada/ensayo.js">
 <link rel="modulepreload" href="unificada/calidad.js">
 <link rel="modulepreload" href="unificada/ir.js">
+<link rel="modulepreload" href="unificada/despedida.js">
 <link rel="modulepreload" href="unificada/extensiones.js">
 <link rel="modulepreload" href="unificada/estreno.js">
 <link rel="modulepreload" href="modulos/sala-cine/filmoteca.js">
@@ -185,6 +187,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="modulos/superficies/superficies.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/controles-moviles/controles-moviles.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/paseo-espacial.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/esclusa.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/ritmo.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/iluminacion.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/volumetricos.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/nave.js" fetchpriority="low">
@@ -216,14 +220,13 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="modulos/fenomenos/hud.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/fenomenos/audio.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/casco.js" fetchpriority="low">
-<link rel="modulepreload" href="modulos/paseo-espacial/esclusa.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/traje.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/tareas.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/hud.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/sonido.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/entorno.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/cielo.js" fetchpriority="low">
-<link rel="modulepreload" href="modulos/paseo-espacial/ritmo.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/astronauta.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/postproceso.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/motor.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/materiales.js" fetchpriority="low">
@@ -270,10 +273,10 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="modulos/sistemas-estelares/nebulosa.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/pintura.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/libelula.js" fetchpriority="low">
-<link rel="modulepreload" href="modulos/paseo-espacial/astronauta.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/planeta.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/revelado.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/estreno.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/guante.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/luces.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/sombras.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/pantalla.js" fetchpriority="low">
@@ -284,7 +287,6 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="modulos/sala-maquinas/maquinaria.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/luces.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/orbitas/secular.js" fetchpriority="low">
-<link rel="modulepreload" href="modulos/paseo-espacial/guante.js" fetchpriority="low">
 <link rel="modulepreload" href="unificada/horno/luz.js" fetchpriority="low">
 <!-- capa unificada -->
 <link rel="stylesheet" href="unificada/estilo.css">
@@ -947,21 +949,24 @@ let nearest = null;
 function useNearest() { if (nearest && !modal) { emit('use', { label: nearest.label, sala: lastRoom?.id || null }); nearest.run(); } }
 
 /* ---------- Universo (módulo del viaje 3D) ---------- */
-let uni = null;
+let uni = null, pedido = false;
 async function openUniverse(planetId) {
+  if (inUniverse || pedido) return; pedido = true;
   let mod;
   try { mod = await import('./universo-3d/universo.js'); mod.preload?.(); }
   catch {
-    showPanel('Navegación', 'Ordenador de navegación', 'Los motores de salto están recalibrando, como siempre. Vuelve a probar dentro de un momento.');
+    pedido = false; showPanel('Navegación', 'Ordenador de navegación', 'Los motores de salto están recalibrando, como siempre. Vuelve a probar dentro de un momento.');
     return;
   }
   const luz = await window.MALKEVNIA_FUNDIDO.oscurecer();
-  inUniverse = true; if (locked) document.exitPointerLock();
+  inUniverse = true; pedido = false; if (locked) document.exitPointerLock();
   for (const k in keys) keys[k] = false;
   setMode('universo', planetId || null);
   mobileCtl?.setEnabled(false); window.AudioNave?.setMuted(true);
   const wrap = document.createElement('div'); wrap.id = 'uniWrap'; wrap.style.opacity = 0; const c = document.createElement('canvas'); wrap.appendChild(c); document.body.appendChild(wrap);
+  let fuera = false;
   const exit = async () => {
+    if (fuera) return; fuera = true;
     await window.MALKEVNIA_FUNDIDO.aNegro();
     try { uni?.stop?.(); uni?.dispose?.(); } catch {}
     uni = null; wrap.remove(); inUniverse = false; clock.getDelta(); $('fade').style.opacity = 0;

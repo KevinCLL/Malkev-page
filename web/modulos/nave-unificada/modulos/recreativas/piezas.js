@@ -85,12 +85,12 @@ function trozo(geo, { start, count }) {
  * Sustituye todas las mallas marcadas con `fijar` dentro de `raiz` por una sola por material.
  * Devuelve cuántas quedaron. Las geometrías nuevas se añaden a `disponer`.
  */
-export function fundir(raiz, disponer) {
+export function* fundir(raiz, disponer) {
   raiz.updateMatrixWorld(true);
   const inversa = raiz.matrixWorld.clone().invert(), lotes = new Map(), quitar = [];
-  raiz.traverse(m => {
-    if (!m.isMesh || !m.userData.fijo) return;
-    quitar.push(m);
+  raiz.traverse(m => { if (m.isMesh && m.userData.fijo) quitar.push(m); });
+  for (const [i, m] of quitar.entries()) {
+    if (i % 3 === 0) yield;
     const matriz = inversa.clone().multiply(m.matrixWorld);
     const partes = Array.isArray(m.material)
       ? m.geometry.groups.map(q => [trozo(m.geometry, q), m.material[q.materialIndex]])
@@ -102,7 +102,7 @@ export function fundir(raiz, disponer) {
       if (!lotes.has(mat)) lotes.set(mat, []);
       lotes.get(mat).push(g);
     }
-  });
+  }
   quitar.forEach(m => m.removeFromParent());
   for (const [mat, geos] of lotes) {
     const geo = mergeGeometries(geos, false);
@@ -112,6 +112,25 @@ export function fundir(raiz, disponer) {
     const m = new THREE.Mesh(geo, mat);
     m.name = 'fijo';
     raiz.add(m);
+    yield;
   }
   return lotes.size;
+}
+
+/* ------------------------------------------------------------------ trabajo por partes */
+
+/** Acaba de una vez un trabajo escrito por partes (un generador) y devuelve su resultado. */
+export function deUnaVez(partes) { let r; do r = partes.next(); while (!r.done); return r.value; }
+
+/** El mismo trabajo sin parar la página: en tandas de `ms`, y entre una y otra la suelta (con un MessageChannel: setTimeout espera 4 ms como poco). */
+export async function porTandas(partes, ms = 8) {
+  const canal = new MessageChannel(); let seguir = null;
+  canal.port1.onmessage = () => seguir();
+  try {
+    for (;;) {
+      const fin = performance.now() + ms; let r;
+      do { r = partes.next(); if (r.done) return r.value; } while (performance.now() < fin);
+      await new Promise(f => { seguir = f; canal.port2.postMessage(0); });
+    }
+  } finally { canal.port1.close(); }
 }

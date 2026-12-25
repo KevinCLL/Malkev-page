@@ -1,8 +1,28 @@
 // LA MALKEVNIA — procedural exploration vessel (Three.js r160)
 // export default createShip(THREE) -> { object, length, update(dt, t, { speed }) }
+// createShipPorPartes(THREE) -> a promise of the very same ship, built in turns of 8 ms so that the page never stops while it is carved.
 // Forward = -Z, up = +Y, centred at origin, ~12.4 units long.
 
 export default function createShip(THREE) {
+  const work = carve(THREE);
+  for (;;) { const step = work.next(); if (step.done) return step.value; }
+}
+
+export async function createShipPorPartes(THREE, { turn = 8 } = {}) {
+  // a MessageChannel and not a timer or a frame: it does not wait, and it also goes on while the page is hidden
+  const channel = new MessageChannel(), breathe = () => new Promise((r) => { channel.port1.onmessage = r; channel.port2.postMessage(0); });
+  const work = carve(THREE);
+  try {
+    for (;;) {
+      const until = performance.now() + turn; let step;
+      do { step = work.next(); if (step.done) return step.value; } while (performance.now() < until);
+      await breathe();
+    }
+  } finally { channel.port1.close(); }
+}
+
+// The whole construction. Every `yield` is a place where the page may take a breath; the order never changes, so the ship is the same either way.
+function* carve(THREE) {
   const root = new THREE.Group();
   root.name = 'LaMalkevnia';
   const disposables = [];
@@ -90,13 +110,16 @@ export default function createShip(THREE) {
   // -------------------------------------------------------- canvas textures
   function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
   // The grime: every pixel a hair lighter or darker, with the next numbers of `rnd`. Two million of them, so in whole numbers (Schrage's division), several times faster than `%`.
-  function grime(x, W, H) {
-    const id = x.getImageData(0, 0, W, H), d = id.data, end = d.length; let s = seed;
-    for (let i = 0; i < end; i += 4) {
-      const hi = (s / 127773) | 0; s = (16807 * (s - hi * 127773) - 2836 * hi) | 0; if (s <= 0) s += 2147483647;
-      const n = ((s - 1) / 2147483646 - 0.5) * 6; d[i] += n; d[i + 1] += n; d[i + 2] += n;
+  function* grime(x, W, H) {
+    const rows = 128;
+    for (let y = 0; y < H; y += rows) {
+      const id = x.getImageData(0, y, W, Math.min(rows, H - y)), d = id.data, end = d.length; let s = seed;
+      for (let i = 0; i < end; i += 4) {
+        const hi = (s / 127773) | 0; s = (16807 * (s - hi * 127773) - 2836 * hi) | 0; if (s <= 0) s += 2147483647;
+        const n = ((s - 1) / 2147483646 - 0.5) * 6; d[i] += n; d[i + 1] += n; d[i + 2] += n;
+      }
+      seed = s; x.putImageData(id, 0, y); yield;
     }
-    seed = s; x.putImageData(id, 0, 0);
   }
   function tex(c, srgb) {
     const t = new THREE.CanvasTexture(c);
@@ -107,7 +130,7 @@ export default function createShip(THREE) {
   }
 
   // Panel texture set: colour, roughness, bump, emissive
-  function panelSet(opts) {
+  function* panelSet(opts) {
     const W = opts.w || 2048, H = opts.h || 1024;
     const cC = canvas(W, H), cR = canvas(W, H), cB = canvas(W, H), cE = canvas(W, H);
     const xC = cC.getContext('2d', { willReadFrequently: true }), xR = cR.getContext('2d'), xB = cB.getContext('2d'), xE = cE.getContext('2d');
@@ -152,15 +175,17 @@ export default function createShip(THREE) {
         }
         y = y1;
       }
+      yield;
     }
     if (opts.extra) opts.extra({ xC, xR, xB, xE, W, H });
+    yield;
     // grime / subtle noise
-    grime(xC, W, H);
+    yield* grime(xC, W, H);
     return { map: tex(cC, true), roughnessMap: tex(cR, false), bumpMap: tex(cB, false), emissiveMap: tex(cE, true) };
   }
 
   // Hull (pearl white) texture with violet accent stripes and the name
-  const hullTex = panelSet({
+  const hullTex = yield* panelSet({
     base: '#e9e6ef', baseRGB: [233, 230, 239], line: '#6f6a7c', rough: 125, tone: 12,
     extra: ({ xC, xR, xB, xE, W, H }) => {
       // graphite keel band (a near 0 / 1 -> canvas y near H / 0)
@@ -192,14 +217,14 @@ export default function createShip(THREE) {
         xC.translate(W * 0.30, a * H);
         if (flip) xC.rotate(Math.PI);
         xC.scale(1, 0.95);
-        xC.font = '600 34px "Inter Display", Inter, "DejaVu Sans", sans-serif';
+        xC.font = '700 31px Orbitron, "Exo 2", sans-serif';
         xC.textAlign = 'center'; xC.textBaseline = 'middle';
         if (xC.letterSpacing !== undefined) xC.letterSpacing = '10px';
         xC.fillStyle = '#3b2a63'; xC.fillText(name, 0, 0);
         xC.restore();
         // registry mark
         xC.save(); xC.translate(W * 0.52, a * H); if (flip) xC.rotate(Math.PI);
-        xC.font = '500 18px "Inter", "DejaVu Sans", sans-serif'; xC.textAlign = 'center'; xC.textBaseline = 'middle';
+        xC.font = '600 17px "JetBrains Mono", monospace'; xC.textAlign = 'center'; xC.textBaseline = 'middle';
         xC.fillStyle = '#6b6480'; xC.fillText('MKV-01  ·  EXPLORACIÓN PROFUNDA', 0, 0);
         xC.restore();
       };
@@ -211,7 +236,7 @@ export default function createShip(THREE) {
     },
   });
   // Graphite plating
-  const plateTex = panelSet({
+  const plateTex = yield* panelSet({
     base: '#4a4855', baseRGB: [74, 72, 85], line: '#1e1c26', rough: 120, tone: 10, colMin: 60, colVar: 120,
     extra: ({ xC, xE, W, H }) => {
       // fine violet pin-stripes
@@ -222,7 +247,7 @@ export default function createShip(THREE) {
     },
   });
   // Pearl secondary plating (slightly warmer)
-  const pearl2Tex = panelSet({ base: '#f1eef2', baseRGB: [241, 238, 242], line: '#7a7484', rough: 110, tone: 10, colMin: 80, colVar: 140, w: 1024, h: 512 });
+  const pearl2Tex = yield* panelSet({ base: '#f1eef2', baseRGB: [241, 238, 242], line: '#7a7484', rough: 110, tone: 10, colMin: 80, colVar: 140, w: 1024, h: 512 });
 
   // ------------------------------------------------------------- materials
   const M = {};
@@ -260,6 +285,7 @@ export default function createShip(THREE) {
     (u, v, out) => surf(lerp(Z0, Z1, u), v, 1, out),
     (u, v) => hullUV(lerp(Z0, Z1, u), v));
   add(hullGeo, M.hull);
+  yield;
   // aft bulkhead cap
   {
     const S = section(Z1);
@@ -298,18 +324,19 @@ export default function createShip(THREE) {
     return g;
   }
   // dorsal spine armour (graphite) with violet light-lines
-  plate({ z0: -3.0, z1: 4.3, ac: 0.5, hw: 0.085, h: 0.05, mat: M.plate, trim: 0.007, chamfer: 0.35 });
+  plate({ z0: -3.0, z1: 4.3, ac: 0.5, hw: 0.085, h: 0.05, mat: M.plate, trim: 0.007, chamfer: 0.35 }); yield;
   // forward dorsal cowl (pearl) layered over spine front
-  plate({ z0: -4.6, z1: -2.2, ac: 0.5, hw: 0.11, h: 0.075, mat: M.pearl, chamfer: 0.7 });
+  plate({ z0: -4.6, z1: -2.2, ac: 0.5, hw: 0.11, h: 0.075, mat: M.pearl, chamfer: 0.7 }); yield;
   // lateral aft armour (pearl, layered twice)
   for (const side of [0.25, 0.75]) {
-    plate({ z0: -0.6, z1: 4.45, ac: side, hw: 0.075, h: 0.045, mat: M.pearl, chamfer: 0.3 });
-    plate({ z0: 1.6, z1: 4.5, ac: side + (side < 0.5 ? -0.01 : 0.01), hw: 0.05, h: 0.08, mat: M.plate, chamfer: 0.4, trim: 0.006 });
+    plate({ z0: -0.6, z1: 4.45, ac: side, hw: 0.075, h: 0.045, mat: M.pearl, chamfer: 0.3 }); yield;
+    plate({ z0: 1.6, z1: 4.5, ac: side + (side < 0.5 ? -0.01 : 0.01), hw: 0.05, h: 0.08, mat: M.plate, chamfer: 0.4, trim: 0.006 }); yield;
     // forward cheek plates
-    plate({ z0: -4.2, z1: -1.4, ac: side + (side < 0.5 ? -0.035 : 0.035), hw: 0.035, h: 0.035, mat: M.plate, chamfer: 0.6, trim: 0.005 });
+    plate({ z0: -4.2, z1: -1.4, ac: side + (side < 0.5 ? -0.035 : 0.035), hw: 0.035, h: 0.035, mat: M.plate, chamfer: 0.6, trim: 0.005 }); yield;
   }
   // ventral keel
   plate({ z0: -3.8, z1: 4.4, ac: 0.0001, hw: 0.07, h: 0.06, mat: M.plate, chamfer: 0.3 });
+  yield;
 
   // ------------------------------------------------------- observation bridge
   const bridge = new THREE.Group(); root.add(bridge);
@@ -360,6 +387,7 @@ export default function createShip(THREE) {
     const inner = add(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshBasicMaterial({ color: hdr(0.9, 0.5, 0.25) }), bridge);
     inner.scale.set(0.25, 0.1, 0.65); disposables.push(inner.material);
   }
+  yield;
 
   // ------------------------------------------------------------ window lights
   const lights = [];
@@ -394,9 +422,9 @@ export default function createShip(THREE) {
   }
   for (const s of [1, -1]) {
     const A = (a) => (s > 0 ? a : 1 - a);
-    windowRow({ z0: -3.9, z1: 2.2, a: A(0.335), step: 0.16 });
-    windowRow({ z0: -3.4, z1: 1.6, a: A(0.30), step: 0.16, chance: 0.7 });
-    windowRow({ z0: -1.2, z1: 1.0, a: A(0.13), step: 0.22, chance: 0.6, w: 0.05, h: 0.03 });
+    windowRow({ z0: -3.9, z1: 2.2, a: A(0.335), step: 0.16 }); yield;
+    windowRow({ z0: -3.4, z1: 1.6, a: A(0.30), step: 0.16, chance: 0.7 }); yield;
+    windowRow({ z0: -1.2, z1: 1.0, a: A(0.13), step: 0.22, chance: 0.6, w: 0.05, h: 0.03 }); yield;
   }
 
   // ------------------------------------------------------------- habitat ring
@@ -415,7 +443,7 @@ export default function createShip(THREE) {
     lg.rotateX(Math.PI / 2);
     // remap uv for nicer panelling
     const uv = lg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 6, uv.getY(i) * 0.25 + 0.4);
-    add(lg, M.pearl, ringPivot);
+    add(lg, M.pearl, ringPivot); yield;
     // violet light band on the outer rim
     for (const zz of [-0.2, 0.2]) {
       const t = add(new THREE.TorusGeometry(ringR + rh + 0.004, 0.009, 6, 256), M.trim, ringPivot); t.position.z = zz;
@@ -465,6 +493,7 @@ export default function createShip(THREE) {
     });
     ringPivot.add(im); disposables.push(geo, mat);
   }
+  yield;
 
   // ------------------------------------------------------------ radiator fins
   const radiators = [];
@@ -505,6 +534,7 @@ export default function createShip(THREE) {
       f.lookAt(f.position.clone().add(new THREE.Vector3(0, 0, 1)));
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- engines
   const engineGroup = new THREE.Group(); root.add(engineGroup);
@@ -638,9 +668,9 @@ export default function createShip(THREE) {
     g.add(sp); glowSprites.push(sp); disposables.push(sm);
     return g;
   }
-  const mainEngine = engine({ x: 0, y: 0.0, zFront: 4.3, zNozzle: 5.05, r: 0.46, nozzleLen: 0.8, main: true });
+  const mainEngine = engine({ x: 0, y: 0.0, zFront: 4.3, zNozzle: 5.05, r: 0.46, nozzleLen: 0.8, main: true }); yield;
   for (const s of [1, -1]) {
-    engine({ x: s * 1.3, y: -0.22, zFront: 1.7, zNozzle: 5.0, r: 0.27, nozzleLen: 0.55, main: false });
+    engine({ x: s * 1.3, y: -0.22, zFront: 1.7, zNozzle: 5.0, r: 0.27, nozzleLen: 0.55, main: false }); yield;
     // pylons joining nacelles to hull
     const shape = new THREE.Shape();
     shape.moveTo(0, 0); shape.lineTo(1.9, 0); shape.lineTo(1.55, 0.06); shape.lineTo(0.35, 0.06); shape.closePath();
@@ -691,6 +721,7 @@ export default function createShip(THREE) {
     df.rotation.y = Math.PI / 2; df.position.set(-0.02, dfb.y - 0.03, 4.15);
     root.userData.dorsalFinTopY = dfb.y + 0.39;
   }
+  yield;
 
   // RCS thruster quads (fore and aft)
   for (const [z, as] of [[-3.9, [0.2, 0.8]], [3.7, [0.06, 0.94]]]) for (const a of as) {

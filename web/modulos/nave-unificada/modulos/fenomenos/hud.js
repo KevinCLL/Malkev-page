@@ -47,17 +47,33 @@ const CSS = `
 @keyframes fx-tiembla2{0%{transform:translate(var(--fx-dx,0px),var(--fx-dy,0px))}100%{transform:translate(calc(0px - var(--fx-dx,0px)),0)}}
 @media (max-width:640px),(max-height:480px){.fx-aviso:not(:last-child){display:none}}
 @media (max-width:640px){.fx-panel{top:var(--fx-panel-top,auto);bottom:var(--fx-panel-bottom,calc(150px + env(safe-area-inset-bottom,0px)));width:min(200px,46vw)}.fx-msg{font-size:13px}}
-.fx-hud[data-modo="vuelo"]{--fx-x:calc(50% + 19px);--fx-top:calc(14px + env(safe-area-inset-top,0px));--fx-ancho:min(460px,calc(100% - 590px));--fx-panel-top:clamp(146px,34%,calc(100% - 384px))}
+/* vuelo libre: los mismos tres repartos que su HUD (normal; ventana estrecha; apaisada y baja). «Volver a la nave» y el objetivo quedan a la derecha */
+.fx-hud[data-modo="vuelo"]{--fx-ancho:min(460px,calc(100% - 440px));--fx-x:min(50%,calc(100% - 274px - var(--fx-ancho) / 2));--fx-top:calc(14px + env(safe-area-inset-top,0px));--fx-panel-top:clamp(191px,34%,calc(100% - 384px))}
+.fx-hud[data-modo="vuelo"] .fx-panel{box-sizing:border-box;width:250px}
 .fx-hud[data-modo="universo"]{--fx-panel-top:calc(74px + env(safe-area-inset-top,0px));--fx-panel-right:auto;--fx-panel-left:max(18px,env(safe-area-inset-left,0px))}
+@media (max-width:759px) and (orientation:portrait),(max-width:759px) and (min-height:500px){
+  .fx-hud[data-modo="vuelo"]{--fx-x:50%;--fx-ancho:min(420px,calc(100% - 32px));--fx-top:calc(214px + env(safe-area-inset-top,0px));--fx-panel-top:calc(75px + env(safe-area-inset-top,0px));--fx-panel-bottom:auto;--fx-panel-right:auto;--fx-panel-left:max(16px,env(safe-area-inset-left,0px))}
+  .fx-hud[data-modo="vuelo"] .fx-panel{width:min(230px,calc(100% - 216px))}}
+@media (max-height:499px) and (orientation:landscape){
+  .fx-hud[data-modo="vuelo"]{--fx-x:50%;--fx-ancho:min(420px,calc(100% - 416px));--fx-top:calc(56px + env(safe-area-inset-top,0px));--fx-panel-top:calc(76px + env(safe-area-inset-top,0px));--fx-panel-bottom:auto;--fx-panel-right:auto;--fx-panel-left:max(16px,env(safe-area-inset-left,0px))}
+  .fx-hud[data-modo="vuelo"] .fx-panel{width:184px}}
+@media (max-height:499px) and (orientation:landscape) and (max-width:759px){
+  .fx-hud[data-modo="vuelo"]{--fx-ancho:min(420px,calc(100% - 224px));--fx-x:calc(max(16px,env(safe-area-inset-left,0px)) + var(--fx-ancho) / 2);--fx-panel-top:calc(130px + env(safe-area-inset-top,0px))}
+  .fx-hud[data-modo="vuelo"] .fx-panel{width:216px}}
+@media (max-width:759px),(max-height:499px) and (orientation:landscape){
+  .fx-hud[data-modo="vuelo"] .fx-ph,.fx-hud[data-modo="vuelo"] .fx-med{display:none}
+  .fx-hud[data-modo="vuelo"] .fx-panel{padding:0 10px 8px}
+  .fx-hud[data-modo="vuelo"] .fx-panel:not(:has(.fx-it)){opacity:0}}
+@media (max-height:499px) and (orientation:landscape) and (min-width:760px){
+  .fx-hud[data-modo="vuelo"] .fx-med[data-c="nucleo:escudos"]{display:block}
+  .fx-hud[data-modo="vuelo"] .fx-panel.fx-on:has([data-c="nucleo:escudos"]){opacity:1}}
 @media (max-width:880px){
-  .fx-hud[data-modo="vuelo"]{--fx-x:50%;--fx-ancho:min(420px,calc(100% - 32px));--fx-top:calc(236px + env(safe-area-inset-top,0px));--fx-panel-top:calc(156px + env(safe-area-inset-top,0px));--fx-panel-bottom:auto;--fx-panel-right:auto;--fx-panel-left:max(16px,env(safe-area-inset-left,0px))}
   .fx-hud[data-modo="universo"]{--fx-top:calc(146px + env(safe-area-inset-top,0px));--fx-panel-top:calc(66px + env(safe-area-inset-top,0px));--fx-panel-bottom:auto}
-  .fx-hud[data-modo] .fx-ph,.fx-hud[data-modo] .fx-med{display:none}
-  .fx-hud[data-modo] .fx-panel{width:min(250px,66vw);padding-top:2px}}
+  .fx-hud[data-modo="universo"] .fx-ph,.fx-hud[data-modo="universo"] .fx-med{display:none}
+  .fx-hud[data-modo="universo"] .fx-panel{width:min(250px,66vw);padding-top:2px}}
 @media (max-height:480px){
-  .fx-hud[data-modo="vuelo"]{--fx-x:calc(50% + 19px);--fx-top:calc(14px + env(safe-area-inset-top,0px));--fx-ancho:max(230px,calc(100% - 590px));--fx-panel-top:calc(100px + env(safe-area-inset-top,0px));--fx-panel-right:auto;--fx-panel-left:max(16px,env(safe-area-inset-left,0px))}
   .fx-hud[data-modo="universo"]{--fx-top:calc(88px + env(safe-area-inset-top,0px));--fx-ancho:min(380px,calc(100% - 390px));--fx-x:calc(100% - 16px - min(190px,50% - 195px));--fx-panel-top:calc(14px + env(safe-area-inset-top,0px));--fx-panel-left:auto;--fx-panel-right:max(16px,env(safe-area-inset-right,0px))}
-  .fx-hud[data-modo] .fx-med:not([data-c="nucleo:escudos"]){display:none}}
+  .fx-hud[data-modo="universo"] .fx-med:not([data-c="nucleo:escudos"]){display:none}}
 @media (prefers-reduced-motion:reduce){.fx-aviso{transition:none}.fx-hud.fx-interf .fx-avisos,.fx-hud.fx-interf .fx-panel{animation:none}}
 `;
 
@@ -197,7 +213,7 @@ export function crearHUD({ contenedor, efectosDOM = true, tipos = [], modo = nul
       a.t += dt;
       if (a.cuenta != null) {
         const rest = Math.max(0, a.cuenta - a.t); const s = Math.ceil(rest) + ' s';
-        if (a.texto.includes('{cuenta}')) { const m = a.texto.replace('{cuenta}', s); if (a.msg.textContent !== m) a.msg.textContent = m; }
+        if (a.texto.includes('{cuenta}')) { const m = rest ? a.texto.replace('{cuenta}', s) : a.texto.replace('en {cuenta}', 'ahora'); if (a.msg.textContent !== m) a.msg.textContent = m; }
         else if (a.cta.textContent !== s) a.cta.textContent = rest > 0 ? s : '';
       }
       if (a.t > a.dur && !a.saliendo) { a.saliendo = true; quitarAviso(k); }

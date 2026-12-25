@@ -30,6 +30,11 @@ export function reducir(g, celdas = CELDAS) {
   });
 }
 
+// mallas a las que les compensa: metálicas y grandes
+const compensa = o => { const g = o.geometry, m = o.material; return o.isMesh && !o.isInstancedMesh && g.index && g.index.count >= MINIMO && m.isMeshStandardMaterial && !m.transparent; };
+// Encarga los niveles de una pieza recién hecha: el otro hilo los va calculando mientras se levanta el resto de la sala
+export const encargarNiveles = raiz => raiz.traverse(o => { if (compensa(o)) reducir(o.geometry); });
+
 // Prepara todas las mallas metálicas grandes de `raiz` y elige su nivel cada vez que se dibujan, según lo lejos que estén de
 // la cámara que las mira y los píxeles que tenga el lienzo.
 export function crearDetalle(raiz, { calidad = 'alta' } = {}) {
@@ -37,9 +42,8 @@ export function crearDetalle(raiz, { calidad = 'alta' } = {}) {
   const tolera = c => porCalidad(c, [4.5, 3, 2.2]);       // píxeles que puede medir una celda sin que se note
   let pixeles = tolera(calidad), activo = true;
   raiz.traverse(o => {
-    const g = o.geometry, m = o.material;
-    if (!o.isMesh || o.isInstancedMesh || !g.index || g.index.count < MINIMO || !m.isMeshStandardMaterial || m.transparent) return;
-    reducir(g); if (!g.boundingBox) g.computeBoundingBox();
+    if (!compensa(o)) return;
+    const g = o.geometry; reducir(g); if (!g.boundingBox) g.computeBoundingBox();
     const caja = g.boundingBox; let nivel = 0;
     mallas.push(o);
     o.onBeforeRender = (renderer, escena, camara) => {

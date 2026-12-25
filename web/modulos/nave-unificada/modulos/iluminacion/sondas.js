@@ -222,7 +222,8 @@ export function crearSondas(renderer, scene, plano, uniformes, { NY = 3, NR = 12
 
   let tPos = null, tAlb = null, tEmi = null, tInd = null, rtRad = null, nSondas = 0, infoSondas = [], tramosSala = new Map();
   const gi = [0, 1].map(() => {
-    const t = new THREE.WebGL3DRenderTarget(COLS, ROWS, NY * 6);
+    // sin búfer de profundidad: con uno, Direct3D no pinta en una textura 3D, y en Windows la nave se quedaba sin luz rebotada ni reflejos en el suelo
+    const t = new THREE.WebGL3DRenderTarget(COLS, ROWS, NY * 6, { depthBuffer: false });
     t.texture.type = THREE.HalfFloatType; t.texture.format = THREE.RGBAFormat;
     t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter; t.texture.generateMipmaps = false;
     t.texture.wrapS = t.texture.wrapT = t.texture.wrapR = THREE.ClampToEdgeWrapping;

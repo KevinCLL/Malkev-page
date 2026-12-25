@@ -7,6 +7,7 @@
 // la luz atravesaba los muros. Aquí cada sala tiene su lista corta de luces que de verdad le llegan.
 import * as THREE from 'three';
 import { MAX_VIS } from './plano.js';
+import { CAPAS } from './parches.js';
 
 export const MAX_LUCES = 48, MAX_SALAS = 28, MAX_SONDAS = 36, COLS_TEX = 8, LUCES_SALA = 16;
 export const FILA_SALAS = MAX_LUCES, FILA_SONDAS = MAX_LUCES + MAX_SALAS;
@@ -73,7 +74,11 @@ export function crearLuces(scene, plano) {
     const vivas = new Set();
     const infoDe = new Map(extra.map(e => [e.luz, e]));
     scene.traverse(o => {
-      if (!o.isLight || o.isAmbientLight || o.isHemisphereLight || o.isLightProbe || o.userData.ilumIgnorar) return;
+      if (!o.isLight) return;
+      // Las que se quedan en manos de Three tienen que verse también en los pases de profundidad (sombras y oclusión), que sólo miran
+      // la capa de lo opaco. Si no, el número de luces cambia de un pase a otro y Three rehace los parámetros de todos los materiales
+      // con luz en cada fotograma: 100 y pico en alto, 0,3 MB de basura. Allí no cuestan nada: ese material no lleva luces.
+      if (o.isAmbientLight || o.isHemisphereLight || o.isLightProbe || o.userData.ilumIgnorar) { if (!o.castShadow) o.layers.enable(CAPAS.OPACO); return; }
       vivas.add(o); adoptar(o, infoDe.get(o) || o.userData.ilum || {});
     });
     for (const e of [...entradas.values()]) if (!vivas.has(e.luz)) soltar(e);

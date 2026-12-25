@@ -2,7 +2,7 @@
 // Tuberías opacas y de vidrio con refrigerante animado, conductos de plasma, depósitos, fuga a presión,
 // penacho de la válvula de alivio y chispas. Todo el movimiento va en los shaders: la CPU solo avanza fases.
 import * as THREE from 'three';
-import { PALETA, nivelCalidad, porCalidad, clamp01, suavizar, liberar, GLSL_RUIDO } from './comun.js';
+import { PALETA, nivelCalidad, porCalidad, clamp01, suavizar, liberar, GLSL_RUIDO, Lista, indice, pedirMolde, devolverMolde } from './comun.js';
 import { opaco, GLSL_PULSOS } from './acabados.js';
 import { encargar } from './fuera.js';
 
@@ -130,45 +130,57 @@ function sitiosBridas(cam, paso, margen) {
    Constructor de mallas metálicas: todo acaba en una sola geometría con color y emisión por vértice
    ===================================================================================== */
 class Malla {
-  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.e = []; this.i = []; }
-  v(p, n, u, v, c, e) { this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.u.push(u, v); this.c.push(c[0], c[1], c[2]); this.e.push(e[0], e[1], e[2]); return this.p.length / 3 - 1; }
-  cuad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
+  constructor() { this.nv = 0; this.crecer(4096); this.i = new Lista(Uint32Array, 24576); }
+  vaciar() { this.nv = this.i.n = 0; return this; }
+  // hace hueco para n vértices más y devuelve el primero
+  hueco(n) { const k = this.nv; this.nv += n; if (this.nv > this.tope) this.crecer(Math.max(this.nv, this.tope * 2)); return k; }
+  crecer(tope) { this.tope = tope; for (const [k, n] of [['p', 3], ['n', 3], ['u', 2], ['c', 3], ['e', 3]]) { const d = new Float32Array(tope * n); if (this[k]) d.set(this[k]); this[k] = d; } }
+  v(p, n, u, v, c, e) {
+    const k = this.hueco(1), q = k * 3; p.toArray(this.p, q); n.toArray(this.n, q); this.c.set(c, q); this.e.set(e, q); this.u[k * 2] = u; this.u[k * 2 + 1] = v;
+  }
+  cuad(a, b, c, d) { let k = this.i.sitio(6); const I = this.i.d; I[k++] = a; I[k++] = b; I[k++] = c; I[k++] = a; I[k++] = c; I[k] = d; }
   // Revolución alrededor del eje t del marco. perfil: [radio, z, color?, emisión?] de abajo arriba; el color vale para el tramo siguiente.
   revolucion(m, perfil, seg, color, facetas = false) {
-    const rad = new THREE.Vector3(), nor = new THREE.Vector3(), pos = new THREE.Vector3();
-    let col = color, emi = NEGRO;
+    const pasos = facetas ? seg * 2 : seg + 1, { p, a, b, t } = m, f = COLUMNAS.length < pasos * 7 ? (COLUMNAS = new Float64Array(pasos * 7)) : COLUMNAS;
+    // cada columna tiene su radio, su normal vista de frente y su u, que no cambian de un tramo a otro
+    for (let j = 0, q = 0; j < pasos; j++, q += 7) {
+      const g = facetas ? Math.floor((j + 1) / 2) : j, an = g / seg * Math.PI * 2, gn = facetas ? (Math.floor(j / 2) + 0.5) / seg * Math.PI * 2 : an;
+      const c = Math.cos(an), s = Math.sin(an), d = Math.cos(gn), e = Math.sin(gn);
+      f[q] = a.x * c + b.x * s; f[q + 1] = a.y * c + b.y * s; f[q + 2] = a.z * c + b.z * s; f[q + 3] = a.x * d + b.x * e; f[q + 4] = a.y * d + b.y * e; f[q + 5] = a.z * d + b.z * e; f[q + 6] = g / seg;
+    }
+    let col = color;
     for (let k = 0; k < perfil.length - 1; k++) {
-      const [r0, z0, c, e] = perfil[k], [r1, z1] = perfil[k + 1]; if (c) col = c; emi = e || NEGRO;
+      const [r0, z0, c, emi] = perfil[k], [r1, z1] = perfil[k + 1], e = emi || NEGRO; if (c) col = c;
       const dr = r1 - r0, dz = z1 - z0, l = Math.hypot(dr, dz); if (l < 1e-7) continue;
-      const base = this.p.length / 3, pasos = facetas ? seg * 2 : seg + 1;
-      for (let j = 0; j < pasos; j++) {
-        const g = facetas ? Math.floor((j + 1) / 2) : j, an = g / seg * Math.PI * 2, gn = facetas ? (Math.floor(j / 2) + 0.5) / seg * Math.PI * 2 : an;
-        rad.copy(m.a).multiplyScalar(Math.cos(an)).addScaledVector(m.b, Math.sin(an));
-        nor.copy(m.a).multiplyScalar(Math.cos(gn)).addScaledVector(m.b, Math.sin(gn)).multiplyScalar(dz / l).addScaledVector(m.t, -dr / l);
-        this.v(pos.copy(m.p).addScaledVector(rad, r0).addScaledVector(m.t, z0), nor, z0 * 3, g / seg, col, emi);
-        this.v(pos.copy(m.p).addScaledVector(rad, r1).addScaledVector(m.t, z1), nor, z1 * 3 + dr * 3, g / seg, col, emi);
+      const base = this.hueco(pasos * 2), P = this.p, N = this.n, U = this.u, C = this.c, E = this.e, kr = dz / l, kt = -dr / l, u0 = z0 * 3, u1 = z1 * 3 + dr * 3;
+      const px = t.x * z0, py = t.y * z0, pz = t.z * z0, qx = t.x * z1, qy = t.y * z1, qz = t.z * z1, nx = t.x * kt, ny = t.y * kt, nz = t.z * kt;
+      for (let j = 0, q = 0, i = base * 3, w = base * 2; j < pasos; j++, q += 7, i += 6) {
+        P[i] = p.x + f[q] * r0 + px; P[i + 1] = p.y + f[q + 1] * r0 + py; P[i + 2] = p.z + f[q + 2] * r0 + pz; P[i + 3] = p.x + f[q] * r1 + qx; P[i + 4] = p.y + f[q + 1] * r1 + qy; P[i + 5] = p.z + f[q + 2] * r1 + qz;
+        N[i] = N[i + 3] = f[q + 3] * kr + nx; N[i + 1] = N[i + 4] = f[q + 4] * kr + ny; N[i + 2] = N[i + 5] = f[q + 5] * kr + nz;
+        C[i] = C[i + 3] = col[0]; C[i + 1] = C[i + 4] = col[1]; C[i + 2] = C[i + 5] = col[2]; E[i] = E[i + 3] = e[0]; E[i + 1] = E[i + 4] = e[1]; E[i + 2] = E[i + 5] = e[2];
+        U[w++] = u0; U[w++] = f[q + 6]; U[w++] = u1; U[w++] = f[q + 6];
       }
-      for (let j = 0; j < seg; j++) { const a = base + (facetas ? j * 4 : j * 2); this.cuad(a, a + 2, a + 3, a + 1); }
+      let i = this.i.sitio(seg * 6); const I = this.i.d; for (let j = 0, a = base; j < seg; j++, a += facetas ? 4 : 2) { I[i++] = a; I[i++] = a + 2; I[i++] = a + 3; I[i++] = a; I[i++] = a + 3; I[i++] = a + 1; }
     }
   }
   // Barrido de una sección (caras [x, y, nx, ny] en radios) por el camino. anillos: [{ s, k, c, e }], el color vale para el tramo siguiente.
   barrido(cam, anillos, caras, R, uv = 1.2) {
-    const A = cam.en(0), B = cam.en(0), nor = new THREE.Vector3(), pos = new THREE.Vector3();
+    let A = cam.en(0), B = cam.en(0), hecho = null; const puntas = caras.flat(), ang = puntas.map(q => Math.atan2(q[1], q[0]) / 6.2831853);
     for (let h = 0; h < anillos.length - 1; h++) {
       const x = anillos[h], y = anillos[h + 1], ds = y.s - x.s, dk = (y.k - x.k) * R; if (Math.abs(ds) + Math.abs(dk) < 1e-6) continue;
-      cam.en(x.s, A); cam.en(y.s, B);
-      for (const cara of caras) {
-        const base = this.p.length / 3;
-        for (const q of cara) {
-          const pr = q[0] * q[2] + q[1] * q[3], e = x.e ? (q[4] ? x.e : NEGRO) : NEGRO;
-          for (const [f, k] of [[A, x], [B, y]]) {
-            nor.copy(f.a).multiplyScalar(q[2]).addScaledVector(f.b, q[3]).multiplyScalar(Math.max(0, ds)).addScaledVector(f.t, -dk * pr).normalize();
-            pos.copy(f.p).addScaledVector(f.a, q[0] * R * k.k).addScaledVector(f.b, q[1] * R * k.k);
-            this.v(pos, nor, k.s * uv, Math.atan2(q[1], q[0]) / 6.2831853 * 1, q[5] || x.c, e);
-          }
+      if (hecho === x) [A, B] = [B, A]; else cam.en(x.s, A);
+      cam.en(y.s, B); hecho = y;
+      const base = this.hueco(puntas.length * 2), P = this.p, N = this.n, U = this.u, C = this.c, E = this.e, largo = Math.max(0, ds); let i = base * 3, w = base * 2;
+      for (let j = 0; j < puntas.length; j++) {
+        const q = puntas[j], c = q[5] || x.c, e = x.e && q[4] ? x.e : NEGRO, kt = -dk * (q[0] * q[2] + q[1] * q[3]);
+        for (let lado = 0; lado < 2; lado++, i += 3) {
+          const { p, t, a, b } = lado ? B : A, k = lado ? y : x, ka = q[0] * R * k.k, kb = q[1] * R * k.k;
+          let nx = (a.x * q[2] + b.x * q[3]) * largo + t.x * kt, ny = (a.y * q[2] + b.y * q[3]) * largo + t.y * kt, nz = (a.z * q[2] + b.z * q[3]) * largo + t.z * kt; const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+          P[i] = p.x + a.x * ka + b.x * kb; P[i + 1] = p.y + a.y * ka + b.y * kb; P[i + 2] = p.z + a.z * ka + b.z * kb; N[i] = nx * l; N[i + 1] = ny * l; N[i + 2] = nz * l;
+          C[i] = c[0]; C[i + 1] = c[1]; C[i + 2] = c[2]; E[i] = e[0]; E[i + 1] = e[1]; E[i + 2] = e[2]; U[w++] = k.s * uv; U[w++] = ang[j];
         }
-        this.cuad(base, base + 2, base + 3, base + 1);
       }
+      let d = this.i.sitio(caras.length * 6); const I = this.i.d; for (let j = 0, k = base; j < caras.length; j++, k += 4) { I[d++] = k; I[d++] = k + 2; I[d++] = k + 3; I[d++] = k; I[d++] = k + 3; I[d++] = k + 1; }
     }
   }
   tornillos(m, radio, n, z, r, h, color, haciaAtras = false, desfase = 0) {
@@ -181,17 +193,14 @@ class Malla {
     }
   }
   geometria() {
-    const g = new THREE.BufferGeometry(), nv = this.p.length / 3;
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    g.setAttribute('aEmi', new THREE.Float32BufferAttribute(this.e, 3));
-    g.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
-    g.computeBoundingSphere();
+    const g = new THREE.BufferGeometry(), nv = this.nv, at = (d, n) => new THREE.BufferAttribute(d.slice(0, nv * n), n);
+    g.setAttribute('position', at(this.p, 3)); g.setAttribute('normal', at(this.n, 3)); g.setAttribute('uv', at(this.u, 2));
+    g.setAttribute('color', at(this.c, 3)); g.setAttribute('aEmi', at(this.e, 3)); g.setIndex(indice(this.i, nv));
+    g.computeBoundingSphere(); devolverMolde(this);
     return g;
   }
 }
+let COLUMNAS = new Float64Array(7 * 64);
 const seccionCircular = K => Array.from({ length: K }, (_, j) => [0, 1].map(d => { const g = (j + d) / K * Math.PI * 2, c = Math.cos(g), s = Math.sin(g); return [c, s, c, s]; }));
 
 // Metal con color y emisión por vértice. smqEmi multiplica la emisión.
@@ -260,21 +269,20 @@ void main(){
 
 function geoTubo(cam, r, K, porCuarto) {
   const c = cam.cortes(porCuarto), M = c.length, nv = M * (K + 1);
-  const p = new Float32Array(nv * 3), n = new Float32Array(nv * 3), t = new Float32Array(nv * 3), a = new Float32Array(nv * 2), s = new Float32Array(nv), idx = [];
-  const f = cam.en(0); let k = 0;
-  for (let i = 0; i < M; i++) {
-    cam.en(c[i], f);
-    for (let j = 0; j <= K; j++, k++) {
-      const g = j / K * Math.PI * 2, co = Math.cos(g), si = Math.sin(g);
-      _q.copy(f.a).multiplyScalar(co).addScaledVector(f.b, si); _q.toArray(n, k * 3);
-      _q.multiplyScalar(r).add(f.p).toArray(p, k * 3); f.t.toArray(t, k * 3); a[k * 2] = co; a[k * 2 + 1] = si; s[k] = c[i];
-      if (i < M - 1 && j < K) { const q = k + K + 1; idx.push(k, k + 1, q + 1, k, q + 1, q); }
+  const p = new Float32Array(nv * 3), n = new Float32Array(nv * 3), t = new Float32Array(nv * 3), a = new Float32Array(nv * 2), s = new Float32Array(nv), idx = new (nv > 65535 ? Uint32Array : Uint16Array)((M - 1) * K * 6);
+  const f = cam.en(0), co = [], si = []; for (let j = 0; j <= K; j++) { const g = j / K * Math.PI * 2; co.push(Math.cos(g)); si.push(Math.sin(g)); }
+  for (let i = 0, k = 0, q = 0, d = 0; i < M; i++) {
+    cam.en(c[i], f); const { p: P, t: T, a: A, b: B } = f;
+    for (let j = 0; j <= K; j++, k++, q += 3) {
+      const x = A.x * co[j] + B.x * si[j], y = A.y * co[j] + B.y * si[j], z = A.z * co[j] + B.z * si[j];
+      n[q] = x; n[q + 1] = y; n[q + 2] = z; p[q] = x * r + P.x; p[q + 1] = y * r + P.y; p[q + 2] = z * r + P.z; t[q] = T.x; t[q + 1] = T.y; t[q + 2] = T.z; a[k * 2] = co[j]; a[k * 2 + 1] = si[j]; s[k] = c[i];
+      if (i < M - 1 && j < K) { const h = k + K + 1; idx[d++] = k; idx[d++] = k + 1; idx[d++] = h + 1; idx[d++] = k; idx[d++] = h + 1; idx[d++] = h; }
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
   g.setAttribute('aTan', new THREE.BufferAttribute(t, 3)); g.setAttribute('aAng', new THREE.BufferAttribute(a, 2)); g.setAttribute('aS', new THREE.BufferAttribute(s, 1));
-  g.setIndex(idx); g.computeBoundingSphere();
+  g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
   return g;
 }
 
@@ -319,7 +327,7 @@ const vacia = nombre => { const group = new THREE.Group(); group.name = nombre; 
 export function crearTuberia(puntos, { radio = 0.08, radioCurva = 0.25, material = 'metal', bridas = true, entorno = null, calidad = 'alta' } = {}) {
   const cam = trazar(puntos, radioCurva); if (!cam) return vacia('tuberia');
   const group = new THREE.Group(); group.name = 'tuberia';
-  const tx = tomarTexturas(), malla = new Malla(), L = cam.longitud, seg = porCalidad(calidad, [12, 16, 22]);
+  const tx = tomarTexturas(), malla = pedirMolde(Malla), L = cam.longitud, seg = porCalidad(calidad, [12, 16, 22]);
   const osc = material === 'oscuro', cBase = osc ? METAL.oscuro : METAL.base, cBanda = lin(osc ? PALETA.magenta : PALETA.violeta, 0.55), cBrida = osc ? METAL.base : METAL.medio;
   const discos = bridas ? sitiosBridas(cam, 1.5, 0.06) : [];
 
@@ -460,7 +468,7 @@ export function crearTuberiaFlujo(puntos, { radio = 0.07, radioCurva = 0.25, bri
   const rLiq = radio * 0.87, emi = lin(PALETA.cian, 0.9);
 
   // herrajes: manguitos en los extremos, bridas cada ~1,5 m y rótulas donde no cabe la curva
-  const herrajes = new Malla();
+  const herrajes = pedirMolde(Malla);
   const manguito = (m, largo) => herrajes.revolucion(m, [[radio * 1.02, 0, METAL.goma], [radio * 1.13, 0.003], [radio * 1.13, largo - 0.003], [radio * 1.02, largo]], seg, METAL.goma);
   for (const m of [cam.en(0), invertir(cam.en(L))]) {
     if (bridas) { bridaFinal(herrajes, m, radio * 1.05, seg, { cuello: 0.05, emi }); const g = { ...m, p: m.p.clone().addScaledVector(m.t, 0.062 + radio * 0.2) }; manguito(g, 0.014); }
@@ -547,7 +555,7 @@ export function crearConductoEnergia(puntos, { radio = 0.11, radioCurva = 0.3, e
   };
   for (const j of juntas) { segmento(desde, j - H); desde = j + H; }
   segmento(desde, L);
-  const malla = new Malla(); malla.barrido(cam, anillos, caras, radio, 1.6);
+  const malla = pedirMolde(Malla); malla.barrido(cam, anillos, caras, radio, 1.6);
   // pernos en las placas y terminales macizos
   if (nivelCalidad(calidad) > 0) for (const j of juntas) for (const d of [-0.05, 0.05]) {
     const s = j + d; if (s < 0.1 || s > L - 0.1 || cam.enCurva(s, 0.01)) continue; const f = cam.en(s);
@@ -746,7 +754,7 @@ export function crearDeposito({ radio = 0.5, altura = 2.3, entorno = null, calid
   const tx = tomarTexturas(), seg = porCalidad(calidad, [22, 32, 48]), R = radio, y0 = 0.3, y1 = altura - 0.27, yMax = y1 - 0.09, rLiq = R * 0.955, rCol = 0.034;
   const eje = { p: new THREE.Vector3(), t: ARRIBA.clone(), a: new THREE.Vector3(1, 0, 0), b: new THREE.Vector3(0, 0, -1) };
   const enY = y => ({ ...eje, p: new THREE.Vector3(0, y, 0) });
-  const M = METAL, m = new Malla(), aro = lin(PALETA.cian, 1.7), rebote = lin(PALETA.cian, 0.20);
+  const M = METAL, m = pedirMolde(Malla), aro = lin(PALETA.cian, 1.7), rebote = lin(PALETA.cian, 0.20);
 
   // base escalonada con aro luminoso, y tapa con cúpula y boquilla
   m.revolucion(eje, [
@@ -895,7 +903,7 @@ void main(){
 function caja(m, c, x, y, z, hx, hy, hz, color, emi = NEGRO) {
   const p = new THREE.Vector3(), eje = [[x, hx], [y, hy], [z, hz]];
   for (let k = 0; k < 3; k++) for (const s of [1, -1]) {
-    const [n, hn] = eje[k], [a, ha] = eje[(k + 1) % 3], [b, hb] = eje[(k + 2) % 3], nn = n.clone().multiplyScalar(s), base = m.p.length / 3;
+    const [n, hn] = eje[k], [a, ha] = eje[(k + 1) % 3], [b, hb] = eje[(k + 2) % 3], nn = n.clone().multiplyScalar(s), base = m.nv;
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.v(p.copy(c).addScaledVector(n, s * hn).addScaledVector(a, i * ha).addScaledVector(b, j * hb), nn, (i * ha + j * hb) * 3, j * hb * 3, color, emi);
     if (s * (x.clone().cross(y).dot(z)) > 0) m.cuad(base, base + 1, base + 2, base + 3); else m.cuad(base, base + 3, base + 2, base + 1);
   }

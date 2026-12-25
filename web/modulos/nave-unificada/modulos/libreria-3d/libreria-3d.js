@@ -34,6 +34,8 @@ const RE_ES = /[ñáéíóúü¿¡]|\b(el|la|los|las|del|de|y|en|un|una|que|no|y
 // ───────────────────────────── utilidades ─────────────────────────────
 
 const clamp = THREE.MathUtils.clamp;
+// Suelta la página un instante. Con setTimeout encadenado se esperan 4 ms cada vez; así se sigue enseguida.
+const respiro = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100003) / 100003; }
 function apellido(autor) {
@@ -698,7 +700,7 @@ export function crearLibreria(op = {}) {
       x.font = `600 ${size}px ${fam}`; while (x.measureText(texto).width > W * 0.86 && size > 6) { size -= 1; x.font = `600 ${size}px ${fam}`; }
       x.fillText(texto, W / 2, H * 0.54); t.needsUpdate = true;
     };
-    lienzosTexto.push({ c, pintar }); pintar();
+    lienzosTexto.push({ c, pintar }); t.version = 0;
     return mesh;
   }
   for (const e of etiquetas) {
@@ -742,7 +744,7 @@ export function crearLibreria(op = {}) {
         });
         t.needsUpdate = true;
       };
-      lienzosTexto.push({ c, pintar }); pintar();
+      lienzosTexto.push({ c, pintar }); t.version = 0;
     }
   }
 
@@ -875,17 +877,25 @@ export function crearLibreria(op = {}) {
     for (const p of paginasLomo) {
       p.canvas = document.createElement('canvas'); p.canvas.width = PAGINA_LOMOS.w; p.canvas.height = Math.ceil(p.h / 4) * 4;
       p.tex = D(new THREE.CanvasTexture(p.canvas)); p.tex.colorSpace = THREE.SRGBColorSpace; p.tex.anisotropy = 4;
+      p.tex.version = 0;   // sin pintar: que nadie la suba en blanco
     }
   }
-  function pintarLomos() {
-    if (!vivo) return;
+  // Son 227 lomos: de un tirón paran la página 0,15 s en plena carga, así que se suelta cada pocos milisegundos.
+  // La textura no se sube hasta que están todos, y si hay que repintar a medias (llegó otra letra), se empieza de nuevo.
+  let tanda = 0;
+  async function pintarLomos() {
+    const esta = ++tanda;
     for (const p of paginasLomo) { const ctx = p.canvas.getContext('2d'); ctx.fillStyle = '#2a1d4a'; ctx.fillRect(0, 0, p.canvas.width, p.canvas.height); }
-    for (const pz of piezas) {
-      const r = pz.r, pag = paginasLomo[r.slot.pag];
-      dibujarLomo(pag.canvas.getContext('2d'), r.slot, r.vista, r.estilo, fuentes, PAGINA_LOMOS.hueco / 2);
+    let t = performance.now();
+    for (const f of [
+      ...piezas.map(({ r }) => () => dibujarLomo(paginasLomo[r.slot.pag].canvas.getContext('2d'), r.slot, r.vista, r.estilo, fuentes, PAGINA_LOMOS.hueco / 2)),
+      ...lienzosTexto.map(l => l.pintar),
+    ]) {
+      if (performance.now() - t > 8) { await respiro(); t = performance.now(); }
+      if (!vivo || esta !== tanda) return;
+      f();
     }
     for (const p of paginasLomo) p.tex.needsUpdate = true;
-    for (const l of lienzosTexto) l.pintar();
   }
 
   // ───────── libros instanciados ─────────
@@ -1286,21 +1296,24 @@ export function crearLibreria(op = {}) {
     const ok = new Set(); document.fonts.forEach(f => { if (f.status === 'loaded') ok.add(f.family.replace(/["']/g, '')); });
     return familias.filter(f => ok.has(f)).join('|');
   };
-  let firma = firmaFuentes();
-  let repintoPendiente = 0;
-  const onFuentes = () => {
-    clearTimeout(repintoPendiente);
-    repintoPendiente = setTimeout(() => { const f = firmaFuentes(); if (f !== firma) { firma = f; pintarLomos(); } }, 120);
-  };
-  pintarLomos();
+  let firma = null, pintados = null, repintoPendiente = 0;
+  const alDia = () => { const f = firmaFuentes(); if (f !== firma) { firma = f; pintados = pintarLomos(); } return pintados; };
+  const onFuentes = () => { clearTimeout(repintoPendiente); repintoPendiente = setTimeout(alDia, 120); };
   document.fonts?.addEventListener?.('loadingdone', onFuentes);
+  const espera = ms => new Promise(r => setTimeout(r, ms));
   const fuentesListas = document.fonts?.load
     ? Promise.race([
       Promise.all([document.fonts.load(`600 26px 'Exo 2'`), document.fonts.load(`400 13px 'JetBrains Mono'`), document.fonts.load(`600 28px 'Orbitron'`)]).catch(() => {}),
-      new Promise(r => setTimeout(r, 3000)),
-    ]).then(onFuentes)
+      espera(3000),
+    ])
     : Promise.resolve();
-  const listo = Promise.all([...cargas, fuentesListas]).then(() => new Promise(r => setTimeout(r, 140))).then(() => api);
+  // A las letras se las espera un momento, para no pintar los lomos dos veces. Si tardan más, salen con las del sistema y se repintan al llegar.
+  const lomosListos = (async () => {
+    const aTiempo = await Promise.race([fuentesListas.then(() => true), espera(500)]), hechos = alDia();
+    if (aTiempo) return hechos;
+    await fuentesListas; if (firmaFuentes()) firma = null; return alDia();
+  })();
+  const listo = Promise.all([...cargas, lomosListos]).then(() => api);
 
   // ───────── ciclo ─────────
   /**
@@ -1326,8 +1339,6 @@ export function crearLibreria(op = {}) {
     if (renderer) {
       const a = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       for (const p of paginasLomo) p.tex.anisotropy = a; for (const t of texAtlas) t.anisotropy = a;
-      // las texturas grandes suben a la GPU durante la carga, no la primera vez que se mira la estantería
-      // (las sube la cortina de la nave)
     }
     return api;
   }

@@ -17,7 +17,7 @@ import { createHUD } from './hud.js';
 import { createAudio } from './sonido.js';
 import { createEnvironment, prepararEntorno, SUN_DIR } from './entorno.js';
 import { liberarCompartido } from './cielo.js';
-import { densidad, deUnaVez, porTandas } from './ritmo.js';
+import { densidad, deUnaVez, letras, porTandas } from './ritmo.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 export { buildHull, buildHatchDoor, buildAirlockRoom, SUN_DIR, liberarCompartido, densidad };
@@ -213,7 +213,7 @@ export function init(renderer, scene, camera, opts = {}) { return deUnaVez(nuevo
  */
 export async function preparar(renderer, scene, camera, opts = {}) {
   const p = nuevo(renderer, scene, camera, opts), vivo = () => !p.disposed && (opts.vivo ? opts.vivo() : true);
-  try { if (await porTandas(p.montar(), { ms: 6, vivo })) await p.compilado; if (vivo()) return p; } catch (e) { p.dispose(); throw e; }
+  try { await letras(); if (vivo() && await porTandas(p.montar(), { ms: 6, vivo })) await p.compilado; if (vivo()) return p; } catch (e) { p.dispose(); throw e; }
   p.dispose(); return null;
 }
 /** Un paso: simula y renderiza (salvo `opts.render === false`). */
