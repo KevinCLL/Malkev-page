@@ -83,7 +83,7 @@ const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'Eur
 
   /* En una pantalla muy ancha, el plano a un lado y las salas al otro: se ve todo sin bajar. */
   @media (min-width: 2200px) {
-    :global(main:has(> .cubierta)) { max-width: 2800px; padding-inline: 48px; }
+    :global(main:has(> .cubierta)) { max-width: 2800px; padding: 24px 48px; }
     .cubierta { display: grid; grid-template: auto auto 1fr / 1fr 1fr; column-gap: 64px; }
     .cubierta > * { grid-column: 1; }
     .cubierta > .salas { grid-area: 1 / 2 / -1; }
