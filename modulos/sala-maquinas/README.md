@@ -70,7 +70,7 @@ construye la sala de una vez y la devuelve en el acto: unas décimas de segundo 
 | `interact(id, datos?)` | Usa un control. `datos` maneja una válvula sin abrir el panel: `{ valor: 0.6 }` o `{ delta: 0.1 }`. |
 | `controles()` | Lista de controles con `id`, `tipo`, `etiqueta`, posición y si ahora se pueden usar. |
 | `pick(raycaster)`, `apuntado`, `modo`, `cerrarModo()` | Selección con otro rayo (un ratón libre, por ejemplo), control al que se mira y panel abierto. |
-| `interactions`, `colliders` | En el formato de la nave: `{ x, z, r, label, run }` y `[x0, z0, x1, z1]`. |
+| `interactions`, `colliders` | En el formato de la nave: `{ x, z, r, label, run }` y `[x0, z0, x1, z1]`. `x` y `z` se acercan al capitán cuando ese mando va primero (ver «Convivir»); para saber dónde está de verdad, `controles()`. |
 | `forzarAveria(tipo, lugar?)` | `'fuga'` (`'junta-1'` a `'junta-3'`), `'sobrecalentamiento'` o `'contencion'`. |
 | `pausar(v)`, `silenciar(v)`, `suspenderSonido(v)`, `activarSonido()` | Pausa y sonido. |
 | `puntos` | Sitios útiles: `reactor`, `consola`, `camaGato`, `accesoGato`. |
@@ -142,6 +142,10 @@ parada de emergencia.
 - La sala se construye en unos doscientos trozos de pocos milisegundos. Una pieza que tarde más de 10 ms se escribe como
   generador (`function*`, con un `yield` entre faena y faena); `porPartes` y `deGolpe`, en `comun.js`, lo recorren.
   `pruebas/pasos.mjs` dice qué trozos se pasan.
+- La nave da la tecla E a lo que el capitán tiene más cerca, y la tripulación anda por la sala. Con Tuerca al lado de una avería, la E servía
+  para hablar con él y el reactor acababa parándose. Por eso el mando que se mira se le acerca al capitán, y del todo si hay algo que
+  arreglar o está de guardia (`cercania`, en `sala-maquinas.js`). A Tuerca y al gato se les sigue hablando si se los mira a la cara. Lo
+  comprueba `pruebas/tripulacion.mjs`.
 - Los hologramas se vuelven a dibujar solo si ha cambiado lo que enseñan, y nunca dos en el mismo fotograma.
 - Los materiales llevan `userData.ilumTipo = 'propio'` para que la iluminación no les cambie la textura.
 - Todo lo sólido de la sala comparte dos programas de sombreado, uno opaco y otro transparente (`acabados.js`). En Windows,
@@ -170,6 +174,7 @@ Las pruebas y las herramientas están en la rama `claude/project-thread-lz7nq4` 
 | `pruebas/estrenos.mjs` | Qué se prepara a mitad del juego: programas que se dibujan por primera vez y lo que se sube a la gráfica. |
 | `pruebas/guion-pixeles.cjs`, `pruebas/guion-estrenos.cjs` | Lo mismo, dentro de la nave. |
 | `pruebas/guion-fuentes.cjs`, `pruebas/guion-programas.cjs` | Los sombreadores que prepara la nave entera, módulo a módulo, y su código para medirlos con el compilador de Direct3D. |
+| `pruebas/tripulacion.mjs` | De quién es la E con un tripulante a cada lado de cada mando: en reposo, con averías y de guardia. |
 | `pruebas/resplandor.mjs` | Qué hace el resplandor de la nave con un solo píxel roto. |
 | `pruebas/antes-despues.mjs`, `pruebas/igualdad.mjs` | Dos versiones de la sala frente a frente: imágenes, texturas y mallas. |
 | `pruebas/dos-naves.mjs` | Si la nave se ve igual con dos versiones de un módulo, descontando lo que ya cambia solo entre dos cargas. |
