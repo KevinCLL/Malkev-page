@@ -122,16 +122,21 @@ parada de emergencia.
   `montaje.js` dice con `jugando` cuándo se ha embarcado.
 - Los paneles HTML también se ensayan durante la carga. La primera vez que Chrome pinta un cristal esmerilado o una sombra prepara sus
   propios programas, y mientras tanto no salen fotogramas: 83 ms al coger la primera válvula en el PC de Malkev. `interfaz.js` monta
-  copias inertes y, cuando la nave ha dibujado cada pieza una vez, las pinta casi transparentes hasta que han salido por pantalla. Un panel
-  nuevo, o una clase con otro filtro, otra sombra u otro redondeo, tiene que estar en ese ensayo: lo dice `pruebas/paneles.mjs`.
-- El ruido de las texturas, los niveles de detalle y los ruidos del sonido se calculan en otro hilo (`fuera.js`). Si el
-  navegador no deja abrirlo, o si en ocho segundos no contesta, los calcula la página, de uno en uno, con el mismo código y
-  el mismo resultado. Se abre desde una dirección `data:`, porque la de un Blob hay que pedírsela al navegador y en Windows,
-  con los sombreadores compilándose, la página se queda parada hasta que contesta.
+  copias inertes y, cuando la nave ha dibujado cada pieza una vez, las pinta casi transparentes hasta que han salido por pantalla. Si la
+  pestaña está escondida, o la nave carga dormida detrás de la web, espera a que se vea. Un panel nuevo, o una clase con otro filtro,
+  otra sombra u otro redondeo, tiene que estar en ese ensayo: lo dice `pruebas/paneles.mjs`.
+- El ruido de las texturas, los niveles de detalle y los ruidos del sonido se calculan en otro hilo (`fuera.js`). Se abre desde
+  una dirección `data:`, porque la de un Blob hay que pedírsela al navegador y en Windows, con los sombreadores compilándose, la
+  página se queda parada hasta que contesta.
+- Ese hilo hay que abrirlo antes de que la nave pida el primer sombreador. En un Windows de cuatro núcleos, un hilo abierto con la
+  cola ya empezada tardaba de 8 a 13 s en arrancar. Por eso la nave llama a `adelantar({ calidad })`, de `fuera.js`, nada más abrir
+  la página: pide lo más largo y la sala lo recoge cuando le toca. `fuera.js` no importa nada, así que se puede traer solo.
+- Si el hilo no contesta en medio segundo cuando alguien espera, o en ocho si no espera nadie, o el navegador no deja abrirlo, las
+  cuentas las hace la página, en trozos de 8 ms, con el mismo código y el mismo resultado.
 - Los textos solo usan signos que traen Orbitron, Exo 2 y JetBrains Mono. Cualquier otro (una flecha, un subíndice) se le
   pide al sistema, y es la misma espera. Tampoco se usa `document.fonts.check`, que antes de nada mira si el sistema tiene una letra
   con ese nombre: paraba la página unos 2 s en cada carga. `pruebas/letras.mjs` encuentra los dos casos.
-- Las letras se piden en `comun.js` y nadie las espera: esperarlas a mitad de la construcción alargaba la carga 0,9 s. Un texto nuevo se
+- Las letras se piden en `comun.js` y nadie las espera a mitad de la construcción, para no retrasar los sombreadores. Un texto nuevo se
   dibuja con `conLetras()`, o con `texturaCanvas(…, { letras: true })`. Si no han llegado, queda apuntado y se dibuja cuando lleguen; a los
   diez segundos se dibuja con las del sistema y se repite después. Quien llame a `conLetras()` a mano tiene que limpiar antes el lienzo.
 - La sala se construye en unos doscientos trozos de pocos milisegundos. Una pieza que tarde más de 10 ms se escribe como
@@ -167,6 +172,8 @@ Las pruebas y las herramientas están en la rama `claude/project-thread-lz7nq4` 
 | `pruebas/antes-despues.mjs`, `pruebas/igualdad.mjs` | Dos versiones de la sala frente a frente: imágenes, texturas y mallas. |
 | `pruebas/pasos.mjs`, `pruebas/frio.mjs` | Cuánto dura cada trozo de la construcción, y dos versiones construidas en frío, una frente a otra. |
 | `pruebas/carga.mjs`, `pruebas/perfil.mjs` | En qué se va el tiempo al construirla y en un momento concreto. |
-| `pruebas/carga-ab.mjs`, `pruebas/tareas.mjs` | La carga de la nave entera con dos versiones de un módulo, y de quién es cada parón de la página. |
+| `pruebas/carga-ab.mjs`, `pruebas/tareas.mjs` | La carga de la nave entera con dos versiones de un módulo, de quién es cada parón de la página y, con `--total`, cuánto trabajo le da cada módulo. |
+| `pruebas/hilos.mjs`, `pruebas/traza.mjs` | Cuándo contesta cada hilo auxiliar de la nave mientras carga, y qué tiene ocupado o parado a cada hilo de Chrome. |
+| `pruebas/sombreadores-nave.mjs` | Cuánto cuesta preparar en Windows cada sombreador de la nave, y de quién es. |
 | `pruebas/letras.mjs` | Qué signos y qué letras le pide la nave al sistema, módulo a módulo. |
 | `pruebas/paneles.mjs` | Qué programas propios prepara Chrome al abrir cada panel de la sala dentro de la nave, y cuánto se paran los fotogramas. |
