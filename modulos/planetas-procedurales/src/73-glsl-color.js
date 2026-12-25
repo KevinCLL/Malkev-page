@@ -28,20 +28,17 @@ vec3 rampa(float t){
   if(t<0.66)return mix(uPal[1],uPal[2],(t-0.33)/0.33);
   return mix(uPal[2],uPal[3],(t-0.66)/0.34);
 }
-float rayosDe(vec3 n,vec4 c,float mancha){
-  vec3 d3=n-c.xyz;float d=length(d3)/c.w;
+`;
+
+const COLOR_ROCA = /* glsl */`
+// Rayos de un cráter joven; k es el ruido que da la vuelta a su alrededor
+float rayosDe(vec3 n,vec4 c,float mancha,float k){
+  float d=length(n-c.xyz)/c.w;
   if(d>17.0)return 0.0;
-  vec3 t1,t2;base2(c.xyz,t1,t2);
-  float an=atan(dot(d3,t2),dot(d3,t1));vec3 ci=vec3(cos(an),sin(an),0.0);
-  float k=0.0;
-  for(int j=uCero;j<2;j++)k+=sn(j==0?ci*3.3+c.xyz*40.0:ci*8.0+c.xyz*20.0)*(j==0?0.6:0.55);
   float ray=smoothstep(0.1,0.8,k+0.25*exp(-d*0.4));
   float br=0.65+0.35*mancha;
   return sat((ray*exp(-d*0.2)*br+exp(-(d-1.0)*(d-1.0)*0.9)*0.85)*smoothstep(17.0,9.0,d));
 }
-`;
-
-const COLOR_ROCA = /* glsl */`
 void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   vec3 p=n*uBase.x+uSem,wp=n*uTono.x+uSem*1.7,wq=wp;
   float h=R.a;
@@ -71,7 +68,31 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     RUIDO(R_LAVA5,n*11.0+uSem,TRES)
     RUIDO(R_LAVA6,n*4.0+uSem,TRES)
 #endif
-    vec3 r=ruido(x,o);
+    // Lo que sale en todas direcciones de un punto: los rayos de cada cráter (dos ruidos) y las coladas de cada volcán
+    vec3 y=x;bool rayo=false;vec4 c=vec4(0.0);
+#ifdef R_RAYO
+    int j=k-R_RAYO;rayo=j>=0&&j<N_RAYO;
+    if(rayo){
+      c=vec4(uCuenca.xyz,uCuenca.w*0.33);
+#ifdef I_JOV
+      if(j<I_JOV)c=uJov[j];
+#endif
+    }
+#endif
+#ifdef R_COLADA
+    if(k>=R_COLADA&&k<R_COLADA+I_VOL)c=uVol[k-R_COLADA];
+#endif
+#if defined(R_RAYO)||defined(R_COLADA)
+    if(c.w>0.0){
+      vec3 d3=n-c.xyz,t1,t2;float d=length(d3)/c.w;base2(c.xyz,t1,t2);
+      float an=atan(dot(d3,t2),dot(d3,t1));vec3 ci=vec3(cos(an),sin(an),0.0);
+      if(rayo){x=ci*3.3+c.xyz*40.0;y=ci*8.0+c.xyz*20.0;o=d>17.0?0:2;}
+      else{x=ci*2.6+c.xyz*31.0+vec3(0.0,0.0,d*0.8)+n*7.0*0.35;o=d<1.6?1:0;}
+    }
+#endif
+${OCTAVAS({ antes: `
+      if(rayo&&i==1)x=y;`, luego: `
+      else if(rayo)r.x+=v*(i==0?0.6:0.55);` })}
     Z[k]=vec4(r,0.0);
     if(k==0)wq=wp+r*0.45;
   }
@@ -102,14 +123,14 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   {
     float d=length(n-uCuenca.xyz)/uCuenca.w;
     col=mix(col,col*0.62+uPal[4]*0.1,smoothstep(0.95,0.6,d)*0.8);
-    float ry=rayosDe(n,vec4(uCuenca.xyz,uCuenca.w*0.33),Z[R_RAYOS].x);
+    float ry=rayosDe(n,vec4(uCuenca.xyz,uCuenca.w*0.33),Z[R_RAYOS].x,Z[R_RAYO+N_RAYO-1].x);
     col=mix(col,col*1.35+vec3(0.05),smoothstep(0.9,1.3,d)*ry*0.8);
   }
 #endif
 #ifdef I_JOV
   {
     float ry=0.0;
-    for(int i=uCero;i<I_JOV;i++)ry=max(ry,rayosDe(n,uJov[i],Z[R_RAYOS].x));
+    for(int i=uCero;i<I_JOV;i++)ry=max(ry,rayosDe(n,uJov[i],Z[R_RAYOS].x,Z[R_RAYO+i].x));
     col=mix(col,uPal[3]*1.15+vec3(0.04),ry*uJovR);
   }
 #endif
@@ -155,11 +176,10 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     float em=max(lago*fuego,rio);
 #ifdef I_VOL
     for(int i=uCero;i<I_VOL;i++){
-      vec4 v=uVol[i];vec3 dv=n-v.xyz;float d=length(dv)/v.w;
+      vec4 v=uVol[i];float d=length(n-v.xyz)/v.w;
       if(d<1.6){
-        vec3 t1,t2;base2(v.xyz,t1,t2);float an=atan(dot(dv,t2),dot(dv,t1));vec3 ci=vec3(cos(an),sin(an),0.0);
         float cal=smoothstep(0.16,0.10,d);
-        float col2=pow(max(1.0-abs(sn(ci*2.6+v.xyz*31.0+vec3(0.0,0.0,d*0.8)+n*7.0*0.35)),0.0),10.0)*smoothstep(1.3,0.25,d)*smoothstep(0.1,0.17,d);
+        float col2=pow(max(1.0-abs(Z[R_COLADA+i].x),0.0),10.0)*smoothstep(1.3,0.25,d)*smoothstep(0.1,0.17,d);
         em=max(em,max(cal*(0.55+0.45*fuego),col2*0.9));
       }
     }
@@ -177,23 +197,25 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   vec3 p=n*uBase.x+uSem,q=n*3.0+uSem;
   float h=R.a,lat=abs(n.y);
   bool agua=h<uNiv.w,plancton=agua&&uAguaP.x>0.0,rios=!agua&&uAguaP.w>0.0;
-  // el plancton sigue los remolinos de la corriente, unos grandes y otros pequeños
-  if(plancton)for(int i=0;i<14;i++){bool gra=i%2==0;vec3 g;snG(gra?q*0.9+vec3(3.0):q*2.3+vec3(9.0),g);q+=cross(n,g)*(gra?0.05:0.012);}
-  vec4 Z[11];
-  for(int k=uCero;k<11;k++){
+  vec4 Z[12];
+  for(int k=uCero;k<12;k++){
     vec3 x=n*24.0+uSem;int o=5;
     RUIDO(1,n*85.0+uSem.yzx,1)
     RUIDO(2,n*3.1+uSem*1.3,4)
     RUIDO(3,n*2.1+uSem*0.9,5)
-    RUIDO(4,q*2.2,plancton?5:0)
-    RUIDO(5,q*4.5,plancton?1:0)
-    RUIDO(6,n*4.0+uSem,rios?TRES:0)
-    RUIDO(7,n*13.0+uSem,rios?TRES:0)
-    if(k==8&&rios)q=n*5.5+uSem+Z[6].xyz*0.45+Z[7].xyz*0.10;
-    RUIDO(8,q,rios?1:0)
-    RUIDO(9,q*2.1+vec3(4.0),rios?1:0)
-    RUIDO(10,p*4.0,agua?0:1)
-    Z[k]=vec4(ruido(x,o),0.0);
+    RUIDO(4,q,plancton?14:0) // el plancton sigue los remolinos de la corriente, unos grandes y otros pequeños
+    RUIDO(5,q*2.2,plancton?5:0)
+    RUIDO(6,q*4.5,plancton?1:0)
+    RUIDO(7,n*4.0+uSem,rios?TRES:0)
+    RUIDO(8,n*13.0+uSem,rios?TRES:0)
+    if(k==9&&rios)q=n*5.5+uSem+Z[7].xyz*0.45+Z[8].xyz*0.10;
+    RUIDO(9,q,rios?1:0)
+    RUIDO(10,q*2.1+vec3(4.0),rios?1:0)
+    RUIDO(11,p*4.0,agua?0:1)
+${OCTAVAS({ pide: 'k==4', antes: `
+      bool gra=i%2==0;if(k==4)x=gra?q*0.9+vec3(3.0):q*2.3+vec3(9.0);`, luego: `
+      else if(k==4)q+=cross(n,gd)*(gra?0.05:0.012);` })}
+    Z[k]=vec4(r,0.0);
   }
   float gr=Z[0].x,gr2=Z[1].x,g3=Z[2].x;
   float al=agua?0.0:alt;
@@ -213,8 +235,8 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     col=mix(uAgua[0],uAgua[1],so);
     col=mix(col,uBio[6]*0.8,exp(-pr*90.0)*0.55*(1.0-uAguaP.z));
     if(plancton){
-      float pl=Z[4].x;
-      float fi=pow(max(1.0-abs(Z[5].x),0.0),3.0)*0.8;
+      float pl=Z[5].x;
+      float fi=pow(max(1.0-abs(Z[6].x),0.0),3.0)*0.8;
       col=mix(col,uAgua[2],smoothstep(0.05,0.5,pl+fi*0.22)*uAguaP.x*smoothstep(0.02,0.3,te));
     }
     col*=1.0+gr*0.08;
@@ -243,7 +265,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     col=mix(col,mix(uPal[2],uPal[3],sat(al+gr))*(0.85+0.3*gr2*0.5),roca*0.85);
     // ríos
     if(rios){
-      float r=abs(Z[8].x),r2=abs(Z[9].x);
+      float r=abs(Z[9].x),r2=abs(Z[10].x);
       float an=mix(0.030,0.006,sat(al*2.2));
       float ri=max(smoothstep(an,an*0.3,r),0.7*smoothstep(an*1.3,an*0.4,r2));
       ri*=smoothstep(0.42,0.6,hu)*smoothstep(0.6,0.35,al)*smoothstep(0.1,0.2,te)*uAguaP.w;
@@ -253,7 +275,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     // playas
     col=mix(col,uBio[6]*1.12,smoothstep(0.02,0.0,h-uNiv.w)*0.75*smoothstep(0.1,0.3,te));
     // nieve
-    float ni=smoothstep(0.17,0.07,te+Z[10].x*0.02+gr*0.05-pe*0.006);
+    float ni=smoothstep(0.17,0.07,te+Z[11].x*0.02+gr*0.05-pe*0.006);
     col=mix(col,uHieloCol*(0.92+0.12*gr),ni);m=mix(m,0.25,ni);
   }
 }

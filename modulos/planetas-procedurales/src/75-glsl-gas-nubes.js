@@ -31,44 +31,46 @@ uniform vec4 uVort[8];uniform vec4 uVortC[8];
 uniform vec4 uPolo;   // color + intensidad
 float h1(float x){return fract(sin(x*127.1+uBan.w*31.7)*43758.5453);}
 float r1(float x){float i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(h1(i),h1(i+1.0),f);}
-vec3 color1(float i){int k=int(floor(h1(i*1.7+3.0)*4.999));for(int j=0;j<5;j++){if(j==k)return uGas[j];}return uGas[0];}
-vec3 vel(vec3 n){
-  float ay=abs(n.y);
-  float b=bandaDe(n);
-  float u=chorro(b,n.y)*uBan.z;
-  vec3 v=cross(vec3(0.0,1.0,0.0),n)*u;
-  float borde=0.45+0.55*abs(sin(3.14159*b));
-  float polo=smoothstep(0.72,0.94,ay);
-  vec3 e=vec3(0.0),q=vec3(n.x,n.y*mix(1.9,1.0,polo),n.z)*uTur.y;
-  for(int j=uCero;j<2;j++){vec3 g;snG(j==0?q+uSem:q*2.4+uSem.zxy,g);e+=cross(n,g)*(j==0?0.050:0.036);}
-  e=e*uTur.x*mix(borde,2.4,polo);
-#ifdef I_VORT
-  for(int i=0;i<I_VORT;i++){
-    vec4 k=uVort[i];vec3 dv=n-k.xyz;float R=abs(k.w);
-    float dl=dv.y/R;float d2=(dot(dv,dv)-dv.y*dv.y*0.0)/(R*R);
-    float d=sqrt(dot(dv-vec3(0.0,dv.y,0.0),dv-vec3(0.0,dv.y,0.0))*0.32+dv.y*dv.y)/R;
-    v*=mix(1.0,smoothstep(0.6,1.5,d),1.0);
-    v+=cross(k.xyz,n)*(k.w>0.0?1.0:-1.0)*uVortC[i].w*exp(-cuad(d-0.72)*6.0)*0.16/max(R,0.05)*R;
-    // estela turbulenta a sotavento
-    float lo=dot(dv,cross(vec3(0.0,1.0,0.0),k.xyz))*(k.w>0.0?1.0:-1.0);
-    e*=1.0+2.2*exp(-dl*dl*1.2)*smoothstep(0.0,R*1.5,lo)*smoothstep(R*9.0,R*2.0,lo);
-    e*=mix(0.25,1.0,smoothstep(0.7,1.3,d));
-  }
-#endif
-  return v+e;
-}
+vec3 color1(float i){return uGas[int(clamp(floor(h1(i*1.7+3.0)*4.999),0.0,4.0))];}
 vec4 pinta(vec3 n){
-  vec3 m=n;
-  for(int i=0;i<40;i++){if(i>=int(uTur.w))break;m=normalize(m-vel(m)*0.030);}
+  vec3 m=n; // de dónde viene lo que hay en n: se vuelve atrás a pasos cortos por donde ha soplado el viento
   bool cirros=uGa2.z>0.0;
+  int pasos=min(int(uTur.w),40);
   vec4 Z[5];
-  for(int k=uCero;k<5;k++){
-    vec3 x=vec3(m.x,m.y*2.6,m.z)*uTur.y*1.6+uSem;int o=6;
+  for(int t=uCero;t<pasos+5;t++){ // primero los pasos (k<0) y después los cinco ruidos
+    int k=t-pasos;
+    vec3 u=vec3(0.0),e=vec3(0.0);float re=0.0; // corriente en chorro, remolinos y cuánto pesan
+    vec3 x=vec3(m.x,m.y*2.6,m.z)*uTur.y*1.6+uSem,y=x;int o=6;
     RUIDO(1,vec3(m.x*3.0,m.y*30.0,m.z*3.0)*(0.7+0.3*uTur.y)+uSem.yzx,5)
     RUIDO(2,vec3(m.x*7.0,m.y*16.0,m.z*7.0)+uSem.zxy,4)
     RUIDO(3,vec3(m.x*2.2,m.y*11.0,m.z*2.2)+uSem*1.9,cirros?6:0)
     RUIDO(4,n*1.5+uSem*0.8,cirros?3:0)
-    Z[k]=vec4(ruido(x,o),0.0);
+    if(k<0){
+      float b=bandaDe(m),polo=smoothstep(0.72,0.94,abs(m.y));
+      u=cross(vec3(0.0,1.0,0.0),m)*(chorro(b,m.y)*uBan.z);
+      re=mix(0.45+0.55*abs(sin(3.14159*b)),2.4,polo);
+      vec3 q=vec3(m.x,m.y*mix(1.9,1.0,polo),m.z)*uTur.y;
+      x=q+uSem;y=q*2.4+uSem.zxy;o=2;
+    }
+${OCTAVAS({ pide: 'k<0', antes: `
+      if(k<0&&i==1)x=y;`, luego: `
+      else if(k<0)e+=cross(m,gd)*(i==0?0.050:0.036);` })}
+    if(k>=0){Z[k]=vec4(r,0.0);continue;}
+    e=e*uTur.x*re;
+#ifdef I_VORT
+    for(int i=0;i<I_VORT;i++){
+      vec4 w=uVort[i];vec3 dv=m-w.xyz;float R=abs(w.w);
+      float dl=dv.y/R;
+      float d=sqrt(dot(dv-vec3(0.0,dv.y,0.0),dv-vec3(0.0,dv.y,0.0))*0.32+dv.y*dv.y)/R;
+      u*=mix(1.0,smoothstep(0.6,1.5,d),1.0);
+      u+=cross(w.xyz,m)*(w.w>0.0?1.0:-1.0)*uVortC[i].w*exp(-cuad(d-0.72)*6.0)*0.16/max(R,0.05)*R;
+      // estela turbulenta a sotavento
+      float lo=dot(dv,cross(vec3(0.0,1.0,0.0),w.xyz))*(w.w>0.0?1.0:-1.0);
+      e*=1.0+2.2*exp(-dl*dl*1.2)*smoothstep(0.0,R*1.5,lo)*smoothstep(R*9.0,R*2.0,lo);
+      e*=mix(0.25,1.0,smoothstep(0.7,1.3,d));
+    }
+#endif
+    m=normalize(m-(u+e)*0.030);
   }
   float b=bandaDe(m)+Z[0].x*0.30*uTur.z;
   float i0=floor(b),f=b-i0;
@@ -152,31 +154,17 @@ vec3 giro(vec3 n){
 #endif
   return m;
 }
-vec3 arrastre(vec3 m,float amp){
-  for(int i=0;i<9;i++){
-    vec3 a=vec3(0.0);
-    for(int j=uCero;j<2;j++){vec3 g;snG(j==0?m*1.7+uSem:m*4.3+uSem.zxy,g);a+=cross(m,g)*(j==0?0.016:0.0040);}
-    m=normalize(m+a*amp*sign(m.y+0.02));
-  }
-  return m;
-}
 void main(){
   vec3 n=normalize(dirCubo(uCara,vUv));
   float la=abs(n.y);
   vec3 g=giro(n),n7=rotY(n,0.7);
   bool celdas=uNub2.y>0.0,cirros=uNub2.z>0.0,velo=uNub2.w>0.0,polvo=uPolI.x>0.0;
-  // El viento arrastra por separado las nubes, los cirros y el polvo
-  vec3 m=g,mc=n7,mp=n;
-  for(int k=uCero;k<3;k++){
-    if((k==1&&!cirros)||(k==2&&!polvo))continue;
-    vec3 v=arrastre(k==0?g:k==1?n7:n,k==0?uNub.z:k==1?uNub.z*1.3:2.2);
-    if(k==0)m=v;else if(k==1)mc=v;else mp=v;
-  }
-  vec3 mm=normalize(mix(g,m,0.35));
-  vec3 q=normalize(mix(n7,mc,0.7));
+  vec3 m=g,mc=n7,mp=n,mm=n,q=n;
   vec4 Z[14];
-  for(int k=uCero;k<14;k++){
-    vec3 x=m*uNub.y+uSem*0.7;int o=4;
+  for(int t=uCero;t<17;t++){
+    int k=t-3; // las tres primeras vueltas son el viento, que arrastra por separado las nubes, los cirros y el polvo
+    vec3 y=t==0?g:t==1?n7:n,tira=vec3(0.0);float amp=t==0?uNub.z:t==1?uNub.z*1.3:2.2;
+    vec3 x=m*uNub.y+uSem*0.7;int o=k>=0?4:t==0||(t==1&&cirros)||(t==2&&polvo)?18:0;
     RUIDO(1,mm*uNub.y*2.3+uSem.zyx,3)
     RUIDO(2,mm*uNub.y*4.6+uSem.yzx,6)
     RUIDO(3,mm*uNub.y*13.0+uSem.zxy,4)
@@ -190,7 +178,16 @@ void main(){
     RUIDO(11,vec3(m.x*1.6,m.y*4.2,m.z*1.6)+uSem*0.6,velo?6:0)
     RUIDO(12,mp*3.2+uSem*1.5,polvo?7:0)
     RUIDO(13,mp*11.0+uSem,polvo?4:0)
-    Z[k]=vec4(ruido(x,o),0.0);
+${OCTAVAS({ pide: 'k<0', antes: `
+      bool gra=i%2==0;if(k<0)x=gra?y*1.7+uSem:y*4.3+uSem.zxy;`, luego: `
+      else if(k<0){
+        tira+=cross(y,gd)*(gra?0.016:0.0040);
+        if(!gra){y=normalize(y+tira*amp*sign(y.y+0.02));tira=vec3(0.0);}
+      }` })}
+    if(k>=0)Z[k]=vec4(r,0.0);
+    else if(t==0)m=y;
+    else if(t==1)mc=y;
+    else{mp=y;mm=normalize(mix(g,m,0.35));q=normalize(mix(n7,mc,0.7));}
   }
   float c=Z[0].x*0.86+0.20*Z[1].x;
   float gr=Z[2].x;

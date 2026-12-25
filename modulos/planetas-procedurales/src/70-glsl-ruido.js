@@ -72,6 +72,26 @@ float planetHeight(vec3 n,vec3 so,float freq,float warp,int oct){
 // Por eso las bases van con max(…,0.0) o clamp, los cosenos entre vectores unitarios se recortan a 1 y los cuadrados son cuad(x).
 
 // Ruido del horno: simplex con gradiente analítico (webgl-noise, MIT) y familia de ayudas ph_*
+//
+// Cada sombreador llama a snG en UN solo sitio. En Windows cada llamada escrita aparte es otra copia entera del ruido, y compilar cada
+// copia cuesta una décima de segundo. Por eso todos tienen la misma forma, dos bucles que empiezan en uCero (ver CUBO_GLSL):
+//   for(int k=uCero;k<N;k++){               un ruido por vuelta; puede usar lo que dejaron las anteriores
+//     vec3 x=…;int o=…;                     el punto y las octavas de la vuelta 0
+//     RUIDO(1,punto,octavas) …              los de las demás; TRES pide tres ruidos sin relación entre sí, y 0 octavas, nada
+//     ${OCTAVAS({ antes, luego, pide })}    deja el resultado en r
+//     Z[k]=vec4(r,0.0);
+//   }
+// Lo que no es una suma de octavas se cuela dentro: `antes` puede cambiar x en cada octava (la i) y `luego` son ramas
+// «else if(k==…){…}» que hacen algo con el ruido v y con su pendiente gd, que solo se calcula si se cumple `pide`.
+const OCTAVAS = ({ antes = '', luego = '', pide = 'false' } = {}) => /* glsl */`
+    vec3 r=vec3(0.0),gd=vec3(0.0);
+    float s=0.0,a=0.5,nr=0.0;int N=o==TRES?3:o;
+    for(int i=uCero;i<N;i++){${antes}
+      float v=snG(o==TRES&&i>0?x+(i==1?vec3(31.4,17.2,8.3):vec3(-11.8,42.7,23.1)):x,${pide},gd);
+      if(o==TRES){r=vec3(r.yz,v);x=x.yzx;}${luego}
+      else{s+=a*v;nr+=a;x=GIRO*x*2.03+vec3(1.7,9.2,4.1);a*=0.5;}
+    }
+    if(nr>0.0)r=vec3(s/nr);`;
 const RUIDO_HORNO = /* glsl */`
 vec3 m289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 m289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
@@ -118,33 +138,9 @@ float snG(vec3 v,bool pide,out vec3 gr){
   gr=vec3(0.0);if(pide)gr=105.0*(-8.0*(t.x*x0+t.y*x1+t.z*x2+t.w*x3)+m4.x*p0+m4.y*p1+m4.z*p2+m4.w*p3);
   return 105.0*dot(m4,pd);
 }
-float snG(vec3 v,out vec3 gr){return snG(v,true,gr);}
-float sn(vec3 v){vec3 g;return snG(v,false,g);}
 const mat3 GIRO=mat3(0.00,0.80,0.60,-0.80,0.36,-0.48,-0.60,-0.48,0.64);
-float fbm(vec3 p,int oct){
-  float a=0.5,s=0.0,n=0.0;
-  for(int i=0;i<9;i++){if(i>=oct)break;s+=a*sn(p);n+=a;p=GIRO*p*2.03+vec3(1.7,9.2,4.1);a*=0.5;}
-  return s/n;
-}
-// Tres ruidos sin relación entre sí. En bucle por lo que cuenta uCero en CUBO_GLSL: si no, cada llamada mete tres copias.
-vec3 sn3(vec3 p){
-  vec3 r=vec3(0.0);
-  for(int k=uCero;k<3;k++){r=vec3(r.yz,sn(p+(k==0?vec3(0.0):k==1?vec3(31.4,17.2,8.3):vec3(-11.8,42.7,23.1))));p=p.yzx;}
-  return r;
-}
-// Los ruidos sueltos de un sombreador se piden en un solo bucle que empieza en uCero, uno por vuelta: en Windows cada fbm()
-// escrito aparte es otra copia entera del ruido, y compilar veinte copias tarda segundos. RUIDO(vuelta, punto, octavas)
-// rellena x y o; una vuelta puede usar lo que dejaron las anteriores. TRES pide sn3; 0 octavas, nada.
 #define TRES -1
 #define RUIDO(vuelta,punto,octavas) if(k==vuelta){x=punto;o=octavas;}
-vec3 ruido(vec3 x,int o){
-  vec3 r=vec3(0.0);int N=o==TRES?3:o>0?1:0;
-  for(int k=uCero;k<N;k++){
-    float v=fbm(o==TRES?x+(k==0?vec3(0.0):k==1?vec3(31.4,17.2,8.3):vec3(-11.8,42.7,23.1)):x,o==TRES?1:o);
-    r=o==TRES?vec3(r.yz,v):vec3(v);x=x.yzx;
-  }
-  return r;
-}
 vec3 ph_hash33(vec3 p3){
   p3=fract(p3*vec3(0.1031,0.1030,0.0973));
   p3+=dot(p3,p3.yxz+33.33);
@@ -183,19 +179,6 @@ vec4 franjas(vec3 p,vec3 dir){
     va+=vec4(cos(m),-sin(m)*dir)*w;wt+=w;
   }
   return va/max(wt,1e-4);
-}
-float ridged(vec3 p,int oct,float afil,out vec3 g){
-  float s=0.0,a=0.5,w=1.0,nr=0.0,f=1.0;vec3 gd;g=vec3(0.0);
-  for(int i=0;i<8;i++){
-    if(i>=oct)break;
-    float v=snG(p,gd);
-    float r=1.0-abs(v);
-    r=pow(max(r,0.0),afil)*w;
-    if(i<2)g+=-sign(v)*gd*a*w*f;
-    w=clamp(r*1.9,0.0,1.0);
-    s+=r*a;nr+=a;p=p*2.07+vec3(3.1,1.7,5.3);a*=0.5;f*=2.07;
-  }
-  return s/nr;
 }
 float sat(float x){return clamp(x,0.0,1.0);}
 float cuad(float x){return x*x;}

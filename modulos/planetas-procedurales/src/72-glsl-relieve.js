@@ -126,20 +126,26 @@ float altura(vec3 n){
 #ifdef I_FAC
     RUIDO(R_FAC,p*3.0,uFac.w>1.5?TRES:0)
 #endif
+#ifdef I_CIUDAD
+    RUIDO(R_CIUDAD,n*1.7+uSem*0.6,5)
+#endif
 #ifdef I_IRREG
     RUIDO(R_IRREG1,n*1.1+uSem*0.7,TRES)
     RUIDO(R_IRREG2,mi*uIrreg.y+uSem*1.7,3)
 #endif
-    vec3 r=vec3(0.0),gd=r,G=r;mat3 M=mat3(1.0);
-    float s=0.0,a=0.5,nr=0.0,f=1.0,c=1.0;
-    int N=o==TRES?3:o;
-    for(int i=uCero;i<N;i++){
+    vec3 G=vec3(0.0);mat3 M=mat3(1.0);float f=1.0,c=1.0;
+${OCTAVAS({
+  pide: 'o!=TRES',
+  antes: `
 #ifdef I_LIN
       int j=i%3;float fi=float(i/3);
       if(k==R_LIN)x=j==0?n*1.7+vec3(fi*5.0,0.0,uSem.x):j==1?n*6.0+vec3(fi*3.0):n*1.2+vec3(fi*9.1,uSem.z,0.0);
-#endif
-      float v=snG(o==TRES&&i>0?x+(i==1?vec3(31.4,17.2,8.3):vec3(-11.8,42.7,23.1)):x,o!=TRES,gd);
-      if(o==TRES){r=vec3(r.yz,v);x=x.yzx;}
+#endif`,
+  luego: `
+      else if(k==R_BASE){ // las laderas ya empinadas pierden detalle, como si las hubiera gastado el agua
+        G+=gd*a;if(i<3)Gt+=(gd*M)*a*f;
+        s+=a*v/(1.0+uBase.w*dot(G,G));nr+=a;x=GIRO*x*2.03+vec3(1.7,9.2,4.1);M=GIRO*M;a*=0.5;f*=2.03;
+      }
 #ifdef I_MONT
       else if(k==R_CRESTA){ // cresta afilada: cada octava pesa lo que deja la anterior
         float t=pow(max(1.0-abs(v),0.0),uMont.z)*c;
@@ -162,14 +168,8 @@ float altura(vec3 n){
           if(u<4.0)hl+=tr*(exp(-(u-1.1)*(u-1.1)*5.0)-0.95*exp(-u*u*4.0))*(0.5+0.5*z.z);
         }
       }
-#endif
-      else{
-        float d=1.0;
-        if(k==R_BASE){G+=gd*a;if(i<3)Gt+=(gd*M)*a*f;M=GIRO*M;f*=2.03;d+=uBase.w*dot(G,G);}
-        s+=a*v/d;nr+=a;x=GIRO*x*2.03+vec3(1.7,9.2,4.1);a*=0.5;
-      }
-    }
-    if(nr>0.0)r=vec3(s/nr);
+#endif`,
+})}
     R[k]=vec4(r,length(gd));
     if(k==0){w=r;q=p+w*uBase.y;}
 #ifdef I_IRREG
@@ -350,7 +350,7 @@ float altura(vec3 n){
   }
 #endif
 #ifdef I_CIUDAD
-  h=alturaCiudad(n,h);
+  h=alturaCiudad(n,h,R[R_CIUDAD].x);
 #endif
 #ifdef I_IRREG
   {
