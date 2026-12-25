@@ -34,11 +34,15 @@ async function luz() {
     const M = window.Malkevnia, il = M.extensiones.iluminacion; await M.preparada; await il.materiales.listas();
     // Nada escondido: toda la nave encendida y el capitán en su camarote, que esconde los muebles cuando se está a más de 12 m
     const c = M.rooms.camarote, escondido = []; M.visibilidad.pausar(); M.player.x = (c.x0 + c.x1) / 2; M.player.z = (c.z0 + c.z1) / 2;
-    for (let i = 0; i < 6; i++) await new Promise(r => requestAnimationFrame(r));
+    // Las puertas, cerradas: la tripulación las abre al pasar, y una abierta se quedaría así para siempre en el reflejo de esa sala
+    const { crew, puertas = [] } = M.extensiones.tripulacion || {}, isNear = crew?.isNear; if (crew) crew.isNear = () => false;
+    for (let i = 0, t0 = performance.now(); i < 6 || (puertas.some(d => d.abierta > .005) && performance.now() - t0 < 20000); i++) await new Promise(r => requestAnimationFrame(r));
     const mira = o => { if (o.name === 'tripulacion' || o.userData.movil) return; if (o.visible) return o.children.forEach(mira); let n = 0; o.traverse(q => { n += +!!q.isMesh; }); if (n > 8) escondido.push(`${o.name || o.parent?.name || o.type} (${n} piezas)`); }; mira(M.scene);
-    return { ...await il.pipeline.exportarHorno(), sondas: il.pipeline.motor.sondas.total, escondido };
+    const abiertas = puertas.filter(d => d.abierta > .005).length, datos = { ...await il.pipeline.exportarHorno(), sondas: il.pipeline.motor.sondas.total, escondido, abiertas };
+    if (crew) crew.isNear = isNear; return datos;
   }); await b.close();
-  const { sondas, escondido, ...datos } = r; if (!datos.fotos || !sondas) throw new Error('la luz de la nave ha salido a medias');
+  const { sondas, escondido, abiertas, ...datos } = r; if (!datos.fotos || !sondas) throw new Error('la luz de la nave ha salido a medias');
+  if (abiertas) console.warn(`ojo, ${abiertas} puertas se han quedado abiertas y salen así en los reflejos`);
   if (escondido.length) console.warn('ojo, no cuentan para la luz porque estaban escondidos: ' + escondido.join(', '));
   escribir('luz', 'Luz rebotada y fotos de los reflejos de toda la nave', datos, `${sondas} sondas de luz y ${datos.fotos.n} fotos`);
 }

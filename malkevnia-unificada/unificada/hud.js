@@ -8,19 +8,13 @@ const CSS = `
 .mk-toast b{font-family:var(--f-display,sans-serif);letter-spacing:.06em;color:var(--glow,#7fd6ff)}
 #mk-pildoras{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));z-index:6;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
 #mk-pildoras>*{pointer-events:auto}
-#mk-carga{height:3px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;max-width:360px}
-#mk-carga i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transition:width .4s}
-#mk-carga-lista{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 10px;font:500 11px var(--f-mono,monospace);color:var(--muted,#a99cd6);max-width:520px}
-#mk-carga-lista li::before{content:'○ ';color:var(--muted,#a99cd6)}
-#mk-carga-lista li.ok::before{content:'● ';color:#6affc8}
-#mk-carga-lista li.err::before{content:'✕ ';color:#ff8a9a}
 #mk-barra{position:fixed;z-index:6;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:8px;pointer-events:none}
 #mk-barra[hidden]{display:none}
 #mk-barra button{pointer-events:auto;width:46px;height:46px;display:grid;place-items:center;padding:0;border-radius:14px;border:1px solid var(--line,rgba(170,140,255,.28));background:var(--panel,rgba(18,12,36,.72));color:var(--text,#e9e2ff);backdrop-filter:blur(6px);-webkit-tap-highlight-color:transparent}
 #mk-barra button:active{border-color:var(--accent,#b59bff);color:var(--glow,#7fd6ff)}
 #mk-barra button:focus-visible{outline:2px solid var(--glow,#7fd6ff);outline-offset:2px}
 #mk-barra svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-@media (prefers-reduced-motion:reduce){.mk-toast,#mk-carga i{transition:none}}
+@media (prefers-reduced-motion:reduce){.mk-toast{transition:none}}
 @media (max-width:640px){#mk-pildoras{top:calc(84px + env(safe-area-inset-top,0px))}#mk-toasts{bottom:calc(170px + env(safe-area-inset-bottom,0px))}}
 `;
 
@@ -168,22 +162,29 @@ export function crearListaSalas({ mapa, salas, actual }) {
 }
 
 /**
- * Barra y lista de sistemas en la pantalla de inicio. Lee el contador de la nave y suma las extensiones; la segunda
- * mitad de la barra es la preparación de las salas. `alAvanzar(0..1)` recibe el total.
+ * Barra y lista de sistemas en la pantalla de inicio. Lee el contador de la nave y suma las extensiones; el último tramo de la barra es la
+ * preparación de las salas. `alAvanzar(0..1)` recibe el total. La página ya trae las dos (`poner_portada`, en construir.py) y su estilo está en
+ * estilo.css: creadas aquí, al segundo de abrirse la página la portada entera y el botón EMBARCAR se movían de sitio.
  */
 export function crearCarga({ alAvanzar = () => {} } = {}) {
   const estado = document.getElementById('loadStatus');
-  const barra = document.createElement('div'); barra.id = 'mk-carga'; barra.innerHTML = '<i></i>';
-  const lista = document.createElement('ul'); lista.id = 'mk-carga-lista'; lista.setAttribute('aria-label', 'Sistemas de a bordo');
-  if (estado) estado.after(barra, lista);
+  const barra = document.getElementById('mk-carga') || Object.assign(document.createElement('div'), { id: 'mk-carga', innerHTML: '<i></i>' });
+  const lista = document.getElementById('mk-carga-lista') || Object.assign(document.createElement('ul'), { id: 'mk-carga-lista', ariaLabel: 'Sistemas de a bordo' });
+  if (!barra.isConnected) estado?.after(barra, lista);
   const nave = { hechos: 0, total: 12 };
   const extra = new Map();   // id → { nombre, estado }
-  let listas = 0;            // 0..1: salas preparadas, la segunda mitad de la barra
+  let listas = 0;            // 0..1: salas preparadas, el último tramo de la barra
+  let esperan = 0, montado = false, lleno = 0;   // cuántas extensiones habrá, si ya están todas, y lo que enseña la barra
+  // Al final (desde .85) la nave dibuja cada sala una vez y mide la tarjeta: ahí la barra va a pasos y el brillo se para al acabar su pasada, para no estorbar.
+  // Moviéndose a la vez, sin tarjeta gráfica se embarcaba un segundo más tarde.
+  const DIBUJA = .85; barra.addEventListener('animationiteration', () => { if (listas >= DIBUJA) barra.classList.add('lista'); });
   const pintar = () => {
-    const ex = [...extra.values()];
-    const total = nave.total + ex.length, hechos = Math.min(nave.hechos, nave.total) + ex.filter(e => e.estado !== 'cargando').length;
-    const f = Math.min(1, .5 * hechos / Math.max(1, total) + .5 * listas);
-    barra.firstChild.style.width = Math.round(100 * f) + '%'; alAvanzar(f);
+    // Cada parte ocupa en la barra lo que suele ocupar en el reloj: la nave, un 15 %; montar las salas, un 55 %; prepararlas, un 30 %. Nunca retrocede.
+    const ex = [...extra.values()], montadas = montado ? 1 : ex.filter(e => e.estado !== 'cargando').length / Math.max(1, esperan, ex.length);
+    const f = lleno = Math.max(lleno, Math.min(1, .15 * Math.min(1, nave.hechos / nave.total) + .55 * montadas + .3 * listas));
+    // El relleno y el brillo se mueven con `transform`: los lleva el compositor y siguen aunque la página, o los hilos que la pintan, estén ocupados.
+    // El ancho no se ve (la hoja lo pisa): es de donde lee el avance la cinemática (modulos/intro/apertura.js).
+    const r = barra.firstChild.style; r.width = Math.round(100 * f) + '%'; r.transform = `scaleX(${f.toFixed(4)})`; alAvanzar(f);
   };
   if (estado) {
     const leer = () => {
@@ -196,14 +197,20 @@ export function crearCarga({ alAvanzar = () => {} } = {}) {
     leer();
   }
   return {
-    paso(id, nombre) { extra.set(id, { nombre, estado: 'cargando' }); const li = document.createElement('li'); li.dataset.id = id; li.textContent = nombre; lista.appendChild(li); pintar(); },
+    /** Cuántas extensiones se van a montar. La nave ya ha dicho que todo está en línea, y aún faltan ellas. */
+    faltan(n) { esperan = n; if (estado && n && nave.hechos >= nave.total) estado.textContent = 'Abriendo las salas…'; pintar(); },
+    paso(id, nombre) {
+      extra.set(id, { nombre, estado: 'cargando' });
+      if (!lista.querySelector(`li[data-id="${id}"]`)) { const li = document.createElement('li'); li.dataset.id = id; li.textContent = nombre; lista.appendChild(li); }
+      pintar();
+    },
     estado(id, e) {
       const x = extra.get(id); if (!x) return; x.estado = e;
       const li = lista.querySelector(`li[data-id="${id}"]`); if (li) li.className = e === 'listo' ? 'ok' : e === 'error' ? 'err' : '';
       pintar();
     },
     texto(t) { if (estado) estado.textContent = t; },
-    preparacion(f) { listas = f; pintar(); },
-    terminar() { nave.hechos = nave.total; pintar(); },
+    preparacion(f) { listas = f; barra.classList.toggle('pasos', f >= DIBUJA); if (f < DIBUJA) barra.classList.remove('lista'); pintar(); },
+    terminar() { nave.hechos = nave.total; montado = true; for (const li of [...lista.children]) if (!extra.has(li.dataset.id)) li.remove(); pintar(); },   // los que no se han montado (`activa`) no se quedan a medias
   };
 }

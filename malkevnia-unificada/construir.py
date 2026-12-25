@@ -36,9 +36,6 @@ PARCHES = [
     ('integracion.js', "ctx.onFrame((t, dt) => { cine.update(dt);",
      "ctx.onFrame((t, dt) => { if (cine.mode !== 'proyeccion' && window.Malkevnia.visibilidad?.ve('proyeccion') === false) return; cine.update(dt);",
      'la pantalla del cine se redibujaba y se subía entera (2,7 MB) 30 veces por segundo desde cualquier sala'),
-    ('modulos/ordenador-abordo/ordenador-abordo.js', "    const need = textDirty || blink !== lastBlink ||",
-     "    if (lastDraw && opts.seVe?.() === false) return;\n    const need = textDirty || blink !== lastBlink ||",
-     'la consola del ordenador se pintaba y se subía (2,5 MB) con cada parpadeo del cursor aunque nadie la viera'),
     ('integracion.js', "onRender: () => { tex.needsUpdate = true; },",
      "onRender: () => { tex.needsUpdate = true; }, seVe: () => !document.documentElement.classList.contains('mk-telon') && window.Malkevnia.visibilidad?.ve('ordenador') !== false,",
      'no se ve desde otra sala ni con el telón echado; al volver a verla se pone al día sola'),
@@ -71,24 +68,6 @@ PARCHES = [
      'lo mismo, con las teclas'),
     ('integracion.js', "const { init } = await pre.kal;", """const { init } = await pre.kal; await fontsReady(['600 22px "Exo 2"', '700 40px "Exo 2"']);""",
      'y los lomos se pintan cuando esa letra ya ha llegado'),
-    # Copiar un lienzo de la tarjeta a otro de lectura espera a que la tarjeta vacíe su cola, y entonces está compilando: 1,7 s parados en Windows.
-    ('modulos/camarote/camarote.js', "const vetas = [0, 1, 2].map((i) => { const c = lienzo(w, Math.ceil(h / 4));", "const vetas = [0, 1, 2].map((i) => { const c = lienzoLeido(w, Math.ceil(h / 4));",
-     'la tarima del camarote se pinta entera en la memoria del procesador (lo midió el hilo de la carga)'),
-    ('modulos/camarote/camarote.js', "const ct = lienzo(tx(1024), tx(1024))", "const ct = lienzoLeido(tx(1024), tx(1024))",
-     'lo mismo'),
-    # En calidad baja los brillos son lo primero que se quita, y sin nada que reflejar la madera y el latón salían casi negros (entregas/camarote-en-bajo).
-    ('modulos/camarote/camarote.js', "delete d.REFLEJOS; if (calidad === 'baja') return;", "delete d.REFLEJOS; delete d.AMBIENTE; if (calidad === 'baja') { d.AMBIENTE = 1; return; }",
-     'en calidad baja, la madera y los metales del camarote reflejan la luz media de la sala'),
-    ('modulos/camarote/camarote.js', "#ifdef REFLEJOS\nuniform float uRefl;", "#ifdef AMBIENTE\nuniform float uRefl; uniform vec3 uRefAmb;\n#endif\n#ifdef REFLEJOS\nuniform float uRefl;",
-     'lo mismo: los uniformes'),
-    ('modulos/camarote/camarote.js', "#include <lights_fragment_maps>\n#ifdef REFLEJOS\n", """#include <lights_fragment_maps>
-#ifdef AMBIENTE
-{ vec2 h = clamp(vec2((uVistaSala * vec4(normal, 0.0)).y, (uVistaSala * vec4(reflect(-geometryViewDir, normal), 0.0)).y) * 0.5 + 0.5, 0.0, 1.0); h *= h;
-  radiance += (0.45 * uRefl * h.y) * uRefAmb; iblIrradiance += (uRefl * h.x) * uRefAmb; }
-#endif
-#ifdef REFLEJOS
-""",
-     'lo mismo: la cuenta'),
     # La nebulosa del cielo se calcula con un sombreador que no cuelga de ninguna pieza: se enseña para poder pedirlo con los demás.
     ('universo-3d/universo.js', "  let asked = !!renderer || manual;\n  nebula.onBeforeRender = (r) => {",
      "  let asked = !!renderer || manual;\n  nebula.userData.hornear = (r, ya) => { if (ya && asked) return; asked ||= !!ya; bake(r); };\n  nebula.onBeforeRender = (r) => {",
@@ -102,6 +81,8 @@ PARCHES = [
      'las portadas se suben cuando los sombreadores han terminado (lo midió el hilo de la carga)'),
     ('modulos/ordenador-abordo/ordenador-abordo.js', " piezas con nombre, de 310{/}", " piezas con nombre{/}",
      'dentro de la web el catálogo cambia y ese total era fijo'),
+    ('modulos/ordenador-abordo/ordenador-abordo.js', "{o}${games.length} piezas{/}", "{o}${games.length} con nombre{/}",
+     'al arrancar, la consola decía 270 piezas y el resto de la nave, 310: son las que tienen nombre'),
     # Los carteles del cine: a cada película se le pintaba un cartel inventado mientras llegaba el suyo (medio segundo en la primera visita).
     ('modulos/sala-cine/sala-cine.js', "const c = canvas(512, 768); const film = films[i]; drawPoster(c, film); const t = ctex(c);",
      "const c = canvas(512, 768); const film = films[i]; if (film.poster) { const g = c.getContext('2d'); g.fillStyle = '#0d0818'; g.fillRect(0, 0, 512, 768); } else drawPoster(c, film); const t = ctex(c);",
@@ -143,6 +124,18 @@ PARCHES = [
      'los avisos de logros esperan a que se embarque'),
     ('modulos/logros/montaje.js', "  quitar.push(() => clearTimeout(reloj));\n\n  /* ── los paquetes", "  quitar.push(() => clearTimeout(reloj)); revisar();\n\n  /* ── los paquetes",
      'lo mismo, desde el principio'),
+    # El destello de la misión en curso cambiaba el difuminado de su sombra en cada fotograma: había que repintar la ficha entera y Chrome
+    # preparaba un programa por cada anchura, siete seguidos. Ahora la sombra es fija y lo que cambia es cuánto se ve.
+    ('modulos/logros/logros.js', ".lg-rastreo.is-flash{animation:lg-flash 1.2s ease-out}",
+     ".lg-rastreo{position:relative}\n.lg-rastreo::after{content:'';position:absolute;inset:-1px;border-radius:inherit;box-shadow:0 0 0 3px var(--lg-glow),0 0 24px var(--lg-glow);opacity:0;pointer-events:none}\n.lg-rastreo.is-flash::after{animation:lg-flash 1.2s ease-out}",
+     'el destello de la misión no repinta su sombra'),
+    ('modulos/logros/logros.js', "@keyframes lg-flash{0%{box-shadow:0 0 0 0 var(--lg-glow)}30%{box-shadow:0 0 0 3px var(--lg-glow),0 0 24px var(--lg-glow)}100%{box-shadow:0 0 0 0 transparent}}", "@keyframes lg-flash{30%{opacity:1}}",
+     'lo mismo'),
+    ('modulos/logros/logros.js', ".lg-tablero .lg-fondo,.lg-rastreo.is-flash,.is-foco{animation:none!important}", ".lg-tablero .lg-fondo,.lg-rastreo.is-flash::after,.is-foco{animation:none!important}",
+     'y con «reducir movimiento» sigue sin salir'),
+    # La capa lo cambiaba al segundo de abrirse la página, con una línea más, y la portada entera se movía.
+    ('index.html', "<dt>Plano</dt><dd>Toca el plano para ir a una sala</dd>", "<dt>Arriba a la derecha</dt><dd>Plano (toca una sala para ir), pausa y ajustes</dd>",
+     'la ayuda táctil dice lo mismo desde el principio'),
     # Con el gato Sputnik junto a una válvula, la E lo acariciaba aunque se mirase la válvula (hallazgo del hilo de pruebas).
     ('index.html', "for (const it of interact) { const dd = Math.hypot(player.x - it.x, player.z - it.z); if (dd < it.r && dd < best) { best = dd; nearest = it; } }",
      "const mx = -Math.sin(player.yaw), mz = -Math.cos(player.yaw);\n  for (const it of interact) { const ax = it.x - player.x, az = it.z - player.z, dd = Math.hypot(ax, az); if (dd >= it.r) continue; const peso = dd * (1 + (1 - (ax * mx + az * mz) / (dd || 1)) * .9); if (peso < best) { best = peso; nearest = it; } }",
@@ -223,6 +216,42 @@ PARCHES = [
     ('modulos/recreativas/sala-recreativa.js', "    encargo = 0;\n    if (cerrada) return;\n",
      "    encargo = 0;\n    if (cerrada) return;\n    if ((globalThis.Malkevnia?.modos?.actual || 'nave') !== 'nave') { encargo = enRato(faena); return; }   // de viaje no se prepara nada: sigue a la vuelta\n",
      'las recreativas se preparaban por detrás de un viaje recién abierto y le daban tirones (lo mide el hilo del universo)'),
+    # La barra de carga de los viajes se movía con `left`, y Chrome tenía que pintarla en cada fotograma: con los sombreadores en cola no salía ninguna imagen (entregas/cortina-de-carga).
+    ('modulos/intro/carga.js', "transform-origin:0 50%;transform:scaleX(0);\n", "transform-origin:0 50%;transform:scaleX(0);will-change:transform;\n", 'la barra de los viajes la mueve el compositor'),
+    ('modulos/intro/carga.js', "width:22%;left:-22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);\n  animation:mkc-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite}\n@keyframes mkc-brillo{to{left:100%}}",
+     "width:22%;left:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);\n  transform:translateX(-100%);animation:mkc-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite;will-change:transform}\n@keyframes mkc-brillo{to{transform:translateX(455%)}}",
+     'y su brillo'),
+    ('modulos/intro/carga.js', ".mkc.mkc-indet .mkc-barra i{transform:none!important;width:34%;", ".mkc.mkc-indet .mkc-barra i{width:34%;", 'y su vaivén, cuando no se sabe cuánto falta'),
+    ('modulos/intro/carga.js', "@keyframes mkc-vaiven{from{left:-6%}to{left:72%}}", "@keyframes mkc-vaiven{from{transform:translateX(-17.6%)}to{transform:translateX(211.8%)}}", 'de -6 % a 72 % de la barra, como antes'),
+    # El panel se abría desplazado hasta su botón de cerrar: en un móvil tumbado empezaba por la mitad del texto.
+    ('index.html', "mobileCtl?.setEnabled(false); $('pClose').focus();\n", "mobileCtl?.setEnabled(false); $('panel').scrollTop = 0; $('pClose').focus({ preventScroll: true });\n",
+     'los paneles de la nave se abren por el principio'),
+    # Crear los juegos pinta en lienzos de la tarjeta: con la nave compilando sombreadores, Chrome pone detrás un programa suyo y nadie recibe
+    # respuesta hasta que se vacía la cola, de 1,5 a 7 s (entregas/camarote-1.9.3). Se empieza cuando la nave está lista.
+    ('modulos/recreativas/sala-recreativa.js', "onEstado = null, aplazar = false,\n", "onEstado = null, aplazar = false, cuando = null,\n",
+     'las recreativas esperan a la nave para crear sus juegos: una promesa nueva, `cuando`'),
+    ('modulos/recreativas/sala-recreativa.js', "  let encargo = 0, cerrada = false, avisar = null;\n", "  let encargo = 0, cerrada = false, avisar = null, faltan = false;\n",
+     'lo mismo: aún no han empezado'),
+    ('modulos/recreativas/sala-recreativa.js', "    if (tareas.length) encargo = enRato(faena); else avisar();\n", "    if (tareas.length) encargo = enRato(faena); else if (!faltan) avisar();\n",
+     'lo mismo: la sala no se da por preparada sin ellos'),
+    ('modulos/recreativas/sala-recreativa.js', "    if (aplazar) encargar(...maquinas.map(m => ms => { const lista = m.juego.preparar(ms); if (lista) m.textura.needsUpdate = true; return lista; }));\n",
+     """    const crearJuegos = () => { faltan = false; if (!cerrada) encargar(...maquinas.map(m => ms => { const lista = m.juego.preparar(ms); if (lista) m.textura.needsUpdate = true; return lista; })); };
+    if (aplazar && cuando) { faltan = true; Promise.resolve(cuando).then(crearJuegos, crearJuegos); } else if (aplazar) crearJuegos();
+""",
+     'lo mismo: se crean al cumplirse'),
+    ('modulos/recreativas/sala-recreativa.js', "    if (!tareas.length) avisar();\n  });\n", "    if (!tareas.length && !faltan) avisar();\n  });\n",
+     'lo mismo, al final del montaje'),
+    ('modulos/recreativas/montaje.js', "  let quitada = false;\n  const handle = await M.registerModule('recreativa', {\n", """  const naveLista = M.preparada || Promise.race([
+    new Promise(r => addEventListener('malkevnia:loaded', () => queueMicrotask(() => r(M.preparada)), { once: true })),
+    new Promise(r => setTimeout(r, 90000)),   // una nave que no avisa
+  ]);
+
+  let quitada = false;
+  const handle = await M.registerModule('recreativa', {
+""",
+     'lo mismo: cuándo está lista la nave'),
+    ('modulos/recreativas/montaje.js', "casco: false, luces: false, calidad: calidad(), aplazar: true,\n", "casco: false, luces: false, calidad: calidad(), aplazar: true, cuando: naveLista,\n",
+     'lo mismo: se le pasa a la sala'),
 ]
 MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
 
@@ -318,6 +347,22 @@ def parchear_index(html: str) -> str:
     return html
 
 
+def poner_portada(html: str, ext: str, css: str) -> str:
+    """La portada, desde el primer fotograma como se queda: su parte de la hoja de estilo dentro de la página, la barra de carga y la
+    lista de sistemas ya puestas, y la ayuda de las pantallas táctiles. Con la capa poniéndolo todo al cargarse, la portada entera y
+    el botón EMBARCAR cambiaban de sitio varias veces en los tres primeros segundos."""
+    estilo = re.search(r'/\* portada › .*?\*/\n(.*?)/\* ‹ portada \*/', css, re.S)
+    html = html.replace('</style>', f'</style>\n<style>\n{estilo[1]}</style>', 1)
+    sistemas = [par for ln in ext.splitlines() if not ln.strip().startswith('//') for par in re.findall(r"id:\s*'([^']+)',\s*nombre:\s*'([^']+)'", ln)]
+    sistemas.sort(key=lambda s: s[0] != 'iluminacion')          # el orden en que se montan (capa.js)
+    lista = ''.join(f'<li data-id="{i}">{n}</li>' for i, n in sistemas)
+    html = re.sub(r'<div id="loadStatus"[^>]*>[^<]*</div>', lambda m: f'{m[0]}\n    <div id="mk-carga"><i></i></div>\n    <ul id="mk-carga-lista" aria-label="Sistemas de a bordo">{lista}</ul>', html, count=1)
+    tactil, ayuda = re.search(r'const TOUCH = (.+?);\n', html), re.search(r"if \(TOUCH\) \$\('ctrls'\)\.innerHTML = ('[^'\n]+');", html)
+    if tactil and ayuda:
+        html = html.replace('</dl>', f"</dl>\n    <script>if ({tactil[1]}) document.getElementById('ctrls').innerHTML = {ayuda[1]};</script>", 1)
+    return html
+
+
 ESTATICO = re.compile(r"""(?:^|[;}\s])(?:import|export)\s*(?:[\w$*{][^'"()`;]*?\bfrom\s*)?(['"])([^'"\n]+)\1""", re.M)
 # lo que importa por dentro cada pieza de Three que se usa (están en la CDN y desde aquí no se pueden seguir)
 DENTRO_DE_THREE = {
@@ -372,6 +417,7 @@ def poner_precargas(dist: Path, extensiones: list) -> int:
     ext = (dist / 'unificada' / 'extensiones.js').read_text(encoding='utf-8')
     entradas = [os.path.normpath(os.path.join('unificada', e)) for ln in ext.splitlines() if not ln.strip().startswith('//') for e in re.findall(r"entrada:\s*'([^']+)'", ln)]
     seguir(entradas, True)
+    pedir(mapa['three/addons/'] + 'objects/Reflector.js', True)   # lo importa el espejo del cuerpo a media carga, y en Windows tardaba de 7 a 9 s en llegar
     seguir(['unificada/horno/luz.js'], True)          # la luz rebotada y las fotos de los reflejos, ya hechas
     lineas = ''.join(f'<link rel="modulepreload" href="{r}"{" fetchpriority=" + chr(34) + "low" + chr(34) if baja else ""}>\n' for r, baja in orden)
     html = html[:m.end()] + '\n<!-- módulos del arranque, pedidos de golpe (construir.py) -->\n' + lineas.rstrip('\n') + html[m.end():]
@@ -523,7 +569,8 @@ def main():
         datos.rename(datos.with_name('datos-base.js'))
         datos.write_text(DATOS_AL_DIA, encoding='utf-8')
 
-    # 4 ter. lo que hace falta para arrancar, pedido de golpe
+    # 4 ter. la portada, entera desde el primer momento; y lo que hace falta para arrancar, pedido de golpe
+    idx.write_text(poner_portada(idx.read_text(encoding='utf-8'), ext.read_text(encoding='utf-8'), (dist / 'unificada' / 'estilo.css').read_text(encoding='utf-8')), encoding='utf-8')
     if not a.sin_precargas:
         reg['precargas'] = poner_precargas(dist, reg['extensiones'])
 
