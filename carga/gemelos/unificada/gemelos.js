@@ -1,0 +1,77 @@
+// Los sombreadores de la nave, pedidos todos en el primer segundo.
+//
+// En la primera visita a Windows lo que más tarda es compilarlos. Cada módulo pide los suyos cuando se monta, y los últimos llegan con la página
+// ya a los siete segundos. Aquí vienen escritos (horno/gemelos.json, que hace humo/gemelos.cjs con la nave construida) y se piden en cuanto
+// existe el lienzo de la nave, mientras la página monta las salas.
+//
+// Cuando Three pide uno que ya está en marcha se le da ese, su gemelo: el texto tiene que ser el mismo letra por letra. Si no está en la lista, o
+// la lista se ha quedado vieja, se compila como siempre. Así nunca sale otra imagen: lo peor que puede pasar es que se tarde lo de antes.
+//
+// Three se guarda su programa antes de saber qué texto lleva, y no se le puede cambiar por otro. Por eso las funciones de este lienzo que reciben un
+// programa miran primero si tiene gemelo y, si lo tiene, usan ese. Los demás lienzos no se tocan.
+import { turno } from './ritmo.js';
+import { NIVELES, recordado } from './calidad.js';
+
+const GEMELO = Symbol('gemelo'), mando = new URLSearchParams(location.search).get('gemelos');
+const RECIBEN = ['getProgramParameter', 'getProgramInfoLog', 'getActiveUniform', 'getActiveAttrib', 'getUniformLocation', 'getAttribLocation', 'getUniformBlockIndex', 'uniformBlockBinding', 'getUniformIndices', 'getActiveUniforms', 'getActiveUniformBlockParameter', 'getActiveUniformBlockName', 'getFragDataLocation', 'getTransformFeedbackVarying', 'getUniform', 'validateProgram', 'isProgram', 'getAttachedShaders'];
+
+/** El nivel con el que va a empezar la nave (lo mismo que miran index.html y arranque.js). */
+async function nivelDe(gl) {
+  const RP = await import('../modulos/rendimiento/rendimiento.js'), { preset } = RP.preferencias(); if (NIVELES.includes(preset)) return preset;
+  const info = RP.detect({ getContext: () => gl }); return recordado(info.gpu)?.nivel || info.recomendado;
+}
+
+/** Se llama antes de que nadie cree su lienzo (previo.js). */
+export function ponerGemelos() {
+  const L = globalThis.HTMLCanvasElement?.prototype, P = globalThis.WebGL2RenderingContext?.prototype;
+  if (!P?.linkProgram || mando === '0' || !navigator.userAgentData) return;   // solo en los navegadores hechos con Chromium, que es donde está comprobado
+  const lista = mando === 'apuntar' ? null : fetch(new URL('./horno/gemelos.json', import.meta.url)).then(r => (r.ok ? r.json() : null)).catch(() => null), pedir = L.getContext;
+  L.getContext = function (tipo, ...a) { const gl = pedir.call(this, tipo, ...a); if (gl && tipo === 'webgl2' && this.id === 'c' && !globalThis.MALKEVNIA_GEMELOS) adoptar(gl, P, lista); return gl; };
+}
+
+function adoptar(gl, P, lista) {
+  const cuenta = globalThis.MALKEVNIA_GEMELOS = { nivel: '', lista: 0, pedidos: 0, dados: 0, sueltos: 0, adelantados: 0, ms: 0, desde: 0, hasta: 0, apuntados: lista ? null : [] };
+  const hojas = new WeakMap(), piezas = new WeakMap(), mesa = new Map(); let cola = [], abierta = true;   // el texto de cada mitad; las mitades de cada programa; y los gemelos que esperan a su dueño, por su texto
+  const seLlama = (v, f, fijos) => `${v}\0${f}\0${fijos.join()}`;
+
+  function encargar(g) {
+    const q = g.q = P.createProgram.call(gl), t = performance.now();
+    for (const [clase, texto] of [[gl.VERTEX_SHADER, g.v], [gl.FRAGMENT_SHADER, g.f]]) { const s = P.createShader.call(gl, clase); P.shaderSource.call(gl, s, texto); P.compileShader.call(gl, s); P.attachShader.call(gl, q, s); P.deleteShader.call(gl, s); }
+    for (const [i, n] of g.fijos) P.bindAttribLocation.call(gl, q, i, n);
+    P.linkProgram.call(gl, q); cuenta.pedidos++; cuenta.ms += performance.now() - t; cuenta.hasta = Math.round(performance.now()); return q;
+  }
+
+  // de cada mitad se guarda el texto, y no se manda nada hasta saber si el programa tiene gemelo
+  const mitad = s => hojas.get(s), hacer = s => { const h = mitad(s); if (h && !h.hecha) { h.hecha = true; P.shaderSource.call(gl, s, h.texto); if (h.compilada) P.compileShader.call(gl, s); } };
+  gl.createShader = clase => { const s = P.createShader.call(gl, clase); if (s) hojas.set(s, { clase, texto: '', compilada: false, hecha: false }); return s; };
+  gl.shaderSource = (s, texto) => { const h = mitad(s); if (!h || h.hecha) return P.shaderSource.call(gl, s, texto); h.texto = String(texto); };
+  gl.compileShader = s => { const h = mitad(s); if (!h || h.hecha) return P.compileShader.call(gl, s); h.compilada = true; };
+  for (const k of ['getShaderParameter', 'getShaderInfoLog', 'getShaderSource']) gl[k] = (s, ...a) => { hacer(s); return P[k].call(gl, s, ...a); };
+  gl.attachShader = (p, s) => { if (p[GEMELO] || !mitad(s)) return P.attachShader.call(gl, p[GEMELO] || p, s); let x = piezas.get(p); if (!x) piezas.set(p, x = { s: [], fijos: [] }); x.s.push(s); };
+  gl.bindAttribLocation = (p, i, n) => { const x = piezas.get(p); if (x) x.fijos.push([i, n]); else P.bindAttribLocation.call(gl, p[GEMELO] || p, i, n); };
+  gl.linkProgram = p => {
+    const x = piezas.get(p); if (!x) return P.linkProgram.call(gl, p[GEMELO] || p); piezas.delete(p);
+    const v = mitad(x.s.find(s => mitad(s).clase === gl.VERTEX_SHADER))?.texto, f = mitad(x.s.find(s => mitad(s).clase === gl.FRAGMENT_SHADER))?.texto, k = seLlama(v, f, x.fijos), g = mesa.get(k);
+    if (g) { mesa.delete(k); if (!g.q) { encargar(g); cuenta.adelantados++; } p[GEMELO] = g.q; cuenta.dados++; return; }
+    cuenta.apuntados?.push([v, f, x.fijos]); if (abierta && cuenta.lista) cuenta.sueltos++;
+    for (const s of x.s) { hacer(s); P.attachShader.call(gl, p, s); } for (const [i, n] of x.fijos) P.bindAttribLocation.call(gl, p, i, n); P.linkProgram.call(gl, p);
+  };
+  gl.useProgram = p => P.useProgram.call(gl, p ? p[GEMELO] || p : p);
+  gl.deleteProgram = p => { if (p?.[GEMELO]) P.deleteProgram.call(gl, p[GEMELO]); P.deleteProgram.call(gl, p); };
+  for (const k of RECIBEN) if (P[k]) gl[k] = (p, ...a) => P[k].call(gl, p?.[GEMELO] || p, ...a);
+
+  /** Con la nave lista ya no se reparte nada: lo que se dibuje a bordo se compila como siempre, y los que nadie ha pedido se sueltan. */
+  function acabar() { abierta = false; cola = []; for (const g of mesa.values()) if (g.q) P.deleteProgram.call(gl, g.q); cuenta.sobran = mesa.size; mesa.clear(); }
+  addEventListener('malkevnia:start', acabar, { once: true });
+
+  (async () => {
+    const [d, nivel] = await Promise.all([lista, nivelDe(gl)]), suyos = d?.niveles[nivel]; cuenta.nivel = nivel; if (!suyos || !abierta) return;
+    const l = d.lineas.split('\n'), poner = r => { const o = []; for (let i = 0; i < r.length; i += 2) for (let k = 0; k < r[i + 1]; k++) o.push(l[r[i] + k]); return o.join('\n'); };
+    cuenta.lista = suyos.length; cuenta.desde = Math.round(performance.now());
+    for (let i = 0; i < suyos.length && abierta;) {
+      const fin = performance.now() + 6;
+      do { const [v, f, fijos] = d.p[suyos[i++]], g = { v: poner(v), f: poner(f), fijos, q: null }, k = seLlama(g.v, g.f, fijos); if (!mesa.has(k)) { mesa.set(k, g); encargar(g); } } while (i < suyos.length && performance.now() < fin);
+      gl.flush(); await turno();
+    }
+  })().catch(e => console.warn('gemelos', e));
+}
