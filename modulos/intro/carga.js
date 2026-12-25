@@ -28,11 +28,11 @@ const ESTILO = `
 .mkc-titulo{margin:0;font:700 clamp(26px,6vw,44px)/1.08 var(--mkc-display);letter-spacing:.05em;text-wrap:balance;
   background:linear-gradient(180deg,#fff 10%,#b9a6ff 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .mkc-barra{position:relative;height:3px;border-radius:3px;background:rgba(181,155,255,.14);overflow:hidden}
-.mkc-barra i{position:absolute;inset:0 auto 0 0;width:100%;transform-origin:0 50%;transform:scaleX(0);
+.mkc-barra i{position:absolute;inset:0 auto 0 0;width:100%;transform-origin:0 50%;transform:scaleX(0);will-change:transform;
   background:linear-gradient(90deg,var(--mkc-lila),var(--mkc-cian));box-shadow:0 0 14px var(--mkc-lila)}
-.mkc-barra b{position:absolute;top:0;bottom:0;width:22%;left:-22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
-  animation:mkc-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite}
-@keyframes mkc-brillo{to{left:100%}}
+.mkc-barra b{position:absolute;top:0;bottom:0;width:22%;left:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+  transform:translateX(-100%);animation:mkc-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite;will-change:transform}
+@keyframes mkc-brillo{to{transform:translateX(455%)}}
 .mkc-fila{display:flex;justify-content:space-between;align-items:baseline;gap:16px;font:500 12px/1.5 var(--mkc-mono);letter-spacing:.04em}
 .mkc-estado{color:#d9d0f5;min-height:1.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mkc-pct{color:var(--mkc-cian);font-variant-numeric:tabular-nums;flex:none}
@@ -59,10 +59,10 @@ const ESTILO = `
 .mkc-enlace:hover{color:#ece6ff;text-decoration-color:currentColor}
 .mkc-enlace:focus-visible{outline:2px solid var(--mkc-cian);outline-offset:0}
 .mkc.mkc-indet .mkc-pct{display:none}
-.mkc.mkc-indet .mkc-barra i{transform:none!important;width:34%;border-radius:3px;animation:mkc-vaiven 1.9s cubic-bezier(.45,0,.55,1) infinite alternate}
+.mkc.mkc-indet .mkc-barra i{width:34%;border-radius:3px;animation:mkc-vaiven 1.9s cubic-bezier(.45,0,.55,1) infinite alternate}
 .mkc.mkc-indet .mkc-barra b{display:none}
-@keyframes mkc-vaiven{from{left:-6%}to{left:72%}}
-.mkc.mkc-tarde{animation:mkc-tarde var(--mkc-retardo,.35s) step-end both}
+@keyframes mkc-vaiven{from{transform:translateX(-17.6%)}to{transform:translateX(211.8%)}}
+.mkc.mkc-tarde{animation:mkc-tarde var(--mkc-retardo,.35s) step-end}
 @keyframes mkc-tarde{from{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.mkc-barra b,.mkc-pasos li[data-e="cargando"] i{animation:none}.mkc{transition-duration:1ms}}
 `;

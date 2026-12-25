@@ -53,7 +53,8 @@ Qué pasa al pulsar EMBARCAR:
 Además, `montaje.js`:
 
 - enseña la pantalla de carga mientras se abren el universo, el vuelo libre, la lanzadera o cualquier modo de
-  `M.modos.entrar` (de `mode` a `modeready`; si tarda menos de 0,4 s no llega a verse);
+  `M.modos.entrar`: sale a los 0,9 s de `mode`, y si el viaje se abre antes no llega a verse. Se queda hasta que la nave abre la
+  cortina (`malkevnia:cortina`, de `unificada/fundido.js`), porque quitarla en `modeready` dejaba un destello entre dos negros;
 - añade «Cinemática de arranque» al menú de pausa: cuándo verla y un botón para repetirla (al acabar se vuelve al mismo sitio);
 - guarda los avisos (`M.hud.toast`) que lleguen durante la cinemática y los enseña al aterrizar.
 
@@ -130,6 +131,8 @@ Con «reducir movimiento» activado en el sistema sale una versión corta de 14 
   cronometra el plano más pesado y, si no cabe en 12 ms, empieza ya con menos. Durante la película se ajusta sola en los dos casos.
 - El reloj es el de la música: si un equipo va muy justo se saltan fotogramas, pero imagen y sonido siguen juntos.
 - Al terminar libera su contexto WebGL, geometrías y texturas. Sin WebGL sale una versión solo con textos.
+- Las barras y los brillos de la pantalla de carga se mueven con `transform`, así los lleva el compositor y no se paran aunque la
+  página esté ocupada. Con `left` o `width` se quedaban quietos justo cuando más falta hacían.
 
 Trampas para quien toque esto: los programas de Three.js dependen del destino de dibujo y del mapa de entorno. Por eso se piden con
 un fotograma en falso (`pedirProgramas`), que pasa por todo cambiando `render` por `compile`, y con un hueco del tamaño del entorno.
