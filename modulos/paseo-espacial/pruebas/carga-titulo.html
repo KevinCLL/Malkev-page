@@ -1,7 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><title>t</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,300;0,400;0,600;1,300&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@500;700&display=swap"><body style="margin:0;background:#000">
-<script type="module">
-import { loadingScreen } from '/nave-196x/modulos/intro/carga.js';
-await Promise.all(['700 40px Orbitron','600 11px "JetBrains Mono"','300 italic 14px "Exo 2"'].map(f => document.fonts.load(f))).catch(() => {});
-window.pon = (titulo, o = {}) => { window.c?.dispose(); window.c = loadingScreen(document.body, { titulo, texto: 'Abriendo el catálogo…', frases: false, pasos: false, indeterminada: true, ...o }); };
-window.listo = true;
-</script>

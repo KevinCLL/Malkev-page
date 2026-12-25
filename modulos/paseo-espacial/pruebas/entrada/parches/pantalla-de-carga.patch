@@ -1,7 +1,7 @@
 diff -ru a/modulos/intro/carga.js b/modulos/intro/carga.js
 --- a/modulos/intro/carga.js
 +++ b/modulos/intro/carga.js
-@@ -61,15 +61,30 @@
+@@ -61,10 +61,26 @@
  .mkc.mkc-indet .mkc-pct{display:none}
  .mkc.mkc-indet .mkc-barra i{width:34%;border-radius:3px;animation:mkc-vaiven 1.9s cubic-bezier(.45,0,.55,1) infinite alternate}
  .mkc.mkc-indet .mkc-barra b{display:none}
@@ -19,6 +19,7 @@ diff -ru a/modulos/intro/carga.js b/modulos/intro/carga.js
 +.mkc:not(.mkc-indet) .mkc-barra canvas{display:none}
 +.mkc.mkc-indet .mkc-estrellas{object-fit:cover;animation:mkc-avanza 26s ease-out both;will-change:transform}
 +@keyframes mkc-avanza{from{transform:scale(1.02)}to{transform:scale(1.4)}}
++.mkc.mkc-quieta .mkc-estrellas{animation:none}
  .mkc.mkc-tarde{animation:mkc-tarde var(--mkc-retardo,.35s) step-end}
  @keyframes mkc-tarde{from{opacity:0;visibility:hidden}}
 -@media (prefers-reduced-motion:reduce){.mkc-barra b,.mkc-pasos li[data-e="cargando"] i{animation:none}.mkc{transition-duration:1ms}}
@@ -29,22 +30,7 @@ diff -ru a/modulos/intro/carga.js b/modulos/intro/carga.js
  `;
  
  const FRASES = [
-   'Presurizando la cubierta…',
--  'Alineando el aro de salto…',
-+  'Alineando el anillo habitacional…',
-   'Calibrando el sensor de proa…',
-   'Calentando los motores de plasma…',
-   'Ordenando las Kallax…',
-@@ -77,7 +92,7 @@
-   'Desempolvando la biblioteca…',
-   'Afinando la radio de a bordo…',
-   'Trazando la carta estelar…',
--  'Regando el potus del camarote…',
-+  'Regando las plantas del invernadero…',
- ];
- 
- const ESTADOS = new Set(['pendiente', 'cargando', 'listo', 'error']);
-@@ -139,6 +154,37 @@
+@@ -139,17 +155,49 @@
    return { parar() { vivo = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); } };
  }
  
@@ -82,7 +68,21 @@ diff -ru a/modulos/intro/carga.js b/modulos/intro/carga.js
  /**
   * loadingScreen(container = document.body, opciones)
   * opciones: { titulo, antetitulo, texto, frases (array o false), pasos (bool, por defecto true), zIndex, t(clave, porDefecto),
-@@ -177,7 +223,9 @@
+- *             indeterminada (sin porcentaje: la barra va y viene hasta que llegue un progreso), retardo (ms: no se ve si se quita antes) }
++ *             indeterminada (sin porcentaje: la barra va y viene hasta que llegue un progreso), quieta (su cielo no se mueve: sin tarjeta gráfica,
++ *             moverlo se lleva medio núcleo del procesador), retardo (ms: no se ve si se quita antes) }
+  * Devuelve el controlador (métodos en inglés y en español, son los mismos).
+  */
+ export function loadingScreen(container = document.body, opciones = {}) {
+   ponEstilo();
+   const t = typeof opciones.t === 'function' ? opciones.t : (k, d) => (window.Malkevnia?.i18n?.t?.(k, d) ?? d);
+   const raiz = document.createElement('div');
+-  raiz.className = 'mkc' + (opciones.indeterminada ? ' mkc-indet' : '') + (opciones.retardo ? ' mkc-tarde' : '');
++  raiz.className = 'mkc' + (opciones.indeterminada ? ' mkc-indet' : '') + (opciones.quieta ? ' mkc-quieta' : '') + (opciones.retardo ? ' mkc-tarde' : '');
+   if (opciones.retardo) raiz.style.setProperty('--mkc-retardo', `${opciones.retardo}ms`);
+   raiz.setAttribute('role', 'dialog');
+   raiz.setAttribute('aria-label', t('carga.aria', 'Cargando La Malkevnia'));
+@@ -177,7 +225,9 @@
    $('.mkc-titulo').textContent = opciones.titulo ?? t('carga.titulo', 'Encendiendo la nave');
    estadoEl.textContent = opciones.texto ?? t('carga.texto', 'Preparando los sistemas…');
    (container || document.body).appendChild(raiz);
@@ -93,7 +93,7 @@ diff -ru a/modulos/intro/carga.js b/modulos/intro/carga.js
  
    // ---- frases que rotan mientras carga
    const frases = opciones.frases === false ? [] : (Array.isArray(opciones.frases) ? opciones.frases : FRASES);
-@@ -221,9 +269,9 @@
+@@ -221,9 +271,9 @@
      el: raiz,
      get progress() { return objetivo; },
      /** p en 0..1; texto opcional para la línea de estado */
@@ -105,7 +105,7 @@ diff -ru a/modulos/intro/carga.js b/modulos/intro/carga.js
      /** Registra un sistema que se está cargando (se ve como una pastilla con su estado). */
      paso(id, texto) {
        id = String(id);
-@@ -314,7 +362,7 @@
+@@ -314,7 +364,7 @@
        vivo = false;
        cancelAnimationFrame(raf); raf = 0;
        clearInterval(fraseTimer);
@@ -152,7 +152,7 @@ diff -ru a/modulos/intro/montaje.js b/modulos/intro/montaje.js
      const [titulo, texto] = MODOS[modo] || ['Un momento', 'Preparando…'];
      const planeta = d.id ? (M.planetas?.porId?.(d.id)?.nombre || null) : null;
 -    carga = loadingScreen(document.body, { titulo: planeta || titulo, antetitulo: planeta ? titulo : undefined, texto, pasos: false, indeterminada: true, retardo: 900 });
-+    carga = loadingScreen(document.body, { titulo: planeta || titulo, antetitulo: planeta ? titulo : undefined, texto, pasos: false, indeterminada: true, retardo: retardoDe(modo) });
++    carga = loadingScreen(document.body, { titulo: planeta || titulo, antetitulo: planeta ? titulo : undefined, texto, pasos: false, indeterminada: true, quieta: M.calidad?.() === 'baja', retardo: retardoDe(modo) });
      tope = setTimeout(cerrar, 25000);
 -  });
 +  };
