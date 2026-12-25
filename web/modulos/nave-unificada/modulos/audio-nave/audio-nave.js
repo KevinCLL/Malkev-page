@@ -169,6 +169,7 @@ let timer = null;
 let lastTick = 0;
 let walking = null;
 let initPromise = null;
+let adelanto = null;       // lo que preparar() deja hecho para init()
 let muted = false;
 let pausedByHidden = false;
 let unlock = null;
@@ -329,8 +330,15 @@ function playTone(dest, f, t, wave, decay, level, panV = 0) {
 }
 
 // ───────────────────────── Grafo base ──────────────────────────
-function buildGraph() {
-  const n = {};
+// Los sonidos largos, calculados muestra a muestra: es lo que más cuesta de init(), y preparar() lo adelanta.
+const BUFFERS = {
+  eco: () => impulse(3.8, 2.8, 0.022),
+  // Bucles de longitudes distintas para que no se note la repetición.
+  white: () => noiseBuffer(3, 'white'), pink: () => noiseBuffer(7.3, 'pink'), brown: () => noiseBuffer(6.1, 'brown'),
+};
+
+function buildGraph(hechos = {}) {
+  const n = {}, buffer = (k) => hechos[k] || BUFFERS[k]();
   n.out = ctx.createDynamicsCompressor();
   n.out.threshold.value = -18; n.out.knee.value = 12; n.out.ratio.value = 3;
   n.out.attack.value = 0.02; n.out.release.value = 0.3;
@@ -339,7 +347,7 @@ function buildGraph() {
   n.master.connect(n.out); n.out.connect(n.analyser); n.analyser.connect(ctx.destination);
 
   // Reverb compartida con impulso generado; su cantidad cambia por sala.
-  n.reverb = ctx.createConvolver(); n.reverb.buffer = impulse(3.8, 2.8, 0.022);
+  n.reverb = ctx.createConvolver(); n.reverb.buffer = buffer('eco');
   n.reverbWet = gain(0.35);
   n.reverb.connect(n.reverbWet).connect(n.master);
 
@@ -348,8 +356,7 @@ function buildGraph() {
   const send = (node, amount) => { node.connect(gain(amount)).connect(n.reverb); };
   send(n.layer.musica, 0.9); send(n.layer.efectos, 0.35); send(n.layer.ambiente, 0.3);
 
-  // Bucles de longitudes distintas para que no se note la repetición.
-  n.noise = { white: noiseBuffer(3, 'white'), pink: noiseBuffer(7.3, 'pink'), brown: noiseBuffer(6.1, 'brown') };
+  n.noise = { white: buffer('white'), pink: buffer('pink'), brown: buffer('brown') };
 
   // Motores: graves senoidales con batido lento (dos fundamentales separadas 0,21 Hz),
   // armónicos para que se oiga en altavoces pequeños y ruido marrón con respiración.
@@ -677,7 +684,33 @@ function onStateChange() {
   emit();
 }
 
+function newContext() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) throw new Error('Este navegador no tiene Web Audio API');
+  try { return new AC({ latencyHint: 'interactive' }); } catch { return new AC(); }
+}
+
 // ───────────────────────────── API ─────────────────────────────
+
+/**
+ * Adelanta en un rato libre lo que cuesta de init(), para que el clic que enciende el sonido no pare la página:
+ * abre el contexto (callado hasta init(), así que no necesita un gesto), calcula los ruidos y el eco, y monta el
+ * grafo. Va a trozos y cede la página entre uno y otro. No suena nada y getState() no cambia. Si init() llega a
+ * medias, aprovecha lo que haya; sin llamar a esto, init() lo hace todo él, como siempre.
+ * @param {{ceder?: () => Promise<any>, sigue?: () => boolean}} [opts] sigue: false para dejarlo donde esté
+ */
+export async function preparar({ ceder = () => wait(0), sigue = () => true } = {}) {
+  if (typeof window === 'undefined' || initPromise || adelanto || !sigue()) return;
+  const a = adelanto = { ctx: newContext() };
+  a.ctx.suspend().catch(() => {});
+  // las piezas de síntesis usan `ctx`: se les presta el contexto nuevo solo mientras trabajan
+  const paso = async (k, f) => {
+    await ceder(); if (adelanto !== a || !sigue()) return;
+    ctx = a.ctx; try { a[k] = f(); } finally { ctx = null; }
+  };
+  for (const [k, f] of Object.entries(BUFFERS)) await paso(k, f);
+  await paso('nodes', () => buildGraph(a));
+}
 
 /**
  * Crea el contexto de audio y arranca las capas. Llamar dentro de un gesto del
@@ -694,14 +727,13 @@ export function init(opts = {}) {
     if (opts.volumes) for (const [k, v] of Object.entries(opts.volumes)) {
       const l = layerName(k); if (LAYERS.includes(l)) volumes[l] = clamp(Number(v) || 0, 0, 1);
     }
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) throw new Error('Este navegador no tiene Web Audio API');
-    let c; try { c = new AC({ latencyHint: 'interactive' }); } catch { c = new AC(); }
-    ctx = c;
+    const a = adelanto || {}; adelanto = null;
+    ctx = a.ctx || newContext();
     // resume() tiene que salir dentro del gesto: antes de cualquier await.
     const resuming = ctx.state === 'running' ? null : ctx.resume().catch(() => {});
     ctx.onstatechange = onStateChange;
-    nodes = buildGraph();
+    nodes = a.nodes || buildGraph(a);
+    if (a.nodes) LAYERS.forEach((l) => { layerNode(l).gain.value = layerLevel(l); });   // por si cambió el volumen entre medias
     lastTick = now();
     timer = setInterval(tick, 100);
     document.addEventListener('visibilitychange', onVisibility);
@@ -955,13 +987,14 @@ export async function dispose() {
   disarmUnlock();
   if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
   voices = []; pausedByHidden = false;
+  if (adelanto) { adelanto.ctx.close().catch(() => {}); adelanto = null; }
   const c = ctx; ctx = null; nodes = null; initPromise = null;
   if (c) { c.onstatechange = null; try { await c.close(); } catch { /* ya cerrado */ } }
   emit();
 }
 
 const AudioNave = {
-  ROOMS, SURFACES, init, setRoom, playDoor, playAirlock, footstep, setWalking, beep,
+  ROOMS, SURFACES, preparar, init, setRoom, playDoor, playAirlock, footstep, setWalking, beep,
   setVolume, getVolume, duck, setMuted, getAnalyser, getState, onChange, dispose,
 };
 export default AudioNave;

@@ -10,8 +10,7 @@
 //
 // API completa en README.md. La nave usa montaje.js, que envuelve todo esto.
 import * as THREE from 'three';
-import { PALETA, liberar, sanear, crearEntorno, clamp01, suavizar, deGolpe, porPartes, tirarMoldes, textosListos } from './comun.js';
-import { ponerEntorno } from './acabados.js';
+import { PALETA, liberar, sanear, clamp01, suavizar, deGolpe, porPartes, tirarMoldes, textosListos } from './comun.js';
 import { crearSimulacion, NOMBRES, UNIDADES } from './simulacion.js';
 import { reactorPorPartes } from './reactor.js';
 import * as P from './paneles.js';
@@ -22,7 +21,7 @@ import { construir } from './distribucion.js';
 import { crearDetalle, encargarNiveles } from './detalle.js';
 import { alDia } from './fuera.js';
 
-export const VERSION = '1.3.4';
+export const VERSION = '1.3.6';
 const CLAVE = 'malkevnia.sala-maquinas.v1';
 const MEDIDAS = { ancho: 9, fondo: 21, alto: 3 };    // la sala para la que está pensada la distribución
 const ALCANCE = 2.7;                                  // metros desde la cámara para apuntar a un control
@@ -49,8 +48,7 @@ function* levantar(scene, roomTransform = {}, opts = {}) {
 
   const renderer = opts.renderer || null;
   let camera = opts.camera || null;
-  const entorno = opts.entorno !== undefined ? opts.entorno : crearEntorno(renderer);
-  ponerEntorno(entorno);
+  const entorno = opts.entorno ?? true;       // si los metales reflejan la sala
   const leerCalidad = () => (typeof opts.calidad === 'function' ? opts.calidad() : opts.calidad) || 'alta';
   let calidad = leerCalidad();
   const conDom = typeof document !== 'undefined';
@@ -288,10 +286,22 @@ function* levantar(scene, roomTransform = {}, opts = {}) {
   const golpes = [];             // esferas invisibles para apuntar a los controles
   const geoGolpe = new THREE.SphereGeometry(1, 10, 8), matGolpe = new THREE.MeshBasicMaterial({ visible: false });
   let apuntado = null;
+  // La nave da la E a lo que el capitán tiene más cerca, y la tripulación anda por la sala: con Tuerca al lado de una avería, la E servía
+  // para hablar con él y el reactor acababa parándose. Por eso el sitio que se le dice a la nave se acerca al capitán: un poco si está
+  // mirando el mando, y del todo si además hay algo que arreglar o está de guardia. A quien se mira a la cara lo acerca su módulo al 6 %.
+  const roto = c => c.tipo === 'fuga' || (c.tipo === 'bomba' && e.bomba.atascada) || (c.tipo === 'calibracion' && !e.enParada && e.anillos.some(a => a.desalineacion > 0));
+  function cercania(ctrl, w) {
+    const urge = roto(ctrl), guardia = !!e.turno?.activo && ctrl.tipo !== 'consola' && ctrl.tipo !== 'regulador';
+    if (apuntado === ctrl) return urge || guardia ? 0.01 : 0.25;
+    if (apuntado || !(urge || guardia) || !ctrl.activo() || Math.hypot(w.x - jugador.x, w.z - jugador.z) >= ctrl.r) return 1;
+    return urge ? 0.3 : 0.5;
+  }
   for (const ctrl of C.controles) {
     const w = punto(ctrl.pos);
     interactions.push({
-      id: ctrl.id, x: w.x, z: w.z,
+      id: ctrl.id,
+      get x() { return jugador ? jugador.x + (w.x - jugador.x) * cercania(ctrl, w) : w.x; },
+      get z() { return jugador ? jugador.z + (w.z - jugador.z) * cercania(ctrl, w) : w.z; },
       // si la mira está sobre un control, solo cuenta ese; si no, el más cercano al jugador
       get r() { return !ctrl.activo() ? 0 : apuntado ? (apuntado === ctrl ? ALCANCE + 0.5 : 0) : ctrl.r; },
       get label() { return ctrl.etiqueta(); },

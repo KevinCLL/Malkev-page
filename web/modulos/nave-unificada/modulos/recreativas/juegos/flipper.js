@@ -364,7 +364,8 @@ export default {
       let q = flot[0];
       for (const f of flot) { if (!f.v) { q = f; break; } if (f.t > q.t) q = f; }
       const w = s.length * 3.2 + 2;
-      q.v = true; q.s = s; q.x = limitar(x, IZQ + w, MURO - w); q.y = y; q.t = 0; q.d = 0.9; q.c = color;
+      q.s = s; q.x = limitar(x, IZQ + w, MURO - w); q.y = y; q.t = 0; q.d = 0.9; q.c = color;
+      q.v = api.relevar(q, flot.filter(f => f.v), 8);
     }
     /** Mensaje en la matriz de puntos: dos líneas de 16 caracteres como mucho. */
     function decir(a, b = '', d = 1.6, c = C.ambar, prio = 1) {
@@ -1480,7 +1481,7 @@ export default {
         }
       }
       if (tilt) { g.fillStyle = 'rgba(7,5,15,0.35)'; g.fillRect(-4, 0, ancho + 8, alto + 4); if (activa) g.drawImage(lDmd, DMD_X, DMD_Y, DMD_W, DMD_H); }
-      for (const p of flot) if (p.v) { const k = p.t / p.d; O14.color = p.c; O14.alfa = k < 0.6 ? 1 : (1 - k) / 0.4; api.texto(p.s, p.x, p.y - 15 * k * (2 - k), O14); }
+      for (const p of flot) if (p.v) { const k = p.t / p.d; O14.color = p.c; O14.alfa = k < 0.6 ? 1 : (1 - k) / 0.4; api.texto(p.s, p.x, p.y, O14); }
 
       // final: el horizonte se cierra y solo queda el agujero
       if (fase === 'final') {
@@ -1530,7 +1531,7 @@ export default {
         msj.t += dt;
         if (msj.t >= msj.d && cola.prio >= 0) { msj.a = cola.a; msj.b = cola.b; msj.d = cola.d; msj.c = cola.c; msj.prio = cola.prio; msj.t = 0; cola.prio = -1; }
         parts.actualizar(dt);
-        for (const f of flot) if (f.v) { f.t += dt; if (f.t > f.d) f.v = false; }
+        for (const f of flot) if (f.v) { f.y -= 33 * Math.max(0, 1 - f.t / 0.9) * dt; f.t += dt; if (f.t > f.d) f.v = false; }
         for (let i = 0; i < 3; i++) { planetaLuz[i] = Math.max(0, planetaLuz[i] - dt * 4); estrellaCae[i] = Math.max(0, estrellaCae[i] - dt * 4); }
         for (let i = 0; i < 2; i++) hondaLuz[i] = Math.max(0, hondaLuz[i] - dt * 6);
         for (let i = 0; i < 4; i++) { letraLuz[i] = Math.max(0, letraLuz[i] - dt * 2); calleLuz[i] = Math.max(0, calleLuz[i] - dt * 2); }

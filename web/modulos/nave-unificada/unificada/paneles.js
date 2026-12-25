@@ -16,6 +16,9 @@
 
 import { AVISOS, fenomeno, alEmbarcar, aMano } from './muestras.js';
 
+// lo que pintarán las pantallas de las recreativas, que se repintan sin parar y las lleva la tarjeta: también tienen su ensayo
+const recreativas = import('../modulos/recreativas/ensayo.js').then(m => m.ensayar, () => null);
+
 const HOJA = `
 .mk-ensayo.mk-ensayo [hidden]{display:block!important}
 .mk-ensayo [data-mk-ensayo]{opacity:.6!important;visibility:visible!important}
@@ -97,8 +100,9 @@ export async function ensayarPaneles(caja, viaje, { tope = 1200 } = {}) {
  * despacio que ahí siguen cuando la tarjeta las dibuja, y luego acabadas. Al terminar la caja ya no está y la página ha salido del fotograma. Si
  * no, en un equipo sin tarjeta el primer dibujo de la nave, que es muy largo, compartiría el procesador con esas animaciones.
  */
-async function alUno(html, tope, sigue) {
+async function alUno(html, tope, sigue, lienzos = []) {
   const m = conTestigos('mk-abordo', html); document.body.appendChild(m.caja);
+  for (const c of lienzos) { c.style.cssText = 'position:absolute;left:0;top:0;width:2px;height:2px'; m.caja.appendChild(c); }
   const fin = performance.now() + tope, mueve = m.caja.getAnimations({ subtree: true }).map(a => [a, a.effect.getComputedTiming()]).filter(([, t]) => t.endTime < Infinity);
   try {
     for (const [a, t] of mueve) { a.currentTime = t.delay + t.activeDuration / 2; a.playbackRate = .01; }
@@ -107,10 +111,16 @@ async function alUno(html, tope, sigue) {
   } finally { m.quitar(); await cuadro(); await new Promise(r => setTimeout(r)); }
 }
 
-/** Lo que sale nada más embarcar. La carga lo espera, `tope` ms como mucho y solo la primera vez. */
+/**
+ * Lo que sale nada más embarcar. La carga lo espera, `tope` ms como mucho y solo la primera vez.
+ * Quien ya ha pulsado EMBARCAR no va a estar en la pantalla de inicio, que es donde se ensaya lo que se abre a mano. Para él va detrás, todo de una vez
+ * y con otro tope igual, pero solo si lo primero ha salido a tiempo: a una tarjeta que no llega a eso no se le pide más, ni se hace esperar a nadie.
+ */
 export async function ensayarAbordo({ sigue = () => true, tope = 600 } = {}) {
   if (document.hidden || !sigue() || sabido('abordo')) return;
-  await alUno(alEmbarcar(), tope, sigue); recordar('abordo');
+  const aTiempo = await alUno(alEmbarcar(), tope, sigue, (await recreativas)?.()); recordar('abordo');
+  const faltan = aTiempo && document.querySelector('#go[aria-busy]') ? aMano().filter(([que]) => !sabido(que)) : [];
+  if (faltan.length && await alUno(faltan.map(([, html]) => html).join(''), tope, sigue)) for (const [que] of faltan) recordar(que);
 }
 
 /** Lo que se abre a mano, de uno en uno, en los ratos libres de la pantalla de inicio y sin que lo espere nadie. Se deja al pulsar EMBARCAR. */
@@ -122,7 +132,7 @@ export async function ensayarAMano({ sigue = () => true } = {}) {
   for (const [que, html] of [['abordo', alEmbarcar()], ...aMano()]) {   // el primero, solo si la carga acabó con la pestaña escondida
     if (sabido(que)) continue;
     await alVolver(); await rato(); if (!aqui()) break;
-    if (await alUno(html, 10000, aqui)) recordar(que);
+    if (await alUno(html, 10000, aqui, que === 'abordo' ? (await recreativas)?.() : [])) recordar(que);
   }
   removeEventListener('pointerdown', alPulsar, true);
 }

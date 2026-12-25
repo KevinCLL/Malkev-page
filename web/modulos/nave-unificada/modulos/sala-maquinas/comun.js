@@ -85,7 +85,7 @@ export function sanear(obj) {
 
 /* ---------- Liberar memoria de GPU ---------- */
 // Recorre el objeto y libera geometrías, materiales y texturas. Marca con userData.compartido = true
-// lo que no se deba liberar (por ejemplo el mapa de entorno, que es de la sala).
+// lo que no se deba liberar (una textura que usen otras piezas).
 export function liberar(obj) {
   if (!obj) return;
   const vistos = new Set();
@@ -99,30 +99,6 @@ export function liberar(obj) {
     }
   });
   obj.removeFromParent();
-}
-
-/* ---------- Mapa de entorno procedural (reflejos de los metales) ---------- */
-// Una sala púrpura con tiras de luz, pasada por PMREM. Se usa como material.envMap (nunca scene.environment:
-// eso cambiaría toda la nave). Una por renderer.
-const entornos = new WeakMap();
-export function crearEntorno(renderer) {
-  if (!renderer) return null;
-  if (entornos.has(renderer)) return entornos.get(renderer);
-  const s = new THREE.Scene();
-  const caja = new THREE.Mesh(new THREE.BoxGeometry(12, 4, 12), new THREE.MeshBasicMaterial({ color: 0x120c22, side: THREE.BackSide }));
-  caja.position.y = 1.5; s.add(caja);
-  const tira = (w, h, d, x, y, z, c, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i) })); m.position.set(x, y, z); s.add(m); };
-  tira(10, .06, .3, 0, 3.4, -2, 0xb9a8ff, 3); tira(10, .06, .3, 0, 3.4, 2, 0xb9a8ff, 3);           // luces de techo
-  tira(.1, .05, 11, -5.9, .2, 0, 0x6b4fd8, 4); tira(.1, .05, 11, 5.9, .2, 0, 0x6b4fd8, 4);            // franjas bajas
-  tira(.8, 2.6, .8, 0, 1.4, 0, 0xc59bff, 2.2);                                                        // el núcleo
-  tira(3, 1.2, .1, -3, 1.8, -5.9, 0x7fd6ff, 1.2); tira(3, 1.2, .1, 3, 1.8, 5.9, 0xff6ad5, .9);       // pantallas
-  const pm = new THREE.PMREMGenerator(renderer);
-  const rt = pm.fromScene(s, 0.035);
-  pm.dispose();
-  s.traverse(n => { n.geometry?.dispose(); n.material?.dispose?.(); });
-  const t = rt.texture; t.userData.compartido = true; t.userData.rt = rt;
-  entornos.set(renderer, t);
-  return t;
 }
 
 /* ---------- GLSL compartido ---------- */

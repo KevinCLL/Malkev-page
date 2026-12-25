@@ -112,3 +112,56 @@ test('a quien ya ha embarcado alguna vez le basta con elegir la sala en la porta
   await sinPrisa(page).toHaveTitle(`${nombre} · La Malkevnia`);
   expect([...fallos.peticiones, ...fallos.consola]).toEqual([]);
 });
+
+/*
+ * Con «atrás» se sale de un viaje sin cerrarlo: la nave se duerme con él abierto. Al elegir otro en la portada tiene que
+ * cerrar el que dejó y abrir el nuevo; mientras tanto la pantalla está en negro, así que se mira que no se quede así.
+ */
+test('de un viaje a otro pasando por la portada', async ({ page }, info) => {
+  test.slow();
+  const viajes = salas.filter((s) => s.nave?.startsWith('modo='));
+  const [primero] = viajes;
+  await ponerSondas(page);
+  const fallos = vigilarFallos(page);
+  await page.goto('/', { waitUntil: 'load' });
+  const elegir = (ruta: string) => page.getByRole('region', { name: 'Salas de la nave' }).locator(`a[href="${ruta}"]`).click();
+  await elegir(primero.ruta);
+  const nave = await marcoDe(page);
+  await esperarArranque(nave, fallos);
+  await embarcar(page, nave, primero);
+
+  type Nave = { Malkevnia: { modos: { actual: string }; ir(enlace: string): Promise<void> } };
+  const portada = async () => {
+    await page.goBack();
+    await sinPrisa(page.getByRole('heading', { level: 1 })).toHaveText('Te damos la bienvenida a bordo');
+  };
+  const listos = () => nave.evaluate(() => window.__humo.listos.length);
+  /** Lo elige en la portada y espera a verlo. `ya`: es el que se ha dejado abierto. */
+  const abrir = async ({ ruta, nombre, nave: sitio }: (typeof viajes)[number], ya = false) => {
+    const antes = await listos();
+    const t = Date.now();
+    await elegir(ruta);
+    if (!ya) await expect.poll(listos, { message: `${ruta} no se abre`, timeout: 60_000 }).toBe(antes + 1);
+    await expect
+      .poll(() => nave.evaluate(() => [document.documentElement.classList.contains('mk-negro'), (window as unknown as Nave).Malkevnia.modos.actual]), { message: `${ruta} se queda en negro`, timeout: 45_000 })
+      .toEqual([false, sitio!.replace('modo=', '')]);
+    info.annotations.push({ type: ruta, description: `a la vista en ${Date.now() - t} ms` });
+    await sinPrisa(page).toHaveURL(ruta);
+    await sinPrisa(page).toHaveTitle(`${nombre} · La Malkevnia`);
+    expect(await listos()).toBe(antes + (ya ? 0 : 1));
+  };
+
+  for (const viaje of [...viajes.slice(1), primero]) {
+    await portada();
+    await abrir(viaje);
+  }
+  await portada();
+  await abrir(primero, true);
+
+  // Si dentro de un viaje se ha ido a un sitio concreto, su página ya no es la que se elige en la portada: se cierra y se abre de nuevo.
+  await nave.evaluate(() => { (window as unknown as Nave).Malkevnia.ir('sistema-duna'); });
+  await sinPrisa(page).toHaveURL('/cartografia#sistema-duna');
+  await portada();
+  await abrir(viajes.find((s) => s.slug === 'cartografia')!);
+  expect([...fallos.peticiones, ...fallos.consola]).toEqual([]);
+});

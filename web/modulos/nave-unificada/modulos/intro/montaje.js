@@ -81,8 +81,9 @@ function vigilarModos(M) {
     carga = loadingScreen(document.body, { titulo: planeta || titulo, antetitulo: planeta ? titulo : undefined, texto, pasos: false, indeterminada: true, retardo: 900 });
     tope = setTimeout(cerrar, 25000);
   });
-  const offListo = M.bus.on('modeready', () => cerrar());
-  return () => { offModo?.(); offListo?.(); cerrar(0); };
+  const offListo = M.bus.on('modeready', () => { if (carga && getComputedStyle(carga.el).visibility === 'hidden') cerrar(0); });
+  const alAbrir = () => cerrar(); addEventListener('malkevnia:cortina', alAbrir);
+  return () => { offModo?.(); offListo?.(); removeEventListener('malkevnia:cortina', alAbrir); cerrar(0); };
 }
 
 // ------------------------------------------------------------ menú de pausa

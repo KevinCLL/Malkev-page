@@ -662,6 +662,7 @@ export default {
     let vidas = 3, proxVida = VIDA_EXTRA, sector = 1, fase = 'cinturon', tFase = 0, tSector = 0, tEvento = 0, tj = 0;
     let energia = 100, escudo = false, agotado = false, tSinEscudo = 0, golpeEscudo = 0, tZumbido = 0;
     let mult = 1, cadena = 0, tCadena = 0, acum = 0, tAcum = 0, saltoMult = 0;
+    const cuenta = { v: false, s: '', x: 0, y: 0, t: 0, d: 0.9, tam: 14 };   // lo que se va sumando, encima de la nave
     let avance = 0, ritmoFondo = 1, cieloX = 0, finEnviado = false, partidas = 0, demos = 0, ultimoEvento = '', tGolpe = 0, tRotura = 0, tCruce = 0, paso16 = 0, tPaso = 0;
     const banner = { s: '', s2: '', t: 0, d: 0, c: C.cian };
     const consejo = { s: '', t: 0, d: 0, c: C.lila };
@@ -684,10 +685,15 @@ export default {
     const OP_PLASMA = { n: 8, vel: 80, velMin: 30, angulo: 0, apertura: 1.6, vida: 0.35, colores: [C.cian, C.blanco, C.violeta], tam: 1.5, friccion: 2.5, azar: az };
 
     function onda(x, y, v, d, c, r = 3) { const o = ondas.nuevo(); if (o) { o.x = x; o.y = y; o.r = r; o.v = v; o.t = 0; o.d = d; o.c = c; } }
+    /** Por dónde cabe un texto suelto: debajo del premio y encima del consejo, mientras se ven. */
+    const techoLetras = o => HUD + (premio.t < premio.d && o.x - o.s.length * o.tam * 0.2 < 10 + premio.s.length * 6.4 ? 18 : 4);
+    const fondoLetras = () => (consejo.t < consejo.d ? H - 55 : H - 38);
+    function despejar() { for (let i = 0; i < letras.n; i++) { const o = letras.a[i]; if (o.y > fondoLetras() || o.y < techoLetras(o)) o.d = Math.min(o.d, o.t + 0.1); } }
     function letra(s, x, y, c, tam = 14, d = 0.9) {
       let o = letras.nuevo();
       if (!o) { letras.quita(0); o = letras.nuevo(); }
-      o.s = s; o.x = limitar(x, 18, W - 18); o.y = limitar(y, HUD + 4, H - 38); o.t = 0; o.d = d; o.c = c; o.tam = tam;
+      o.s = s; o.x = limitar(x, 18, W - 18); o.t = 0; o.d = d; o.c = c; o.tam = tam; o.y = limitar(y, techoLetras(o), fondoLetras());
+      if (!api.relevar(o, letras.a.slice(0, letras.n), 6)) letras.quita(letras.n - 1);
     }
     function soltarLascas(x, y, n, a, vx, vy, vel) {
       for (let i = 0; i < n; i++) {
@@ -698,8 +704,8 @@ export default {
       }
     }
     function mostrarBanner(s, s2, c, d) { banner.s = s; banner.s2 = s2; banner.c = c; banner.t = 0; banner.d = d; }
-    function premiar(s, d, c) { premio.s = s; premio.t = 0; premio.d = d; premio.c = c; }
-    function decir(s, d, c = C.lila) { consejo.s = s; consejo.t = 0; consejo.d = d; consejo.c = c; }
+    function premiar(s, d, c) { premio.s = s; premio.t = 0; premio.d = d; premio.c = c; despejar(); }
+    function decir(s, d, c = C.lila) { consejo.s = s; consejo.t = 0; consejo.d = d; consejo.c = c; despejar(); }
     function unaVez(k, s, d = 3.2, c = C.lila) { if (!vistos[k]) { vistos[k] = true; decir(s, d, c); } }
 
     function sumar(n) {
@@ -1310,7 +1316,7 @@ export default {
       parts.actualizar(dt);
       for (let i = lascas.n - 1; i >= 0; i--) { const o = lascas.a[i]; o.t += dt; o.x += o.vx * dt; o.y += o.vy * dt; o.vx *= 1 - 0.9 * dt; o.vy *= 1 - 0.9 * dt; o.ang += o.om * dt; if (o.t >= o.d) lascas.quita(i); }
       for (let i = ondas.n - 1; i >= 0; i--) { const o = ondas.a[i]; o.t += dt; o.r += o.v * dt * (1 - 0.6 * o.t / o.d); if (o.t >= o.d) ondas.quita(i); }
-      for (let i = letras.n - 1; i >= 0; i--) { const o = letras.a[i]; o.t += dt; o.y -= 15 * dt * (1 - o.t / o.d); if (o.t >= o.d) letras.quita(i); }
+      for (let i = letras.n - 1; i >= 0; i--) { const o = letras.a[i], tope = techoLetras(o); o.t += dt; if (o.y > tope) o.y = Math.max(tope, o.y - 15 * dt * (1 - o.t / o.d)); if (o.t >= o.d) letras.quita(i); }
       if (banner.t < banner.d) banner.t += dt;
       if (consejo.t < consejo.d) consejo.t += dt;
       if (premio.t < premio.d) premio.t += dt;
@@ -1322,6 +1328,8 @@ export default {
         if (tCadena <= 0) { if (mult > 3) { letra('Cadena rota', nave.x, nave.y - 18, C.gris, 14, 0.8); son.arpegio([64, 59], { paso: 0.09, dur: 0.16, tipo: 'sine', vol: 0.04 }); } mult = 1; cadena = 0; tCadena = 0; }
       }
       if (tAcum > 0) { tAcum -= dt; if (tAcum <= 0) { if (acum >= 60 && nave.viva) letra('+' + acum, nave.x + 4, nave.y - 14, C.cian, 14, 0.7); acum = 0; } }
+      cuenta.v = acum >= 20 && tAcum > 0 && nave.viva;
+      if (cuenta.v) { cuenta.s = '+' + acum; cuenta.x = nave.x + 4; cuenta.y = limitar(nave.y - 32, techoLetras(cuenta) - 2, fondoLetras()); cuenta.v = !letras.n || api.relevar(cuenta, letras.a.slice(0, letras.n)); }
     }
 
     /* ---------- música: un colchón suave con arpegios, a base de tonos cortos (al pausar se calla sola) */
@@ -1517,12 +1525,18 @@ export default {
     }
 
     function dibujarLetras(g) {
-      for (let i = 0; i < letras.n; i++) { const o = letras.a[i], u = o.t / o.d; api.texto(o.s, o.x, Math.round(o.y), { tam: o.tam, color: o.c, alinear: 'center', alfa: u < 0.6 ? 1 : (1 - u) / 0.4, sombra: true }); }
+      for (let i = 0; i < letras.n; i++) {
+        const o = letras.a[i], u = o.t / o.d, ve = libre(o);
+        if (ve > 0) api.texto(o.s, o.x, Math.round(o.y), { tam: o.tam, color: o.c, alinear: 'center', alfa: ve * (u < 0.6 ? 1 : (1 - u) / 0.4), sombra: true });
+      }
       if (premio.t < premio.d) {
         const u = premio.t / premio.d, k = Math.min(1, premio.t / 0.18);
         api.texto(premio.s, 6 - 14 * (1 - k), HUD + 3, { tam: 16, color: premio.c, alfa: u < 0.75 ? k : (1 - u) / 0.25, sombra: true });
       }
     }
+    const alfaBanner = () => (banner.t < banner.d ? limitar(Math.min(banner.t / 0.25, (banner.d - banner.t) / 0.45), 0, 1) : 0);
+    /** Cuánto se ve un texto suelto: encima de las letras del banner, nada. */
+    const libre = o => (o.y > 50 && o.y < 104 && Math.abs(o.x - W / 2) < 120 ? 1 - alfaBanner() : 1);
     /** Banner y consejos: van por detrás de la acción, así nunca tapan una roca ni la nave. */
     function dibujarCarteles(g) {
       if (consejo.t > 0 && consejo.t < consejo.d) {
@@ -1531,7 +1545,7 @@ export default {
         api.texto(consejo.s, W / 2, 201, { tam: 14, color: consejo.c, alinear: 'center', alfa: a });
       }
       if (banner.t < banner.d) {
-        const a = Math.min(1, banner.t / 0.25, (banner.d - banner.t) / 0.45), w = 200 * Math.min(1, banner.t / 0.3);
+        const a = alfaBanner(), w = 200 * Math.min(1, banner.t / 0.3);
         g.globalAlpha = 0.5 * a; g.fillStyle = C.negro; g.fillRect(-8, 60, W + 16, 48);
         g.globalAlpha = 0.7 * a; g.fillStyle = banner.c; g.fillRect(W / 2 - w / 2, 60, w, 0.5); g.fillRect(W / 2 - w / 2, 107.5, w, 0.5); g.globalAlpha = 1;
         api.texto(banner.s, W / 2, 60, { tam: 30, color: banner.c, alinear: 'center', brillo: 0.7, alfa: a });
@@ -1600,7 +1614,7 @@ export default {
         g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       }
       dibujarAvisos(g);
-      if (acum >= 20 && tAcum > 0 && nave.viva) api.texto('+' + acum, nave.x + 4, Math.max(HUD + 2, nave.y - 32), { tam: 14, color: mult >= 8 ? C.ambar : C.cian, alinear: 'center', sombra: true });
+      if (cuenta.v && libre(cuenta) > 0) api.texto(cuenta.s, cuenta.x, cuenta.y, { tam: 14, color: mult >= 8 ? C.ambar : C.cian, alinear: 'center', alfa: libre(cuenta), sombra: true });
       dibujarLetras(g);
       dibujarHUD(g);
     }
@@ -1731,13 +1745,13 @@ export default {
         }
         g.globalAlpha = 1;
         for (let i = 0; i < 3; i++) {
-          const dur = 1.9 + i * 0.32, u = tau / dur, a = i * 2.1 + 0.5;
+          const dur = 1.9 + i * 0.32, u = tau / dur, a = i * 2.1 + 0.5, ve = i < 2 ? 0.32 : 0.7;   // `ve`: hasta que sale el siguiente
           if (u < 1) {
             const e = u * u * u, s = 1 - Math.exp(-tau * 3), x = xf - 14 * tau + Math.cos(a) * 15 * s, y = Y + Math.sin(a) * 9 * s;
             const cx = x + (nx + 4 - x) * e, cy = y + (ny - y) * e;
             g.globalCompositeOperation = 'lighter'; poner(g, brilloCristal[0], cx, cy); g.globalCompositeOperation = 'source-over';
             poner(g, cristalSpr[0][Math.floor(t * 9 + i * 3) & 7], cx, cy);
-          } else if (tau - dur < 0.7) api.texto(MULTS[i + 1], nx + 2, Y - 21 - (tau - dur) * 8, { tam: 14, color: C.cian, alinear: 'center', alfa: 1 - (tau - dur) / 0.7 });
+          } else if (tau - dur < ve) api.texto(MULTS[i + 1], nx + 2, Y + 14 - (tau - dur) * 8, { tam: 14, color: C.cian, alinear: 'center', alfa: 1 - (tau - dur) / ve });
         }
       }
       dibujarNave(g, nx, ny, Math.cos(t * 1.3) * 0.7, t, 0.6);
@@ -1750,7 +1764,7 @@ export default {
         for (const p of [rocas, pulsos, orbes, cristales, cometas, avisos, drones, lascas, ondas, letras, cola]) p.vaciar();
         parts.vaciar();
         vidas = 3; proxVida = VIDA_EXTRA; sector = 1; fase = 'cinturon'; tFase = 0; tSector = 0; tEvento = 0; tj = 0; guion = 0; ultimoEvento = '';
-        mult = 1; cadena = 0; tCadena = 0; acum = 0; tAcum = 0; saltoMult = 0; avance = 0; ritmoFondo = 1; cieloX = 0; finEnviado = false; tGolpe = tRotura = tCruce = 0; paso16 = 0; tPaso = 0.3;
+        mult = 1; cadena = 0; tCadena = 0; acum = 0; tAcum = 0; cuenta.v = false; saltoMult = 0; avance = 0; ritmoFondo = 1; cieloX = 0; finEnviado = false; tGolpe = tRotura = tCruce = 0; paso16 = 0; tPaso = 0.3;
         mena.v = false; mena.aviso = 0; banner.t = banner.d = 0; consejo.t = consejo.d = 0; premio.t = premio.d = 0;
         for (const k in vistos) delete vistos[k];
         pil.t = 0; pil.ix = pil.iy = 0; pil.esc = 0; pil.a = false;

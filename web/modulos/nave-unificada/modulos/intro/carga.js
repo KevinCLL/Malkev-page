@@ -62,7 +62,7 @@ const ESTILO = `
 .mkc.mkc-indet .mkc-barra i{width:34%;border-radius:3px;animation:mkc-vaiven 1.9s cubic-bezier(.45,0,.55,1) infinite alternate}
 .mkc.mkc-indet .mkc-barra b{display:none}
 @keyframes mkc-vaiven{from{transform:translateX(-17.6%)}to{transform:translateX(211.8%)}}
-.mkc.mkc-tarde{animation:mkc-tarde var(--mkc-retardo,.35s) step-end both}
+.mkc.mkc-tarde{animation:mkc-tarde var(--mkc-retardo,.35s) step-end}
 @keyframes mkc-tarde{from{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.mkc-barra b,.mkc-pasos li[data-e="cargando"] i{animation:none}.mkc{transition-duration:1ms}}
 `;
