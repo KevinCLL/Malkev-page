@@ -127,6 +127,9 @@ que se dibuja por primera vez, aunque se compilara antes. El perfil entero queda
 (Rendimiento), y `node fluidez/pila.mjs <perfil> getProgramParameter` dice quién llamó a esa función cada vez. Apuntarlo frena
 un poco la página; con `--sin-perfil` se mide sin él.
 
+Al final van los avisos y los errores de la consola del navegador, con el sitio donde salieron. En Windows hay cosas que la tarjeta
+se niega a pintar sin que falle nada: solo se notan ahí.
+
 Una tabla dice cuánta memoria se lleva la nave al embarcar, en cada viaje y al volver: la de la página, la de todos los procesos
 del navegador y, en Windows, la de la tarjeta gráfica. En la última fila ya se ha tirado lo que no se usa: si al acabar queda
 bastante más que al embarcar, algo no se suelta.

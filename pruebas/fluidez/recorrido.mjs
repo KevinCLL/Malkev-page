@@ -36,6 +36,13 @@ await contexto.addInitScript(piloto);
 if (op.calidad) await contexto.addInitScript((preset) => localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset })), op.calidad);
 const p = await contexto.newPage(), errores = [];
 p.on('pageerror', (e) => errores.push(e.message.slice(0, 160)));
+let donde = 'carga'; // por dónde va, para saber de dónde sale cada aviso: en Windows, lo que la tarjeta no pinta solo se nota ahí
+const avisos = new Map();
+p.on('console', (m) => {
+  if (!['error', 'warning'].includes(m.type())) return;
+  const texto = m.text().replace(/^\[\.WebGL-0x[\da-f]+\] ?/i, '').slice(0, 220), a = avisos.get(texto) ?? { veces: 0, sitios: new Set() };
+  avisos.set(texto, a); a.veces++; a.sitios.add(donde);
+});
 await p.goto(`${op.web}/modulos/nave-unificada/index.html?intro=0`, { waitUntil: 'load' });
 const embarque = await embarcar(p);
 
@@ -46,7 +53,7 @@ const estado = () => p.evaluate(async () => {
 const inicio = await estado();
 console.log(`nave ${inicio.version} · ${inicio.tarjeta} · ventana ${inicio.ventana} · lienzo ${inicio.lienzo} · calidad ${inicio.calidad} ${inicio.escala} % · embarcar ${embarque.toFixed(1)} s`);
 
-const esperar = (ms) => p.waitForTimeout(ms), en = (nombre) => p.evaluate((n) => window.__piloto.en(n), nombre);
+const esperar = (ms) => p.waitForTimeout(ms), en = (nombre) => { if (nombre && nombre !== 'preparar') donde = nombre; return p.evaluate((n) => window.__piloto.en(n), nombre); };
 const saltos = []; // lo que la nave apunta de cada fotograma tardío (desde la 1.8), recogido antes de que lo olvide
 async function recoger() {
   saltos.push(...(await p.evaluate(() => { const d = window.Malkevnia.diagnostico; if (!d?.saltos) return []; const l = [...d.saltos, ...d.tirones].map((x) => ({ ...x })); d.saltos.length = d.tirones.length = 0; return l; })));
@@ -57,6 +64,7 @@ const apuntarMemoria = async (momento, como) => memorias.push({ momento, ...(awa
 const perfil = op['sin-perfil'] ? null : await grabador(p), parones = [];
 /** Hace algo con el perfil en marcha y explica cada parón. Encenderlo y apagarlo también para la página: eso no se cuenta. */
 async function medir(nombre, f) {
+  donde = nombre;
   await en('preparar'); await perfil?.empezar(); await esperar(400); await en('');
   const desde = await p.evaluate(() => performance.now());
   try { await f(); } finally {
@@ -186,7 +194,7 @@ for (const v of pedidas(VIAJES, 'viajes')) await probar(v, () => medir(`viaje-${
 /* ---------- lo que ha salido ---------- */
 await recoger(); await en('preparar'); await apuntarMemoria('al acabar, ya limpia', { limpia: true });
 const fin = await estado(), datos = await p.evaluate((d) => { const P = window.__piloto, D = window.Malkevnia.diagnostico; return { resumen: P.resumen(d), cuadros: P.cuadros.map((c) => [Math.round(c[0] * 10) / 10, c[1]]), sitios: P.sitios, estrenos: P.estrenos, largos: P.largos, marcas: P.marcas, salas: D?.salas, arranque: D?.arranque, texto: D?.resumen?.() }; }, empieza);
-writeFileSync(join(salida, 'recorrido.json'), JSON.stringify({ inicio, fin, ...datos, parones, alEmbarcar, saltos, entradas, memorias }));
+writeFileSync(join(salida, 'recorrido.json'), JSON.stringify({ inicio, fin, ...datos, parones, alEmbarcar, saltos, entradas, memorias, avisos: [...avisos].map(([texto, { veces, sitios }]) => ({ texto, veces, sitios: [...sitios] })) }));
 const { largos, resumen: { periodo, por } } = datos;
 delete por.preparar;
 console.log(`\nLa pantalla da un fotograma cada ${periodo.toFixed(1)} ms (${Math.round(1000 / periodo)} por segundo). Al acabar: calidad ${fin.calidad} ${fin.escala} %, lienzo ${fin.lienzo}`);
@@ -229,5 +237,7 @@ if (!perfil) {
 }
 if (alEmbarcar.length) console.log(`\nAntes, mientras embarcaba (${alEmbarcar.length}); de eso se encarga carga.mjs:\n${agrupar(alEmbarcar.filter((x) => x.ms > 100)).split('\n').slice(0, 12).join('\n')}`);
 if (errores.length) console.log('Errores de la página:\n  ' + [...new Set(errores)].join('\n  '));
+console.log(`\nAvisos en la consola del navegador: ${avisos.size || 'ninguno'}`);
+for (const [texto, { veces, sitios }] of [...avisos].slice(0, 20)) console.log(`  ${String(veces).padStart(4)}×  ${[...sitios].join(', ')}: ${texto}`);
 console.log(`\nLos datos, en ${salida}`);
 await b.close();
