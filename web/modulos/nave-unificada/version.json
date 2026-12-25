@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-25T08:05:24",
+ "construida": "2026-12-25T08:25:21",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -39,7 +39,7 @@
   },
   "iluminacion": {
    "ficheros": 18,
-   "modificado": "2026-12-25T00:05:29"
+   "modificado": "2026-12-25T08:19:59"
   },
   "intro": {
    "ficheros": 6,
@@ -63,7 +63,7 @@
   },
   "mundos-exoticos": {
    "ficheros": 6,
-   "modificado": "2026-12-25T03:17:25"
+   "modificado": "2026-12-25T08:24:05"
   },
   "orbitas": {
    "ficheros": 12,
@@ -83,7 +83,7 @@
   },
   "planetas-procedurales": {
    "ficheros": 1,
-   "modificado": "2026-12-25T04:51:02"
+   "modificado": "2026-12-25T08:19:39"
   },
   "recreativas": {
    "ficheros": 13,
@@ -145,6 +145,10 @@
   "integracion.js",
   "modulos/logros/montaje.js",
   "modulos/logros/montaje.js",
+  "modulos/logros/logros.js",
+  "modulos/logros/logros.js",
+  "modulos/logros/logros.js",
+  "index.html",
   "index.html",
   "index.html",
   "index.html",
@@ -177,7 +181,6 @@
   "modulos/intro/carga.js",
   "modulos/intro/carga.js",
   "modulos/intro/carga.js",
-  "modulos/mundos-exoticos/montaje.js",
   "index.html",
   "modulos/recreativas/sala-recreativa.js",
   "modulos/recreativas/sala-recreativa.js",
@@ -209,5 +212,5 @@
  ],
  "omitidas": {},
  "canon": "canon: 137 cambios hechos en 37 ficheros, 18 ya estaban, 2 saltados",
- "precargas": 193
+ "precargas": 194
 }

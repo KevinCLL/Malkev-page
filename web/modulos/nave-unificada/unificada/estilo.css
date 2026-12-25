@@ -58,12 +58,27 @@ html #start{z-index:var(--z-carga)}
 html #fade{z-index:var(--z-fundido)}              /* antes 40: quedaba por debajo de fichas y lectores */
 html #fade[style*="opacity: 1"]{transition-duration:.35s}   /* a negro, deprisa: al otro lado hay un viaje esperando (fundido.js) */
 html.mk-negro #fade{opacity:1!important}          /* universo → museo en un solo fundido (capa.js, descender) */
+/* portada › (la pantalla de inicio. construir.py copia lo de entre estas dos marcas dentro de la página: así el primer fotograma ya sale como se queda, sin esperar a esta hoja) */
 /* pantallas: que el contenido no quede bajo la cámara ni la barra de gestos */
 html .screen{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (max-width:640px){html #pause{background:rgba(6,4,14,.93)}}   /* sin esto, la ficha de la sala asoma detrás del título */
-html #pause{padding-block:max(24px,5vh,calc(12px + env(safe-area-inset-top,0px))) max(24px,5vh,calc(12px + env(safe-area-inset-bottom,0px)))}
+/* la barra de carga y la lista de sistemas de la portada: están en la página desde el principio, así que su estilo también (hud.js, crearCarga) */
+#mk-carga{position:relative;height:3px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;max-width:360px}
+#mk-carga i{display:block;height:100%;width:100%!important;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transform:scaleX(0);transform-origin:0 50%;transition:transform .4s;will-change:transform}
+#mk-carga::after{content:'';position:absolute;inset:0 auto 0 0;width:22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:mk-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite;will-change:transform}
+#mk-carga.pasos i{transition:none}#mk-carga.lista::after{display:none}
+@keyframes mk-brillo{to{transform:translateX(455%)}}
+#mk-carga-lista{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 10px;font:500 11px var(--f-mono,monospace);color:var(--muted,#a99cd6);max-width:520px}
+#mk-carga-lista li::before{content:'○ ';color:var(--muted,#a99cd6)}
+#mk-carga-lista li.ok::before{content:'● ';color:#6affc8}
+#mk-carga-lista li.err::before{content:'✕ ';color:#ff8a9a}
+@media (prefers-reduced-motion:reduce){#mk-carga i{transition:none}#mk-carga::after{animation:none}}
 /* en pantallas bajas (móvil en horizontal) la tarjeta de inicio y la del panel no caben: que hagan scroll */
 html #start,html #panel{overflow-y:auto;overscroll-behavior:contain}
+/* con las letras de la nave el título ocupa dos líneas, y con las del sistema, mientras llegan, una: el sitio ya está guardado. Y las filas,
+   igual de altas con unas que con otras (1.32 es el alto de línea de JetBrains Mono) */
+html #start :is(.eb,#ctrls,#mk-carga-lista){line-height:1.32}
+@media (min-width:676px) and (min-height:521px){html #start .card h1{min-height:2em}}
+@media (max-width:480px){html #start #loadStatus{font-size:11px;letter-spacing:0}}   /* que «Sistemas en línea: 10 de 12 · …» quepa en una */
 /* móvil en horizontal: la portada entera, con «Embarcar» a la vista, sin tener que bajar */
 @media (max-height:520px) and (min-width:560px){
   html #start .card{max-width:860px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px 28px;align-items:start}
@@ -77,6 +92,9 @@ html #start,html #panel{overflow-y:auto;overscroll-behavior:contain}
   html #start #mk-carga{max-width:none}
   html #start #mk-carga-lista{display:none}
 }
+/* ‹ portada */
+@media (max-width:640px){html #pause{background:rgba(6,4,14,.93)}}   /* sin esto, la ficha de la sala asoma detrás del título */
+html #pause{padding-block:max(24px,5vh,calc(12px + env(safe-area-inset-top,0px))) max(24px,5vh,calc(12px + env(safe-area-inset-bottom,0px)))}
 /* .card es width:100% y el panel le suma padding:24px: sin esto se sale 48 px de la pantalla en móvil */
 html #panel .card{box-sizing:border-box}
 /* el plano compacto va sin marco propio (--bare): el marco es el de #mini, igual que la ficha de la sala */

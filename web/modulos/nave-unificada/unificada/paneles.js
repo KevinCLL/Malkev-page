@@ -11,6 +11,10 @@
 // Son dos pasos, porque Chrome no usa el mismo programa para un cristal a medio fundir que para el mismo cristal ya quieto: primero todo a
 // medias y luego los cristales del todo. Sin el segundo, el parón llegaba justo al acabar de aparecer el panel. Lo que no es cristal se queda a
 // medias: un panel opaco a pantalla completa taparía a los demás, y lo que está tapado no se dibuja.
+//
+// Los paneles de a bordo no tienen cortina: se ensayan con muestras (muestras.js), al final de la carga y con la pantalla de inicio delante.
+
+import { AVISOS, fenomeno, alEmbarcar, aMano } from './muestras.js';
 
 const HOJA = `
 .mk-ensayo.mk-ensayo [hidden]{display:block!important}
@@ -20,22 +24,8 @@ const HOJA = `
 .mk-puesto .mk-muestras .fx-panel,.mk-puesto .mk-muestras .fx-aviso{transform:none!important}
 .mk-ensayo *{pointer-events:none!important}
 .mk-quieto *{transition:none!important}
-.mk-muestras{position:absolute;inset:0;overflow:hidden;pointer-events:none}`;
-
-// Los avisos de la nave salen en cualquier viaje, casi siempre al llegar: la primera vez se ensaya uno entrando, otro yéndose y un mensaje.
-const aviso = (clase, tras) => `<div class="lg-aviso ${clase}"><div class="lg-ico"><svg class="lg-svg" viewBox="0 0 24 24"><path d="M12 3l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8z"/></svg></div><div class="lg-aviso-t"><div class="lg-eb">Rumbo</div><b>La Malkevnia</b><p>Rumbo fijado</p></div>${tras}<i class="lg-t"></i></div>`;
-const MUESTRAS = `<div class="mk-toast on"><b>La Malkevnia</b><span>Rumbo fijado</span></div>
-<div class="lg-avisos">${aviso('is-logro', '<kbd class="lg-kbd">L</kbd>')}${aviso('is-paso is-sale', '<button type="button" class="lg-x" tabindex="-1">×</button>')}</div>`;
-
-// Los fenómenos del universo y del vuelo llegan medio minuto después, con sus avisos y su ficha en el panel del clima, y nada de eso existe
-// hasta entonces. Van tal como salen y acaban en su sitio: un cristal a menos de 24 px del borde de la pantalla ya necesita otro programa, así
-// que hacen falta el primer aviso, pegado arriba, y el segundo. Con una interferencia (`fx-interf`) tiemblan y cambian de tono: otros dos.
-const ASTEROIDE = '<div class="fx-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.500l6-.5 5 4 1.500 6-3 6.500-7 1.500-5.500-4L3 10z"/><circle cx="10" cy="10" r="1.600"/><circle cx="15" cy="14.500" r="1.100"/></svg></div>';
-const barra = ancho => `<div class="fx-bar"><i style="width:${ancho}"></i></div>`, escrito = (clase, titulo, texto, resto = '') => `<div class="fx-txt"><div class="${clase}">${titulo}</div>${texto}${resto}</div>`;
-const avisa = clase => `<div class="fx-aviso ${clase}">${ASTEROIDE}${escrito('fx-tit', 'Tormenta de asteroides', '<div class="fx-msg">Rumbo fijado</div>')}<div class="fx-cta">3 s</div></div>`;
-const fenomeno = (modo, tiembla = '') => `<div class="fx-hud ${tiembla}" data-modo="${modo}"><div class="fx-avisos">${avisa('fx-prec')}${avisa('fx-pel')}</div>
-<div class="fx-panel"><div class="fx-ph"><span>Clima espacial</span><span class="fx-pc">1</span></div><div class="fx-items"><div class="fx-it">${ASTEROIDE}${escrito('fx-in', 'Tormenta de asteroides', '<div class="fx-is">Aproximación</div>', barra('63.300%'))}</div></div>
-<div class="fx-meds">${['1.200%', '7%', '100%'].map(n => `<div class="fx-med"><div class="fx-ml"><span>Rumbo</span><b>${n}</b></div>${barra(n)}</div>`).join('')}</div></div></div>`;
+.mk-muestras{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.mk-abordo{position:fixed;inset:0;z-index:2147483000;overflow:hidden;opacity:.004;pointer-events:none}`;
 
 const CASI = .996;   // en pantalla no pasa de 1 sobre 255
 const cuadro = () => new Promise(r => { const t = setTimeout(r, 250); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
@@ -44,40 +34,95 @@ const poner = (e, v, si = '') => { const t = e.style.transition; e.style.transit
 /** Lo que se funde, y lo que está escondido por estilo: se enseña a medias, que es como lo compone la tarjeta mientras aparece. */
 const seFunde = c => +c.opacity < 1 || c.visibility !== 'visible' || c.animationName !== 'none' || (/opacity|all/.test(c.transitionProperty) && /[1-9]/.test(c.transitionDuration));
 
-let hoja = null, avisos = false; const vistos = new Set();
+// Chrome guarda sus programas en el disco: basta con ensayar cada cosa en la primera visita, y en las demás no se hace esperar a nadie. Se repite
+// si cambia la versión de la nave o la de Chrome, y a la semana por si los ha tirado.
+const CLAVE = 'malkevnia.paneles', SEMANA = 7 * 864e5, version = () => `${window.Malkevnia?.unificada} ${navigator.userAgent}`, vistos = new Set();
+const memoria = () => { try { const o = JSON.parse(localStorage.getItem(CLAVE)); return o?.version === version() ? o : {}; } catch { return {}; } };
+const sabido = que => vistos.has(que) || Date.now() - memoria()[que] < SEMANA;
+const recordar = que => { vistos.add(que); try { localStorage.setItem(CLAVE, JSON.stringify({ ...memoria(), version: version(), [que]: Date.now() })); } catch { /* sin memoria: se ensaya siempre */ } };
+
+let hoja = null, cajas = 0;
 const SOLOS = new Set(['atlas']);   // viajes que ya ensayan lo suyo antes de darse por abiertos: aquí, solo los avisos de la nave
 
 /**
- * Ensaya los paneles de `caja` con la cortina echada, y acaba cuando ya han salido por pantalla. Una vez por viaje: lo compilado se queda.
+ * Una caja con muestras, que ni se toca ni se lee, y sus testigos: textos recién puestos, uno por paso, que avisan cuando han llegado a la
+ * pantalla. Para entonces ya está compilado todo lo que se enseñó con ellos. Contar fotogramas no vale: una tarjeta con cola va varios por detrás.
+ */
+function conTestigos(clase, html) {
+  if (!hoja) document.head.appendChild(hoja = Object.assign(document.createElement('style'), { textContent: HOJA }));
+  const yo = `mk-ensayo-${++cajas}-`, caja = Object.assign(document.createElement('div'), { className: clase, inert: true, innerHTML: html }); caja.setAttribute('aria-hidden', 'true');
+  let puestos = 0, salidos = 0; const mira = window.PerformanceObserver?.supportedEntryTypes?.includes('element') ? new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.identifier.startsWith(yo)) salidos = Math.max(salidos, +e.identifier.slice(yo.length)); }) : null;
+  mira?.observe({ type: 'element', buffered: true });
+  return {
+    caja, quitar() { mira?.disconnect(); caja.remove(); },
+    /** Pone otro testigo y dice si ha salido. Deja de esperarlo a la hora `fin`, o cuando `sigue` dice que no. */
+    async paso(fin, sigue) {
+      const este = ++puestos; caja.insertAdjacentHTML('beforeend', `<p elementtiming="${yo}${este}">La Malkevnia</p>`); if (!mira) setTimeout(() => { salidos = este; }, 150);
+      for (let n = 0; sigue() && performance.now() < fin && (n < 2 || salidos < este); n++) await cuadro();
+      return salidos >= este;
+    },
+  };
+}
+
+/**
+ * Ensaya los paneles de `caja` con la cortina echada, y acaba cuando ya han salido por pantalla. Una vez por viaje: lo compilado se queda, y
+ * de una visita a otra también.
  * `tope`, en ms, es lo más que se hace esperar: un viaje que aún está cargando no da fotogramas y no tiene que quedarse en negro por esto.
  * Si el capitán se va mientras tanto, lo deja todo como estaba y la cortina, como la haya puesto la vuelta.
  */
 export async function ensayarPaneles(caja, viaje, { tope = 1200 } = {}) {
-  const cortina = document.getElementById('fade'); if (!caja?.isConnected || !(cortina?.style.opacity > .9) || vistos.has(viaje)) return;
-  vistos.add(viaje); if (!hoja) document.head.appendChild(hoja = Object.assign(document.createElement('style'), { textContent: HOJA }));
-  const conAvisos = !avisos && !!document.querySelector('.lg-avisos'); avisos ||= conAvisos;   // si «Logros» aún no ha llegado, otra vez será
-  const testigo = 'mk-ensayo-' + viaje, clima = caja.querySelector('.fx-hud[data-modo]'), muestra = Object.assign(document.createElement('div'), { className: 'mk-muestras', inert: true, innerHTML: (conAvisos ? MUESTRAS : '') + (clima ? fenomeno(clima.dataset.modo) + fenomeno(clima.dataset.modo, 'fx-interf') : '') });
-  const tapan = [cortina, ...document.querySelectorAll('.mkc')], marcados = [], que = SOLOS.has(viaje) ? muestra : caja;   // .mkc: la pantalla de carga de un viaje que tarda
+  const cortina = document.getElementById('fade'); if (!caja?.isConnected || !(cortina?.style.opacity > .9) || sabido(viaje)) return; vistos.add(viaje);
+  const conAvisos = !sabido('abordo') && !sabido('avisos') && !!document.querySelector('.lg-avisos');   // si «Logros» aún no ha llegado, otra vez será
+  if (SOLOS.has(viaje) && !conAvisos) return;
+  const clima = caja.querySelector('.fx-hud[data-modo]')?.dataset.modo, m = conTestigos('mk-muestras', (conAvisos ? AVISOS : '') + (clima ? fenomeno(clima) + fenomeno(clima, 'fx-interf') : ''));
+  const tapan = [cortina, ...document.querySelectorAll('.mkc')], marcados = [], que = SOLOS.has(viaje) ? m.caja : caja;   // .mkc: la pantalla de carga de un viaje que tarda
 
-  // el testigo es un texto recién puesto, uno por paso: cuando el navegador dice que ha llegado a la pantalla, ya está compilado todo lo que se enseñó con él
-  let salidos = 0; const mira = window.PerformanceObserver?.supportedEntryTypes?.includes('element') ? new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.identifier.startsWith(testigo + '-')) salidos = Math.max(salidos, +e.identifier.slice(testigo.length + 1)); }) : null;
-  if (mira) mira.observe({ type: 'element', buffered: true });
-  const atestiguar = paso => { muestra.insertAdjacentHTML('beforeend', `<p elementtiming="${testigo}-${paso}">La Malkevnia</p>`); if (!mira) setTimeout(() => { salidos = paso; }, 150); };
-
-  muestra.setAttribute('aria-hidden', 'true'); caja.appendChild(muestra); caja.classList.add('mk-quieto'); que.classList.add('mk-ensayo');
-  for (const e of que.querySelectorAll('*')) if (seFunde(getComputedStyle(e))) marcados.push(e);
-  for (const e of marcados) e.setAttribute('data-mk-ensayo', getComputedStyle(e).backdropFilter === 'none' ? '' : 'cristal');
+  caja.appendChild(m.caja); caja.classList.add('mk-quieto'); que.classList.add('mk-ensayo');
+  for (const e of que.querySelectorAll('*')) { const c = getComputedStyle(e); if (seFunde(c)) marcados.push([e, c.backdropFilter === 'none' ? '' : 'cristal']); }
+  for (const [e, clase] of marcados) e.setAttribute('data-mk-ensayo', clase);
   for (const e of tapan) poner(e, CASI, 'important');
   try {
-    const fin = performance.now() + tope;
-    for (const paso of [1, 2]) {   // a medio fundir, y ya quieto
-      que.classList.toggle('mk-puesto', paso === 2); atestiguar(paso);
-      for (let n = 0; caja.isConnected && performance.now() < fin && (n < 2 || salidos < paso); n++) await cuadro();
-    }
-    await cuadro();
+    const fin = performance.now() + tope, sigue = () => caja.isConnected;
+    for (const puesto of [false, true]) { que.classList.toggle('mk-puesto', puesto); await m.paso(fin, sigue); }   // a medio fundir, y ya quieto
+    await cuadro(); if (sigue()) { recordar(viaje); if (conAvisos) recordar('avisos'); }
   } finally {
-    mira?.disconnect(); muestra.remove(); que.classList.remove('mk-ensayo', 'mk-puesto'); for (const e of marcados) e.removeAttribute('data-mk-ensayo');
+    m.quitar(); que.classList.remove('mk-ensayo', 'mk-puesto'); for (const [e] of marcados) e.removeAttribute('data-mk-ensayo');
     void document.body.offsetWidth; caja.classList.remove('mk-quieto');      // ya está todo como estaba: al volver las transiciones no hay nada que fundir
     for (const e of tapan) if (+e.style.opacity === CASI) { if (e === cortina) poner(e, 1); else e.style.opacity = ''; }   // si la ha tocado otro, manda el otro
   }
+}
+
+/**
+ * Lo mismo cuando no hay cortina: unas muestras encima de todo, tan transparentes que no se ven. También en dos pasos: sus animaciones a la mitad, tan
+ * despacio que ahí siguen cuando la tarjeta las dibuja, y luego acabadas. Al terminar la caja ya no está y la página ha salido del fotograma. Si
+ * no, en un equipo sin tarjeta el primer dibujo de la nave, que es muy largo, compartiría el procesador con esas animaciones.
+ */
+async function alUno(html, tope, sigue) {
+  const m = conTestigos('mk-abordo', html); document.body.appendChild(m.caja);
+  const fin = performance.now() + tope, mueve = m.caja.getAnimations({ subtree: true }).map(a => [a, a.effect.getComputedTiming()]).filter(([, t]) => t.endTime < Infinity);
+  try {
+    for (const [a, t] of mueve) { a.currentTime = t.delay + t.activeDuration / 2; a.playbackRate = .01; }
+    const medias = await m.paso(fin, sigue); for (const [a] of mueve) a.finish();
+    return await m.paso(fin, sigue) && medias;
+  } finally { m.quitar(); await cuadro(); await new Promise(r => setTimeout(r)); }
+}
+
+/** Lo que sale nada más embarcar. La carga lo espera, `tope` ms como mucho y solo la primera vez. */
+export async function ensayarAbordo({ sigue = () => true, tope = 600 } = {}) {
+  if (document.hidden || !sigue() || sabido('abordo')) return;
+  await alUno(alEmbarcar(), tope, sigue); recordar('abordo');
+}
+
+/** Lo que se abre a mano, de uno en uno, en los ratos libres de la pantalla de inicio y sin que lo espere nadie. Se deja al pulsar EMBARCAR. */
+export async function ensayarAMano({ sigue = () => true } = {}) {
+  let pulsa = false; const alPulsar = e => { pulsa ||= !!e.target.closest?.('#go'); }, aqui = () => sigue() && !pulsa;
+  const alVolver = () => new Promise(r => (document.hidden ? document.addEventListener('visibilitychange', r, { once: true }) : r()));   // en otra pestaña no se pinta nada
+  const rato = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 5000 }) : setTimeout(r, 200)));
+  addEventListener('pointerdown', alPulsar, true);
+  for (const [que, html] of [['abordo', alEmbarcar()], ...aMano()]) {   // el primero, solo si la carga acabó con la pestaña escondida
+    if (sabido(que)) continue;
+    await alVolver(); await rato(); if (!aqui()) break;
+    if (await alUno(html, 10000, aqui)) recordar(que);
+  }
+  removeEventListener('pointerdown', alPulsar, true);
 }

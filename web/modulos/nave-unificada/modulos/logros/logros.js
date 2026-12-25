@@ -192,9 +192,11 @@ const CSS = `
 .lg-rastreo.is-compacto{display:flex;align-items:center;gap:8px;min-height:30px;padding:6px 12px;border-radius:999px;font:600 12px/1.2 var(--lg-mono);letter-spacing:.04em;white-space:nowrap;max-width:min(320px,calc(100vw - 32px))}
 .lg-rastreo.is-compacto .lg-svg{width:16px;height:16px;color:var(--lg-glow)}
 .lg-rastreo.is-compacto span{overflow:hidden;text-overflow:ellipsis}
-.lg-rastreo.is-flash{animation:lg-flash 1.2s ease-out}
+.lg-rastreo{position:relative}
+.lg-rastreo::after{content:'';position:absolute;inset:-1px;border-radius:inherit;box-shadow:0 0 0 3px var(--lg-glow),0 0 24px var(--lg-glow);opacity:0;pointer-events:none}
+.lg-rastreo.is-flash::after{animation:lg-flash 1.2s ease-out}
 @media (pointer:coarse){.lg-rastreo.is-compacto{min-height:36px}}
-@keyframes lg-flash{0%{box-shadow:0 0 0 0 var(--lg-glow)}30%{box-shadow:0 0 0 3px var(--lg-glow),0 0 24px var(--lg-glow)}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes lg-flash{30%{opacity:1}}
 
 .lg-tablero{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));color:var(--lg-text);font:400 14px/1.5 var(--lg-body);text-align:left;cursor:default}
 .lg-tablero[hidden]{display:none!important}
@@ -415,7 +417,7 @@ const CSS = `
 .lg-calma,.lg-calma::after,.lg-calma .lg-holo,.lg-calma .lg-holo::before,.lg-calma .lg-fondo,.lg-calma .is-foco{animation:none!important}
 .lg-aviso.lg-calma .lg-t{display:none}
 @media (prefers-reduced-motion:reduce){
-  .lg-aviso,.lg-aviso::after,.lg-tablero .lg-holo,.lg-tablero .lg-holo::before,.lg-tablero .lg-fondo,.lg-rastreo.is-flash,.is-foco{animation:none!important}
+  .lg-aviso,.lg-aviso::after,.lg-tablero .lg-holo,.lg-tablero .lg-holo::before,.lg-tablero .lg-fondo,.lg-rastreo.is-flash::after,.is-foco{animation:none!important}
   .lg-aviso .lg-t{display:none}
   .lg-anillo .lg-a-v{transition:none}
 }

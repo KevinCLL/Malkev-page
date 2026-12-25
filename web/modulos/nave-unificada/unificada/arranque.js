@@ -19,6 +19,7 @@ import { aplazarReflejos } from './adelanto.js';
 import { crearEstreno } from './estreno.js';
 import { comprobarTarjeta } from './tarjeta.js';
 import { turno } from './ritmo.js';
+import { ensayarAbordo, ensayarAMano } from './paneles.js';
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
 const HOLGURA = 13;                      // ms de tarjeta gráfica por fotograma: deja sitio para llegar a 60 por segundo
@@ -240,8 +241,12 @@ export async function preparar({ M, RP, adelanto = null, jugando = () => false, 
       }
     } catch (e) { console.warn('preparar: salas', e); } finally { telon.retener(false); }
   }
+  // lo último, con la tarjeta ya libre: lo que prepara Chrome para pintar los paneles de a bordo (paneles.js)
+  const enTierra = () => !jugando(), sinPaneles = e => console.warn('paneles', e);
+  empieza('paneles'); await ensayarAbordo({ sigue: enTierra }).catch(sinPaneles); acaba('paneles');
   res.nivel = nivelActual(); res.escala = RP?.escala?.() ?? 1; res.programas = renderer.info.programs?.length || 0; res.ms = Math.round(performance.now() - t0);
   hito('lista'); alAvanzar(1);
+  if (!document.querySelector('#go[aria-busy]')) ensayarAMano({ sigue: enTierra }).catch(sinPaneles);   // quien ya ha pulsado EMBARCAR no espera a esto
 
   // Cambiar de nivel a bordo (a mano en la pausa, o porque no se puede jugar) recompila la nave. Mientras, se queda el último
   // fotograma y la tarjeta compila en paralelo: hacerlo dibujando la dejaba congelada muchos segundos.

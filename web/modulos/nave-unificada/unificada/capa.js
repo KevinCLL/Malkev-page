@@ -442,7 +442,7 @@ export default async function capa(N) {
     pausa.seccion('Controles', listaControles({ extra }));
     // con todo montado se compila, se sube y se mide una sola vez; después se levanta el telón
     const jugando = () => !!$('start')?.hidden;
-    const avanzar = f => { carga.preparacion(f); if (!jugando()) carga.texto(f < 1 ? `${listo} · preparando las salas (${Math.round(f * 100)} %)` : listo); };
+    const avanzar = f => { carga.preparacion(f); if (!jugando()) carga.texto(f < 1 ? `Preparando las salas (${Math.round(f * 100)} %)` : listo); };
     const avisarNivel = (nivel, enMarcha) => hud.toast(enMarcha ? `Ajustando la nave a calidad «${nivel}»…` : `Calidad «${nivel}», lista`, { ms: 2600 });
     // varios módulos trabajan al oír `loaded`: la página respira antes de seguir
     M.preparada = turno().then(() => preparar({ M, RP, adelanto: M.adelanto || null, jugando, alAvanzar: avanzar, alCambiar: avisarNivel, fuera: () => gestorFuera || modos.actual !== 'nave' })).catch(e => { console.warn('preparar', e); avanzar(1); return null; }).then(r => {
