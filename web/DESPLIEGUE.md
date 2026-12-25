@@ -109,6 +109,7 @@ server {
 
     # El código y los datos de la nave se quedan en un tercio (Caddy ya lo hace con `encode`)
     gzip on;
+    gzip_comp_level 5;
     gzip_proxied any;
     gzip_types text/css text/javascript application/javascript application/json image/svg+xml;
 }
