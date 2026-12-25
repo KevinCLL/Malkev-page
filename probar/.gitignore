@@ -1,0 +1,3 @@
+node_modules/
+# La base de datos, las imágenes subidas y los registros de esta máquina
+datos/

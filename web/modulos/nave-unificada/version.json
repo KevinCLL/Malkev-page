@@ -1,0 +1,237 @@
+{
+ "construida": "2026-12-25T22:33:13",
+ "piezas": {
+  "nave-3d": {
+   "index.html": "0cbed05ce2",
+   "integracion.js": "2c3999a578"
+  },
+  "universo-3d": {
+   "ficheros": 9,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "audio-nave": {
+   "ficheros": 1,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "bitacora": {
+   "ficheros": 2,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "camarote": {
+   "ficheros": 2,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "civilizaciones": {
+   "ficheros": 2,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "controles-moviles": {
+   "ficheros": 1,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "cuerpo-fps": {
+   "ficheros": 3,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "fenomenos": {
+   "ficheros": 20,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "iluminacion": {
+   "ficheros": 19,
+   "modificado": "2026-12-25T21:44:48"
+  },
+  "intro": {
+   "ficheros": 6,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "kallax-3d": {
+   "ficheros": 2,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "libreria-3d": {
+   "ficheros": 23,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "logros": {
+   "ficheros": 6,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "mapa-nave": {
+   "ficheros": 1,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "mundos-exoticos": {
+   "ficheros": 6,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "orbitas": {
+   "ficheros": 12,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "ordenador-abordo": {
+   "ficheros": 2,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "paseo-espacial": {
+   "ficheros": 18,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "planetas-hobby": {
+   "ficheros": 1,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "planetas-procedurales": {
+   "ficheros": 1,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "recreativas": {
+   "ficheros": 14,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "rendimiento": {
+   "ficheros": 1,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "sala-cine": {
+   "ficheros": 162,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "sala-maquinas": {
+   "ficheros": 16,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "sistemas-estelares": {
+   "ficheros": 13,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "superficies": {
+   "ficheros": 4,
+   "modificado": "2026-12-25T21:29:32"
+  },
+  "tripulacion": {
+   "ficheros": 7,
+   "modificado": "2026-12-25T22:33:11"
+  },
+  "vuelo-libre": {
+   "ficheros": 1,
+   "modificado": "2026-12-25T21:29:32"
+  }
+ },
+ "parches": [
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "modulos/ordenador-abordo/ordenador-abordo.js",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "modulos/kallax-3d/kallax-3d.js",
+  "modulos/kallax-3d/kallax-3d.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "universo-3d/universo.js",
+  "modulos/libreria-3d/libreria-3d.js",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "integracion.js",
+  "integracion.js",
+  "modulos/logros/montaje.js",
+  "modulos/logros/montaje.js",
+  "modulos/logros/montaje.js",
+  "modulos/logros/logros.js",
+  "modulos/logros/logros.js",
+  "modulos/logros/logros.js",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "integracion.js",
+  "index.html",
+  "modulos/camarote/camarote.js",
+  "modulos/camarote/camarote.js",
+  "modulos/libreria-3d/libreria-3d.js",
+  "modulos/kallax-3d/kallax-3d.js",
+  "modulos/kallax-3d/kallax-3d.js",
+  "modulos/sala-maquinas/interfaz.js",
+  "modulos/sala-maquinas/interfaz.js",
+  "modulos/cuerpo-fps/montaje.js",
+  "modulos/cuerpo-fps/montaje.js",
+  "modulos/rendimiento/rendimiento.js",
+  "index.html",
+  "index.html",
+  "modulos/libreria-3d/libreria-3d.js",
+  "modulos/libreria-3d/libreria-3d.js",
+  "modulos/kallax-3d/kallax-3d.js",
+  "modulos/camarote/camarote.js",
+  "modulos/camarote/camarote.js",
+  "modulos/sala-maquinas/maquinaria.js",
+  "modulos/recreativas/sala-recreativa.js",
+  "modulos/recreativas/sala-recreativa.js",
+  "modulos/recreativas/decorado.js",
+  "modulos/iluminacion/texturas.js",
+  "modulos/ordenador-abordo/ordenador-abordo.js",
+  "modulos/ordenador-abordo/ordenador-abordo.js"
+ ],
+ "extensiones": [
+  "intro",
+  "civilizaciones",
+  "sistemas-estelares",
+  "mundos-exoticos",
+  "fenomenos",
+  "superficies",
+  "paseo-espacial",
+  "libreria-3d",
+  "iluminacion",
+  "camarote",
+  "sala-maquinas",
+  "orbitas",
+  "recreativas",
+  "sala-cine",
+  "tripulacion",
+  "cuerpo-fps",
+  "logros"
+ ],
+ "omitidas": {},
+ "canon": "canon: 137 cambios hechos en 37 ficheros, 18 ya estaban, 2 saltados",
+ "parches_perdidos": [],
+ "precargas": 202,
+ "con_pista": 89
+}

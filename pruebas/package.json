@@ -1,0 +1,43 @@
+{
+  "name": "@malkevnia/pruebas",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Pruebas de la nueva malkevnia.com: extremo a extremo con Playwright, humo WebGL de los módulos, Lighthouse, despliegue con Docker y lint de todo el repo.",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "lint": "cd .. && eslint -c pruebas/eslint.config.js --max-warnings=0 .",
+    "tipos": "tsc --noEmit",
+    "e2e": "playwright test --project=e2e",
+    "modulos": "playwright test --project=modulos",
+    "informe": "playwright show-report informe",
+    "lighthouse": "lhci autorun --config=lighthouse/lighthouserc.cjs",
+    "docker": "node --test --test-reporter=spec \"docker/*.test.mjs\"",
+    "arranque": "node --test --test-reporter=spec \"arranque/*.test.mjs\"",
+    "fluidez": "node fluidez/medir.mjs",
+    "carga": "node fluidez/carga.mjs",
+    "comparar": "node fluidez/comparar.mjs",
+    "recorrido": "node fluidez/recorrido.mjs",
+    "paginas": "node fluidez/paginas.mjs",
+    "portada": "node fluidez/portada.mjs",
+    "paneles": "node fluidez/paneles.mjs",
+    "cuadros": "node fluidez/cuadros.mjs",
+    "sombreadores": "node fluidez/sombreadores.mjs",
+    "hercios": "node fluidez/hercios.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@lhci/cli": "0.16.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.20.7",
+    "@types/pg": "8.23.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-vue": "10.13.0",
+    "globals": "17.15.0",
+    "pg": "8.23.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
+  }
+}

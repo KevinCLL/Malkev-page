@@ -1,0 +1,4 @@
+# Igual que web.yml, para el catálogo.
+services:
+  catalogo:
+    image: malkevnia-catalogo:pruebas

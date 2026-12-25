@@ -1,0 +1,333 @@
+{
+ "units": "metros",
+ "tile": 1.5,
+ "ship": {
+  "x": 0,
+  "z": 0,
+  "width": 67.5,
+  "depth": 24.0,
+  "height": 3.0,
+  "doorHeight": 2.3
+ },
+ "yaw": "yaw=0 mira a -Z; yaw=-PI/2 mira a +X (proa). Forward=(-sin yaw,0,-cos yaw). Proa hacia +X.",
+ "rooms": [
+  {
+   "id": "pasillo",
+   "name": "Pasillo central",
+   "x": 10.5,
+   "z": 10.5,
+   "width": 43.5,
+   "depth": 3.0,
+   "spawn": {
+    "x": 21,
+    "z": 12,
+    "yaw": -1.5708
+   }
+  },
+  {
+   "id": "maquinas",
+   "name": "Sala de máquinas",
+   "x": 1.5,
+   "z": 1.5,
+   "width": 9.0,
+   "depth": 21.0,
+   "spawn": {
+    "x": 9.3,
+    "z": 12,
+    "yaw": 1.5708
+   }
+  },
+  {
+   "id": "recreativa",
+   "name": "Sala recreativa",
+   "x": 12.0,
+   "z": 1.5,
+   "width": 9.0,
+   "depth": 7.5,
+   "spawn": {
+    "x": 16.5,
+    "z": 8.6,
+    "yaw": 0.0
+   }
+  },
+  {
+   "id": "proyeccion",
+   "name": "Sala de proyección",
+   "x": 22.5,
+   "z": 1.5,
+   "width": 9.0,
+   "depth": 7.5,
+   "spawn": {
+    "x": 27.0,
+    "z": 8.0,
+    "yaw": 0.0
+   }
+  },
+  {
+   "id": "bitacora",
+   "name": "Bitácora",
+   "x": 33.0,
+   "z": 1.5,
+   "width": 9.0,
+   "depth": 7.5,
+   "spawn": {
+    "x": 37.5,
+    "z": 8.0,
+    "yaw": 0.0
+   }
+  },
+  {
+   "id": "juegos",
+   "name": "Sala de juegos",
+   "x": 12.0,
+   "z": 15.0,
+   "width": 9.0,
+   "depth": 7.5,
+   "spawn": {
+    "x": 16.5,
+    "z": 16.0,
+    "yaw": 3.14159
+   }
+  },
+  {
+   "id": "biblioteca",
+   "name": "Biblioteca",
+   "x": 22.5,
+   "z": 15.0,
+   "width": 9.0,
+   "depth": 7.5,
+   "spawn": {
+    "x": 27.0,
+    "z": 16.0,
+    "yaw": 3.14159
+   }
+  },
+  {
+   "id": "ordenador",
+   "name": "Ordenador de a bordo",
+   "x": 33.0,
+   "z": 15.0,
+   "width": 9.0,
+   "depth": 7.5,
+   "spawn": {
+    "x": 37.5,
+    "z": 16.0,
+    "yaw": 3.14159
+   }
+  },
+  {
+   "id": "camarote",
+   "name": "Camarote del capitán",
+   "x": 43.5,
+   "z": 1.5,
+   "width": 9.0,
+   "depth": 7.5,
+   "spawn": {
+    "x": 48.0,
+    "z": 8.0,
+    "yaw": 0.0
+   }
+  },
+  {
+   "id": "esclusa",
+   "name": "Esclusa",
+   "x": 43.5,
+   "z": 15.0,
+   "width": 9.0,
+   "depth": 7.5,
+   "spawn": {
+    "x": 48.0,
+    "z": 16.0,
+    "yaw": 3.14159
+   }
+  },
+  {
+   "id": "puente",
+   "name": "Puente de mando",
+   "x": 54.0,
+   "z": 1.5,
+   "width": 12.0,
+   "depth": 21.0,
+   "spawn": {
+    "x": 54.9,
+    "z": 12,
+    "yaw": -1.5708
+   }
+  }
+ ],
+ "doors": [
+  {
+   "between": [
+    "maquinas",
+    "pasillo"
+   ],
+   "x": 10.5,
+   "z": 10.5,
+   "width": 1.5,
+   "depth": 3.0
+  },
+  {
+   "between": [
+    "pasillo",
+    "puente"
+   ],
+   "x": 52.5,
+   "z": 10.5,
+   "width": 1.5,
+   "depth": 3.0
+  },
+  {
+   "between": [
+    "recreativa",
+    "pasillo"
+   ],
+   "x": 15.0,
+   "z": 9.0,
+   "width": 3.0,
+   "depth": 1.5
+  },
+  {
+   "between": [
+    "proyeccion",
+    "pasillo"
+   ],
+   "x": 25.5,
+   "z": 9.0,
+   "width": 3.0,
+   "depth": 1.5
+  },
+  {
+   "between": [
+    "bitacora",
+    "pasillo"
+   ],
+   "x": 36.0,
+   "z": 9.0,
+   "width": 3.0,
+   "depth": 1.5
+  },
+  {
+   "between": [
+    "pasillo",
+    "juegos"
+   ],
+   "x": 15.0,
+   "z": 13.5,
+   "width": 3.0,
+   "depth": 1.5
+  },
+  {
+   "between": [
+    "pasillo",
+    "biblioteca"
+   ],
+   "x": 25.5,
+   "z": 13.5,
+   "width": 3.0,
+   "depth": 1.5
+  },
+  {
+   "between": [
+    "pasillo",
+    "ordenador"
+   ],
+   "x": 36.0,
+   "z": 13.5,
+   "width": 3.0,
+   "depth": 1.5
+  },
+  {
+   "between": [
+    "camarote",
+    "pasillo"
+   ],
+   "x": 46.5,
+   "z": 9.0,
+   "width": 3.0,
+   "depth": 1.5
+  },
+  {
+   "between": [
+    "pasillo",
+    "esclusa"
+   ],
+   "x": 46.5,
+   "z": 13.5,
+   "width": 3.0,
+   "depth": 1.5
+  }
+ ],
+ "windows": "proa x=66..67.5 z=1.5..22.5; laterales del puente z=0..1.5 y z=22.5..24 x=55.5..64.5; recreativa x=13.5..19.5 z=0..1.5; biblioteca x=24..30 z=22.5..24",
+ "windowList": [
+  {
+   "room": "puente",
+   "cara": "+x",
+   "x0": 66.0,
+   "x1": 67.5,
+   "z0": 1.5,
+   "z1": 22.5,
+   "y0": 0.8,
+   "y1": 2.65
+  },
+  {
+   "room": "puente",
+   "cara": "-z",
+   "x0": 55.5,
+   "x1": 64.5,
+   "z0": 0.0,
+   "z1": 1.5,
+   "y0": 0.8,
+   "y1": 2.65
+  },
+  {
+   "room": "puente",
+   "cara": "+z",
+   "x0": 55.5,
+   "x1": 64.5,
+   "z0": 22.5,
+   "z1": 24.0,
+   "y0": 0.8,
+   "y1": 2.65
+  },
+  {
+   "room": "recreativa",
+   "cara": "-z",
+   "x0": 13.5,
+   "x1": 19.5,
+   "z0": 0.0,
+   "z1": 1.5,
+   "y0": 0.8,
+   "y1": 2.65
+  },
+  {
+   "room": "biblioteca",
+   "cara": "+z",
+   "x0": 24.0,
+   "x1": 30.0,
+   "z0": 22.5,
+   "z1": 24.0,
+   "y0": 0.8,
+   "y1": 2.65
+  }
+ ],
+ "skylight": {
+  "room": "puente",
+  "x0": 56.5,
+  "x1": 64.0,
+  "z0": 8.5,
+  "z1": 15.5,
+  "y": 3.0,
+  "note": "claraboya en el techo del puente, cristal a y=3,44"
+ },
+ "hatches": [
+  {
+   "room": "esclusa",
+   "x": 48.0,
+   "z": 22.5,
+   "facing": "+z",
+   "width": 2.0,
+   "height": 2.3,
+   "note": "compuerta exterior de la esclusa (casco de estribor)"
+  }
+ ]
+}

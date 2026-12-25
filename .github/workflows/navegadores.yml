@@ -1,0 +1,88 @@
+# La nave en Firefox y en el motor de Safari, también como un iPhone, donde todos los navegadores son Safari por dentro.
+# Aparte del CI, y solo cuando cambia algo de la nave.
+name: La nave en otros navegadores
+
+on:
+  push:
+    paths:
+      - web/modulos/**
+      - web/src/scripts/**
+      - pruebas/modulos/**
+      - pruebas/lib/**
+      - pruebas/playwright.config.ts
+      - .github/workflows/navegadores.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: navegadores-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  ASTRO_TELEMETRY_DISABLED: 1
+  FUENTE: json
+  TODO: humo-webgl nave-viva a-bordo cine arranque tarjeta
+
+jobs:
+  nave:
+    name: ${{ matrix.navegador }} · ${{ matrix.parte }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Sin tarjeta gráfica, Firefox solo tiene WebGL en una ventana
+          - { navegador: firefox, motor: firefox, parte: 1/2, ventana: 1 }
+          - { navegador: firefox, motor: firefox, parte: 2/2, ventana: 1 }
+          - { navegador: webkit, motor: webkit, parte: 1/2 }
+          - { navegador: webkit, motor: webkit, parte: 2/2 }
+          - { navegador: iphone, motor: webkit, parte: 1/1, cuales: humo-webgl }
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NAVEGADOR: ${{ matrix.navegador }}
+      CON_VENTANA: ${{ matrix.ventana }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/preparar
+        with:
+          navegador: ${{ matrix.motor }}
+      - run: ${{ matrix.ventana && 'xvfb-run -a -s "-screen 0 1280x800x24"' || '' }} npm run modulos -- ${{ matrix.cuales || env.TODO }} --shard=${{ matrix.parte }}
+        working-directory: pruebas
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: informe-${{ matrix.navegador }}-${{ strategy.job-index }}
+          path: pruebas/informe
+          retention-days: 14
+
+  # En un Mac, Safari dibuja con Metal y le quita el 3D a la página si la tarjeta tarda 15 s en contestar. Solo a mano, desde la pestaña
+  # Actions: GitHub no siempre tiene un Mac libre, y entonces el trabajo sale cancelado.
+  mac:
+    name: webkit en un Mac
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1/2, 2/2]
+    runs-on: macos-latest
+    timeout-minutes: 25
+    env: { NAVEGADOR: webkit }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/preparar
+        with:
+          navegador: webkit
+      - run: npm run modulos -- $TODO --shard=${{ matrix.parte }}
+        working-directory: pruebas
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: informe-mac-${{ strategy.job-index }}
+          path: pruebas/informe
+          retention-days: 14

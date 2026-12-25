@@ -1,0 +1,302 @@
+# Pruebas de la nueva malkevnia.com: web/ (Astro), packages/, probar/ y los módulos 3D de la nave.
+# No publica nada ni toca la web actual (Jekyll en GitHub Pages): el trabajo «Web actual» comprueba
+# justo eso, que salga idéntica.
+# Cómo lanzar cada parte en tu ordenador: pruebas/README.md
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+    # Las entradas nuevas del blog actual no pasan por aquí
+    paths: ['web/**', 'packages/**', 'pruebas/**', 'probar/**', '.github/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  ASTRO_TELEMETRY_DISABLED: 1
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pruebas
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pruebas/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - name: Tipos de las pruebas
+        run: npm run tipos
+
+  web:
+    name: Web · tipos y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx astro check
+      - run: npm run build
+
+  paquetes:
+    name: Buscar paquetes con pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      lista: ${{ steps.buscar.outputs.lista }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: buscar
+        run: |
+          lista=$(
+            for p in packages/*/package.json; do
+              if jq -e '.scripts.test' "$p" > /dev/null; then basename "$(dirname "$p")"; fi
+            done | jq -Rnc '[inputs]'
+          )
+          echo "lista=$lista" | tee -a "$GITHUB_OUTPUT"
+
+  unitarias:
+    name: Unitarias · ${{ matrix.paquete }}
+    needs: paquetes
+    strategy:
+      fail-fast: false
+      matrix:
+        paquete: ${{ fromJSON(needs.paquetes.outputs.lista) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres: &postgres
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: malkevnia
+          POSTGRES_PASSWORD: malkevnia
+          POSTGRES_DB: malkevnia
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U malkevnia -d malkevnia"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    defaults:
+      run:
+        working-directory: packages/${{ matrix.paquete }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: packages/*/package-lock.json
+      - run: if [ -f package-lock.json ]; then npm ci; fi
+      - name: npm test
+        env:
+          # Cada paquete llama a su base de datos de una manera: catalogo, TEST_DATABASE_URL; importadores, PG_PRUEBAS
+          TEST_DATABASE_URL: postgres://malkevnia:malkevnia@127.0.0.1:5432/malkevnia
+          PG_PRUEBAS: postgres://malkevnia:malkevnia@127.0.0.1:5432/malkevnia
+          ESQUEMA_SQL: ${{ github.workspace }}/packages/catalogo/db/migrations/001_esquema.sql
+        run: |
+          npm test 2>&1 | tee "$RUNNER_TEMP/salida.txt"
+          saltadas=$(sed -nE 's/^(ℹ|#) skipped ([0-9]+)$/\2/p' "$RUNNER_TEMP/salida.txt" | tail -1)
+          if [ "${saltadas:-0}" != 0 ]; then
+            echo "::warning title=Pruebas saltadas::${{ matrix.paquete }} se ha saltado $saltadas"
+          fi
+
+  e2e:
+    name: Extremo a extremo · ${{ matrix.fuente }} · ${{ matrix.navegador }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # De dónde lee la web la bitácora: su PostgreSQL o el catálogo, que es como irá en producción, y ahí también en los demás navegadores
+        include:
+          - { fuente: postgres, navegador: chromium, motor: chromium }
+          - { fuente: catalogo, navegador: chromium, motor: chromium }
+          - { fuente: catalogo, navegador: firefox, motor: firefox }
+          - { fuente: catalogo, navegador: webkit, motor: webkit } # el motor de Safari
+          - { fuente: catalogo, navegador: iphone, motor: webkit }
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres: *postgres
+    env:
+      FUENTE: ${{ matrix.fuente }}
+      NAVEGADOR: ${{ matrix.navegador }}
+      DATABASE_URL: postgres://malkevnia:malkevnia@127.0.0.1:5432/malkevnia
+      CATALOGO_DATABASE_URL: postgres://malkevnia:malkevnia@127.0.0.1:5432/malkevnia_catalogo
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/preparar
+        with:
+          catalogo: true
+          navegador: ${{ matrix.motor }}
+      - name: Base de datos del catálogo
+        run: psql "$DATABASE_URL" -c 'create database malkevnia_catalogo'
+      - run: npm run e2e
+        working-directory: pruebas
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: informe-e2e-${{ matrix.fuente }}-${{ matrix.navegador }}
+          path: pruebas/informe
+          retention-days: 14
+
+  modulos:
+    name: Módulos 3D (WebGL) · ${{ matrix.sistema }} · ${{ matrix.parte }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows no es repetir lo mismo: allí los navegadores dibujan con Direct3D, que compila los sombreadores a su manera
+        include:
+          - { sistema: ubuntu-latest, parte: salas 1/4, cuales: --grep-invert=@viajes --shard=1/4 }
+          - { sistema: ubuntu-latest, parte: salas 2/4, cuales: --grep-invert=@viajes --shard=2/4 }
+          - { sistema: ubuntu-latest, parte: salas 3/4, cuales: --grep-invert=@viajes --shard=3/4 }
+          - { sistema: ubuntu-latest, parte: salas 4/4, cuales: --grep-invert=@viajes --shard=4/4 }
+          - { sistema: ubuntu-latest, parte: viajes 1/3, cuales: --grep=@viajes --shard=1/3 }
+          - { sistema: ubuntu-latest, parte: viajes 2/3, cuales: --grep=@viajes --shard=2/3 }
+          - { sistema: ubuntu-latest, parte: viajes 3/3, cuales: --grep=@viajes --shard=3/3 }
+          - { sistema: windows-latest, parte: 1/3, cuales: --shard=1/3 }
+          - { sistema: windows-latest, parte: 2/3, cuales: --shard=2/3 }
+          - { sistema: windows-latest, parte: 3/3, cuales: --shard=3/3 }
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 20
+    env:
+      FUENTE: json
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/preparar
+        with:
+          navegador: ${{ matrix.sistema == 'windows-latest' && 'false' || 'chromium' }} # en Windows usa el Chrome que ya trae la máquina
+      - run: npm run modulos -- ${{ matrix.cuales }}
+        working-directory: pruebas
+      # El informe lleva una captura de cada módulo
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: informe-modulos-${{ matrix.sistema }}-${{ strategy.job-index }}
+          path: pruebas/informe
+          retention-days: 14
+
+  lighthouse:
+    name: Lighthouse de la portada
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/preparar
+        with:
+          navegador: false # usa el Chrome que ya trae la máquina
+      - run: npm run lighthouse
+        working-directory: pruebas
+      - name: Resumen
+        if: ${{ !cancelled() }}
+        working-directory: pruebas
+        run: node lighthouse/resumen.mjs
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: informe-lighthouse
+          path: pruebas/informe-lighthouse
+          retention-days: 14
+
+  docker:
+    name: Despliegue con Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Construye las imágenes y sigue web/DESPLIEGUE.md con los docker-compose de verdad
+      - run: npm run docker
+        working-directory: pruebas
+
+  arranque:
+    name: Arranque con una orden · ${{ matrix.sistema }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sistema: ubuntu-latest
+            node: 22
+          # Más antiguo que el que pide la web, como el de cualquiera que no lo actualice: se las tiene que arreglar
+          - sistema: windows-latest
+            node: 22.15.0
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: |
+            probar/package-lock.json
+            web/package-lock.json
+            packages/catalogo/package-lock.json
+      # `node probar` como en un ordenador recién clonado: instala, construye, carga los datos y arranca
+      - run: npm run arranque
+        working-directory: pruebas
+
+  jekyll:
+    name: Web actual (Jekyll) sin cambios
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: pr
+          fetch-depth: 2
+      # El commit que prueba GitHub es la fusión del PR con su rama base: el primer padre es la base
+      - run: git -C pr worktree add ../base HEAD^1
+      # La misma acción con la que GitHub Pages construye malkevnia.com
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./base
+          destination: ./_sitio_base
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./pr
+          destination: ./_sitio_pr
+      - run: node pr/pruebas/jekyll/comparar.mjs base pr _sitio_base _sitio_pr
+
+  # Un solo resultado que mirar (y que exigir para fusionar, si se protege la rama)
+  todo:
+    name: Todo en verde
+    if: ${{ !cancelled() }}
+    needs: [lint, web, paquetes, unitarias, e2e, modulos, lighthouse, docker, arranque, jekyll]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTADOS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<< "$RESULTADOS"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTADOS" > /dev/null

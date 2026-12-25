@@ -1,0 +1,44 @@
+name: Preparar las pruebas
+description: Node, dependencias, builds y navegador que necesitan las pruebas de la nueva web.
+
+inputs:
+  catalogo:
+    description: Construir también el catálogo (packages/catalogo).
+    default: 'false'
+  navegador:
+    description: Navegador de Playwright que hay que instalar (chromium, firefox, webkit), o «false» si se usa el de la máquina.
+    default: chromium
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: |
+          pruebas/package-lock.json
+          web/package-lock.json
+          packages/catalogo/package-lock.json
+
+    - name: Dependencias de las pruebas
+      shell: bash
+      working-directory: pruebas
+      run: npm ci
+
+    - name: Construir la web
+      shell: bash
+      working-directory: web
+      run: npm ci && npm run build
+
+    - name: Construir el catálogo
+      if: inputs.catalogo == 'true'
+      shell: bash
+      working-directory: packages/catalogo
+      run: npm ci && npm run build
+
+    - name: Instalar el navegador
+      if: inputs.navegador != 'false'
+      shell: bash
+      working-directory: pruebas
+      run: npx playwright install --with-deps ${{ inputs.navegador }}
