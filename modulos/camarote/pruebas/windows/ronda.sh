@@ -8,6 +8,8 @@
 #   traza-*  qué hace cada hilo de Chrome mientras la página está parada (traza.mjs), con esa variante o con «ahora»
 #   trazas-* cuatro cargas seguidas con ventana, con el camarote nuevo y las recreativas esperando: para cazar un parón que solo sale a veces
 #   espera-* ventana-* con y sin las recreativas esperando a que la nave esté lista: pintan en la tarjeta con la cola llena
+#   cortina-* ventana-* con lo nuevo, sin y con la barra de la pantalla de carga movida por el compositor, dos visitas
+#   trazas-cortina-* como trazas-*, alternando sin y con esa barra
 #   final-*  ventana-* con las tres versiones que cuentan (la de la nave, el camarote nuevo, y además las recreativas esperando), dos visitas
 #   ventana-* como primera-*, con un Chrome con ventana: sin ella baja a un fotograma por segundo y la «pantalla quieta» engaña
 # Se dibuja todo, recortado a un píxel (--punto): estas máquinas no tienen tarjeta gráfica. Los sombreadores se compilan con el Direct3D de verdad.
@@ -16,7 +18,8 @@ n=nave/web/modulos/nave-unificada; c=capas; W=mio/modulos/camarote/pruebas/windo
 # La nave es la 1.9.2 tal como se publicó. `base` es una capa vacía: ahí iría lo que aún no lleve la nave y haya que poner en todos los casos
 mkdir -p $c/base
 node $W/capas.mjs $n $c $c/base
-python $W/recreativas-esperan.py $c/espera/modulos/recreativas
+python $W/recreativas-esperan.py $c/espera/modulos/recreativas; python $W/cortina-de-carga.py $c/cortina
+todo=$c/base+$c/nuevo+$c/pronto+$c/espera
 medir="node medidor/carga/medir.mjs --nave $n --angle d3d11-warp --nivel ultra --punto --espera 1500 --salida medidas"
 case "$1" in
   sola-*)  $medir --caso "ahora=$c/base" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --veces 4 --visitas 2 ;;
@@ -27,6 +30,7 @@ case "$1" in
   traza-*) node $W/variantes.mjs $c/nuevo $c/variantes; x=${1#traza-}; case $x in *-ventana) export VENTANA=1; x=${x%-ventana} ;; esac
     case $x in ahora) capas=$c/base ;; pronto) capas=$c/base+$c/nuevo+$c/pronto ;; espera) capas=$c/base+$c/nuevo+$c/pronto+$c/espera ;; *) capas=$c/base+$c/nuevo+$c/variantes/$x+$c/pronto ;; esac
     node --max-old-space-size=8000 $W/traza.mjs $n medidas "$1=$capas"; exit 0 ;;
+  trazas-cortina-*) for i in 1 2; do for x in sin con; do k=$todo; [ $x = con ] && k=$todo+$c/cortina; VENTANA=1 node --max-old-space-size=8000 $W/traza.mjs $n medidas "$x$i=$k" || true; done; done; exit 0 ;;
   trazas-*) for i in 1 2 3 4; do VENTANA=1 node --max-old-space-size=8000 $W/traza.mjs $n medidas "carga$i=$c/base+$c/nuevo+$c/pronto+$c/espera" || true; done; exit 0 ;;
   ventana-*) sed -i 's/headless: true/headless: false/' $L/medir.mjs; grep -c 'headless: false' $L/medir.mjs
     $medir --caso "ahora=$c/base" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --veces 4 --visitas 1 ;;
@@ -34,6 +38,8 @@ case "$1" in
     $medir --caso "ahora=$c/base" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --caso "pronto-espera=$c/base+$c/nuevo+$c/pronto+$c/espera" --veces 3 --visitas 2 ;;
   espera-*) sed -i 's/headless: true/headless: false/' $L/medir.mjs
     $medir --caso "ahora=$c/base" --caso "ahora-espera=$c/base+$c/espera" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --caso "pronto-espera=$c/base+$c/nuevo+$c/pronto+$c/espera" --veces 3 --visitas 1 ;;
+  cortina-*) sed -i 's/headless: true/headless: false/' $L/medir.mjs
+    $medir --caso "sin=$todo" --caso "con=$todo+$c/cortina" --veces 4 --visitas 2 ;;
   marcas-*) casos=(); for x in pronto tarjeta; do node $W/marcas.mjs $c/nuevo $c/marcas-$x $x; casos+=(--caso "$x=$c/base+$c/nuevo+$c/marcas-$x+$c/pronto"); done
     $medir "${casos[@]}" --veces 3 --visitas 2 ;;
 esac

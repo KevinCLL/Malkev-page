@@ -2,6 +2,7 @@
 //   node capas.mjs <nave construida> <destino> [capa con los cambios que ya lleva la nave]
 // nuevo: el camarote, con la terminal · pronto: además, la nave encarga sus texturas, su luz y sus letras nada más saber la calidad
 // (una línea en unificada/capa.js) · espera: las recreativas no crean sus juegos hasta que la nave está lista (recreativas-esperan.py)
+// cortina: la barra de la pantalla de carga la mueve el compositor (cortina-de-carga.py)
 import fs from 'node:fs'; import path from 'node:path';
 const [,, nave, destino, base = nave] = process.argv, modulos = path.resolve(import.meta.dirname, '../../..');
 const lee = (...r) => fs.readFileSync(path.join(...r), 'utf8'), pon = (t, ...r) => { const f = path.join(destino, ...r); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); console.log(f, t.length); };
@@ -16,3 +17,4 @@ const L = '  try { RP?.onChange?.(', pronto = `  import('../modulos/camarote/cam
 const capa = deLaNave('unificada/capa.js');   // desde la 1.9.2 ya la lleva
 pon(capa.includes('.adelantar?.(') ? capa : cambia(capa, L, pronto + L), 'pronto/unificada/capa.js');
 for (const f of ['sala-recreativa.js', 'montaje.js']) pon(deLaNave('modulos/recreativas', f), 'espera/modulos/recreativas', f);
+for (const f of ['unificada/hud.js', 'modulos/intro/carga.js']) pon(deLaNave(f), 'cortina', f);
