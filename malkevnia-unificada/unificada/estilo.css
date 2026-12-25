@@ -150,9 +150,9 @@ html.mk-fuera #mini *{animation:none!important}     /* de viaje no se ve, y Chro
   html #mini{top:calc(72px + env(safe-area-inset-top,0px))}
   html #panel .btn,html #pause .btn{min-height:var(--toque)}
 }
-@media (pointer:coarse) and (max-width:640px){
+@media (pointer:coarse) and (max-width:640px) and (min-height:481px){
   /* en vertical los avisos centrados alcanzan el joystick fantasma (28 + 112 px) y los botones de la derecha:
-     suben por encima. En horizontal ya no se tocan y se quedan donde están. */
+     suben por encima. En horizontal, ni en un móvil de 640 px de ancho, se tocan: se quedan donde están. */
   html #prompt{bottom:calc(176px + env(safe-area-inset-bottom,0px))}
   /* avisos que crea integracion.js al sentarse en la consola o en la butaca (.hud sin id, estilos en línea) */
   html body > .hud:not([id]){bottom:calc(232px + env(safe-area-inset-bottom,0px))!important;white-space:normal!important;
@@ -267,7 +267,7 @@ html .kx-filters button:focus-visible,html .kx-collapse:focus-visible{outline:2p
   html .kx-collapse{min-width:var(--toque);min-height:var(--toque);display:grid;place-items:center;right:4px;top:4px}
   html .kx-search input{font-size:16px;min-height:var(--toque)}
 }
-@media (pointer:coarse) and (max-width:640px){
+@media (pointer:coarse) and (max-width:640px) and (min-height:481px){
   html .kx-center{bottom:calc(232px + env(safe-area-inset-bottom,0px))}   /* por encima de #prompt y del joystick */
 }
 
@@ -365,6 +365,11 @@ html #surf .s-hitos button:focus-visible,html #surf .s-back:focus-visible{outlin
 @media (pointer:coarse){
   html #surf .s-hitos button,html #surf .s-back{min-height:var(--toque)}
 }
+/* La nave baja la lista de los hitos en cualquier pantalla de 640 px de ancho. Con el móvil tumbado llegaba hasta arriba y tapaba «Volver a la nave» */
+@media (max-width:640px) and (max-height:480px){
+  html #surf .s-hitos{top:calc(66px + env(safe-area-inset-top,0px));bottom:auto}
+  html #surf .s-top{top:calc(14px + env(safe-area-inset-top,0px));max-width:calc(100vw - 236px)}
+}
 
 /* ---------- 11 · «Volver a la nave»: la misma píldora en todos los modos ---------- */
 html .mk-salir,html .sp-salir,html #surf .s-back,html .mx-visor .mx-volver,html .pe-exit{
@@ -377,6 +382,15 @@ html .mk-salir:focus-visible,html .sp-salir:focus-visible,html .mx-visor .mx-vol
 html .pe-exit{border:0}                           /* su filete ya es un outline (modulos/paseo-espacial/hud.js) */
 html .mx-visor .mx-volver svg{display:none}
 html .mx-visor .mx-volver::before{content:'⟵'}
+/* En un móvil pequeño tumbado: en el paseo, las píldoras se arriman a «Volver», que tapaba la última; y en la barra del atlas, la línea de debajo del nombre se
+   queda en el número, que el resto se metía bajo las flechas */
+@media (max-width:720px) and (max-height:480px){
+  html .pe-touch.pe-short .pe-modes{left:auto;right:calc(var(--pe-r) + 178px);align-items:flex-end}
+  html .pe-touch.pe-short .pe-brand{max-width:calc(100% - var(--pe-l) - var(--pe-r) - 470px)}
+  html .pe-short .pe-cycle-h>*{letter-spacing:.02em}
+  html .mx-apaisado .mx-cat-abrir>span{font-size:0}html .mx-apaisado .mx-tipo-i{font-size:13px}
+  html .mx-apaisado .mx-consola>button,html .mx-apaisado .mx-pestanas button{font-size:12.5px;letter-spacing:0}
+}
 /* universo y vuelo libre (vigilarVolver, hud.js): arriba a la derecha como los demás, y el panel de esa esquina baja un hueco */
 html .mk-volver{position:absolute;z-index:6;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));pointer-events:auto;transition:opacity .6s}
 html .mk-con-volver .uv-dock [data-k="exit"]{display:none}
@@ -506,7 +520,7 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
 @media (max-width:640px) and (min-height:481px){html .lg-avisos{top:calc(68px + env(safe-area-inset-top,0px))}
   html:not(:has(#uniWrap,.mk-modo,#surf)) .lg-avisos{left:auto;right:12px;transform:none;justify-items:end}}
 /* en horizontal, las píldoras en fila junto a «Sonido»: en columna llegaban al mando de andar */
-@media (pointer:coarse) and (max-height:480px){html #mk-pildoras{flex-direction:row;align-items:center;top:calc(101px + env(safe-area-inset-top,0px));left:calc(124px + max(0px,env(safe-area-inset-left,0px) - 16px))}}
+@media (pointer:coarse) and (max-height:480px){html #mk-pildoras{flex-direction:row;align-items:center;top:calc(96px + env(safe-area-inset-top,0px));left:calc(133px + max(0px,env(safe-area-inset-left,0px) - 16px))}}
 /* El turno de guardia dura tres minutos y su letrero, centrado arriba, tapaba el nombre de la sala, «Sonido» o el plano. Si no cabe entre ellos va debajo del
    nombre, y «Sonido» y las píldoras bajan un hueco. Con el móvil tumbado cabe arriba, pegado a los botones, y su aviso, entre él y las píldoras */
 @media (max-width:1130px){
@@ -524,12 +538,24 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
   html .smq-con-pildora .smq-avisos{top:calc(48px + env(safe-area-inset-top,0px))}html .smq-aviso{padding-block:4px}
   html .smq-modo{width:min(344px,50vw)}            /* deja a la vista la píldora del reloj */
   html:has(.smq-con-pildora) #sound{top:calc(96px + env(safe-area-inset-top,0px))}
-  html:has(.smq-con-pildora) #mk-pildoras{top:calc(101px + env(safe-area-inset-top,0px))}
+  html:has(.smq-con-pildora) #mk-pildoras{top:calc(96px + env(safe-area-inset-top,0px))}
+}
+/* En uno pequeño (640 px) cabe sin el «TURNO DE» (parche en construir.py); su aviso, de uno en uno, ocupa el sitio de las píldoras. Y con un volante abierto, a su izquierda */
+@media (max-width:720px){html .smq-turno{display:none}}
+@media (pointer:coarse) and (max-height:480px) and (max-width:720px){
+  html .smq-avisos{left:calc(238px + max(0px,env(safe-area-inset-left,0px) - 16px));width:auto}
+  html .smq-aviso:not(:first-child){display:none}
+  html:has(.smq-con-pildora) #mk-pildoras{visibility:hidden}
+}
+@media (pointer:coarse) and (max-height:480px){
+  html .smq:has(.smq-modo) .smq-avisos{top:calc(148px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));right:auto;width:calc(100vw - min(344px,50vw) - 48px - 2*env(safe-area-inset-right,0px))}
 }
 /* Sentado en la consola del capitán, fuera lo que tapa su pantalla: con el dedo no hacen falta ni la palanca, ni el reloj, ni el plano de las tabletas. Con el
    móvil tumbado, su ayuda cabe arriba, entre el nombre de la sala y los botones */
 @media (pointer:coarse){html[data-mk-consola] :is(#mk-pildoras,#sound,#mini,.cm-ghost,.cm-base){visibility:hidden}}
-@media (pointer:coarse) and (max-height:480px){html[data-mk-consola] .mode-hint{top:calc(14px + env(safe-area-inset-top,0px));bottom:auto}}
+@media (pointer:coarse) and (max-height:480px){html[data-mk-consola] .mode-hint{top:calc(14px + env(safe-area-inset-top,0px));bottom:auto}html[data-mk-consola]:has(.smq-con-pildora) .mode-hint{visibility:hidden}}
+@media (pointer:coarse) and (max-height:480px) and (max-width:720px){html[data-mk-consola] .mode-hint{left:calc(238px + max(0px,env(safe-area-inset-left,0px) - 16px));transform:none}
+  html :is(.cmr-ficha,.lib3d-ficha){width:min(340px,50vw);padding:16px}}
 /* y con teclado, en el sitio de la de andar, que sentado no sirve: donde estaba tapaba la última línea */
 @media (pointer:fine){html[data-mk-consola] #help{visibility:hidden}html[data-mk-consola] .mode-hint{bottom:18px}}
 /* en un museo, de pie, los botones de los hitos llegan a donde salen los avisos: van debajo */

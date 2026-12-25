@@ -15,7 +15,7 @@ const CSS = `
 #mk-barra button:focus-visible{outline:2px solid var(--glow,#7fd6ff);outline-offset:2px}
 #mk-barra svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media (prefers-reduced-motion:reduce){.mk-toast{transition:none}}
-@media (max-width:640px){#mk-pildoras{top:calc(84px + env(safe-area-inset-top,0px))}#mk-toasts{bottom:calc(170px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:640px) and (min-height:481px){#mk-pildoras{top:calc(84px + env(safe-area-inset-top,0px))}#mk-toasts{bottom:calc(170px + env(safe-area-inset-bottom,0px))}}
 `;
 
 export function crearHud() {
@@ -44,7 +44,7 @@ export function crearHud() {
     if (titulo) { const b = document.createElement('b'); b.textContent = titulo; el.appendChild(b); }
     const s = document.createElement('span'); s.textContent = texto; el.appendChild(s);
     toasts.appendChild(el);
-    while (toasts.children.length > 3) toasts.firstChild.remove();
+    while (toasts.children.length > (innerHeight > 480 ? 3 : 1)) toasts.firstChild.remove();   // con el móvil tumbado, de uno en uno: apilados llegaban a las píldoras
     colocar(); setTimeout(colocar, 350);
     requestAnimationFrame(() => el.classList.add('on'));
     setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }, ms);

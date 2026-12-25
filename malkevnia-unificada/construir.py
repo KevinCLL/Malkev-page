@@ -238,14 +238,36 @@ PARCHES = [
     # El panel se abría desplazado hasta su botón de cerrar: en un móvil tumbado empezaba por la mitad del texto.
     ('index.html', "mobileCtl?.setEnabled(false); $('pClose').focus();\n", "mobileCtl?.setEnabled(false); $('panel').scrollTop = 0; $('pClose').focus({ preventScroll: true });\n",
      'los paneles de la nave se abren por el principio'),
-    ('index.html', '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="stylesheet" href="https://fonts.googleapis.com/',
-     '<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>\n<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/',
-     'así la página puede leer la hoja de las letras y pasársela a los hilos que pintan los rótulos (unificada/grabadora.js)'),
+    # Lo que va detrás de la # es para los módulos: miran si ya hay una hoja con sus letras antes de pedírselas a Google.
+    ('index.html', '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@300;400;600&family=JetBrains+Mono:wght@400;500;600&family=VT323&display=swap">\n',
+     ''.join(f'<link rel="preload" as="font" type="font/woff2" crossorigin href="letras/{x}-latin-wght-normal.woff2">\n' for x in ('orbitron', 'exo-2', 'jetbrains-mono'))
+     + '<link rel="stylesheet" data-mx-fuentes href="letras/letras.css#family=Orbitron&Exo+2&VT323">\n',
+     'las letras van con la nave: si Google no contestaba, su hoja dejaba la página en blanco hasta 30 s'),
+    ('index.html', '<div class="row"><button class="btn" id="go">EMBARCAR</button></div>\n',
+     '<div class="row"><button class="btn" id="go">EMBARCAR</button></div>\n    <script>/* El botón se ve antes de que lleguen los módulos. Quien lo pulsa entonces no pierde el clic: lo recoge vigilarEmbarque (unificada/arranque.js) */\n'
+     "    { const b = document.getElementById('go'); b.addEventListener('click', b.mkPronto = () => { b.mkRotulo ??= b.textContent; b.setAttribute('aria-busy', 'true'); b.textContent = 'Preparando la nave · 0 %'; }); }</script>\n",
+     'quien pulsa EMBARCAR nada más verlo no pierde el clic'),
+    # Un móvil de 640 px de ancho tumbado no es uno de pie: la ficha va al lado, como en los más anchos. Abajo tapaba media pieza, y su botón quedaba cortado.
+    ('modulos/camarote/camarote.js', "const estrecho = () => innerWidth <= 640 ||", "const estrecho = () => innerWidth <= 640 && innerHeight > 480 ||", 'la pieza en la mano, al lado de su ficha'),
+    ('modulos/camarote/camarote.js', "@media (max-width:640px){.cmr-ficha{top:auto;", "@media (max-width:640px) and (min-height:481px){.cmr-ficha{top:auto;", 'la ficha, al lado de la pieza'),
+    ('modulos/libreria-3d/libreria-3d.js', "@media (max-width:640px){.lib3d-ficha{top:auto;", "@media (max-width:640px) and (min-height:481px){.lib3d-ficha{top:auto;", 'la ficha, al lado del libro'),
+    ('modulos/sala-maquinas/interfaz.js', "const s = `TURNO DE GUARDIA · ${mm}:${ss}", "const s = `GUARDIA · ${mm}:${ss}", 'en un móvil estrecho el letrero del turno se queda en «GUARDIA» (estilo.css)'),
+    ('modulos/sala-maquinas/interfaz.js', "if (pTexto.textContent !== s) { pTexto.textContent = s;", "if (pTexto.lastChild?.data !== s) { pTexto.innerHTML = '<span class=\"smq-turno\">TURNO DE </span>'; pTexto.append(s);",
+     'en un móvil estrecho el letrero del turno se queda en «GUARDIA» (estilo.css)'),
     ('modulos/rendimiento/rendimiento.js', "const hz = st.tuner?.hz ? ` · pantalla de ${st.tuner.hz} Hz` : '';",
      "const de = window.MALKEVNIA_HERCIOS || st.tuner?.hz, hz = de ? ` · pantalla de ${de} Hz` : '';",
      'En una pantalla de 240 Hz o más se dibuja uno de cada dos o tres pasos (unificada/compas.js), y el panel decía que era de 120 Hz.'),
 ]
 MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
+# De dónde son las letras de letras/, fichero a fichero. En claude.ai solo se garantizan las de unos pocos sitios: allí salen de jsDelivr, de donde ya viene three.
+LETRAS = 'https://cdn.jsdelivr.net/npm/@fontsource{}/{}@6.0.0/files/{}'
+
+
+def letras_de_fuera(texto: str) -> str:
+    def sitio(m):
+        familia = re.match(r'orbitron|exo-2|jetbrains-mono|vt323', m[2])[0]
+        return m[1] + LETRAS.format('' if familia == 'vt323' else '-variable', familia, m[2])
+    return re.sub(r'(url\(|href=")(?:letras/)?([\w-]+\.woff2)', sitio, texto)
 
 
 def huella(p: Path) -> str:
@@ -510,6 +532,8 @@ def main():
         puente = '// Generado por construir.py: sin filmoteca real, la sala usa la de ejemplo.\nexport const FILMOTECA = null;\nexport const CINE = null;\n'
     (dist / 'datos' / 'filmoteca.js').write_text(puente, encoding='utf-8')
 
+    shutil.copytree(AQUI / 'letras', dist / 'letras')
+
     # extensiones sin fichero o a medio subir (otro hilo trabajando): fuera de la lista, sin error en la carga
     ext = dist / 'unificada' / 'extensiones.js'
     reg['extensiones'], reg['omitidas'] = [], {}
@@ -591,7 +615,7 @@ def main():
         for f in ('CONTRATO.md', 'README.md', 'construir.py'):
             if (AQUI / f).exists():
                 shutil.copy2(AQUI / f, fuente / f)
-        for carpeta in ('unificada', 'datos', 'qa', 'humo'):
+        for carpeta in ('unificada', 'letras', 'datos', 'qa', 'humo'):
             if (AQUI / carpeta).exists():
                 if (fuente / carpeta).exists():
                     shutil.rmtree(fuente / carpeta)
@@ -613,7 +637,11 @@ def main():
         h = h.replace('<title>La Malkevnia</title>', f'<title>La Malkevnia unificada</title>\n<meta name="claude:search" content="{buscar}">', 1)
         if not re.match(r'\s*<!doctype html>', h, re.I) or 'claude:search' not in h:
             sys.exit('artefacto: index.html no es un documento completo o le falta la descripción')
-        (art / 'index.html').write_text(h, encoding='utf-8')
+        (art / 'index.html').write_text(letras_de_fuera(h), encoding='utf-8')
+        hoja = art / 'letras' / 'letras.css'
+        hoja.write_text(letras_de_fuera(hoja.read_text(encoding='utf-8')), encoding='utf-8')
+        for f in hoja.parent.glob('*.woff2'):
+            f.unlink()
         # qué hay que mandar respecto a la última versión publicada
         ahora = huellas(art)
         previo = json.loads((AQUI / MANIFIESTO).read_text(encoding='utf-8'))['ficheros'] if (AQUI / MANIFIESTO).exists() else {}
