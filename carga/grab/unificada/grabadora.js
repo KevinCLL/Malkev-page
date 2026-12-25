@@ -53,10 +53,14 @@ export function abrirGrabadora() {
     for (const g of guardadas) if (!g._.real) { if (delicada(g._)) aqui(g, 'a medio dibujar'); else g._.tramos = null; }
     if (!medir()) aparcar(); guardadas.clear(); cosas.length = textos.length = 0; sitio.clear(); n = null; for (const h of hilos) h.n = null; for (const [x, cierrala] of prestadas) if (cierrala) CERRAR.call(x); prestadas.clear();
   }
-  /** Cerrar un hilo que ha pintado lienzos deja la página parada hasta que la tarjeta contesta, y si está compilando son segundos. Se quedan abiertos, sin nada dentro, hasta que nadie la mire. */
+  /**
+   * Cerrar un hilo que ha pintado lienzos deja la página parada hasta que la tarjeta contesta, y si está compilando son segundos. Se quedan abiertos,
+   * sin nada dentro, hasta que nadie la mire. Dormida, la nave también dice que no se la ve (siesta.js), pero quien se pararía es la página que se
+   * está leyendo: aquí se pregunta al navegador.
+   */
   function aparcar() {
     for (const h of hilos) h.w.postMessage({ fin: true });
-    const fuera = () => { if (!document.hidden) return; document.removeEventListener('visibilitychange', fuera); for (const h of hilos) h.w.terminate(); }; document.addEventListener('visibilitychange', fuera); fuera();
+    const oculta = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden').get, fuera = () => { if (!oculta.call(document)) return; document.removeEventListener('visibilitychange', fuera); for (const h of hilos) h.w.terminate(); }; document.addEventListener('visibilitychange', fuera); fuera();
   }
 
   /* --- apuntar: cada hilo tiene su fila de números, por bloques, y cada lienzo recuerda qué tramos son suyos --- */
