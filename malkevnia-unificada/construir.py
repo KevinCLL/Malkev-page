@@ -256,6 +256,7 @@ PARCHES = [
       const QUE = {
         pieza: ['Falta una pieza de la nave.', ' No ha llegado todo lo que necesita para arrancar. Suele ser cosa de la conexión: prueba otra vez dentro de un momento.'],
         sin3d: ['Este navegador no puede dibujar la nave.', ' Tiene apagado el 3D. En un ordenador se enciende en los ajustes del navegador, en «Sistema», con la aceleración por gráficos. Si ya está encendida, prueba con otro navegador.'],
+        viejo: ['Este navegador es demasiado antiguo para la nave.', ' Actualízalo o entra desde otro aparato. En un iPhone se actualiza con el sistema.'],
       };
       const $ = s => document.querySelector(s), nota = setTimeout(() => { if (!window.Malkevnia) $('#loadStatus').textContent = 'La conexión va despacio: la nave sigue llegando…'; }, 15000);
       const averia = motivo => {
@@ -268,6 +269,8 @@ PARCHES = [
       };
       const mirar = e => { if (e.target?.matches?.('script[type=module]:not([src]), script[src^="unificada/"]')) averia('pieza'); else if (/WebGL context/.test(e.message)) averia('sin3d'); };
       addEventListener('error', mirar, true);
+      // en un Safari de antes de 2023 no arranca ningún módulo, y tampoco avisa
+      if (!HTMLScriptElement.supports?.('importmap')) addEventListener('DOMContentLoaded', () => averia('viejo'));
     }
     </script>
     <div id="loadStatus" aria-live="polite">Encendiendo sistemas de a bordo…</div>

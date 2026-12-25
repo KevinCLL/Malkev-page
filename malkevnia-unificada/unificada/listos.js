@@ -10,10 +10,14 @@
 // listos se cierran con una orden que no espera respuesta: ahí es donde Chrome los guarda. Van juntos, detrás de las preguntas, porque
 // cada una esperaría a que acabase el cierre anterior.
 //
+// Todo eso es solo para Chrome. Safari compila los programas de uno en uno hasta que se le pide la extensión: la primera pregunta esperaba por los
+// 150 de la primera visita, y a los 15 s de espera da por perdida la tarjeta y tira el 3D. A él se le pide de verdad, y al empezar.
+//
 // Cómo se llama la tarjeta y cuánto afila las texturas vistas de lado. No cambia nunca, pero Chrome lo pregunta de nuevo cada vez y también espera
 // a la cola entera. La calidad automática lo mira al empezar y otra vez al acabar la carga: la segunda se contesta aquí con lo que salió en la primera.
 const PARALELO = 'KHR_parallel_shader_compile', LISTO = 0x91B1;    // COMPLETION_STATUS_KHR
 const FIJO = new Set([0x9245, 0x9246, 0x84FF]);                    // UNMASKED_VENDOR_WEBGL, UNMASKED_RENDERER_WEBGL y MAX_TEXTURE_MAX_ANISOTROPY_EXT
+const CHROME = /Chrom(e|ium)\//.test(globalThis.navigator?.userAgent);   // y Edge, Opera… En un iPhone todos son Safari por dentro, y ninguno dice «Chrome/»
 
 export function preguntarSinEsperar() {
   const P = globalThis.WebGL2RenderingContext?.prototype; if (!P?.linkProgram || P.mkListos) return; P.mkListos = true;
@@ -22,7 +26,7 @@ export function preguntarSinEsperar() {
   const cuenta = gl => { let c = cuentas.get(gl); if (!c) cuentas.set(gl, c = { n: 0, llega: 0, hasta: 0, valla: null, turno: new WeakMap(), hechos: new WeakSet(), cerrar: [], deMentira: undefined, deVerdad: false }); return c; };
 
   P.getExtension = function (nombre) {
-    if (nombre !== PARALELO) return getExtension.call(this, nombre);
+    if (nombre !== PARALELO || !CHROME) return getExtension.call(this, nombre);
     const c = cuenta(this); if (c.deMentira === undefined) c.deMentira = this.getSupportedExtensions()?.includes(PARALELO) ? { COMPLETION_STATUS_KHR: LISTO } : null;
     return c.deMentira;
   };

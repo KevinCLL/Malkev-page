@@ -61,7 +61,7 @@ sin sitio» (el módulo ha cambiado justo donde se le ponía un arreglo, y ese a
 | `adelanto.js` | Pide los sombreadores de cada módulo en cuanto se monta, para que la tarjeta trabaje a la vez que el procesador, y aplaza lo que necesitaría estrenar alguno (reflejos PMREM, nebulosa del cielo). Regla de oro del arranque: nadie usa un programa hasta que la cola está vacía, porque el primero que lo hace para la página hasta que acaban todos. Va en tandas, y antes de cada una mira si otro módulo ha colgado una lámpara: con una luz de más, lo que se pida sale para tirarlo. |
 | `ritmo.js` | Trabajo por partes: lo largo se escribe como generador y se hace en tandas de unos 8 ms que sueltan la página entre una y otra. Así la cortina no se para, y la web puede cargar la nave dormida detrás de la página que se lee. |
 | `estreno.js` | Cada pieza dibujada una vez en un papel de 64×36, con su material y con los de los pases de profundidad, y las fotos de los reflejos sin pintar la nave alrededor. Quita los tirones de la primera visita a cada sala. |
-| `listos.js` | Preguntar si un sombreador está listo nunca para la página (Chrome solo lleva la cuenta de los 128 últimos programas, y por los demás espera a la tarjeta), y todos quedan guardados en el disco para la próxima visita. |
+| `listos.js` | Preguntar si un sombreador está listo nunca para la página (Chrome solo lleva la cuenta de los 128 últimos programas, y por los demás espera a la tarjeta), y todos quedan guardados en el disco para la próxima visita. Es solo para Chrome: Safari no compila en paralelo hasta que se le pide la extensión, y con esto se quedaba parado 15 s y perdía el 3D. |
 | `despedida.js` | Al cerrar un viaje, la tarjeta gráfica no se suelta en el acto: esa orden espera a que acabe todo lo que tenga en cola (0,2 s o más). Se apunta y se hace cuando la cola está vacía y el capitán quieto, hay un panel abierto o la página no se ve. |
 | `apagon.js` | Si la tarjeta gráfica se reinicia, o el móvil le quita el 3D a la página mientras se está en otra aplicación, la nave vuelve sola, pero antes se veía una pantalla negra sin explicación mientras se compilaba todo otra vez. Ahora la tapa la pantalla de carga de siempre. Si el navegador no devuelve el 3D, ofrece encender la nave desde cero en el mismo sitio. |
 | `entradas.js` | Las entradas del blog (`posts.json`), que al arrancar piden la bitácora y el ordenador de a bordo: se bajan una vez. |
@@ -144,8 +144,8 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
 - `node humo/pronto.cjs URL`: pulsa EMBARCAR en cuanto se ve, con cinco conexiones distintas y con las letras sin contestar. El clic no se
   puede perder.
 - `node humo/sin-red.cjs URL`: que arranque, embarque y abra los ocho viajes aunque no conteste ningún otro servidor.
-- `node humo/averia.cjs URL carpeta-de-fotos`: lo que dice la portada si falta una pieza, si el navegador no tiene 3D o si la conexión va muy
-  despacio, y que REINTENTAR arranca la nave cuando la pieza vuelve.
+- `node humo/averia.cjs URL carpeta-de-fotos`: lo que dice la portada si falta una pieza, si el navegador no tiene 3D o es demasiado antiguo, o si la conexión
+  va muy despacio, y que REINTENTAR arranca la nave cuando la pieza vuelve.
 - `node --test humo/calidad.test.mjs`: qué nivel se recuerda para cada equipo, sin navegador.
 - `node humo/compas.mjs`: a qué paso se dibuja en pantallas de 60 a 540 Hz, con la hora que baila, fotogramas que tardan y la ventana pasando de una a otra. También sin navegador.
 - Rendimiento: `dibujos` (quién dibuja en una sala), `estreno` (qué ve la tarjeta gráfica por primera vez al entrar en cada sala: con
