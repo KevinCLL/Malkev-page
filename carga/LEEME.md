@@ -20,13 +20,21 @@ Lo que se está probando, cada cosa en una carpeta que se pone por encima de la 
   nave, y así la web puede cargarla detrás de lo que se esté leyendo. Lo de `modulos/` ya está en la carpeta de los módulos;
   `trozos.patch` es lo que falta, para la fuente de la nave unificada (`git apply --3way carga/trozos.patch` en la rama
   `claude/project-thread-by5xvo`, sobre 3c119ac), más dos `await respiro()` en `integracion.js` y `capa.js`.
+- `cpu/`: mientras se carga, los lienzos 2D los pinta el procesador y no la tarjeta, que en Windows está compilando sombreadores y hace esperar
+  a cada cartel. Un lienzo que pida su contexto con una opción escrita se queda como lo pida.
+- `vivas/`: las pantallas que se repintan sin parar a bordo (recreativas, cine y globos de la tripulación), pidiendo quedarse en la tarjeta.
+  Ya está en la carpeta de los módulos.
+- `quieta/`: con el telón echado, la nave no dibuja más de cinco fotogramas por segundo.
+- `letras/`: las letras y los signos que no están en nuestras fuentes se le piden al ordenador en otro hilo, nada más abrir la página.
+- `intro/`: la cinemática que no dibuja nada hasta tener hechos sus sombreadores, se prepara también con la nave dormida y construye La
+  Malkevnia por partes. `intro-marca/` es la de la 1.9 con el aviso de que está lista, para compararlas.
 - `casa/`: Three y las letras salen de la propia nave, sin pedirlas a otras webs. Es el resultado de `terceros.patch` (le falta
   `terceros/`, que está en `malkevnia-unificada/` de esta rama y hay que copiar al lado).
 
 Lo que ya va en la nave se ha borrado de aquí: está en la historia de esta rama hasta bd92e57.
 
-- `camarote/fuente.patch`: el camarote que pinta sus texturas en otro hilo, para su fuente por piezas (rama `claude/project-thread-b94bnb`).
-  Con él, `montar.sh` da el mismo `camarote.js` que hay en la carpeta de los módulos.
+Las visitas se abren con `?intro=0`, sin la cinemática. La primera visita de verdad la lleva: con `--caso "nombre=una+otra?intro=1"` se prepara, y la
+tabla dice en «con cinemática» cuándo están listas las dos.
 
 Con `--viajes universo,vuelo,museo,sistema,orbitas,atlas,paseo,superficie` entra además en cada uno y vuelve; un viaje se da por abierto cuando la
 imagen vuelve del fundido. En un ordenador sin tarjeta gráfica, dibujar tapa todo lo demás: con `--punto` se dibuja recortado a un píxel, así que

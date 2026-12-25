@@ -7,7 +7,8 @@
 // En un ordenador sin tarjeta gráfica, dibujar tapa todo lo demás. Con --mudo no se dibuja nada, solo se compila y se mandan datos; con
 // --punto se dibuja todo, pero recortado a un píxel: cada sombreador se estrena de verdad y casi no cuesta.
 //
-// Cada caso es una carpeta con los ficheros cambiados (sin carpeta, la nave tal cual; varias se juntan con +, y manda la última). Cada vez empieza con el perfil del
+// Cada caso es una carpeta con los ficheros cambiados (sin carpeta, la nave tal cual; varias se juntan con +, y manda la última). Detrás de un
+// «?» va lo que se le añade a la dirección: sin nada, `intro=0`; con `intro=1` se prepara también la cinemática, como en la primera visita de verdad. Cada vez empieza con el perfil del
 // navegador vacío; las visitas siguientes lo reutilizan. Con --perfil dice qué código hay detrás de cada tarea de la carga que pase de esos
 // milisegundos; grabarlo frena un poco, así que los tiempos se miran sin él. Con --lienzos cuenta
 // también lo que espera cada orden de los lienzos 2D y del almacén del navegador. En Linux hay que abrir el navegador con la compilación en paralelo, que
@@ -32,7 +33,7 @@ const { values: op } = parseArgs({
 });
 const windows = process.platform === 'win32', [width, height] = op.pantalla.split('x').map(Number), aqui = import.meta.dirname, salida = path.resolve(op.salida);
 fs.mkdirSync(salida, { recursive: true });
-const casos = (op.caso ?? ['antes']).map((c, i) => { const [nombre, ...dir] = c.split('='); return { nombre, encima: dir.join('=').split('+').filter(Boolean), puerto: Number(op.puerto) + i }; });
+const casos = (op.caso ?? ['antes']).map((c, i) => { const [nombre, ...dir] = c.split('='); const [rutas, consulta = 'intro=0'] = dir.join('=').split('?'); return { nombre, encima: rutas.split('+').filter(Boolean), consulta, puerto: Number(op.puerto) + i }; });
 for (const c of casos) await servir(op.nave, c.puerto, { encima: c.encima });
 
 const abrir = async (perfil) => {
@@ -61,20 +62,23 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
     if (op.three) await p.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', (r) => r.fulfill({ path: path.join(op.three, new URL(r.request().url()).pathname.replace('/npm/three@0.160.0/', '')), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
     const etiqueta = `${caso.nombre} · vez ${vez} · visita ${visita}`, libres = [], reloj = setInterval(() => libres.push(os.freemem()), 250);
     try {
-      await p.goto(`http://localhost:${caso.puerto}/index.html?intro=0`, { waitUntil: 'commit', timeout: 120_000 });
+      await p.goto(`http://localhost:${caso.puerto}/index.html?${caso.consulta}`, { waitUntil: 'commit', timeout: 120_000 });
       await p.waitForFunction(() => window.__sonda.h.loaded, null, { timeout: 400_000 });
       await p.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 60_000 });
       const res = await p.evaluate(async () => { const r = await window.Malkevnia.preparada; try { return JSON.stringify({ ...r, adelanto: window.Malkevnia.adelanto?.res }); } catch { return ''; } });
-      const lista = await p.evaluate(() => Math.round(performance.now())), grabado = await parar?.();
-      await p.evaluate(() => document.getElementById('go').click());
-      await p.waitForFunction(() => document.querySelector('#start')?.hidden, null, { timeout: 120_000 });
+      const lista = await p.evaluate(() => Math.round(performance.now()));
+      // con la cinemática (?intro=1) no se embarca: se espera a que ella también esté lista, que es lo que espera quien llega por primera vez
+      const conIntro = /intro=1/.test(caso.consulta), introLista = conIntro ? await p.waitForFunction(() => performance.getEntriesByName('malkevnia:intro-lista')[0]?.startTime, null, { timeout: 120_000 }).then((h) => h.jsonValue()).catch(() => null) : undefined;
+      if (conIntro) console.log(`\n   cinemática lista a los ${s(introLista)}`);
+      const grabado = await parar?.();
+      if (!conIntro) { await p.evaluate(() => document.getElementById('go').click()); await p.waitForFunction(() => document.querySelector('#start')?.hidden, null, { timeout: 120_000 }); }
       const aBordo = await p.evaluate(() => Math.round(performance.now()));
       await p.waitForTimeout(Number(op.espera));
       const r = await p.evaluate(() => { const M = window.Malkevnia, gl = M.renderer.getContext(); return { ...window.__sonda, arranque: M.diagnostico?.arranque, version: M.unificada, paralelo: !!gl.getExtension('KHR_parallel_shader_compile'), programas: M.renderer.info.programs?.length, navegador: navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0], hilos: navigator.hardwareConcurrency }; });
       if (!filas.length) console.log(`nave ${r.version} · ${r.navegador} · ${r.tarjeta} · ${r.hilos} hilos · compilación en paralelo: ${r.paralelo ? 'sí' : 'no'}`);
       const q = r.clases['¿listo?'] ?? { n: 0, ms: 0, peor: 0 }, par = paradas(r.latidos, 0, lista, 100), tras = paradas(r.latidos, aBordo, aBordo + Number(op.espera), 60);
       const antesDePreguntar = r.enlaces.filter((t) => t < (r.arranque?.find((f) => f.fase.trim() === 'módulos')?.desde ?? 0) + (r.arranque?.find((f) => f.fase.trim() === 'módulos')?.ms ?? 0)).length;
-      filas.push({ caso: caso.nombre, vez, visita, 'nave creada': s(r.h.ready?.[0]), 'módulos listos': s(r.h.loaded?.[0]), 'sala lista': s(lista), 'preguntas ms': Math.round(q.ms), 'la peor ms': Math.round(q.peor), 'página parada': s(par.reduce((x, [, d]) => x + d, 0)), 'peor parón': s(Math.max(0, ...par.map(([, d]) => d))), programas: r.programas });
+      filas.push({ caso: caso.nombre, vez, visita, 'nave creada': s(r.h.ready?.[0]), 'módulos listos': s(r.h.loaded?.[0]), 'sala lista': s(lista), ...(conIntro ? { 'con cinemática': s(Math.max(lista, introLista ?? 0)) } : {}), 'preguntas ms': Math.round(q.ms), 'la peor ms': Math.round(q.peor), 'página parada': s(par.reduce((x, [, d]) => x + d, 0)), 'peor parón': s(Math.max(0, ...par.map(([, d]) => d))), programas: r.programas });
       console.log(`\n── ${etiqueta}: nave creada ${s(r.h.ready?.[0])} · módulos ${s(r.h.loaded?.[0])} · lista ${s(lista)} · ${r.programas} programas (${antesDePreguntar} enlazados antes de acabar los módulos)`);
       if (r.arranque) console.log('   fases  ' + r.arranque.slice().sort((a, b) => a.desde - b.desde).map((f) => `${f.fase.trim()} ${s(f.desde)}${f.ms ? `+${(f.ms / 1000).toFixed(2)}` : ''}`).join(' · '));
       console.log('   esperas  ' + Object.entries(r.clases).filter(([, x]) => x.ms > 15).sort((a, b) => b[1].ms - a[1].ms).map(([k, x]) => `${k} ${Math.round(x.ms)} ms en ${x.n} (peor ${Math.round(x.peor)})`).join(' · '));
