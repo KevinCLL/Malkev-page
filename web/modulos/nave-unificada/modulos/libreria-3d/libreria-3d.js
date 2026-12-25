@@ -279,18 +279,23 @@ function texturaFondo() {
 // ───────────────────────────── materiales instanciados ─────────────────────────────
 
 // Cada libro es una instancia de una caja 1×1×1; el shader elige su trozo de atlas con atributos por instancia.
+// Los tres lados comparten programa (en Windows cada uno tarda medio segundo en compilarse): cuál es lo dice uCara.
+const CARAS = { portada: 0, lomo: 1, cantos: 2 };
 function parchear(mat, modo, uTiempo, holo) {
+  const uCara = { value: CARAS[modo] };
   mat.onBeforeCompile = sh => {
+    sh.uniforms.uCara = uCara;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec4 aLomo;
 attribute vec4 aBanda;
-attribute vec4 aPortada;${holo ? '\nvarying float vHoloY;\nvarying vec2 vCara;\nvarying vec2 vMedida;' : ''}`)
+attribute vec4 aPortada;
+uniform float uCara;${holo ? '\nvarying float vHoloY;\nvarying vec2 vCara;\nvarying vec2 vMedida;' : ''}`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
 #if defined( USE_INSTANCING ) && defined( USE_MAP )
-  ${modo === 'portada' ? 'vMapUv = mix(aPortada.xy, aPortada.zw, uv);'
-    : modo === 'lomo' ? 'vec4 rr = normal.z > 0.5 ? aLomo : aBanda; vMapUv = mix(rr.xy, rr.zw, uv);'
-    : 'vMapUv = vec2(uv.x * length(instanceMatrix[0].xyz) / 0.05, uv.y);'}
+  if (uCara < 0.5) vMapUv = mix(aPortada.xy, aPortada.zw, uv);
+  else if (uCara < 1.5) { vec4 rr = normal.z > 0.5 ? aLomo : aBanda; vMapUv = mix(rr.xy, rr.zw, uv); }
+  else vMapUv = vec2(uv.x * length(instanceMatrix[0].xyz) / 0.05, uv.y);
 #endif`);
     if (!holo) return;
     sh.uniforms.uTiempo = uTiempo;
@@ -322,7 +327,7 @@ attribute vec4 aPortada;${holo ? '\nvarying float vHoloY;\nvarying vec2 vCara;\n
     gl_FragColor.rgb = luz * barras * barrido * parpadeo;
   }`);
   };
-  mat.customProgramCacheKey = () => `lib3d21-${modo}-${holo ? 'holo' : 'solido'}`;
+  mat.customProgramCacheKey = () => `lib3d22-${holo ? 'holo' : 'solido'}`;
   return mat;
 }
 

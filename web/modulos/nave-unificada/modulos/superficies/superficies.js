@@ -453,7 +453,7 @@ function crearPerfil(entrada, opts = {}) {
     const padreColores = (visual?.colors || src.colores || src.paleta || sup?.paleta || []).map((c) => toColor(c));
     padre = {
       nombre, colores: padreColores.length ? padreColores : [hsl(0.08, 0.4, 0.35), hsl(0.07, 0.45, 0.5), hsl(0.1, 0.35, 0.65), hsl(0.06, 0.3, 0.75), hsl(0.09, 0.4, 0.45), hsl(0.1, 0.2, 0.85)],
-      bandas: visual?.bands || rng.range(8, 20), atmo: toColor(visual?.atmoColor ?? [src.atmosfera, src.atmo].find((c) => c != null && (typeof c !== 'string' || /^(#|0x|rgb|hsl)/i.test(c))) ?? 0xffd9a0), // «atmosfera» puede traer su color o su descripción
+      bandas: Array.isArray(visual?.bands) ? 14 : visual?.bands || rng.range(8, 20), atmo: toColor(visual?.atmoColor ?? [src.atmosfera, src.atmo].find((c) => c != null && (typeof c !== 'string' || /^(#|0x|rgb|hsl)/i.test(c))) ?? 0xffd9a0), // «atmosfera» puede traer su color o su descripción
       anillos: visual?.rings || (meta.anillos || src.anillos ? { inner: 1.35, outer: 2.3, opacity: 0.7, colorA: 0xd8c8a8, colorB: 0x8a7a6a, freq: 60, tilt: 0.1, g: [0.3, 0.6, 0.2, 0.8, 0.5, 0.4] } : null),
       tipo: tipoCrudo, emisivo: visual?.emissive ? toColor(visual.emissive) : null, termico: visual?.thermal || 0,
     };
@@ -565,7 +565,7 @@ function crearPerfil(entrada, opts = {}) {
     horizonte: sup?.cielo?.horizonte != null ? toColor(sup.cielo.horizonte) : null,
     noche: sup?.cielo?.noche != null ? toColor(sup.cielo.noche) : null,
     estrellasDeDia: sup?.cielo?.estrellasDeDia ?? densAtmo < 0.2,
-    nubes: clamp(esLuna ? 0 : (visualSup?.clouds ?? (arqSup === 'pantano' ? 0.6 : arqSup === 'vergel' ? 0.4 : arqSup === 'oceano' ? 0.45 : 0.15)), 0, 0.85),
+    nubes: clamp(esLuna ? 0 : (Number.isFinite(visualSup?.clouds?.cover) ? visualSup.clouds.cover * 0.5 : visualSup?.clouds ?? (arqSup === 'pantano' ? 0.6 : arqSup === 'vergel' ? 0.4 : arqSup === 'oceano' ? 0.45 : 0.15)), 0, 0.85),
     colorNubes: toColor(visualSup?.cloudColor ?? 0xffffff),
     auroras: (visual?.aurora || 0) > 0 ? visual.aurora : (meta.auroras ? 0.7 : 0),
     colorAurora: toColor(visual?.auroraColor ?? 0x66ffaa),
@@ -1510,17 +1510,16 @@ function hornearTexturas(renderer, P, Q) {
 const GLSL_MAPA = /* glsl */`
 uniform highp sampler2D uMapa;
 uniform vec4 uMapaP; // paso, lado, centro x, centro z
-vec4 spMapaT(ivec2 c){ int n=int(uMapaP.y); return texelFetch(uMapa,ivec2(((c.x%n)+n)%n,((c.y%n)+n)%n),0); }
+vec4 spMapaT(ivec2 c){ return texelFetch(uMapa,c&(int(uMapaP.y)-1),0); } // el lado es potencia de dos: el resto con % son cuatro divisiones por téxel
 vec4 spMapa(vec2 p){
   vec2 g=p/uMapaP.x; vec2 i=floor(g),f=g-i; ivec2 c=ivec2(i);
-  vec4 a=spMapaT(c),d=spMapaT(c+ivec2(1,1));
-  if(f.x>f.y){ vec4 b=spMapaT(c+ivec2(1,0)); return a+f.x*(b-a)+f.y*(d-b); }
-  vec4 e=spMapaT(c+ivec2(0,1)); return a+f.x*(d-e)+f.y*(e-a);
+  bool x=f.x>f.y; vec4 a=spMapaT(c),d=spMapaT(c+ivec2(1,1)),b=spMapaT(c+(x?ivec2(1,0):ivec2(0,1))); // un solo return: con dos, Direct3D avisa de una variable sin valor
+  return x?a+f.x*(b-a)+f.y*(d-b):a+f.x*(d-b)+f.y*(b-a);
 }
 float spMapaBorde(vec2 p){ vec2 d=abs(p-uMapaP.zw); float r=uMapaP.x*uMapaP.y*0.5; return smoothstep(r*0.97,r*0.80,max(d.x,d.y)); }
 `;
 
-function crearMapaLocal(campo, n = 256) {
+function crearMapaLocal(campo, n = 256) { // n, potencia de dos: 256, 128 o 64 según la calidad
   const paso = campo.pasoFino;
   const data = new Float32Array(n * n * 4);
   for (let i = 0; i < n * n; i++) data[i * 4] = -1e4;
@@ -1532,7 +1531,7 @@ function crearMapaLocal(campo, n = 256) {
   let ci = null, cj = null;
   const cola = []; // filas y columnas pendientes: { t: 'c'|'f', k }
   const b = [0, 0, 0, 0];
-  const mod = (a) => ((a % n) + n) % n;
+  const mod = (a) => a & (n - 1);
   function celda(i, j) {
     const x = i * paso, z = j * paso, o = (mod(j) * n + mod(i)) * 4;
     campo.bio(x, z, b);
@@ -4748,7 +4747,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
       if (!st.nadando && pos.y < -1.25 && h < -1.3) { st.nadando = true; st.enSuelo = false; if (vel.y < -4) audio?.chapuzon?.(); vel.y *= 0.3; hud?.aviso(liq.tipo === 'exotico' ? 'El traje flota en este líquido' : 'Al agua: el traje flota', 'nado'); }
       if (st.nadando) { const obj = -1.32 + Math.sin(U.uT.value * 1.7) * 0.05; vel.y += ((obj - pos.y) * 16 - vel.y * 5) * dt; pos.y += vel.y * dt; if (h > -1.22) { st.nadando = false; if (pos.y <= h + 0.15) { st.enSuelo = true; pos.y = h; } } }
     }
-    if (lava && pos.y < 0.6 && h < 0.3) { vel.y = 7 + G * 0.45; const dx = st.seguro.x - pos.x, dz = st.seguro.z - pos.z, d = Math.hypot(dx, dz) || 1; vel.x = dx / d * 8; vel.z = dz / d * 8; st.enSuelo = false; st.aire = 0; hud?.aviso('Protección térmica: propulsores de emergencia', 'lava2'); hud?.golpe?.(); if (++st.rescates > 5) rescatar('El traje te ha devuelto a suelo firme'); }
+    if (lava && pos.y < 0.6 && h < 0.3) { vel.y = 7 + G * 0.45; const dx = st.seguro.x - pos.x, dz = st.seguro.z - pos.z, d = Math.hypot(dx, dz) || 1; vel.x = dx / d * 8; vel.z = dz / d * 8; st.enSuelo = false; st.aire = 0; hud?.aviso('Propulsores de emergencia', 'lava2'); hud?.golpe?.(); if (++st.rescates > 5) rescatar('El traje te ha devuelto a suelo firme'); }
     if (P.arq === 'nubes' && pos.y < base.yD - 75) rescatar('El arnés te ha devuelto a la plataforma', true);
     if (st.enSuelo && h > (liq ? 0.4 : -1e9)) { st.seguro.copy(pos); if (!lava || h > 1) st.rescates = 0; }
     st.rapidez = Math.hypot(vel.x, vel.z);
@@ -4767,7 +4766,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
   const juntoPuerta = () => Math.hypot(pos.x - base.puerta.x, pos.z - base.puerta.z) < 1.9 && Math.abs(pos.y - base.yD) < 1.5;
   function usar() {
     if (!terrenal() || pausado) return; if (juntoPuerta()) return subir();
-    const o = mira.obj || objetivo(); if (!o) { hud?.aviso('Nada que escanear: apunta a una planta, una roca o un animal', 'escaner'); audio?.pitido?.('nada'); return; }
+    const o = mira.obj || objetivo(); if (!o) { hud?.aviso('Apunta a una planta, roca o animal', 'escaner'); audio?.pitido?.('nada'); return; }
     escaneo = { o, t: 0 }; audio?.pitido?.('escaneo');
   }
   function terminarEscaneo(o) {
@@ -4788,7 +4787,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
   on(window, 'keydown', (e) => {
     if (!vivo || pausado || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return; if (PROPIAS.has(e.code)) e.preventDefault(); if (e.repeat) return; tecla.add(e.code);
     if (!terrenal() && modo !== 'desembarco') { if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') T.saltar = true; return; }
-    if (e.code === 'Space') saltar = true; else if (e.code === 'KeyE') usar(); else if (e.code === 'KeyF') linterna(); else if (e.code === 'KeyL') volver(); else if (e.code === 'KeyT') { T.rapido = !T.rapido; opts._tiempo?.(T.rapido ? 60 : 1); hud?.aviso(T.rapido ? 'Tiempo acelerado: un día en segundos (T para volver)' : 'Tiempo normal', 'tiempo'); } else if (e.code === 'KeyH') hud?.ayuda?.();
+    if (e.code === 'Space') saltar = true; else if (e.code === 'KeyE') usar(); else if (e.code === 'KeyF') linterna(); else if (e.code === 'KeyL') volver(); else if (e.code === 'KeyT') { T.rapido = !T.rapido; opts._tiempo?.(T.rapido ? 60 : 1); hud?.aviso(T.rapido ? 'Tiempo acelerado: un día en segundos (T para volver)' : 'Tiempo normal', null); } else if (e.code === 'KeyH') hud?.ayuda?.();
   });
   on(window, 'keyup', (e) => tecla.delete(e.code));
   function linterna() { st.linterna = !(st.linterna ?? U.uNight.value > 0.55); audio?.pitido?.('clic'); }
@@ -4797,6 +4796,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
     mandos = opts.controles.init(el, { zIndex: opts.zTactil ?? 32, ui: opts.tactil ? true : 'auto', onMove: (x, y) => { tactil.x = x; tactil.y = y; }, onLook: (dy, dp) => { st.yaw += dy; st.pitch = clamp(st.pitch + dp, -1.45, 1.45); }, onTap: () => { if (!terrenal() && modo !== 'desembarco') T.saltar = true; else usar(); }, buttons: [
       { id: 'saltar', label: 'Saltar', ariaLabel: 'Saltar; mantener para el propulsor', onPress() { if (!terrenal()) { T.saltar = true; return; } saltar = true; tactil.salto = true; }, onRelease() { tactil.salto = false; } },
       { id: 'usar', label: 'Usar', ariaLabel: 'Usar o escanear', onPress() { usar(); } }, { id: 'luz', label: 'Luz', ariaLabel: 'Linterna', onPress() { linterna(); } }] });
+    [...document.querySelectorAll('.cm-root')].pop()?.style.setProperty('z-index', opts.zTactil ?? 32);   // en la propia caja: la nave tiene una regla (html .cm-root) que los deja debajo del planeta
   }
 
   /* --- secuencias --- */
@@ -4896,7 +4896,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
    cine y ayuda. Usa las variables de estilo de la nave si existen.
    --------------------------------------------------------------------- */
 const CSS_HUD = `
-.sp-hud{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;font-family:var(--f-body,"Exo 2",system-ui,sans-serif);color:var(--text,#e9e2ff);--sp-pan:var(--panel,rgba(18,12,36,.72));--sp-lin:var(--line,rgba(170,140,255,.28));--sp-ap:var(--muted,#a99cd6);--sp-ac:var(--accent,#b59bff);--sp-gl:var(--glow,#7fd6ff);--sp-d:var(--f-display,"Orbitron","Exo 2",sans-serif);--sp-m:var(--f-mono,"JetBrains Mono",ui-monospace,monospace);-webkit-user-select:none;user-select:none}
+.sp-hud{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;font-family:var(--f-body,"Exo 2",system-ui,sans-serif);color:var(--text,#e9e2ff);--sp-pan:var(--panel-denso,rgba(18,12,36,.9));--sp-lin:var(--line,rgba(170,140,255,.28));--sp-ap:var(--muted,#a99cd6);--sp-ac:var(--accent,#b59bff);--sp-gl:var(--glow,#7fd6ff);--sp-d:var(--f-display,"Orbitron","Exo 2",sans-serif);--sp-m:var(--f-mono,"JetBrains Mono",ui-monospace,monospace);-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .sp-hud *{box-sizing:border-box}
 .sp-juego{position:absolute;inset:0;transition:opacity .6s}
 .sp-hud.sp-encine .sp-juego{opacity:0}
@@ -4904,9 +4904,8 @@ const CSS_HUD = `
 .sp-cab h2{margin:0;font:700 19px/1.15 var(--sp-d);letter-spacing:.06em;color:#fff}
 .sp-cab p{margin:5px 0 0;font:500 12px/1.55 var(--sp-m);color:var(--sp-ap)}
 .sp-cab p b{font-weight:600;color:var(--text,#e9e2ff)}
-.sp-bru{position:absolute;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(380px,44vw);height:46px}
-.sp-bru::before{content:"";position:absolute;inset:-22px -34px;background:radial-gradient(50% 50% at 50% 46%,rgba(10,6,24,.62),rgba(10,6,24,.40) 45%,rgba(10,6,24,0) 100%)}
-.sp-bru canvas{position:relative;width:100%;height:100%;display:block;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.sp-bru{position:absolute;left:50%;top:calc(17px + env(safe-area-inset-top,0px));margin-top:-3px;transform:translateX(-50%);width:calc(min(380px,44vw) + 12px);height:52px;padding:2px 5px;border:1px solid var(--sp-lin);border-radius:12px;background:var(--sp-pan)}
+.sp-bru canvas{width:100%;height:100%;display:block;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
 body:has(.sp-hud.sp-encine) .cm-root{display:none}
 .sp-mira{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 0 0 1px rgba(10,5,25,.5);transition:transform .15s,background .15s}
 .sp-mira.sp-on{transform:scale(1.5);background:var(--sp-gl)}
@@ -4919,7 +4918,7 @@ body:has(.sp-hud.sp-encine) .cm-root{display:none}
 .sp-prompt.sp-on{opacity:1;transform:translate(-50%,0)}
 .sp-prompt kbd,.sp-ayu kbd{display:inline-block;min-width:20px;padding:2px 6px;margin-right:6px;border:1px solid var(--sp-lin);border-radius:5px;background:rgba(181,155,255,.14);font:600 11px var(--sp-m);color:#fff;text-align:center}
 .sp-avisos{position:absolute;left:50%;bottom:calc(142px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px)}
-.sp-avisos div{padding:9px 16px;border:1px solid var(--sp-lin);border-radius:10px;background:var(--sp-pan);font:400 14px/1.4 var(--f-body,"Exo 2",system-ui,sans-serif);text-align:center;animation:sp-sube .3s ease both}
+.sp-avisos div{max-width:min(520px,100%);padding:10px 16px;border:1px solid var(--sp-ac);border-radius:22px;background:var(--sp-pan);box-shadow:0 0 24px rgba(181,155,255,.25);font:600 13px/1.4 var(--sp-m);letter-spacing:.04em;text-align:center;text-wrap:balance;animation:sp-sube .3s ease both}
 .sp-avisos div.sp-fuera{opacity:0;transition:opacity .4s}
 @keyframes sp-sube{from{opacity:0;transform:translateY(8px)}}
 .sp-prop{position:absolute;left:50%;bottom:calc(70px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:150px;height:5px;border-radius:3px;background:rgba(18,12,36,.6);box-shadow:0 0 0 1px var(--sp-lin);opacity:0;transition:opacity .3s}
@@ -4930,7 +4929,7 @@ body:has(.sp-hud.sp-encine) .cm-root{display:none}
 .sp-ficha h3{margin:4px 0 0;font:700 17px/1.2 var(--sp-d);letter-spacing:.03em;color:#fff}
 .sp-ficha em{display:block;margin-top:3px;font:italic 400 14px var(--f-body,"Exo 2",system-ui,sans-serif);color:var(--sp-ap)}
 .sp-ficha dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:10px 0 0;font:500 12px/1.5 var(--sp-m)}
-.sp-ficha dt{color:var(--sp-ap)}.sp-ficha dd{margin:0;text-align:right}
+.sp-ficha dt,.sp-ficha dd{margin:0;font:inherit}.sp-ficha dt{color:var(--sp-ap)}.sp-ficha dd{text-align:right}
 .sp-ayu{position:absolute;left:max(18px,env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:6px 16px;max-width:min(620px,calc(100vw - 36px));font:500 12px/1.9 var(--sp-m);color:var(--text,#e9e2ff);padding:9px 14px;border:1px solid var(--sp-lin);border-radius:12px;background:var(--sp-pan);opacity:0;transition:opacity .5s}
 .sp-ayu.sp-on{opacity:1}
 .sp-cine{position:absolute;inset:0;opacity:0;transition:opacity .5s}
@@ -4951,9 +4950,16 @@ body:has(.sp-hud.sp-encine) .cm-root{display:none}
 .sp-salir{position:absolute;pointer-events:auto;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));z-index:3;padding:10px 16px;border-radius:999px;border:1px solid var(--sp-lin);background:var(--sp-pan);color:var(--text,#e9e2ff);font:600 13px var(--sp-m);cursor:pointer}
 .sp-salir:hover{border-color:var(--sp-ac)}.sp-salir:focus-visible{outline:2px solid var(--sp-gl);outline-offset:2px}
 @media (max-width:1000px){.sp-cab h2{font-size:16px}.sp-cab p{font-size:11px}}
-@media (max-width:820px){.sp-cab{max-width:min(300px,calc(100% - 236px));padding:8px 13px 9px}.sp-cab h2{font-size:15px}.sp-cab p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-cab .sp-extra,.sp-cab p:last-child{display:none}.sp-bru{top:calc(76px + env(safe-area-inset-top,0px));width:min(300px,70vw);height:40px}.sp-ficha{top:calc(124px + env(safe-area-inset-top,0px));width:min(250px,64vw)}}
+@media (max-width:820px){.sp-cab{max-width:min(300px,calc(100% - 236px));padding:8px 13px 9px}.sp-cab h2{font-size:15px}.sp-cab p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-cab .sp-extra,.sp-cab p:last-child{display:none}.sp-bru{width:calc(min(300px,70vw) + 12px);height:46px}.sp-ficha{width:min(250px,64vw)}}
+/* ventana estrecha: tarjeta, brújula y ficha van una debajo de otra, así que un nombre de dos líneas empuja a las demás en vez de quedar debajo. */
+@media (max-width:820px) and (min-height:481px){.sp-hud :is(.sp-cab,.sp-bru,.sp-ficha){position:static}.sp-cab{width:fit-content;margin:calc(16px + env(safe-area-inset-top,0px)) 0 0 max(18px,env(safe-area-inset-left,0px))}.sp-bru{margin:10px auto 0;transform:none}.sp-ficha{margin:9px max(18px,env(safe-area-inset-right,0px)) 0 auto}}
 @media (pointer:coarse){.sp-ayu{display:none}.sp-prompt{bottom:calc(196px + env(safe-area-inset-bottom,0px))}.sp-avisos{bottom:calc(244px + env(safe-area-inset-bottom,0px))}.sp-prop{bottom:calc(178px + env(safe-area-inset-bottom,0px))}.sp-salir{min-height:44px}}
-@media (pointer:coarse) and (max-height:480px){.sp-prompt{bottom:66px}.sp-avisos{bottom:112px}.sp-prop{bottom:50px}.sp-ficha{top:62px}}
+/* teléfono tumbado: no hay alto para apilarlas, pero caben las tres en fila; la ficha va compacta y a la izquierda de los botones, que si no tapan sus datos */
+@media (max-height:480px){.sp-hud .sp-ficha{top:calc(70px + env(safe-area-inset-top,0px));padding:10px 14px 11px}.sp-ficha dl{margin-top:6px}}
+@media (max-width:820px) and (max-height:480px){.sp-cab{max-width:calc(50% - min(150px,19vw) - 34px)}.sp-hud .sp-bru{top:calc(17px + env(safe-area-inset-top,0px));width:calc(min(300px,38vw) + 12px)}}
+@media (pointer:coarse) and (max-height:480px){.sp-prompt{bottom:66px}.sp-avisos{bottom:112px}.sp-prop{bottom:50px}.sp-hud .sp-ficha{right:calc(90px + max(18px,env(safe-area-inset-right,0px)));width:min(290px,calc(50vw - 126px))}}
+/* de pie, la indicación se parte en dos líneas antes que meterse debajo de los botones */
+@media (pointer:coarse) and (max-width:480px){.sp-prompt{width:max-content;max-width:calc(100% - 204px);white-space:normal;text-align:center;text-wrap:balance;border-radius:18px}.sp-avisos{bottom:calc(264px + env(safe-area-inset-bottom,0px))}}
 @media (prefers-reduced-motion:reduce){.sp-hud *{animation:none!important;transition-duration:.01s!important}}
 `;
 
@@ -4963,34 +4969,39 @@ function crearHUD(lienzo, P, opts) {
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const calor = nodo('div', 'sp-calor', raiz), golpe = nodo('div', 'sp-golpe', raiz), juego = nodo('div', 'sp-juego', raiz);
   const cab = nodo('div', 'sp-cab', juego); nodo('h2', '', cab).textContent = P.nombre; nodo('p', '', cab, `<b>${esc(P.tipoNombre)}</b>`); nodo('p', 'sp-extra', cab, `Gravedad <b>${fmtNum(P.gravedad, 2)} g</b> · <b>${fmtNum(P.temperatura)} °C</b><br>Atmósfera ${esc(P.atmosferaTxt)}`); const linea = nodo('p', '', cab);
-  const bru = nodo('div', 'sp-bru', juego), cv = nodo('canvas', '', bru), cx = cv.getContext('2d'); const mira = nodo('div', 'sp-mira', juego); const marco = nodo('div', 'sp-marco', juego, '<i></i><i></i><i></i><i></i><span></span>'), rot = marco.querySelector('span');
-  const prompt = nodo('div', 'sp-prompt', juego), avisos = nodo('div', 'sp-avisos', juego); avisos.setAttribute('role', 'status'); avisos.setAttribute('aria-live', 'polite'); const prop = nodo('div', 'sp-prop', juego, '<i></i>'), barra = prop.firstChild; const ficha = nodo('div', 'sp-ficha', juego); const raton = nodo('div', 'sp-raton', juego); raton.textContent = 'Haz clic para mirar con el ratón';
+  const bru = nodo('div', 'sp-bru', juego), cv = nodo('canvas', '', bru), cx = cv.getContext('2d'); cv.style.position = 'static'; /* la página puede tener una regla para sus lienzos */ const mira = nodo('div', 'sp-mira', juego); const marco = nodo('div', 'sp-marco', juego, '<i></i><i></i><i></i><i></i><span></span>'), rot = marco.querySelector('span');
+  const ficha = nodo('div', 'sp-ficha', juego), prompt = nodo('div', 'sp-prompt', juego), avisos = nodo('div', 'sp-avisos', juego); avisos.setAttribute('role', 'status'); avisos.setAttribute('aria-live', 'polite'); const prop = nodo('div', 'sp-prop', juego, '<i></i>'), barra = prop.firstChild; const raton = nodo('div', 'sp-raton', juego); raton.textContent = 'Haz clic para mirar con el ratón';
   const ayu = nodo('div', 'sp-ayu', juego, [['W A S D', 'andar'], ['Mayús', 'correr'], ['Espacio', 'saltar; mantén para el propulsor'], ['E', 'usar y escanear'], ['F', 'linterna'], ['T', 'acelerar el tiempo'], ['L', 'despegar'], ['H', 'ayuda']].map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join(''));
   const cine = nodo('div', 'sp-cine', raiz), caja = nodo('div', '', cine), cT = nodo('b', '', caja), cS = nodo('span', '', caja), cU = nodo('u', '', cine); cU.textContent = tactil ? 'Toca para saltar' : 'Espacio para saltar'; const negro = nodo('div', 'sp-negro', raiz);
   let salir = null; if (opts.botonVolver) { salir = nodo('button', 'sp-salir', raiz); salir.type = 'button'; salir.textContent = '⟵ Volver a la nave'; salir.onclick = () => opts._salir?.(); }
   padre.appendChild(raiz); if (getComputedStyle(padre).position === 'static' && padre !== document.body) padre.style.position = 'relative'; else if (padre === document.body) raiz.style.position = 'fixed';
-  let enCine = true, tFicha = 0, tAyuda = 0, tNegro = 0, tHora = 0, ultimo = {}, conRaton = false, arrastra = false, ayudaVista = false; const vistos = new Map(); const _p = V3();
+  let enCine = true, tFicha = 0, tAyuda = 0, tNegro = 0, tHora = 0, tHola = 0, hola = '', ultimo = {}, conRaton = false, arrastra = false, ayudaVista = false; const vistos = new Map(); const _p = V3();
   const texto = (n, s) => { if (n._t !== s) { n._t = s; n.textContent = s; } }; const clase = (n, c, v) => { if (n['_' + c] !== v) { n['_' + c] = v; n.classList.toggle(c, v); } };
-  function aviso(s, id = s) { const t = now(); if (vistos.has(id) && t - vistos.get(id) < 2600) return; vistos.set(id, t); while (avisos.children.length > 2) avisos.firstChild.remove(); const d = nodo('div', '', avisos); d.textContent = s; setTimeout(() => { d.classList.add('sp-fuera'); setTimeout(() => d.remove(), 450); }, 3600); }
+  // el mismo aviso no se repite en 2,6 s; con id null sale siempre (al pulsar T dos veces seguidas hay que decir que el tiempo vuelve a ser el normal)
+  function aviso(s, id = s) { const t = now(); if (id && vistos.has(id) && t - vistos.get(id) < 2600) return; vistos.set(id, t); if (opts.avisar) { opts.avisar(s); return; } while (avisos.children.length > 2) avisos.firstChild.remove(); const d = nodo('div', '', avisos); d.textContent = s; setTimeout(() => { d.classList.add('sp-fuera'); setTimeout(() => d.remove(), 450); }, 3600); }
   const RUMBOS = [[0, 'N'], [45, 'NE'], [90, 'E'], [135, 'SE'], [180, 'S'], [225, 'SO'], [270, 'O'], [315, 'NO']];
   function brujula(j, campo, base) {
-    const dpr = Math.min(2, globalThis.devicePixelRatio || 1), w = bru.clientWidth, h = bru.clientHeight; if (!w) return; if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); } cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w) return; if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); } cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
     const rumbo = -j.yaw * 180 / Math.PI, amp = 120, dif = (a) => { let d = (a - rumbo) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; return d; }; const X = (d) => w / 2 + d / amp * w; cx.textAlign = 'center'; cx.shadowColor = 'rgba(5,2,16,.9)'; cx.shadowBlur = 4;
     for (let a = 0; a < 360; a += 15) { const d = dif(a); if (Math.abs(d) > amp / 2) continue; const r = RUMBOS.find((q) => q[0] === a); if (r) { cx.fillStyle = r[1].length === 1 ? '#fff' : '#cfc3f5'; cx.font = `600 ${r[1].length === 1 ? 14 : 11}px ${getFont()}`; cx.fillText(r[1], X(d), 14); } else { cx.fillStyle = 'rgba(200,185,255,.55)'; cx.fillRect(X(d) - 0.5, 6, 1, 6); } }
-    const marca = (x, z, col, forma, txt) => { const dx = x - j.x, dz = z - j.z, dist = Math.hypot(dx, dz), d = dif(Math.atan2(dx, -dz) * 180 / Math.PI), k = clamp(d, -amp / 2 + 12, amp / 2 - 12); cx.fillStyle = col; const px = X(k); cx.beginPath(); if (forma === 'nave') { cx.moveTo(px, 18); cx.lineTo(px + 5, 27); cx.lineTo(px, 24.5); cx.lineTo(px - 5, 27); } else { cx.arc(px, 23, 3.4, Math.PI, 0); cx.lineTo(px + 3.4, 27); cx.lineTo(px - 3.4, 27); } cx.fill(); cx.font = `500 10px ${getFont()}`; cx.fillText(txt || (dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1).replace('.', ',') + ' km'), px, 38); };
+    // la cueva más cercana y la nave: si caen casi en el mismo sitio (las dos detrás, por ejemplo) se separan lo justo para leerse
+    const tope = amp / 2 - 21, marcas = []; const marca = (x, z, col, forma) => { const dx = x - j.x, dz = z - j.z, d = dif(Math.atan2(dx, -dz) * 180 / Math.PI); marcas.push({ d, px: X(clamp(d, -tope, tope)), dist: Math.hypot(dx, dz), col, forma }); };
     const c = campo.cuevas.filter((q) => Math.hypot(q.cx - j.x, q.cz - j.z) < 900).sort((a, b) => Math.hypot(a.cx - j.x, a.cz - j.z) - Math.hypot(b.cx - j.x, b.cz - j.z))[0]; if (c) marca(c.ex ?? c.cx, c.ez ?? c.cz, '#7fd6ff', 'cueva'); if (j.distanciaNave > base.R * 0.7) marca(0, 0, '#e0d5ff', 'nave');
+    if (marcas.length > 1) { const [a, b] = marcas, falta = 42 - Math.abs(a.px - b.px); if (falta > 0) { const q = a.d < b.d ? falta / 2 : -falta / 2; a.px -= q; b.px += q; const sobra = Math.max(0, Math.max(a.px, b.px) - X(tope)) + Math.min(0, Math.min(a.px, b.px) - X(-tope)); a.px -= sobra; b.px -= sobra; } }
+    for (const { px, dist, col, forma } of marcas) { cx.fillStyle = col; cx.beginPath(); if (forma === 'nave') { cx.moveTo(px, 18); cx.lineTo(px + 5, 27); cx.lineTo(px, 24.5); cx.lineTo(px - 5, 27); } else { cx.arc(px, 23, 3.4, Math.PI, 0); cx.lineTo(px + 3.4, 27); cx.lineTo(px - 3.4, 27); } cx.fill(); cx.font = `500 10px ${getFont()}`; cx.fillText(dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1).replace('.', ',') + ' km', px, 38); }
   }
   let fuente = ''; const getFont = () => fuente || (fuente = getComputedStyle(raiz).getPropertyValue('--sp-m') || 'monospace');
   return {
     raiz, aviso,
     cine(o) { if (!o) { enCine = false; clase(raiz, 'sp-encine', false); calor.style.opacity = 0; return; } enCine = true; clase(raiz, 'sp-encine', true); clase(cine, 'sp-gran', !!o.grande); texto(cT, o.texto || ''); texto(cS, o.sub || ''); calor.style.opacity = (o.calor || 0).toFixed(2); },
-    bienvenida() { if (!ayudaVista) { ayudaVista = true; tAyuda = 14; } if (P.gravedad < 0.55) aviso(`Gravedad ${fmtNum(P.gravedad, 2)} g: aquí se salta muy alto`); else if (P.gravedad > 1.6) aviso(`Gravedad ${fmtNum(P.gravedad, 1)} g: el traje te ayuda a andar`); },
+    // a bordo, al aterrizar salen los avisos de la nave: el de la gravedad espera a que se vayan
+    bienvenida() { if (!ayudaVista) { ayudaVista = true; tAyuda = 14; } hola = P.gravedad < 0.55 ? `Gravedad ${fmtNum(P.gravedad, 2)} g: se salta muy alto` : P.gravedad > 1.6 ? `Gravedad ${fmtNum(P.gravedad, 1)} g: el traje ayuda a andar` : ''; tHola = hola ? opts.avisar ? 5.5 : 0.6 : 0; },
     ayuda() { tAyuda = tAyuda > 0 ? 0 : 14; }, ayudaArrastre() { arrastra = true; raton.textContent = 'Arrastra para mirar'; },
     raton(v) { conRaton = v; }, negro(v) { negro.style.opacity = v ? 1 : 0; }, fundido() { negro.style.transition = 'none'; negro.style.opacity = 1; tNegro = 0.08; }, golpe() { golpe.style.transition = 'none'; golpe.style.opacity = 1; requestAnimationFrame(() => { golpe.style.transition = 'opacity .9s'; golpe.style.opacity = 0; }); },
     ficha(o, nuevo, van, total) { ficha.innerHTML = `<small>${nuevo ? 'Descubrimiento nuevo' : esc(o.clase)}</small><h3>${esc(o.nombre)}</h3>${o.latin ? `<em>${esc(o.latin)}</em>` : ''}<dl><dt>Clase</dt><dd>${esc(o.clase)}</dd><dt>Altura</dt><dd>${fmtNum(o.alto, o.alto < 10 ? 1 : 0)} m</dd>${o.nota ? `<dt>Conducta</dt><dd>${esc(o.nota)}</dd>` : ''}<dt>Catálogo</dt><dd>${van} de ${total}</dd></dl>`; clase(ficha, 'sp-on', true); tFicha = 7; },
     pausa() {},
     update(dt, c) {
-      const j = c.jugador, e = j.estadoPublico(); if (tNegro > 0) { tNegro -= dt; if (tNegro <= 0) { negro.style.transition = ''; negro.style.opacity = 0; } } if (tFicha > 0) { tFicha -= dt; if (tFicha <= 0) clase(ficha, 'sp-on', false); } if (tAyuda > 0) tAyuda -= dt; clase(ayu, 'sp-on', tAyuda > 0); if (enCine) return;
+      const j = c.jugador, e = j.estadoPublico(); if (tNegro > 0) { tNegro -= dt; if (tNegro <= 0) { negro.style.transition = ''; negro.style.opacity = 0; } } if (tFicha > 0) { tFicha -= dt; if (tFicha <= 0) clase(ficha, 'sp-on', false); } if (tAyuda > 0) tAyuda -= dt; clase(ayu, 'sp-on', tAyuda > 0); if (enCine) return; if (tHola > 0 && (tHola -= dt) <= 0) aviso(hola);
       tHora -= dt; if (tHora <= 0) { tHora = 0.5; const h = Math.floor(c.hora), m = Math.floor((c.hora - h) * 60); texto(linea, `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} hora local · catálogo ${e.descubiertos}/${j.totalEspecies}`); }
       brujula(e, c.campo, c.base); barra.style.transform = `scaleX(${e.combustible.toFixed(3)})`; prop.style.opacity = e.combustible < 0.99 ? 1 : 0; clase(raton, 'sp-on', !conRaton && !tactil && (!arrastra || tAyuda > 0));
       const o = j.escaneo?.o || j.mira, cerca = j.cercaNave; const cam = c.camara; let ver = false;

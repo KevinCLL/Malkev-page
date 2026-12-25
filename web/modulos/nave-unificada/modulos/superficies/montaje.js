@@ -62,6 +62,7 @@ const CSS = `.sp-lanz{width:100%;margin-top:14px;padding-top:14px;border-top:1px
 .sp-lanz .sp-rej button{position:relative;display:flex;flex-direction:column;justify-content:flex-end;width:100%;min-width:0;aspect-ratio:16/10;padding:10px 12px;overflow:hidden;text-align:left;border-radius:12px;border:1px solid var(--line,rgba(170,140,255,.28));background:linear-gradient(200deg,#5b3f9e,#1a1033 70%);color:var(--text,#e9e2ff);font:700 13px/1.2 var(--f-display,sans-serif);letter-spacing:.02em;text-shadow:0 1px 8px rgba(7,5,15,.9);cursor:pointer;transition:border-color .2s,box-shadow .2s}
 .sp-lanz .sp-rej button::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(7,5,15,.90) 0,rgba(7,5,15,.62) 34%,rgba(7,5,15,0) 72%)}
 .sp-lanz .sp-rej i{position:absolute;inset:0;background-size:500% 400%;transition:transform .6s cubic-bezier(.2,.7,.3,1)}
+.sp-lanz .sp-rej .sp-retrato{background-size:cover;background-position:50% 0;opacity:0;transition:opacity .5s,transform .6s cubic-bezier(.2,.7,.3,1)}
 .sp-lanz .sp-rej button:hover{border-color:var(--accent,#b59bff);box-shadow:0 6px 24px rgba(150,110,255,.35)}
 .sp-lanz .sp-rej button:hover i{transform:scale(1.07)}
 .sp-lanz .sp-rej button:focus-visible,.sp-lanz input:focus-visible,.sp-bajar:focus-visible{outline:2px solid var(--glow,#7fd6ff);outline-offset:2px}
@@ -77,6 +78,12 @@ const CSS = `.sp-lanz{width:100%;margin-top:14px;padding-top:14px;border-top:1px
 .sp-carga i{display:block;width:min(260px,60vw);height:3px;margin-top:8px;border-radius:2px;background:rgba(181,155,255,.2);overflow:hidden}
 .sp-carga i::after{content:"";display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--k,0));background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transition:transform .1s linear}
 @media (pointer:coarse){.sp-bajar,.sp-lanz input{min-height:44px}}
+/* a pie, los avisos de la nave y los del planeta salen en la misma pila: con el dedo, por encima de la indicación y sin llegar a los botones */
+@media (pointer:coarse){html:has(.sp-hud) #mk-toasts{bottom:calc(244px + env(safe-area-inset-bottom,0px))}}
+@media (pointer:coarse) and (max-width:480px){html:has(.sp-hud) #mk-toasts{bottom:calc(264px + env(safe-area-inset-bottom,0px))}}
+@media (pointer:coarse) and (max-height:480px){html:has(.sp-hud) #mk-toasts{bottom:112px}}
+/* al aterrizar y al despegar, por encima del título: un aviso que siguiera en pantalla al subir a la nave lo tapaba */
+html:has(.sp-hud.sp-encine) #mk-toasts{bottom:calc(min(11vh,96px) + 130px)}
 @media (prefers-reduced-motion:reduce){.sp-lanz .sp-rej i{transform:none!important;transition:none}}`;
 
 export default async function montar(M) {
@@ -120,10 +127,10 @@ export default async function montar(M) {
         const caja = document.createElement('div'); caja.style.cssText = 'position:absolute;inset:0'; const lienzo = document.createElement('canvas'); lienzo.style.cssText = 'width:100%;height:100%;display:block;touch-action:none'; caja.appendChild(lienzo);
         let salirDe = null; const audio = () => (M.audio?.context?.() ? { contexto: M.audio.context(), ambiente: M.audio.bus?.('ambiente'), efectos: M.audio.bus?.('efectos'), musica: M.audio.bus?.('musica') } : null), id = op.id || idDe(destino) || perfil.seed;
         const viene = pintado().then(() => explorar(lienzo, planeta, {
-          calidad: M.calidad?.() ?? 'alta', contenedor: caja, controles, zTactil: 32, hora: op.hora ?? destino?.hora, estrella: op.estrella, audio: audio(), cancelado: () => fuera || (!!salirDe && !lienzo.isConnected),
+          calidad: M.calidad?.() ?? 'alta', contenedor: caja, controles, zTactil: 32, avisar: M.hud?.toast ? (t) => M.hud.toast(t, { ms: 3800 }) : undefined, hora: op.hora ?? destino?.hora, estrella: op.estrella, audio: audio(), cancelado: () => fuera || (!!salirDe && !lienzo.isConnected),
           onCarga: (k, t) => { velo.style.setProperty('--k', k.toFixed(3)); velo.querySelector('span').textContent = t; },
           onReturn: () => salirDe?.(), onError: (e) => { console.warn('[superficies]', e); salirDe?.(); },
-          onEvento: (t, d) => { if (t === 'aterrizado') emitir('land', { id, name: perfil.nombre, type: perfil.tipoNombre, system: op.sistema || 'a pie', seed: perfil.seed }); else if ((t === 'descubrimiento' && d.hito) || t === 'cueva') emitir('landmark', { planet: id, id: d.nombre, name: d.nombre }); },
+          onEvento: (t, d) => { if (t === 'aterrizado') setTimeout(() => { if (!fuera) emitir('land', { id, name: perfil.nombre, type: perfil.tipoNombre, system: op.sistema || 'a pie', seed: perfil.seed }); }, 120); /* cuando la brújula ya se ve: los logros buscan un hueco libre al salir, y si no, se le ponían encima */ else if ((t === 'descubrimiento' && d.hito) || t === 'cueva') emitir('landmark', { planet: id, id: d.nombre, name: d.nombre }); },
         })); viene.catch(() => {}); // si falla, se entera quien lo espera, más abajo
         const listo = await salirDeOtroModo(); const A = window.AudioNave?.ROOMS; const base = A && (A.espacio || A.puente);
         if (base && !A['sup-' + id]) A['sup-' + id] = { ...base, name: 'Superficie · ' + perfil.nombre, mood: 'Al aire libre', engine: 0, air: 0.12, airCutoff: 900, music: 0.55, reverb: 0.85, texture: null, events: {} };
@@ -150,7 +157,10 @@ export default async function montar(M) {
   function seccionLanzadera() {
     const d = document.createElement('div'); d.className = 'extra sp-lanz'; d.innerHTML = '<h3>Explorar a pie</h3><p>La Libélula te deja en tierra y te espera con las alas abiertas. Cada mundo tiene su gravedad, su cielo y su fauna.</p><div class="sp-rej"></div><form><input type="text" aria-label="Semilla del planeta" placeholder="Escribe una semilla y descubre qué hay" maxlength="60"></form>';
     const r = d.querySelector('.sp-rej'); const poner = (n, nota, dest, op) => { const b = boton('', () => bajar(dest, op), ''), t = document.createElement('span'), s = document.createElement('small'), k = DESTINOS.indexOf(dest); t.textContent = n; s.textContent = nota; if (k >= 0) { const f = document.createElement('i'); f.style.backgroundImage = `url("${LAMINA}")`; f.style.backgroundPosition = `${k % 5 * 25}% ${Math.floor(k / 5) / 3 * 100}%`; b.append(f); } b.append(t, s); r.appendChild(b); return b; };
-    const proa = M.modules?.planetaProa?.meta; if (proa && puedeBajar(proa)) poner(proa.nombre || 'Planeta de proa', 'el planeta que se ve por el ventanal', { meta: proa, visual: M.modules.planetaProa.visual }, { sistema: 'proa' });
+    const proa = M.modules?.planetaProa?.meta; if (proa && puedeBajar(proa)) {
+      const d = { meta: proa, visual: M.modules.planetaProa.visual }, b = poner(proa.nombre || 'Planeta de proa', 'el planeta que se ve por el ventanal', d, { sistema: 'proa' }), f = document.createElement('i'); f.className = 'sp-retrato'; b.prepend(f); // cambia en cada viaje y no puede traer foto: se le hace un retrato
+      import('./retrato.js').then(({ retrato }) => retrato(perfilSuperficie(d))).then((u) => { f.style.backgroundImage = `url("${u}")`; f.style.opacity = 1; }).catch((e) => console.warn('[superficies] retrato', e));
+    }
     const porTipo = []; for (const x of DESTINOS) if (!x.exo || M.exoticos?.EXOTIC_TYPES?.[x.exo]) { const b = poner(x.nombre, x.nota, x); if (x.tipo) porTipo.push([x.tipo, b]); }
     generador().then((g) => { for (const [t, b] of porTipo) if (g.PLANET_TYPES && !g.PLANET_TYPES[t]) b.remove(); }).catch(() => {}); // con un generador antiguo, los tipos que no conoce no salen
     const f = d.querySelector('form'), i = d.querySelector('input'); f.appendChild(boton('Bajar', () => { if (i.value.trim()) bajar(i.value.trim()); })); f.onsubmit = (e) => { e.preventDefault(); if (i.value.trim()) bajar(i.value.trim()); }; i.addEventListener('keydown', (e) => e.stopPropagation()); return d;

@@ -3,11 +3,20 @@
 // Posición configurable con variables CSS en el contenedor: --fx-x, --fx-top y --fx-ancho (avisos); --fx-panel-top, --fx-panel-right,
 // --fx-panel-bottom y --fx-panel-left (panel). Con `modo` 'vuelo' o 'universo' ocupa los huecos libres de los HUD de esos modos de la nave.
 
+// Lo difuso, ya dibujado (paseo-espacial/pruebas/dibujos/dibujos.py): cada sombra, desenfoque o filtro es un programa que el navegador prepara al pintarlo por primera vez, con la imagen
+// parada. Por lo mismo el filete de los paneles es un outline: con un borde translúcido, un fondo y esquinas redondas, cada caja se pinta en una imagen aparte y con cuatro muestras.
+const DIB = {
+  alarma: 'iVBORw0KGgoAAAANSUhEUgAAACEAAAAhCAYAAABX5MJvAAACOElEQVR42q1Yy3LDMAhEWGly6Q/3E/q7vSStJXpBnjUBPZp6hlEs27BCy0NJ8vFJE1eanJPJudOVJw2ngXH7LDIsKyCSMyZnvmdIjFHR72QGhGeYzb0HxhpvUs2zJyDZAZAcACgemMh41XeqeXbamtzxQDO6qTCMbN5Hxc14gbHA/JNHcgdAM57N2CTyRAHZAXDR9yoASEQkOdgKBsMXkAxg2AFRwfhORD8qFugpijxOWABvKjsRfekoQbi1RWQiuqr0eHNwInV40EA8iOgO+yoOENRTFexNgSBXqgeCAkI2T+wKAAk2AtEWcofFtO/Z8CIEgaT8clguTuyjDoH7BxG9g85iST2KjqyeqIE7I0+Q2RZL5lN4j6Jjc8gkJt5tymbn/c0BcXiCnTpgwUjA6t5ohYMsS0SUOABgf0tQmKRTtMRww9N7eGK2fyCnKs4+6+rllbo/6CvS4iJCEKvujPqO2e08QEgARCCp9HqJXgOUOqX8sJc7xotJLF7UjHqRBBU0zLY5YDdWw6z33ImCqBdhSHhRtiXPE9X0A1cdN9PEzNQOhu+jtB+CqNAPXLUa3gf761Xjm9p4mPT/BAIVVdhDVhBJgWygbLafyET0rXpsm3csJDuRUYGQOH/RarjSWT2gu7K8oGg7rDL0UPljj1kCYrrRkYIqKQbEq932MDpQYTUgOMgbo3NHXTl3kBP7qZM9V09gLoDoGCiOi+WFs2hU9ocHYu/MKBMARmV96VQ+c7z/t/8nfgHm5XMsPQsEmQAAAABJRU5ErkJggg==',
+  luz: 'iVBORw0KGgoAAAANSUhEUgAAACAAAAABCAYAAAC/iqxnAAAAHElEQVR42mP8+Po/AwMDAwcUcyKxsfGJUUOSHgCoawPc1DTKKgAAAABJRU5ErkJggg==',
+};
+const img = k => `url(data:image/png;base64,${DIB[k]})`;
+
 const CSS = `
 .fx-hud{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden;font-family:"Exo 2","Jura",system-ui,sans-serif;color:#ece6ff;
-  --fx-info:#b59bff;--fx-prec:#ffcf6a;--fx-pel:#ff7a8a;--fx-bg:rgba(14,8,32,.66);--fx-borde:rgba(181,155,255,.32)}
+  --fx-info:#b59bff;--fx-prec:#ffcf6a;--fx-pel:#ff7a8a;--fx-bg:rgba(14,9,30,.74);--fx-borde:rgba(181,155,255,.32)}
 .fx-hud.fx-fijo{position:fixed}
 .fx-ef,.fx-luz{position:absolute;inset:0;pointer-events:none}
+.fx-pase .fx-ef{display:none}   /* los pinta el postproceso (pase.js) */
 .fx-luz{z-index:5;overflow:hidden;mix-blend-mode:screen;display:none}
 .fx-luz.fx-fijo{position:fixed}
 .fx-luz.fx-on{display:block}
@@ -15,21 +24,22 @@ const CSS = `
 .fx-estatica{width:100%;height:100%}
 .fx-banda{position:absolute;left:-4%;right:-4%;height:3%;opacity:0;backdrop-filter:hue-rotate(28deg) saturate(1.35) brightness(1.25);-webkit-backdrop-filter:hue-rotate(28deg) saturate(1.35) brightness(1.25);background:rgba(127,214,255,.05)}
 .fx-avisos{position:absolute;left:var(--fx-x,50%);top:var(--fx-top,calc(14px + env(safe-area-inset-top,0px)));transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;width:var(--fx-ancho,min(460px,calc(100% - 32px)))}
-.fx-aviso{display:flex;gap:12px;align-items:center;width:100%;box-sizing:border-box;padding:10px 14px 10px 12px;border-radius:12px;background:var(--fx-bg);
-  border:1px solid var(--fx-borde);box-shadow:0 8px 30px rgba(10,4,30,.45),inset 0 0 18px rgba(181,155,255,.08);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+.fx-aviso{position:relative;display:flex;gap:12px;align-items:center;width:100%;box-sizing:border-box;padding:10px 14px 10px 12px;border-radius:12px;background:var(--fx-bg);outline:1px solid var(--fx-borde);outline-offset:-1px;
   transform:translateY(-10px);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .45s;--c:var(--fx-info)}
 .fx-aviso.fx-on{transform:none;opacity:1}
-.fx-aviso.fx-prec{--c:var(--fx-prec);border-color:rgba(255,207,106,.45)}
-.fx-aviso.fx-pel{--c:var(--fx-pel);border-color:rgba(255,122,138,.55);animation:fx-latido 1.1s ease-in-out infinite}
-@keyframes fx-latido{50%{box-shadow:0 8px 30px rgba(10,4,30,.45),0 0 22px rgba(255,122,138,.35),inset 0 0 18px rgba(255,122,138,.12)}}
-.fx-ico{flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);box-shadow:0 0 14px color-mix(in srgb,var(--c) 35%,transparent)}
-.fx-ico svg{width:20px;height:20px}
+.fx-aviso.fx-prec{--c:var(--fx-prec);outline-color:rgba(255,207,106,.45)}
+.fx-aviso.fx-pel{--c:var(--fx-pel);outline-color:rgba(255,122,138,.55)}
+.fx-aviso.fx-pel::before{content:"";position:absolute;inset:-24px;border:0 solid transparent;border-image:${img('alarma')} 16/48px;pointer-events:none;animation:fx-latido 1.1s ease-in-out infinite}
+@keyframes fx-latido{0%,100%{opacity:0}50%{opacity:1}}
+.fx-ico{flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--c);position:relative}
+.fx-ico::before{content:"";position:absolute;inset:-14px;background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 14%,transparent) 0,color-mix(in srgb,var(--c) 14%,transparent) calc(100% - 14px),color-mix(in srgb,var(--c) 4.5%,transparent) calc(100% - 7px),transparent)}   /* el disco y su halo en un solo degradado, que de cuatro paradas no pasa: con más, Chrome compila otro programa */
+.fx-ico svg{width:20px;height:20px;will-change:transform}   /* en su propia capa: los trazos de un SVG obligan a pintar con cuatro muestras todo lo que vaya en la suya */
 .fx-txt{min-width:0;flex:1}
 .fx-tit{font:600 11px "JetBrains Mono",ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--c)}
 .fx-msg{font:500 14px/1.35 "Exo 2","Jura",system-ui,sans-serif;color:#f1ebff;margin-top:2px}
 .fx-cta{flex:0 0 auto;font:600 18px "JetBrains Mono",ui-monospace,monospace;color:var(--c);min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
 .fx-panel{position:absolute;right:var(--fx-panel-right,max(16px,env(safe-area-inset-right,0px)));left:var(--fx-panel-left,auto);top:var(--fx-panel-top,34%);bottom:var(--fx-panel-bottom,auto);width:min(230px,42vw);padding:10px 12px;border-radius:12px;
-  background:var(--fx-bg);border:1px solid var(--fx-borde);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;transform:translateX(12px);transition:opacity .5s,transform .5s}
+  background:var(--fx-bg);outline:1px solid var(--fx-borde);outline-offset:-1px;opacity:0;transform:translateX(12px);transition:opacity .5s,transform .5s}
 .fx-panel.fx-on{opacity:1;transform:none}
 .fx-ph{font:600 11px "JetBrains Mono",ui-monospace,monospace;letter-spacing:.2em;color:#a99cd6;text-transform:uppercase;display:flex;justify-content:space-between}
 .fx-it{display:flex;gap:9px;align-items:flex-start;margin-top:9px}
@@ -37,12 +47,12 @@ const CSS = `
 .fx-it .fx-ico svg{width:15px;height:15px}
 .fx-in{font:600 13px "Exo 2","Jura",system-ui,sans-serif;color:#f1ebff;line-height:1.2}
 .fx-is{font:400 12px "JetBrains Mono",ui-monospace,monospace;color:#a99cd6;margin-top:2px}
-.fx-bar{height:4px;border-radius:2px;background:rgba(170,140,255,.16);overflow:hidden;margin-top:5px}
-.fx-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--c,#b59bff),#f1ebff);border-radius:2px;transition:width .25s}
+.fx-bar{height:4px;border-radius:2px;background:rgba(170,140,255,.16);margin-top:5px}
+.fx-bar i{display:block;height:100%;width:0;background:${img('luz')} 0 0/100% 100% no-repeat,var(--c,#b59bff);border-radius:2px;transition:width .25s}
 .fx-med{margin-top:10px}
 .fx-ml{display:flex;justify-content:space-between;font:500 12px "JetBrains Mono",ui-monospace,monospace;color:#cbbff0}
 .fx-hud.fx-interf .fx-avisos,.fx-hud.fx-interf .fx-panel{animation:fx-tiembla .09s steps(2) infinite}
-@keyframes fx-tiembla{0%{transform:translate(calc(-50% + var(--fx-dx,0px)),var(--fx-dy,0px));filter:hue-rotate(0)}100%{transform:translate(calc(-50% - var(--fx-dx,0px)),0);filter:hue-rotate(40deg)}}
+@keyframes fx-tiembla{0%{transform:translate(calc(-50% + var(--fx-dx,0px)),var(--fx-dy,0px));opacity:1}100%{transform:translate(calc(-50% - var(--fx-dx,0px)),0);opacity:.8}}
 .fx-hud.fx-interf .fx-panel{animation-name:fx-tiembla2}
 @keyframes fx-tiembla2{0%{transform:translate(var(--fx-dx,0px),var(--fx-dy,0px))}100%{transform:translate(calc(0px - var(--fx-dx,0px)),0)}}
 @media (max-width:640px),(max-height:480px){.fx-aviso:not(:last-child){display:none}}
@@ -117,7 +127,7 @@ export function crearHUD({ contenedor, efectosDOM = true, tipos = [], modo = nul
   let usarDOM = efectosDOM;
 
   // ruido de estática (se redibuja pocas veces por segundo y solo con interferencia)
-  const EW = 320, EH = 180, eg = ef.est.getContext('2d'); const img = eg.createImageData(EW, EH);
+  const EW = 320, EH = 180, eg = ef.est.getContext('2d', { willReadFrequently: true }); const img = eg.createImageData(EW, EH);
   function pintarEstatica() {   // interferencia analógica: trazos horizontales con filas más y menos cargadas, no un mosaico de píxeles
     const d = img.data; let g = 0.1, i = 0;
     for (let y = 0; y < EH; y++) {
@@ -243,7 +253,7 @@ export function crearHUD({ contenedor, efectosDOM = true, tipos = [], modo = nul
 
   return {
     root, aviso, quitarAviso, activos, medidor, update,
-    usarPase(si) { usarDOM = !si && efectosDOM; },
+    usarPase(si) { usarDOM = !si && efectosDOM; root.classList.toggle('fx-pase', !usarDOM); },
     visible(v) { vis = v; root.style.display = luz.style.display = v ? '' : 'none'; },
     get visibleAhora() { return vis; },
     dispose() { root.remove(); luz.remove(); avisos.clear(); filas.clear(); medidores.clear(); },

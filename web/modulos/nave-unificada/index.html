@@ -2,7 +2,8 @@
 <html lang="es">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>La Malkevnia</title>
+<title>La Malkevnia unificada</title>
+<meta name="claude:search" content="Nave espacial en 3D y en primera persona, en español. Se recorre a pie (puente, bitácora, sala de juegos con las Kallax, biblioteca, cine, recreativa, máquinas, camarote y esclusa) y desde el puente se viaja por siete mundos, se pilota en vuelo libre, se exploran sistemas estelares y se baja a los museos de cada afición.">
 <meta name="description" content="La nave de Malkev: recorre a pie sus salas (bitácora, Kallax, biblioteca, cine, ordenador de a bordo) y viaja por su universo.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -62,9 +63,15 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <style>
 /* pantallas: que el contenido no quede bajo la cámara ni la barra de gestos */
 html .screen{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+/* El filo del botón cuando se ha pulsado a media carga. Está desde el principio, casi transparente, para que Chrome tenga ya preparado con qué pintarlo:
+   si lo pide entonces, espera detrás de los sombreadores de la nave y la imagen se para. */
+html #go:not(:focus-visible){outline:1px solid rgba(181,155,255,.01)}
+html #go[aria-busy]:not(:focus-visible){outline-color:var(--accent)}
 /* la barra de carga y la lista de sistemas de la portada: están en la página desde el principio, así que su estilo también (hud.js, crearCarga) */
-#mk-carga{position:relative;height:3px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;max-width:360px}
-#mk-carga i{display:block;height:100%;width:100%!important;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transform:scaleX(0);transform-origin:0 50%;transition:transform .4s;will-change:transform}
+#mk-carga{position:relative;height:3px;overflow:hidden;max-width:360px}
+#mk-carga::before{content:'';position:absolute;inset:0;border-radius:3px;background:rgba(170,140,255,.18)}
+#mk-carga i{display:block;height:100%;width:100%!important;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));border-radius:3px;transform:scaleX(.02);transform-origin:0 50%;transition:transform .4s;will-change:transform}
+#loadStatus{will-change:transform}
 #mk-carga::after{content:'';position:absolute;inset:0 auto 0 0;width:22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:mk-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite;will-change:transform}
 #mk-carga.pasos i{transition:none}#mk-carga.lista::after{display:none}
 @keyframes mk-brillo{to{transform:translateX(455%)}}
@@ -148,7 +155,6 @@ html #start :is(.eb,#ctrls,#mk-carga-lista){line-height:1.32}
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/LuminosityHighPassShader.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/OutputShader.js">
-<link rel="modulepreload" href="unificada/muestrario.js">
 <link rel="modulepreload" href="unificada/previo.js">
 <link rel="modulepreload" href="modulos/rendimiento/rendimiento.js">
 <link rel="modulepreload" href="integracion.js">
@@ -276,8 +282,8 @@ html #start :is(.eb,#ctrls,#mk-carga-lista){line-height:1.32}
 <link rel="modulepreload" href="modulos/iluminacion/glsl.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/plano.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/sondas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/comun.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/comun.js" fetchpriority="low">
-<link rel="modulepreload" href="modulos/sala-maquinas/acabados.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/simulacion.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/reactor.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/paneles.js" fetchpriority="low">
@@ -325,6 +331,7 @@ html #start :is(.eb,#ctrls,#mk-carga-lista){line-height:1.32}
 <link rel="modulepreload" href="modulos/iluminacion/reflejos.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/guardado.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/texturas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/acabados.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/fluidos.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/maquinaria.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/luces.js" fetchpriority="low">
@@ -333,7 +340,6 @@ html #start :is(.eb,#ctrls,#mk-carga-lista){line-height:1.32}
 <link rel="modulepreload" href="unificada/horno/luz.js" fetchpriority="low">
 <!-- capa unificada -->
 <link rel="stylesheet" href="unificada/estilo.css">
-<script type="module" src="unificada/muestrario.js"></script>
 <script type="module" src="unificada/previo.js"></script>
 
 <script type="module">

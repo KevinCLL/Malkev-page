@@ -329,8 +329,8 @@ export function* construir({ raiz, reactor, e, sim, vis, entorno, calidad, regis
         { pos: V(-0.6, 1.6, 10.485), normal: aBabor, ancho: 8.4, alto: 4.2, color: PALETA.lavanda, fuerza: 5 },
       ],
     }), (dt, t) => luminarias.update(dt, t, { nivel: e.nivel, energia: e.potencia * (1 - e.scram), caudal: e.caudal, factor: vis.luzSala }), raiz); yield;
-    rotulo('Generadores de campo', { ancho: 1.1, alto: 0.16, tipo: 'plantilla', color: PALETA.lavanda, icono: 'rayo' }, raiz, 4.47, 2.5, 6.55, -Math.PI / 2);
-    rotulo('Circuito de refrigerante', { ancho: 1.2, alto: 0.16, tipo: 'plantilla', color: PALETA.cian, icono: 'gota' }, raiz, 4.47, 2.1, -7.5, -Math.PI / 2);
+    // pintado en un solo panel de la pared (van cada 1,5 m), por debajo de las lámparas y las rejillas de la nave
+    rotulo('Circuito de refrigerante', { ancho: 1.2, alto: 0.16, tipo: 'plantilla', color: PALETA.cian, icono: 'gota' }, raiz, 4.47, 1.8, -8.25, -Math.PI / 2);
   }
   return C;
 }

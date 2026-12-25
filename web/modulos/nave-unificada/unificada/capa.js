@@ -28,7 +28,7 @@ import { oscurecer, aNegro, abrirSobre } from './fundido.js';
 import { despedirse } from './despedida.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.9.4';
+const VERSION = '1.9.5';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
@@ -217,9 +217,18 @@ export default async function capa(N) {
   });
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const ponerModo = (m, id) => { const f = N.mode || N.setMode || M.setMode; if (typeof f === 'function') f(m, id); else bus.emit('mode', { mode: m, id, prev: modos.actual }); };
-  const aclarar = async () => { const f = $('fade'); if (f) { f.style.opacity = 0; await wait(600); } };
+  const deIda = () => document.documentElement.classList.contains('mk-negro');   // un enlace de la web lo lleva a otro sitio (ir.js), y la pantalla sigue en negro
+  // Al salir de un viaje, la nave vuelve a coger el ratón. Camino de otro no: se lo quedaba ella y se llegaba sin cursor. Y si se lo dan tarde, lo suelta
+  if ($('c')) $('c').requestPointerLock = function (...a) {
+    if (deIda()) return Promise.reject(new DOMException('de camino a otro sitio', 'AbortError'));
+    const p = Element.prototype.requestPointerLock.apply(this, a);
+    p?.then?.(() => { if (modos.actual !== 'nave' && document.pointerLockElement === this) document.exitPointerLock(); }, () => {});
+    return p;
+  };
+  const aclarar = async () => { const f = $('fade'); if (f) { f.style.opacity = 0; if (!deIda()) await wait(600); } };
   modos.entrar = (id, op = {}) => new Promise(async (resolver, rechazar) => {
     if (modos.actual !== 'nave') return rechazar(new Error('ya hay un modo abierto: ' + modos.actual));
+    let cerrado; modos.cerrado = new Promise(r => { cerrado = r; });   // se cumple con el viaje cerrado del todo, algo después de que el modo vuelva a ser 'nave'
     const sala = N.lastRoom?.id, luz = await oscurecer();
     if (document.pointerLockElement) document.exitPointerLock();
     N.setAway?.(true); M.movil?.setEnabled?.(!!op.botones); if (op.botones) M.movil?.setButtons?.(op.botones);
@@ -246,8 +255,8 @@ export default async function capa(N) {
       M.movil?.setButtons?.([{ id: 'act', label: 'Usar', onPress: () => N.useNearest?.() }]); M.movil?.setEnabled?.(true);
       try { if (!muteAntes) AudioNave.setMuted(false); } catch { /* sin audio */ }
       ponerModo('nave', N.lastRoom?.id ?? sala);   // el modo puede haber dejado al capitán en otra sala (el paseo vuelve por la esclusa)
-      await aclarar(); N.lock?.();
-      resolver();
+      await aclarar(); if (modos.actual === 'nave') N.lock?.();   // si ya va a otro viaje, el ratón es de ese
+      resolver(); cerrado();
     };
     addEventListener('keydown', onKey, true); modos.salir = salir;
     if (op.botonSalir !== false) {
@@ -265,7 +274,7 @@ export default async function capa(N) {
       console.warn('modo', id, e); if (fuera) return; fuera = true; modos.salir = null; removeEventListener('keydown', onKey, true);
       wrap.remove(); N.setAway?.(false); M.movil?.setEnabled?.(true); ponerModo('nave', sala);
       await aclarar(); M.showPanel('Sistemas', 'No se pudo abrir', 'Este módulo no ha respondido. Inténtalo más tarde.');
-      return rechazar(e);
+      cerrado(); return rechazar(e);
     }
     await abrirSobre(wrap, id);
   });
@@ -289,9 +298,11 @@ export default async function capa(N) {
   // en ordenador la pausa llega al soltar el ratón (Esc con el puntero capturado). Si el navegador o el visor no
   // dejan capturarlo (modo «arrastra para mirar»), Esc no hacía nada: aquí abre la pausa igualmente
   let tModal = 0;
-  setInterval(() => { if (hayModal()) tModal = performance.now(); }, 200);
-  addEventListener('keydown', e => {
-    if (e.code !== 'Escape' || e.defaultPrevented || document.pointerLockElement || performance.now() - tModal < 450) return;
+  // La pantalla de inicio no cuenta: Esc no la cierra, y se perdía el de quien lo pulsa nada más embarcar
+  setInterval(() => { if (!visible($('start')) && hayModal()) tModal = performance.now(); }, 200);
+  addEventListener('keydown', async e => {
+    if (e.code !== 'Escape' || e.defaultPrevented || document.pointerLockElement || performance.now() - tModal < 450 || (deIda() && !e.isTrusted)) return;   // los que manda ir.js para despejar no son del jugador
+    while (deIda()) await wait(40);   // aún en negro (ir.js): la pausa sale al llegar a la sala, y si iba a un viaje no sale
     pausa.abrir();
   });
   // la E que te sienta a la consola pone el foco en su línea de órdenes, y esa misma «e» acababa escrita allí

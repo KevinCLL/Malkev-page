@@ -14,7 +14,7 @@ import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 // el cielo, el revelado de la imagen y el ajuste a la potencia del equipo son los del paseo espacial: fuera de la nave se ve lo mismo a pie que a los mandos
 import { crearCielo, liberarCompartido } from '../paseo-espacial/cielo.js';
-import { compilarSinParar, crearRitmo, densidad, marca } from '../paseo-espacial/ritmo.js';
+import { DEL_PROCESADOR, compilarSinParar, crearRitmo, densidad, marca } from '../paseo-espacial/ritmo.js';
 import { Revelado, haloRedondo, sinResolver } from '../paseo-espacial/revelado.js';
 import { estrenar, preguntar } from '../paseo-espacial/estreno.js';
 
@@ -293,7 +293,7 @@ function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt
 function fmtDist(u) { const km = u * KM; return km >= 1e5 ? (km / 1e6).toFixed(2).replace('.', ',') + ' millones de km' : Math.round(km).toLocaleString('es-ES') + ' km'; }
 function fmtTime(s) { if (!isFinite(s) || s > 5999) return '—'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function textSprite(lines, color) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d', DEL_PROCESADOR);
   const LETRAS = ['600 26px "JetBrains Mono", monospace', '700 44px "Orbitron", "Exo 2", sans-serif'];
   const pinta = () => {
     g.clearRect(0, 0, 512, 160); g.fillStyle = 'rgba(14,8,32,.72)'; g.strokeStyle = color; g.lineWidth = 3;
@@ -309,7 +309,7 @@ function textSprite(lines, color) {
   return s;
 }
 function glowTexture(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', DEL_PROCESADOR);
   const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, inner); gr.addColorStop(.18, inner.replace(/[\d.]+\)$/, '.55)')); gr.addColorStop(1, outer);
   g.fillStyle = gr; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); return t;
 }
@@ -475,6 +475,18 @@ function buildMuseum(def, atm, R, type) {
 /* ---------------------------------------------------------------------
    HUD (DOM superpuesto, estilos con prefijo .vl-)
    --------------------------------------------------------------------- */
+// Lo difuso, ya dibujado (paseo-espacial/pruebas/dibujos/dibujos.py): cada sombra, filtro o degradado es un programa que el navegador prepara al pintarlo por primera vez, con la imagen parada.
+const DIB = {
+  halo: 'iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAYAAAByDd+UAAABu0lEQVR42sWW626DMAyFT7pQtrJq7y/tRfZcVVsgkOyPPZ25DpRt6iJZUOLyYce38PFe8MgVN+gGEW8VkV8DQ0U8mJXNwABgZ8RCGZCNlC1AhjyRMBgGNJMEer4KZFAkaQwYBpQATCQgnSowGNheQC3dRwOcBDYCGGjPDahYOTOFtQCeSVqyFGTZAKCX570D+zrTuGBdI5ADgE6uLwJl4ADgKvpsOQdPuQeo1nUAjiKdPGvkP0ksOtNH2AD6FjzR5JsCG3GpWngE8CbXgwFe6D3q4kRBNNP7S3QSnKGtuLEjaCcfAwkUhU90lj1Fc/CAnpWRoHyWrwaoll4pqKIDrKZFcJK+ITdr9Ora075XIIJN8n/tFqVSrhIl90j6+lv3bWTeFPJYgc1UQTQQLhQgfIZn2etFl6Mz1ypNcYCJkvpMuslJi5PoXAk6LyW+Bxvlq7mUTVRVbOKfyNKxAr1xKbtzMJ1By1ittF0ErK61bsUacEeFOJM1S8VbJW0BBqefzQRca096P3nd30sL26UZuKUBz96o4XX8vOLme0aMvGXEgBPO2VT9Px+iYDp1fsSYaOeRhwzCP3rp0voETx4a10++bNcAAAAASUVORK5CYII=',
+  cian: 'iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAYAAAByDd+UAAABuklEQVR42sWW626DMAyFT7pQtrJqj7yH3SNUbYFAsj/2dOY6ULapi2RBicuHHd/C+0fBI1fcoBtEvFVEfg0MFfFgVjYDA4CdEQtlQDZStgAZ8kTCYBjQTBLo+SqQQZGkMWAYUAIwkYB0qsBgYHsBtXQfDXAS2AhgoD03oGLlzBTWAngmaclSkGUDgF6e9w7s60zjgnWNQA4AOrm+CJSBA4Cr6LPlHDzlHqBa1wE4inTyrJH/JLHoTB9hA+hb8ESTbwpsxKVq4RHAm1wPBnih96iLEwXRTO8v0Ulwhrbixo6gnXwMJFAUPtFZ9hTNwQN6VkaC8lm+GqBaeqWgig6wmhbBSfqG3KzRq2tP+16BCDbJ/7VblEq5SpTcI+nrb923kXlTyGMFNlMF0UC4UIDwGZ5lrxddjs5cqzTFASZK6jPpJictTqJzJei8lPgebJSv5lI2UVWxiX8iS8cK9Mal7M7BdAYtY7XSdhGwuta6FWvAHRXiTNYsFW+VtAUYnH42E3CtPen95HV/Ly1sl2bglgY8e6OG1/HzipvvGTHylhEDTjhnU/X/fIiC6dT5EWOinUceMgj/6KVL6xPvdhrk24/IuAAAAABJRU5ErkJggg==',
+  marco: 'iVBORw0KGgoAAAANSUhEUgAAACUAAAAlCAYAAADFniADAAACEklEQVR42u2YTY6DMAyF7TRDd72/NOeYs1VDIZ5NLD1Zdn5Kq7KYSBaFkvDh2PEL/PMtdLaW6ITtlFD5iT5sjq0m5vhSKAThAThxjsOAeRBILZlzNveJAUMro2B5IOYUJjnn3PCUghTzG8+noRDgYiw1wMSB2MGoXksRWO5MmQJlxxDOTh/CbGAIX5wpD6E8oC8iWupRTcEwvjCGFOgBxiPZ2fIUQi1EdK2/NyK6O8Hr9efadwGPRsHf9VRyPJWJ6LdC7TCgmIFttqrXrjClBeJKep6y6Y5QGBu7yST1ADsvpv9fYJwdYoxtbPWmLwHU3WRRMd6yL4bXmYhWIrpBfKWoKuTOQolT6KV5D0rP9T6btdOesmDeItiCsoAlAKLRQCentEjHolUdjR0gni0ztqM0HhhBkZnKrsJIHRgKyshMk8ZYPAMlwRuP6qjoBcUZe1oltNwfBaonbXhG9OUOCJYCDqwHxU4WNkVfbnhIzJqUTOmQxvRGGqy16IZQEgBtQengQSgF2wIwGfWUdlT5sTilgwdqnwrDpY6zOXVz2FNWEy2gHHlCJaBIXMFbMuMpb+q0gF7rQ9ZJPZVhnEhlDE/fbrKsVMVwm1SeKxytHptaEopzHR/0jEbfApE4vSR43nsc2M3ss0sCmd0GboMEsvFj+z67DSov2iHL0R2yV3ZO8S2BGgvkR7+6HH7Q/5e8d7Q/NO1eapZJeeYAAAAASUVORK5CYII=',
+  flecha: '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',
+  barra: 'iVBORw0KGgoAAAANSUhEUgAAAPAAAAAMCAYAAABcBTDwAAAA5klEQVR42u3Y0Y2CQBRG4TMTC9hSsAQqoYB9wUqkBSqxBUuhg9kHhgdXRaPEeJPzJYSEYWbCDX9uIB1/CyRmiR7ogIYEZb62jF2e18bquTxxz815b+y5Ov/BOuWFve7O/0Cdrur1zDob1OnieT9Yp9X5W9dpw/eyvLHnv+c9AyOJYRnb1dt+gBPQIOlbNfXogBaYch0wvFKsIJ8AMtAbXilkiPtc27GkeLps95XiduFsDaS4MvOvaUnxnDMwWgcppDEDg11Yitd9gWH5Bm4NsRQqvO3yDQwwAXvgYJClrw7uoWZ1AvgDcZkpIU7BB4sAAAAASUVORK5CYII=',
+  poca: 'iVBORw0KGgoAAAANSUhEUgAAAPAAAAAMCAYAAABcBTDwAAAA8ElEQVR42u3Xwa2CQBRG4cPEAixFS6AS9q60DVe0QCW2QCl0MC4cEs17wmBceJPzJSbihDthbv5cafLpCgANAGfIHQ0HZg1P8uv1n+/5n3sW1qpr5zf31NRe2Xexdl541op93z7rWu2KfT86x7XaX+rR5tobelTbv096tKn2xh7V9m+59gh5APr5911Z2gM3eAqupF9zKJ8OaIEplQXDK8UK8g0gPf42G14pYIjPqYxjSfF0yekrxZ3CyTOQ4krA6DFIIY0JGDwHKaQhAb1TWIo3fYF+fgduDbEUKrzt/A4MMAFH4GKQpZ8O7qVkdQK4A44lOOl/l1EjAAAAAElFTkSuQmCC',
+  destello: 'iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAE9klEQVR42u1Z23LjKBA9QAOSMvOjecjH5CE/OhNJ3PcBZGOCbHm92ZrNhqpT8kW0+tAXuhHwPb7HQ4N9luC3l8Qq+en5laU/lkBRlgCIAl5knwgURAChwP8TpNiDihMAWdAS4M3tsSUAwAFwz6/M/6sE3l6SAKABqIYAHSTgawIALADz/MrCpxN4e0m6KL9BdqzAKzdC5T6xXf0Cs+H5lZlPIVD8fAQwFMWHYgFVWeJeArbCWkisAJaj8cEOKs+L8huBoSLSEqAbBHyHwKb4hqWQiA8TKCs/FeWnonhtiV4s3CJw4fv1ypfrXD7PtyxBBwwwVsqPHUu0sVBno5pA6Pi/adyONYuaCpm/Z4ESsE9F+RrjjhXUQQJ2Z/WXonCN92uBzW6kyqcGLYk6Hk6xIAhCEDjjWX6KSMEjBo/Q+H7r9xeK19hLsddcSFfZpsbYwQAGrUdIpUEkITiB80IgRqToEb1DsAbeLFBIMI3r9LJVvWfMhy1QdtgfBU/VtWsJqTAMT1CqEBASJERjgYAYHLw18HaBW99hnb258r+r6+/ejr1ngXpz2lxDN1YZAYxqwDj+hB4mKD1CSQUpJEgQBGOFQEIKHiE4eKnhNgstv8DserHy7S6tiqttutwmUNJmj4Bq3UoqDONP6OkHtJ6g1QAtNSRJSCEgGgsE7+CEAXFxdq8UkZzdVb5Oz/LtJa1tWqWduNggO8iCGfTwBDVMUHqCHiYMhYAiCckJxFmuh2JCjB7eO5AQEG1sOIeA1F3xts6iQu4qgS0F0g4ZBUDpEVKNkHqEUkNefTVikBpaSihOIM4LgZgJcIJl599SDDmwtYE384cVb5+/6XWYgLhGRmmQ0iCpIKWGlBpKamilMZCCEgRVEwj+rHyKiCHkmFAaTmmQma8qXeNmEPMrEACEIAiSEELmjEMy+72UUKSgpMJAEpqLLD8GeF8pHz08SXgh4cp8IQgi+A/9RA8flO21gbcIcE7gQoALghACghOIE0gQFEloUhikwiQVJiqEBBXXohwLZW6WRWf5V57Pio67FmhrEdYD42Cc5ytj5TsD57xAgISAIoURyGEZBfzpf5b3iNPcImvveR19UtcC/8XRWiDV7KrvF0gRKcZ8Tal8T4gxFgT4EGBhs5AQYGOAP/2fEC/mFll7z7ui36UFyiZR1yMtAoAQPGL0iCHkAi0EhOjho4cPHtY7GG+xOovZWczeYvUOJnjY030BoczNsvxF/bP3/HRkI4sHCATvchoMDt47OO9ATZ6PbRr1FtY52HK/q+aHUqneIhCPpNHQgW/grMmFmdS5PCilwznPUw7aeiNzDtYZGGdgnYFz9iynbFDtc3q6HCbwQem6ljcL1Kl0vqxttl23V0o4Z2DtCmNXGLPA2gXOLBc9grtB5iaBntKuJYAEs75/rPtDQCAJv1fMOQNnVxgzw6wz7PqeZXUIuB0yh/qBseoHfjS9wUVfcG857SycWWDXGXb5BWPXUz/w3ukFLvD8ypaj/cDHFT834BdNuF3zCm8dl9K5PLizoVmqc6ENPYvc1RNPnW5sqq6PtJSuuE1NoLbE3HZlz69svrcnNp2qcO+8JyDBmRnKzA819UvzW22V/9mxSuNK0ycebJmOFU5E9lznnpO5pXNaljoHtZ9xtLh8H+5+ieP1L/GC48u8YvoSL/m+zGvWP+FF9/f4Hg+OvwA5SiicWHM6lgAAAABJRU5ErkJggg==',
+};
+const img = k => `url(data:image/png;base64,${DIB[k]})`;
+
 const CSS = `
 .vl-root{position:absolute;inset:0;pointer-events:none;font-family:"Exo 2",system-ui,sans-serif;color:#e9e2ff;overflow:hidden;z-index:6;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   --vl-t:calc(14px + env(safe-area-inset-top,0px));--vl-b:calc(16px + env(safe-area-inset-bottom,0px));--vl-l:max(16px,env(safe-area-inset-left,0px));--vl-r:max(16px,env(safe-area-inset-right,0px));
@@ -483,7 +495,8 @@ const CSS = `
 .vl-root.vl-con-salida.vl-tactil{--vl-salida:52px}
 .vl-root.vl-fixed{position:fixed}
 .vl-root *{box-sizing:border-box}
-.vl-panel{background:rgba(14,9,30,.74);border:1px solid rgba(170,140,255,.28);border-radius:10px}
+/* El filete de los paneles es un outline, no un borde: con un borde translúcido, un fondo y esquinas redondas, el navegador pinta cada caja en una imagen aparte y con cuatro muestras. */
+.vl-panel{background:rgba(14,9,30,.74);outline:1px solid var(--line,rgba(170,140,255,.28));outline-offset:-1px;border-radius:10px}
 .vl-eb{font:600 10px "JetBrains Mono",ui-monospace,monospace;letter-spacing:.22em;text-transform:uppercase;color:#a99cd6}
 .vl-mono{font-family:"JetBrains Mono",ui-monospace,monospace}
 .vl-root .vl-tl{position:absolute;top:var(--vl-t);left:var(--vl-l);padding:10px 14px}
@@ -495,20 +508,21 @@ const CSS = `
 .vl-chip:hover,.vl-chip.vl-on{color:#efe9ff}
 .vl-chip:focus-visible{outline:1px solid #7fd6ff;outline-offset:4px;border-radius:4px}
 .vl-chip em{font-style:normal}
-.vl-chip i{width:7px;height:7px;border-radius:50%;border:1px solid currentColor;transition:background .3s,box-shadow .3s}
-.vl-chip.vl-on i{background:#b59bff;border-color:#b59bff;box-shadow:0 0 8px #b59bff}
-.vl-chip kbd,.vl-cab kbd{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:4px;border:1px solid rgba(196,172,255,.38);background:rgba(16,9,34,.45);font:500 10px/1 var(--vl-mono);letter-spacing:0;text-transform:none;color:#efe9ff}
+.vl-chip i{width:7px;height:7px;border-radius:50%;border:1px solid currentColor;transition:background .3s}
+.vl-chip.vl-on i{position:relative;background:#b59bff;border-color:#b59bff}
+.vl-chip.vl-on i::before,.vl-cross:before{content:"";position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;background:${img('halo')} 0 0/100% 100% no-repeat;opacity:.7;pointer-events:none}
+.vl-chip kbd,.vl-cab kbd{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:4px;outline:1px solid rgba(196,172,255,.38);outline-offset:-1px;background:rgba(16,9,34,.45);font:500 10px/1 var(--vl-mono);letter-spacing:0;text-transform:none;color:#efe9ff}
 .vl-solo-t{display:none}
 .vl-tactil .vl-solo-t{display:block}.vl-tactil .vl-chip.vl-solo-t{display:inline-flex}
 .vl-tactil .vl-solo-r,.vl-tactil kbd{display:none!important}
 .vl-tactil .vl-mandos{left:var(--vl-l);gap:10px}
-.vl-tactil .vl-chip{gap:7px;height:32px;padding:0 11px;border-radius:999px;border:1px solid rgba(196,172,255,.17);background:rgba(16,9,34,.6);color:#cbc1e8;text-shadow:none}
+.vl-tactil .vl-chip{gap:7px;height:32px;padding:0 11px;border-radius:999px;outline:1px solid rgba(196,172,255,.17);outline-offset:-1px;background:rgba(16,9,34,.6);color:#cbc1e8;text-shadow:none}
 .vl-tactil .vl-chip::after{content:"";position:absolute;inset:-6px -3px}
-.vl-tactil .vl-chip.vl-on{color:#efe9ff;border-color:rgba(196,172,255,.36)}
+.vl-tactil .vl-chip.vl-on{color:#efe9ff;outline-color:rgba(196,172,255,.36)}
 .vl-tactil .vl-chip:active{background:rgba(130,90,230,.4)}
 /* objetivo: pulsarlo pasa al siguiente */
-.vl-root .vl-tr{position:absolute;top:calc(var(--vl-t) + var(--vl-salida));right:var(--vl-r);padding:10px 14px;width:250px;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .6s,border-color .25s,background .15s}
-.vl-root .vl-tr:hover{border-color:#b59bff}
+.vl-root .vl-tr{position:absolute;top:calc(var(--vl-t) + var(--vl-salida));right:var(--vl-r);padding:10px 14px;width:250px;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .6s,outline-color .25s,background .15s}
+.vl-root .vl-tr:hover{outline-color:#b59bff}
 .vl-root .vl-tr:focus-visible{outline:2px solid #7fd6ff;outline-offset:2px}
 .vl-tactil .vl-tr:active{background:rgba(70,48,140,.75)}
 .vl-cab{display:flex;align-items:center;justify-content:space-between;min-height:13px}
@@ -523,15 +537,17 @@ const CSS = `
 .vl-root .vl-spd .vl-big{font:700 30px "Orbitron",sans-serif;letter-spacing:.02em;line-height:1;font-variant-numeric:tabular-nums}
 .vl-spd .vl-u{font:500 10px "JetBrains Mono",monospace;color:#a99cd6;letter-spacing:.18em}
 .vl-root .vl-bar{width:120px}
-.vl-bar .vl-track{height:6px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;margin-top:6px}
-.vl-bar .vl-fill{height:100%;width:100%;transform:scaleX(.5);transform-origin:0 50%;background:linear-gradient(90deg,#8f6bff,#7fd6ff);border-radius:3px;transition:background .3s}
+.vl-bar .vl-track{height:6px;border-radius:3px;background:rgba(170,140,255,.18);margin-top:6px}
+.vl-bar .vl-fill{height:100%;width:100%;transform:scaleX(.5);transform-origin:0 50%;background:${img('barra')} 0 0/100% 100% no-repeat}
+.vl-bar .vl-fill.vl-poca{background-image:${img('poca')}}
 .vl-root .vl-radar{position:absolute;right:var(--vl-r);bottom:var(--vl-b);padding:8px}
 .vl-radar canvas{display:block;width:var(--vl-rad)!important;height:var(--vl-rad)!important}   /* hay anfitriones que estiran todos los lienzos */
 .vl-help{position:absolute;left:var(--vl-l);bottom:var(--vl-b);padding:9px 12px;font:400 11px "JetBrains Mono",monospace;color:#a99cd6;line-height:1.75;letter-spacing:.02em}
 .vl-help b{color:#e9e2ff;font-weight:600;display:inline-block;min-width:58px}
 .vl-cross{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:1.5px solid rgba(233,226,255,.55);border-radius:50%}
-.vl-cross:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#e9e2ff;box-shadow:0 0 8px #b59bff}
-.vl-stick{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border:1.5px solid #7fd6ff;border-radius:50%;box-shadow:0 0 8px #7fd6ff}
+.vl-cross:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#e9e2ff}
+.vl-stick{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border:1.5px solid #7fd6ff;border-radius:50%}
+.vl-stick::before{content:"";position:absolute;inset:-9.5px;background:${img('cian')} 0 0/100% 100% no-repeat;opacity:.8}
 .vl-stickline{position:absolute;left:50%;top:50%;width:100px;height:1.5px;background:linear-gradient(90deg,rgba(127,214,255,.0),rgba(127,214,255,.5));transform-origin:0 50%}
 .vl-mk{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font:500 11px "JetBrains Mono",monospace;color:#cbbff0;white-space:nowrap;text-align:center;will-change:transform;transition:opacity .25s}
 .vl-mk .vl-d{width:9px;height:9px;border:1.5px solid currentColor;transform:rotate(45deg);margin:0 auto 4px;opacity:.85}
@@ -540,17 +556,19 @@ const CSS = `
 .vl-mk.vl-on .vl-n{opacity:1;font-weight:600}
 .vl-mk.vl-mudo .vl-n{opacity:0}          /* otro rótulo más a mano ocupa su sitio */
 .vl-mk.vl-tapado{opacity:0}              /* cae debajo de un panel */
-.vl-br{position:absolute;left:0;top:0;border:1.5px solid #b59bff;border-radius:8px;box-shadow:0 0 14px rgba(181,155,255,.45),inset 0 0 14px rgba(181,155,255,.18);transform:translate(-50%,-50%);display:none}
-.vl-arrow{position:absolute;left:0;top:0;width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:18px solid #b59bff;filter:drop-shadow(0 0 6px #b59bff);display:none}
+.vl-br{position:absolute;left:0;top:0;border:1.5px solid #b59bff;border-radius:8px;transform:translate(-50%,-50%);display:none}
+.vl-br::before{content:"";position:absolute;inset:-21.5px;border:0 solid transparent;border-image:${img('marco')} 18/36px}
+.vl-arrow{position:absolute;left:0;top:0;width:20px;height:18px;display:none}
+.vl-arrow::before{content:"";position:absolute;inset:-18px;background:${img('flecha')} 0 0/100% 100% no-repeat}
 .vl-root .vl-prompts{position:absolute;left:50%;bottom:calc(var(--vl-b) + 96px);transform:translateX(-50%);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 32px)}
 .vl-btn{pointer-events:auto;cursor:pointer;padding:9px 16px;background:rgba(16,10,34,.72);border:1px solid #b59bff;border-radius:999px;color:#e9e2ff;font:600 13px "JetBrains Mono",monospace;letter-spacing:.04em;white-space:nowrap;transition:background .2s,transform .2s}
 .vl-btn:hover{background:rgba(70,48,140,.75);transform:translateY(-1px)}
 .vl-btn:focus-visible{outline:2px solid #7fd6ff;outline-offset:2px}
 .vl-btn kbd{display:inline-block;border:1px solid #b59bff;border-radius:4px;padding:0 6px;margin-right:8px;color:#7fd6ff;font:inherit}
 .vl-tactil .vl-btn{min-height:44px}
-.vl-root .vl-toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:max-content;font:600 13px "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#e9e2ff;text-shadow:0 0 12px #b59bff,0 1px 4px rgba(4,2,12,.9);opacity:0;transition:opacity .4s;text-align:center;max-width:calc(100% - 32px)}
+.vl-root .vl-toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:max-content;font:600 13px "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#e9e2ff;text-shadow:0 0 12px #b59bff,0 1px 4px rgba(4,2,12,.9);opacity:0;transition:opacity .4s;text-align:center;text-wrap:balance;max-width:calc(100% - 556px)}   /* cabe entre los mandos y el panel del objetivo */
 .vl-root .vl-toast.vl-show{opacity:1}
-.vl-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(240,230,255,.95),rgba(150,110,255,.5) 40%,rgba(20,10,40,0) 75%);opacity:0;transition:opacity .5s}
+.vl-flash{position:absolute;inset:0;background:${img('destello')} center/cover no-repeat;opacity:0;transition:opacity .5s}
 .vl-vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(5,2,14,.55) 100%)}
 .vl-card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 32px));max-height:calc(100% - 24px);overflow:auto;padding:22px 24px;pointer-events:auto;text-align:left;display:none}
 /* la ficha de aterrizaje va abajo, a un lado si hay sitio: la nave posada y el museo se siguen viendo */
@@ -568,6 +586,10 @@ const CSS = `
 .vl-root.vl-cinema .vl-cine{height:9vh}
 .vl-root.vl-cinema .vl-hide-cine{opacity:0}
 .vl-root.vl-cinema .vl-hide-cine,.vl-root.vl-cinema .vl-hide-cine *{pointer-events:none!important}
+/* con las barras de cine, los avisos de los fenómenos bajan con la de arriba, que si no los corta, y el mensaje se lee abajo, como un subtítulo */
+.vl-root~.fx-hud .fx-avisos{transition:translate .8s ease}
+.vl-root.vl-cinema~.fx-hud .fx-avisos{translate:0 calc(9vh - 4px)}
+.vl-root.vl-cinema:not(.vl-tierra) .vl-toast{top:auto;bottom:calc(9vh + 24px);max-width:calc(100% - 32px)}
 .vl-hide-cine{transition:opacity .6s}
 /* táctil: los botones del paseo espacial, para el pulgar derecho; el radar cede esa esquina */
 .vl-touch{position:absolute;inset:0;pointer-events:none;display:none}
@@ -575,17 +597,19 @@ const CSS = `
 .vl-tactil .vl-help{display:none}
 .vl-root.vl-tactil .vl-radar{right:auto;left:var(--vl-l)}
 .vl-touch .vl-tb{position:absolute;pointer-events:auto;width:68px;height:60px;border-radius:18px;display:grid;place-items:center;align-content:center;gap:5px;font:500 9px/1 var(--vl-mono);letter-spacing:.05em;
-  background:linear-gradient(180deg,rgba(30,18,64,.66),rgba(11,6,28,.62));border:1px solid rgba(196,172,255,.32);color:#e9e2ff;touch-action:none;transition:background .15s,border-color .3s}
-.vl-touch .vl-tb::before{content:"";width:20px;height:20px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
-.vl-touch .vl-tb.vl-act{background:linear-gradient(180deg,rgba(181,155,255,.86),rgba(130,96,224,.82));color:#160c33;border-color:transparent}
-.vl-tb[data-t="thrust"]{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20V5M5.5 11.5 12 5l6.5 6.5'/%3E%3C/svg%3E")}
-.vl-touch .vl-tb[data-t="thrust"]{height:68px;border-radius:50%;border-color:rgba(196,172,255,.55)}
-.vl-touch .vl-tb[data-t="thrust"].vl-act{border-color:transparent}
-.vl-tb[data-t="brake"]{right:calc(100px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.3 3.5h7.4l4.8 4.8v7.4l-4.8 4.8H8.3l-4.8-4.8V8.3zM8.5 12h7'/%3E%3C/svg%3E")}
-.vl-tb[data-t="boost"]{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(100px + env(safe-area-inset-bottom,0px));--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12 12 5.500l6.5 6.500M5.500 19 12 12.500l6.500 6.500'/%3E%3C/svg%3E")}
+  background:linear-gradient(180deg,rgba(30,18,64,.66),rgba(11,6,28,.62));outline:1px solid rgba(196,172,255,.32);outline-offset:-1px;color:#e9e2ff;touch-action:none;transition:background .15s,outline-color .3s}
+.vl-tb svg{width:20px;height:20px;will-change:transform;pointer-events:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vl-touch .vl-tb.vl-act{background:linear-gradient(180deg,rgba(181,155,255,.86),rgba(130,96,224,.82));color:#160c33;outline-color:transparent}
+.vl-tb[data-t="thrust"]{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+.vl-touch .vl-tb[data-t="thrust"]{height:68px;border-radius:50%;outline-color:rgba(196,172,255,.55)}
+.vl-touch .vl-tb[data-t="thrust"].vl-act{outline-color:transparent}
+.vl-tb[data-t="brake"]{right:calc(100px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+.vl-tb[data-t="boost"]{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 .vl-tierra .vl-help{display:none}
 /* Tres repartos: el normal, con sitio de sobra; apaisado y bajo (un móvil tumbado, una ventana pequeña), y estrecho (un móvil de pie). */
+@media (max-height:610px){.vl-tr .vl-tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}   /* en dos líneas pisaría el panel de clima espacial */
 @media (max-width:1130px){.vl-help{bottom:calc(var(--vl-b) + 80px)}}
+@media (min-width:941px) and (max-width:1130px){.vl-root .vl-prompts{flex-direction:column;align-items:center;gap:8px}}   /* una al lado de otra pisarían la ayuda */
 @media (max-width:940px){.vl-help{display:none}.vl-root .vl-bar{width:84px}}
 @media (max-height:499px) and (orientation:landscape),(max-width:759px){
   .vl-root .vl-help,.vl-root .vl-tr .vl-tt{display:none}
@@ -597,7 +621,7 @@ const CSS = `
   .vl-root .vl-spd{min-width:66px}
   .vl-root .vl-spd .vl-big{font-size:24px}
   .vl-root .vl-mandos{flex-direction:row;left:50%;transform:translateX(-50%);justify-content:center;gap:6px}
-  .vl-root .vl-chip{height:28px;padding:0 10px;border-radius:999px;border:1px solid rgba(196,172,255,.17);background:rgba(16,9,34,.6);text-shadow:none}
+  .vl-root .vl-chip{height:28px;padding:0 10px;border-radius:999px;outline:1px solid rgba(196,172,255,.17);outline-offset:-1px;background:rgba(16,9,34,.6);text-shadow:none}
   .vl-root.vl-tactil .vl-chip{height:32px;padding:0 11px}
   .vl-chip em{display:none}
 }
@@ -610,7 +634,7 @@ const CSS = `
   .vl-root.vl-tactil .vl-radar{bottom:calc(var(--vl-b) + 66px)}
   .vl-root .vl-prompts{bottom:calc(var(--vl-b) + 160px)}
   .vl-root.vl-tactil .vl-prompts{bottom:calc(var(--vl-b) + 200px)}
-  .vl-root .vl-toast{top:calc(var(--vl-t) + var(--vl-salida) + 226px);letter-spacing:.1em}
+  .vl-root .vl-toast{top:calc(var(--vl-t) + var(--vl-salida) + 226px);letter-spacing:.1em;max-width:calc(100% - 32px)}
 }
 @media (max-height:499px) and (orientation:landscape){
   .vl-root{--vl-rad:96px}
@@ -635,7 +659,7 @@ const CSS = `
   .vl-root.vl-tactil .vl-mandos{gap:4px}.vl-root.vl-tactil .vl-chip{padding:0 8px;letter-spacing:.06em}
   .vl-root .vl-bc{gap:7px;padding:8px}.vl-root .vl-bar{width:40px}.vl-bar .vl-eb{letter-spacing:.04em}.vl-root .vl-spd{min-width:56px}
 }
-@media (prefers-reduced-motion:reduce){.vl-flash,.vl-root .vl-toast,.vl-cine,.vl-mk,.vl-mk .vl-n{transition:none}}
+@media (prefers-reduced-motion:reduce){.vl-flash,.vl-root .vl-toast,.vl-cine,.vl-mk,.vl-mk .vl-n,.vl-root~.fx-hud .fx-avisos{transition:none}}
 `;
 
 function buildHUD(parent, fixed) {
@@ -663,7 +687,8 @@ function buildHUD(parent, fixed) {
     <div><b>Ratón</b>dirigir la nave</div><div><b>W / S</b>acelerar · frenar</div><div><b>A / D</b>desplazar · <b style="min-width:0">Q / E</b> girar</div>
     <div><b>Mayús</b>turbo · <b style="min-width:0">Espacio</b> freno</div><div><b>Clic</b>elegir un planeta · <b style="min-width:0">Tab</b> el siguiente</div>
     <div><b>L</b>aterrizar · <b style="min-width:0">J</b> saltar al objetivo</div><div><b>H</b>ocultar ayuda · <b style="min-width:0">Esc</b> pausa</div></div>
-  <div class="vl-touch vl-hide-cine"><div class="vl-tb" data-t="thrust">EMPUJE</div><div class="vl-tb" data-t="boost">TURBO</div><div class="vl-tb" data-t="brake">FRENO</div></div>
+  <div class="vl-touch vl-hide-cine"><div class="vl-tb" data-t="thrust"><svg viewBox="0 0 24 24"><path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/></svg>EMPUJE</div><div class="vl-tb" data-t="boost"><svg viewBox="0 0 24 24"><path d="M5.5 12 12 5.5l6.5 6.5M5.5 19 12 12.5l6.5 6.5"/></svg>TURBO</div>
+    <div class="vl-tb" data-t="brake"><svg viewBox="0 0 24 24"><path d="M8.3 3.5h7.4l4.8 4.8v7.4l-4.8 4.8H8.3l-4.8-4.8V8.3zM8.5 12h7"/></svg>FRENO</div></div>
   <div class="vl-prompts"></div>
   <div class="vl-toast"></div>
   <div class="vl-cine vl-t"></div><div class="vl-cine vl-b"></div>
@@ -859,7 +884,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   if (typeof opts.onExit === 'function') { H.q('[data-a="exit"]').hidden = false; H.root.classList.add('vl-con-salida'); }
   const isTouch = matchMedia('(pointer:coarse)').matches; H.root.classList.toggle('vl-tactil', isTouch);
   const markEls = planets.map((p, i) => { const d = document.createElement('div'); d.className = 'vl-mk'; d.innerHTML = `<div class="vl-d"></div><div class="vl-n">${p.def.nombre}</div><div class="vl-n vl-dd"></div>`; H.marks.appendChild(d); return { i, el: d, dd: d.querySelector('.vl-dd'), last: '', cl: {}, x: 0, y: 0, rx: 0, ry: 0, an: 0, r: 0, d: 0, ve: false, rot: false }; });
-  const rg = H.radar.getContext('2d'), orden = [...markEls];
+  const rg = H.radar.getContext('2d', DEL_PROCESADOR), orden = [...markEls];
   let toastT = 0;
   function toast(msg, secs = 2.6) { H.toast.textContent = msg; H.toast.classList.add('vl-show'); toastT = secs; cajasT = 0; }
   function flash(o = 1) { H.flash.style.transition = 'none'; H.flash.style.opacity = o; requestAnimationFrame(() => { H.flash.style.transition = 'opacity 1.2s'; H.flash.style.opacity = 0; }); }
@@ -1313,7 +1338,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     const spd = st.vel.length() * KM;
     setK('spd', spd >= 10000 ? (spd / 1000).toFixed(1).replace('.', ',') + 'k' : Math.round(spd).toLocaleString('es-ES'));
     pon(H.k.thr, 'transform', `scaleX(${st.llama.toFixed(3)})`); pon(H.k.nrg, 'transform', `scaleX(${st.energy.toFixed(3)})`);
-    pon(H.k.nrg, 'background', st.energy < .2 ? 'linear-gradient(90deg,#ff6a8a,#ffb36a)' : '');
+    clase(H.k.nrg, 'vl-poca', st.energy < .2);
     conmuta(H.k.asist, st.assist); conmuta(H.k.cam, st.cam !== 'tercera'); setK('camv', st.cam === 'tercera' ? ' · exterior' : ' · cabina'); conmuta(H.k.snd, suena());
     const T = planets[st.target]; const dist = Math.max(0, T.center.distanceTo(ship.position) - T.R);
     setK('tn', T.def.nombre); setK('tt', (T.def.tema ? T.def.tema + ' · ' : '') + (T.def.museo || ''));

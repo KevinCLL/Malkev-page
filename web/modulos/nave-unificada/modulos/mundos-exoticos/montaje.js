@@ -19,17 +19,18 @@ import * as API from './mundos-exoticos.js';
 const MODO = 'atlas';
 const COMANDOS = new Set(['atlas', 'exoticos', 'exóticos', 'mundos']);
 // Con la cortina de la nave opaca del todo, Chrome se ahorra dibujar lo que tapa, y compila lo suyo para los paneles (el cristal esmerilado, los fundidos) justo cuando
-// se abre: en Windows la imagen se para unos 100 ms. Mientras el visor los ensaya se deja un pelo menos opaca: se ve igual de negra y ya los dibuja.
+// se abre: en Windows la imagen se para unos 100 ms. Mientras el visor los ensaya se deja un pelo menos opaca: se ve igual de negra y ya los dibuja. Con `important`,
+// para ganar a html.mk-negro, que es como la deja la nave al embarcar con un destino o al ir de un sitio a otro.
 const traslucir = (si) => {
   const f = document.getElementById('fade'); if (!f || !(f.style.opacity > 0.9 && getComputedStyle(f).opacity > 0.9)) return; // echada del todo: ni a medio echar, ni abriéndose porque ya nos vamos
-  const antes = f.style.transition; f.style.transition = 'none'; f.style.opacity = si ? 0.996 : 1; getComputedStyle(f).opacity; f.style.transition = antes;
+  const antes = f.style.transition; f.style.transition = 'none'; f.style.setProperty('opacity', si ? 0.996 : 1, si ? 'important' : ''); getComputedStyle(f).opacity; f.style.transition = antes;
 };
 const pintado = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); // tras el próximo fotograma
 
 export default async function montar(M) {
   let visor = null;          // el visor vivo, mientras dura el modo
   let abierto = null;        // promesa del modo en curso (se resuelve al volver a la nave)
-  let salirModo = null;
+  let salirModo = null, seVa = false; // seVa: el visor ya se ha soltado y la nave aún no ha dado la vuelta por acabada
   const offs = [];
   const escuchar = (ev, fn, una = false) => {
     const f = (e) => fn(e?.detail ?? {});
@@ -59,7 +60,8 @@ export default async function montar(M) {
   function abrir(op = {}) {
     const destino = leer(typeof op === 'string' ? { clave: op } : op);
     if (visor) { if (destino) visor.irA({ ...destino, seed: destino.seed || API.randomSeed() }); return abierto; }
-    if (abierto) return abierto; // ya entrando (fundido en curso)
+    if (abierto) return seVa ? abierto.then(() => abrir(op)) : abierto; // todavía cerrándose: se abre al acabar. O ya entrando (fundido en curso)
+    seVa = false;
     // El visor se empieza a levantar ya, en una caja que aún no está en la página, mientras la pantalla se funde a negro: es más de medio segundo que
     // no se espera después. El primer mundo llega cuando se abre el telón, para que se le vea venir.
     const caja = document.createElement('div'); caja.style.cssText = 'position:absolute;inset:0';
@@ -71,7 +73,7 @@ export default async function montar(M) {
     }); viene.catch(() => {}); // si falla, se entera quien lo espera, más abajo
     const crear = async (contenedor) => { contenedor.append(caja); visor = previo; await viene; visor = previo; };
     const empezar = () => setTimeout(abrirTelon, 350); // el fundido ya se está abriendo
-    const fin = () => { fuera = true; previo?.dispose(); visor = previo = null; salirModo = null; };
+    const fin = () => { fuera = seVa = true; previo?.dispose(); visor = previo = null; salirModo = null; };
 
     if (M.modos?.entrar) {
       abierto = Promise.resolve(M.modos.entrar(MODO, {
@@ -113,7 +115,8 @@ export default async function montar(M) {
     abrir(tipo ? { tipo, semilla: resto || undefined } : resto ? { clave: resto } : {});
   });
   escuchar('destino', ({ modo, id }) => { if (modo === MODO) abrir(id ? { clave: id } : {}); });
-  try { // en corto, sin «=», que es lo que deja pasar el visor de Artifacts
+  // El enlace directo lo lee la capa unificada, que avisa con `destino`. Leerlo también aquí abriría dos veces: en un equipo rápido el atlas ya está abierto a los 500 ms, y saltaría a otro mundo.
+  if (!M.modos?.entrar) try { // en corto, sin «=», que es lo que deja pasar el visor de Artifacts
     const m = /^atlas(?:-(.+))?$/i.exec(decodeURIComponent(location.hash.replace(/^#/, '')).trim());
     if (m) escuchar('start', () => setTimeout(() => abrir(m[1] ? { clave: m[1] } : {}), 500), true);
   } catch { /* hash ilegible: sin enlace */ }

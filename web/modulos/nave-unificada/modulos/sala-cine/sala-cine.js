@@ -168,8 +168,9 @@ function paletteOf(film) {
   return { base, dark: shade(base, -0.82), deep: shade(base, -0.55), mid: shade(base, -0.15), light: shade(base, 0.45), accent, glow, lum: hsl.l };
 }
 
+// Un póster se pinta una vez, y la pantalla en reposo lo copia: con el procesador, que si no habría que traerlo de la gráfica.
 function drawPoster(c, film, img) {
-  const g = c.getContext('2d'); const W = c.width, H = c.height; const p = paletteOf(film); const r = rng(hash(film.title + film.year));
+  const g = c.getContext('2d', { willReadFrequently: true }); const W = c.width, H = c.height; const p = paletteOf(film); const r = rng(hash(film.title + film.year));
   if (img) {
     const b = 3 * W / 512;   // el filo del marco, igual de ancho con cualquier tamaño de lienzo
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H); cover(g, img, W, H);
@@ -308,15 +309,17 @@ export function init(opts = {}) {
 
   /* ---- pantalla ---- */
   const SW = Math.min(W * 0.7, (H - 0.65) * 2.35, 6.6), SH = SW / 2.35, SY = 0.3 + SH / 2, SZ = -D / 2 + 0.1;
-  // La nave pinta los lienzos con el procesador mientras carga; pedirlo así deja en la gráfica los que se repinten sin parar.
-  const scrC = canvas(1280, 544); const sg = scrC.getContext('2d', { willReadFrequently: false });
-  const scrT = track(ctex(scrC));
-  const scrMat = track(new THREE.MeshBasicMaterial({ map: scrT, toneMapped: false }));
+  // Dos lienzos: la película se repinta 24 veces por segundo y la lleva la gráfica (sg); la pantalla en reposo se pinta de tarde en tarde y la
+  // lleva el procesador (rg). Un lienzo de la gráfica que se estrena mientras la nave carga deja parada la imagen: Chrome compila los programas
+  // con que lo pinta detrás de todos los de la nave, y en Windows eran de 1 a 3 s.
+  const scrC = canvas(1280, 544), sg = scrC.getContext('2d', { willReadFrequently: false }), scrT = track(ctex(scrC));
+  const restC = canvas(1280, 544), rg = restC.getContext('2d', { willReadFrequently: true }), restT = track(ctex(restC));
+  const scrMat = track(new THREE.MeshBasicMaterial({ map: restT, toneMapped: false }));
   // El grano (superposición al 16 %) y la viñeta de la película los pone la gráfica al dibujar la pantalla. En el lienzo eran dos
   // pasadas enteras más por fotograma de película.
   // El fotograma de la película entra fundiendo: la gráfica mezcla lo que había (tHeld) con lo nuevo. Repintar el lienzo en cada paso
   // eran 24 subidas de 2,7 MB, justo al entrar en la sala.
-  const heldC = canvas(1280, 544), heldG = heldC.getContext('2d', { willReadFrequently: false }), look = { uFilm: { value: 0 }, uGrain: { value: new THREE.Vector2() }, tGrain: { value: null }, uHeld: { value: 0 }, tHeld: { value: track(ctex(heldC)) } };
+  const heldC = canvas(1280, 544), heldG = heldC.getContext('2d', { willReadFrequently: true }), look = { uFilm: { value: 0 }, uGrain: { value: new THREE.Vector2() }, tGrain: { value: null }, uHeld: { value: 0 }, tHeld: { value: track(ctex(heldC)) } };
   {
     const c = canvas(320, 136), g = c.getContext('2d'), im = g.createImageData(320, 136), r = rng(99);
     for (let i = 0; i < im.data.length; i += 4) { im.data[i] = im.data[i + 1] = im.data[i + 2] = r() * 255; im.data[i + 3] = 255; }
@@ -459,7 +462,7 @@ export function init(opts = {}) {
     if (!e.c && !film.poster) paintPoster(e, null);
     if (e.c) return e.c;
     if (!e.stand) {
-      const p = paletteOf(film), g = (e.stand = canvas(256, 384)).getContext('2d'); const bg = g.createLinearGradient(0, 0, 0, 384); bg.addColorStop(0, p.deep); bg.addColorStop(1, p.dark);
+      const p = paletteOf(film), g = (e.stand = canvas(256, 384)).getContext('2d', { willReadFrequently: true }); const bg = g.createLinearGradient(0, 0, 0, 384); bg.addColorStop(0, p.deep); bg.addColorStop(1, p.dark);
       g.fillStyle = bg; g.fillRect(0, 0, 256, 384);
       const tb = titleBlock(g, film.title.toUpperCase(), FONT_D, 26, 216, 4); g.fillStyle = '#ffffffb0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${tb.size}px ${FONT_D}`;
       tb.lines.forEach((l, k) => g.fillText(l, 128, 192 + (k - (tb.lines.length - 1) / 2) * tb.size * 1.15));
@@ -675,19 +678,19 @@ export function init(opts = {}) {
     if (f.format) { g.strokeStyle = '#b59bff'; g.lineWidth = 2; const bx = 452 + 5 * 37 + 110, label = FORMAT[f.format] || f.format; g.font = `600 18px ${FONT_M}`; const w = g.measureText(label).width + 24; g.beginPath(); g.roundRect(bx, yy - 18, w, 32, 6); g.stroke(); g.fillStyle = '#b59bff'; g.fillText(label, bx + 12, yy + 5); }
     g.fillStyle = '#a99cd6'; g.font = `400 18px ${FONT_M}`; g.textAlign = 'right'; g.fillText(`${String(state.index + 1).padStart(2, '0')} / ${String(films.length).padStart(2, '0')}`, 1240, 44);
   }
-  const DUSK = sg.createLinearGradient(0, 0, 1280, 0); DUSK.addColorStop(0, 'rgba(7,5,15,.92)'); DUSK.addColorStop(0.55, 'rgba(7,5,15,.78)'); DUSK.addColorStop(1, 'rgba(7,5,15,.55)');
+  const DUSK = rg.createLinearGradient(0, 0, 1280, 0); DUSK.addColorStop(0, 'rgba(7,5,15,.92)'); DUSK.addColorStop(0.55, 'rgba(7,5,15,.78)'); DUSK.addColorStop(1, 'rgba(7,5,15,.55)');
   const LOW = sg.createLinearGradient(0, 330, 0, 544); LOW.addColorStop(0, 'rgba(0,0,0,0)'); LOW.addColorStop(1, 'rgba(0,0,0,.75)');
-  const fill = (c) => { sg.fillStyle = c; sg.fillRect(0, 0, 1280, 544); };
+  const fill = (c, g = sg) => { g.fillStyle = c; g.fillRect(0, 0, 1280, 544); };
   // La pantalla en reposo. Lo que se mueve va aparte (drift y hint): esto solo se pinta cuando algo cambia.
   function drawIdle() {
     const f = films[state.index]; const p = paletteOf(f), still = trailer?.still;
     if (cardDirty) { cardDirty = false; drawCard(); }
-    sg.globalAlpha = 1; sg.shadowBlur = 0; sg.globalCompositeOperation = 'source-over'; setTint(shade(p.base, -0.25), 1.2);
-    const bg = sg.createRadialGradient(330, 272, 40, 640, 272, 900); bg.addColorStop(0, shade(p.base, -0.45)); bg.addColorStop(1, '#07050f'); fill(bg);
-    if (still) { sg.globalAlpha = 0.5; cover(sg, still, 1280, 544, 1.05, 0.5, 0.4); sg.globalAlpha = 1; fill(DUSK); }   // fotograma de fondo, muy oscurecido
-    sg.save(); sg.shadowColor = p.glow; sg.shadowBlur = 40; sg.fillStyle = '#000'; sg.fillRect(80, 48, 300, 450); sg.restore();
-    sg.drawImage(posterCanvas(state.index), 80, 48, 300, 450); sg.drawImage(card, 0, 0);
-    screenDirty = false; scrT.needsUpdate = true;
+    rg.globalAlpha = 1; rg.shadowBlur = 0; rg.globalCompositeOperation = 'source-over'; setTint(shade(p.base, -0.25), 1.2);
+    const bg = rg.createRadialGradient(330, 272, 40, 640, 272, 900); bg.addColorStop(0, shade(p.base, -0.45)); bg.addColorStop(1, '#07050f'); fill(bg, rg);
+    if (still) { rg.globalAlpha = 0.5; cover(rg, still, 1280, 544, 1.05, 0.5, 0.4); rg.globalAlpha = 1; fill(DUSK, rg); }   // fotograma de fondo, muy oscurecido
+    rg.save(); rg.shadowColor = p.glow; rg.shadowBlur = 40; rg.fillStyle = '#000'; rg.fillRect(80, 48, 300, 450); rg.restore();
+    rg.drawImage(posterCanvas(state.index), 80, 48, 300, 450); rg.drawImage(card, 0, 0);
+    screenDirty = false; restT.needsUpdate = true; scrMat.map = restT;
   }
   // El fotograma teñido con el color de la película: se tiñe una vez, no en cada fotograma del tráiler.
   const tinted = (tr, key, color, k) => madeOnce(tr, key, () => {
@@ -837,7 +840,7 @@ export function init(opts = {}) {
     }
     // rayas de la copia; el grano y la viñeta los pone el material de la pantalla
     if (!o.reducedMotion && Math.random() < 0.08) { sg.fillStyle = 'rgba(255,255,255,.18)'; sg.fillRect(Math.random() * 1280, 0, 1, 544); }
-    scrT.needsUpdate = true;
+    scrT.needsUpdate = true; scrMat.map = scrT;
   }
 
   /* ---- sonido opcional (WebAudio, sin ficheros) ---- */
@@ -952,7 +955,7 @@ export function init(opts = {}) {
       drawAcc += dt; fade = Math.max(0, fade - dt / 0.8);
       if (screenDirty && drawAcc > 1 / 30) {
         drawAcc = 0; heavy = true;
-        if (trailer?.fresh && !held) { heldG.drawImage(scrC, 0, 0); look.tHeld.value.needsUpdate = held = true; }
+        if (trailer?.fresh && !held) { heldG.drawImage(scrMat.map.image, 0, 0); look.tHeld.value.needsUpdate = held = true; }
         else { drawIdle(); if (held) { trailer.fresh = held = false; fade = 1; } }
       }
       scrMat.color.setScalar(0.55 + 0.45 * L); driftMat.uniforms.uLevel.value = 0.55 + 0.45 * L; hintMat.color.setScalar(0.55 + 0.45 * L);

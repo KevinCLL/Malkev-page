@@ -38,6 +38,9 @@ Clock.prototype.getDelta = function () {
 const depurar = !!window.MALKEVNIA_DEPURAR || /[?&]depurar=1/.test(location.search);
 Object.defineProperty(WebGLRenderer.prototype, 'debug', { configurable: true, get() { return this.mkDebug; }, set(v) { if (v) v.checkShaderErrors = depurar; this.mkDebug = v; } });
 instalarRegistro();
+// El primer AudioContext espera a que Chrome tenga en marcha su proceso de sonido. Preguntar qué altavoces hay lo arranca por detrás, sin pedir permiso
+// a nadie; la respuesta no se usa. El sonido se monta más tarde (arranque.js).
+navigator.mediaDevices?.enumerateDevices?.().catch(() => {});
 window.MALKEVNIA_HORNO = crearHorno();
 
 const films = FILMOTECA.CINE || FILMOTECA.FILMOTECA || null;

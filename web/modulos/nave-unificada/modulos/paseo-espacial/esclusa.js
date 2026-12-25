@@ -348,6 +348,7 @@ export function* tallarEsclusa(layout, opts = {}) {
     const m = std({ map: tex, transparent: true, opacity: op, roughness: 0.75, metalness: 0.1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: brillo ? 0xffffff : 0x000000, emissiveMap: brillo ? tex : null, emissiveIntensity: brillo });
     return plano(w, h, m, x, y, z, ry, rx);
   };
+  const cartel = (titulo, sub, color, w, h, x, y, z, ry) => plano(w, h, kit.mat(new THREE.MeshBasicMaterial({ map: texCartel(kit, titulo, sub, color, Math.round(256 * w / h)), transparent: true, toneMapped: false })), x, y, z, ry);
   const colliders = [];
   const col = (ax, az, bx, bz) => colliders.push([Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)]);
 
@@ -407,8 +408,7 @@ export function* tallarEsclusa(layout, opts = {}) {
     // barra de sellado roja y su cartel
     caja(pw * 0.86, 0.09, 0.06, pCx, 1.18, z0 + 0.14, mSello);
     decal(texPlantilla(kit, 'SELLADA DURANTE EL PASEO', { color: '#ff8a96', w: 1024, h: 128, size: 80 }), 1.9, 0.24, pCx, 1.42, z0 + 0.135, 0, 0, { brillo: 0.6 });
-    const cartel = new THREE.Mesh(kit.geo(new THREE.PlaneGeometry(2.2, 0.55)), kit.mat(new THREE.MeshBasicMaterial({ map: texCartel(kit, 'Pasillo central', 'Puerta interior · sellada', 0xa48bff), transparent: true, toneMapped: false })));
-    cartel.position.set(pCx, (DOOR_H + H) / 2, z0 + 0.01); estatico.add(cartel);
+    cartel('Pasillo central', 'Puerta interior · sellada', 0xa48bff, 2.2, 0.55, pCx, (DOOR_H + H) / 2, z0 + 0.01, 0);
     yield;
     // paneles de luz del techo
     for (const s of [-1, 1]) {
@@ -439,8 +439,9 @@ export function* tallarEsclusa(layout, opts = {}) {
     // rayas de peligro en el suelo y plantilla
     plano(hw + 0.8, 0.5, std({ map: texRayas(kit), roughness: 0.8, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }), hx, 0.004, z1 - 0.3, 0, -Math.PI / 2);
     decal(texPlantilla(kit, 'ZONA DE CICLO', { color: '#ffc27a', w: 1024, h: 160, size: 110 }), 2.4, 0.375, hx, 0.005, z1 - 1.0, Math.PI, -Math.PI / 2, { op: 0.85 });
-    decal(texPlantilla(kit, 'COMPUERTA EXTERIOR · PELIGRO: VACÍO', { color: '#ffc27a', w: 1536, h: 128, size: 82 }), 2.6, 0.22, hx, hh + 0.36, z1 - 0.01, Math.PI, 0, { brillo: 0.25 });
-    decal(texPlantilla(kit, 'ESCLUSA 1 · ESTRIBOR', { color: '#b89cf0', w: 1024, h: 128, size: 90 }), 2.4, 0.3, x1 - 0.01, 2.62, cz + 1.2, -Math.PI / 2, 0, { brillo: 0.3 });
+    // sobre placa, como los de las puertas: la pared de la nave lleva pintadas una lámpara y una rejilla en cada panel de 1,5 m, entre 2,36 y 2,63 m
+    cartel('Compuerta exterior', 'Peligro: vacío al otro lado', PALETA.ambar, 2.1, 0.4, hx, hh + 0.37, z1 - 0.01, Math.PI);
+    cartel('Esclusa 1', 'Estribor · salida al casco', PALETA.lila, 1.4, 0.36, x1 - 0.01, 2.5, z0 + 5.25, -Math.PI / 2);
   }
 
   yield;
@@ -498,7 +499,7 @@ export function* tallarEsclusa(layout, opts = {}) {
     const rz = z0 + 1.55, rw = 1.5, fx = x1 - 0.02, d = 0.56;
     for (const s of [-1, 1]) caja(d, 1.9, 0.05, fx - d / 2, 0, rz + s * (rw / 2 - 0.025), M.grafito);
     for (const y of [0.1, 0.78, 1.46]) caja(d, 0.04, rw, fx - d / 2, y, rz, M.metal);
-    caja(0.03, 1.9, rw, fx - 0.015, 0, rz, M.dark);
+    caja(0.03, 2.2, rw, fx - 0.015, 0, rz, M.dark);   // el fondo sube por detrás del rótulo y tapa la junta de la pared
     for (const y of [0.14, 0.82, 1.5]) add(new THREE.BoxGeometry(0.012, 0.012, rw - 0.12), M.violeta, fx - d + 0.006, y, rz);
     decal(texPlantilla(kit, 'REPUESTOS · MÓDULOS MS-4', { color: '#b89cf0', w: 1024, h: 128, size: 76 }), 1.4, 0.175, fx - 0.035, 2.06, rz, -Math.PI / 2, 0, { brillo: 0.45 });
     for (const y of [0.14, 0.82]) {

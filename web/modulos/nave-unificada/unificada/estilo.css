@@ -50,7 +50,7 @@
 /* ---------- 1 · La nave (base/index.html) ---------- */
 html #c{z-index:var(--z-lienzo);transition:opacity 1.2s ease}
 html.mk-telon #c{opacity:0}                       /* telón echado hasta que las salas están preparadas (arranque.js) */
-html #go[aria-busy]{cursor:progress;background:rgba(181,155,255,.2);color:var(--text);box-shadow:0 0 0 1px var(--accent)}
+html #go[aria-busy]{cursor:progress;background:rgba(181,155,255,.2);color:var(--text);box-shadow:none}
 html .hud{z-index:var(--z-hud)}
 html #uniWrap{z-index:var(--z-modo)}
 html #pause,html #panel{z-index:var(--z-panel)}   /* antes 20: empataban con los controles táctiles */
@@ -61,9 +61,15 @@ html.mk-negro #fade{opacity:1!important}          /* universo → museo en un so
 /* portada › (la pantalla de inicio. construir.py copia lo de entre estas dos marcas dentro de la página: así el primer fotograma ya sale como se queda, sin esperar a esta hoja) */
 /* pantallas: que el contenido no quede bajo la cámara ni la barra de gestos */
 html .screen{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+/* El filo del botón cuando se ha pulsado a media carga. Está desde el principio, casi transparente, para que Chrome tenga ya preparado con qué pintarlo:
+   si lo pide entonces, espera detrás de los sombreadores de la nave y la imagen se para. */
+html #go:not(:focus-visible){outline:1px solid rgba(181,155,255,.01)}
+html #go[aria-busy]:not(:focus-visible){outline-color:var(--accent)}
 /* la barra de carga y la lista de sistemas de la portada: están en la página desde el principio, así que su estilo también (hud.js, crearCarga) */
-#mk-carga{position:relative;height:3px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;max-width:360px}
-#mk-carga i{display:block;height:100%;width:100%!important;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transform:scaleX(0);transform-origin:0 50%;transition:transform .4s;will-change:transform}
+#mk-carga{position:relative;height:3px;overflow:hidden;max-width:360px}
+#mk-carga::before{content:'';position:absolute;inset:0;border-radius:3px;background:rgba(170,140,255,.18)}
+#mk-carga i{display:block;height:100%;width:100%!important;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));border-radius:3px;transform:scaleX(.02);transform-origin:0 50%;transition:transform .4s;will-change:transform}
+#loadStatus{will-change:transform}
 #mk-carga::after{content:'';position:absolute;inset:0 auto 0 0;width:22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:mk-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite;will-change:transform}
 #mk-carga.pasos i{transition:none}#mk-carga.lista::after{display:none}
 @keyframes mk-brillo{to{transform:translateX(455%)}}
@@ -173,7 +179,7 @@ html .uv-bar i{background:linear-gradient(90deg,var(--accent),var(--glow))}
 
 /* ---------- 3 · Vuelo libre (.vl-*) ---------- */
 html .vl-root{font-family:var(--f-body);color:var(--text)}
-html .vl-panel{background:var(--panel);border-color:var(--line)}
+html .vl-panel{background:var(--panel)}
 html .vl-btn{font-family:var(--f-mono);background:var(--panel)}
 html .vl-btn:hover{background:rgba(60,40,120,.78)}
 /* acción principal de las tarjetas («Entrar al museo», «Continuar») = .btn de la nave */
@@ -330,10 +336,6 @@ html .cm-btn:focus-visible{outline-color:var(--glow)}
 /* ---------- 10 · Superficie de los planetas por hobby (#surf, HUD de integracion.js) ---------- */
 html #surf{z-index:var(--z-modo)}
 html #surf .s-card{background:var(--panel-denso)}   /* hay museos muy claros (Gélida, Lumen): con el fondo de los demás paneles la letra lila se leía mal */
-html .sp-hud{--sp-pan:var(--panel-denso)}              /* y a pie, nieve y niebla. La brújula lleva el mismo panel: su sombra no llegaba a las letras de los lados */
-html .sp-bru{top:calc(17px + env(safe-area-inset-top,0px))}
-html .sp-bru::before{inset:-3px -6px;background:var(--sp-pan);border:1px solid var(--sp-lin);border-radius:12px}
-@media (max-width:820px){html .sp-bru{top:calc(86px + env(safe-area-inset-top,0px))}html .sp-ficha{top:calc(138px + env(safe-area-inset-top,0px))}}
 html #surf .s-hitos button:focus-visible,html #surf .s-back:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 @media (pointer:coarse){
   html #surf .s-hitos button,html #surf .s-back{min-height:var(--toque)}
@@ -347,6 +349,7 @@ html .mk-salir,html .sp-salir,html #surf .s-back,html .mx-visor .mx-volver,html 
 html .mk-salir:hover,html .sp-salir:hover,html #surf .s-back:hover,html .mx-visor .mx-volver:hover,html .pe-exit:hover{border-color:var(--accent);color:var(--glow)}
 html .mk-salir:focus-visible,html .sp-salir:focus-visible,html .mx-visor .mx-volver:focus-visible,html .pe-exit:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 @media (pointer:coarse){html .mk-salir,html .sp-salir,html #surf .s-back,html .mx-visor .mx-volver,html .pe-exit{min-height:var(--toque)}}
+html .pe-exit{border:0}                           /* su filete ya es un outline (modulos/paseo-espacial/hud.js) */
 html .mx-visor .mx-volver svg{display:none}
 html .mx-visor .mx-volver::before{content:'⟵'}
 /* universo y vuelo libre (vigilarVolver, hud.js): arriba a la derecha como los demás, y el panel de esa esquina baja un hueco */
@@ -476,7 +479,7 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
 }
 /* en vertical, a la derecha: a la izquierda está el nombre de la sala. En los viajes busca hueco (vigilarLogros) */
 @media (max-width:640px) and (min-height:481px){html .lg-avisos{top:calc(68px + env(safe-area-inset-top,0px))}
-  html:not(:has(#uniWrap,.mk-modo)) .lg-avisos{left:auto;right:12px;transform:none;justify-items:end}}
+  html:not(:has(#uniWrap,.mk-modo,#surf)) .lg-avisos{left:auto;right:12px;transform:none;justify-items:end}}
 /* en horizontal, las píldoras en fila junto a «Sonido»: en columna llegaban al mando de andar */
 @media (pointer:coarse) and (max-height:480px){html #mk-pildoras{flex-direction:row;align-items:center;top:calc(101px + env(safe-area-inset-top,0px));left:calc(124px + max(0px,env(safe-area-inset-left,0px) - 16px))}}
 /* en táctil el plano se abre con su botón de arriba a la derecha: el pequeño solo cabe en tabletas */

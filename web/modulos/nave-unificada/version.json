@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-25T09:31:21",
+ "construida": "2026-12-25T15:02:18",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -7,115 +7,115 @@
   },
   "universo-3d": {
    "ficheros": 9,
-   "modificado": "2026-12-25T09:29:46"
+   "modificado": "2026-12-25T13:41:27"
   },
   "audio-nave": {
    "ficheros": 1,
-   "modificado": "2026-12-25T09:29:55"
+   "modificado": "2026-12-25T13:41:27"
   },
   "bitacora": {
    "ficheros": 2,
-   "modificado": "2026-12-25T09:29:55"
+   "modificado": "2026-12-25T13:41:28"
   },
   "camarote": {
    "ficheros": 2,
-   "modificado": "2026-12-25T09:29:55"
+   "modificado": "2026-12-25T13:41:28"
   },
   "civilizaciones": {
    "ficheros": 2,
-   "modificado": "2026-12-25T09:29:56"
+   "modificado": "2026-12-25T13:41:28"
   },
   "controles-moviles": {
    "ficheros": 1,
-   "modificado": "2026-12-25T09:29:56"
+   "modificado": "2026-12-25T13:41:28"
   },
   "cuerpo-fps": {
    "ficheros": 3,
-   "modificado": "2026-12-25T09:29:57"
+   "modificado": "2026-12-25T13:41:28"
   },
   "fenomenos": {
    "ficheros": 20,
-   "modificado": "2026-12-25T09:29:58"
+   "modificado": "2026-12-25T13:41:28"
   },
   "iluminacion": {
-   "ficheros": 18,
-   "modificado": "2026-12-25T09:30:09"
+   "ficheros": 19,
+   "modificado": "2026-12-25T13:41:29"
   },
   "intro": {
    "ficheros": 6,
-   "modificado": "2026-12-25T09:30:10"
+   "modificado": "2026-12-25T13:41:29"
   },
   "kallax-3d": {
    "ficheros": 2,
-   "modificado": "2026-12-25T09:30:11"
+   "modificado": "2026-12-25T13:41:29"
   },
   "libreria-3d": {
    "ficheros": 23,
-   "modificado": "2026-12-25T09:30:12"
+   "modificado": "2026-12-25T13:41:29"
   },
   "logros": {
    "ficheros": 6,
-   "modificado": "2026-12-25T09:30:12"
+   "modificado": "2026-12-25T13:41:29"
   },
   "mapa-nave": {
    "ficheros": 1,
-   "modificado": "2026-12-25T09:30:13"
+   "modificado": "2026-12-25T13:41:29"
   },
   "mundos-exoticos": {
    "ficheros": 6,
-   "modificado": "2026-12-25T09:30:24"
+   "modificado": "2026-12-25T13:41:30"
   },
   "orbitas": {
    "ficheros": 12,
-   "modificado": "2026-12-25T09:30:24"
+   "modificado": "2026-12-25T13:41:30"
   },
   "ordenador-abordo": {
    "ficheros": 2,
-   "modificado": "2026-12-25T09:30:25"
+   "modificado": "2026-12-25T13:41:30"
   },
   "paseo-espacial": {
    "ficheros": 18,
-   "modificado": "2026-12-25T09:30:27"
+   "modificado": "2026-12-25T13:41:31"
   },
   "planetas-hobby": {
    "ficheros": 1,
-   "modificado": "2026-12-25T09:30:29"
+   "modificado": "2026-12-25T13:41:31"
   },
   "planetas-procedurales": {
    "ficheros": 1,
-   "modificado": "2026-12-25T09:30:30"
+   "modificado": "2026-12-25T13:41:31"
   },
   "recreativas": {
-   "ficheros": 13,
-   "modificado": "2026-12-25T09:30:31"
+   "ficheros": 14,
+   "modificado": "2026-12-25T13:41:31"
   },
   "rendimiento": {
    "ficheros": 1,
-   "modificado": "2026-12-25T09:30:31"
+   "modificado": "2026-12-25T13:41:31"
   },
   "sala-cine": {
    "ficheros": 160,
-   "modificado": "2026-12-25T09:30:32"
+   "modificado": "2026-12-25T13:41:32"
   },
   "sala-maquinas": {
    "ficheros": 16,
-   "modificado": "2026-12-25T09:30:32"
+   "modificado": "2026-12-25T13:41:32"
   },
   "sistemas-estelares": {
    "ficheros": 13,
-   "modificado": "2026-12-25T09:30:38"
+   "modificado": "2026-12-25T13:41:32"
   },
   "superficies": {
-   "ficheros": 3,
-   "modificado": "2026-12-25T09:31:21"
+   "ficheros": 4,
+   "modificado": "2026-12-25T13:41:32"
   },
   "tripulacion": {
    "ficheros": 7,
-   "modificado": "2026-12-25T09:30:46"
+   "modificado": "2026-12-25T13:41:33"
   },
   "vuelo-libre": {
    "ficheros": 1,
-   "modificado": "2026-12-25T09:30:46"
+   "modificado": "2026-12-25T13:41:33"
   }
  },
  "parches": [
@@ -181,6 +181,12 @@
   "modulos/intro/carga.js",
   "modulos/intro/carga.js",
   "index.html",
+  "modulos/intro/montaje.js",
+  "modulos/intro/carga.js",
+  "modulos/libreria-3d/libreria-3d.js",
+  "modulos/libreria-3d/libreria-3d.js",
+  "modulos/libreria-3d/libreria-3d.js",
+  "modulos/libreria-3d/libreria-3d.js",
   "modulos/ordenador-abordo/ordenador-abordo.js",
   "modulos/ordenador-abordo/ordenador-abordo.js"
  ],

@@ -55,6 +55,7 @@ const SUELO_Y = 181;
 const PANEL_X = 4, PANEL_Y = 44, PANEL_W = 76, PANEL_H = 132;
 const OJO_X = 282, OJO_Y = 96, OJO_R = 22;       // ojo de buey
 const GATO_X = 290, GATO_Y = 187;
+const BANNER_Y = 91, BANNER_H = 48;              // franja de «¡NIVEL 2!» y compañía
 const CONT_X = PANEL_X + PANEL_W / 2, CONT_Y = PANEL_Y + 26; // contador de ordenados
 const VENTANA_COMBO = 5;
 const CX = [], CY = [];
@@ -79,7 +80,7 @@ export default {
   records: [60000, 36000, 20000, 9000, 3000],
 
   crear(api) {
-    const { PALETA, azar } = api;
+    const { PALETA, azar, limitar } = api;
     const S = Math.max(1, Math.round((api.pantalla && api.pantalla.escala) || 2));
     const PI2 = Math.PI * 2;
     const son = api.sonido;
@@ -350,7 +351,13 @@ export default {
     const parts = api.crearParticulas(240);
     const flotantes = [];
     for (let k = 0; k < 12; k++) flotantes.push({ v: false, s: '', x: 0, y: 0, t: 0, d: 1, color: '#fff', tam: 14 });
-    const banner = { s: '', s2: '', t: 0, d: 0, color: PALETA.ambar };
+    const banner = { s: '', s2: '', t: 0, d: 0, w: 0, color: PALETA.ambar };
+    // dos franjas en penumbra detrás de las letras del título, que se perdían entre las cajas de colores
+    const velos = [[32, 74], [108, 64]].map(([y, h]) => {
+      const v = api.g.createLinearGradient(0, y, 0, y + h);
+      for (const [k, a] of [[0, 0], [0.18, 0.62], [0.82, 0.62], [1, 0]]) v.addColorStop(k, `rgba(7,5,15,${a})`);
+      return { v, y, h };
+    });
     const consejo = { s: '', t: 0, d: 0, prio: 0, color: PALETA.lila };
     const vistos = { comodin: false, mudanza: false, pedir: false, cambio: false, lleno: false, consejoB: false };
 
@@ -424,11 +431,13 @@ export default {
       if (consejo.s !== s || consejo.t >= consejo.d) consejo.t = 0;
       consejo.s = s; consejo.d = Math.max(d, consejo.t + 0.05); consejo.prio = prio; consejo.color = color;
     }
-    function mostrarBanner(s, s2, color, d) { banner.s = s; banner.s2 = s2; banner.color = color; banner.t = 0; banner.d = d; }
+    function mostrarBanner(s, s2, color, d) { banner.s = s; banner.s2 = s2; banner.color = color; banner.t = 0; banner.d = d; banner.w = Math.max(SW, api.medir(s, 28), api.medir(s2, 14)) + 28; }
     function flotante(s, x, y, color, tam = 14, d = 1.1) {
       let q = flotantes[0];
       for (const p of flotantes) { if (!p.v) { q = p; break; } if (p.t > q.t) q = p; }
-      q.v = true; q.s = s; q.x = Math.max(PANEL_X + PANEL_W + 30, Math.min(300, x)); q.y = y; q.t = 0; q.d = d; q.color = color; q.tam = tam;
+      const w = s.length * tam * 0.2 + 3;   // medio ancho: ni encima del panel ni fuera de la pantalla
+      q.s = s; q.x = limitar(x, PANEL_X + PANEL_W + w, 320 - w); q.y = y; q.t = 0; q.d = d; q.color = color; q.tam = tam;
+      q.v = api.relevar(q, flotantes.filter(p => p.v));
     }
 
     function mover(dx, dy) {
@@ -857,7 +866,7 @@ export default {
       }
       const nc = nivel >= 4 ? 5 : 4;
       for (let c = 0; c < 5; c++) {
-        const yy = y + 75 + c * 11, activa = c < nc;
+        const yy = y + 72 + c * 11, activa = c < nc;
         const col = CATEGORIAS[c].color;
         if (activa) { g.fillStyle = col; g.fillRect(x + 6, yy + 3, 7, 6); g.fillStyle = tono(col, 1.4); g.fillRect(x + 6, yy + 3, 7, 1); }
         else { g.fillStyle = '#2b2150'; g.fillRect(x + 6, yy + 3, 7, 6); }
@@ -883,23 +892,23 @@ export default {
     }
 
     function dibujarTextos(g) {
+      const cartel = banner.s ? limitar(Math.min(banner.t / 0.15, (banner.d - banner.t) / 0.3), 0, 1) : 0;
       for (const p of flotantes) {
         if (!p.v) continue;
-        const u = p.t / p.d;
-        api.texto(p.s, p.x, Math.round(p.y), { tam: p.tam, color: p.color, alinear: 'center', alfa: u < 0.7 ? 1 : (1 - u) / 0.3, sombra: true });
+        const u = p.t / p.d, tapado = p.y > BANNER_Y - p.tam && p.y < BANNER_Y + BANNER_H ? cartel : 0;
+        if (tapado < 1) api.texto(p.s, p.x, Math.round(p.y), { tam: p.tam, color: p.color, alinear: 'center', alfa: (1 - tapado) * (u < 0.7 ? 1 : (1 - u) / 0.3), sombra: true });
       }
       if (consejo.t < consejo.d && consejo.s) {
         const a = Math.min(1, consejo.t / 0.2, (consejo.d - consejo.t) / 0.35);
         g.globalAlpha = 0.55 * a; g.fillStyle = PALETA.negro; g.fillRect(40, 195, 240, 16); g.globalAlpha = 1;
         api.texto(consejo.s, 160, 197, { tam: 14, color: consejo.color, alinear: 'center', alfa: a, max: 236 });
       }
-      if (banner.t < banner.d && banner.s) {
-        const a = Math.min(1, banner.t / 0.15, (banner.d - banner.t) / 0.3);
-        const s = banner.t < 0.15 ? 0.8 + 0.2 * (banner.t / 0.15) : 1;
-        g.globalAlpha = 0.78 * a; g.fillStyle = PALETA.negro; g.fillRect(SX - 14, 91, SW + 28, 48); g.globalAlpha = 1;
-        g.fillStyle = banner.color; g.globalAlpha = a; g.fillRect(SX - 14, 91, SW + 28, 1); g.fillRect(SX - 14, 138, SW + 28, 1); g.globalAlpha = 1;
-        api.texto(banner.s, 160, 95, { tam: Math.round(28 * s), color: banner.color, alinear: 'center', alfa: a, brillo: 0.7, max: 300 });
-        if (banner.s2) api.texto(banner.s2, 160, 122, { tam: 14, color: PALETA.lila, alinear: 'center', alfa: a, max: 300 });
+      if (cartel > 0) {
+        const s = Math.min(1, 0.8 + 0.2 * (banner.t / 0.15)), w = banner.w * s;
+        g.globalAlpha = 0.84 * cartel; g.fillStyle = PALETA.negro; g.fillRect(-8, BANNER_Y, 336, BANNER_H);
+        g.globalAlpha = cartel; g.fillStyle = banner.color; g.fillRect(160 - w / 2, BANNER_Y, w, 1); g.fillRect(160 - w / 2, BANNER_Y + BANNER_H - 1, w, 1); g.globalAlpha = 1;
+        api.texto(banner.s, 160, BANNER_Y + 4, { tam: Math.round(28 * s), color: banner.color, alinear: 'center', alfa: cartel, brillo: 0.7, max: 300 });
+        if (banner.s2) api.texto(banner.s2, 160, BANNER_Y + 31, { tam: 14, color: PALETA.lila, alinear: 'center', alfa: cartel, max: 300 });
       }
     }
 
@@ -1126,6 +1135,7 @@ export default {
           if (brilla > 0 && pila.length) luz(g, CX[i] + CW / 2, CY[i] + CH / 2, CATEGORIAS[Math.floor(pila[0] / 6)].color, 24, 0.55 * brilla);
         }
         g.fillStyle = 'rgba(7,5,15,0.56)'; g.fillRect(0, 0, 320, 240);
+        for (const q of velos) { g.fillStyle = q.v; g.fillRect(0, q.y, 320, q.h); }
       },
 
       pausar() {},

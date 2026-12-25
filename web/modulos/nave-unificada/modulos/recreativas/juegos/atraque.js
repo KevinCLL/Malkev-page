@@ -1054,8 +1054,8 @@ export default {
       g.drawImage(api.halo(col, r), x - r, y - r, 2 * r, 2 * r);
     }
 
-    /** Casco de La Malkevnia con su hangar (el borde exterior del casco está en x = 0). */
-    function dibujarCasco(g, y0, y1, yH, t) {
+    /** Casco de La Malkevnia con su hangar (el borde exterior del casco está en x = 0). Sin rótulo donde el casco sale cortado. */
+    function dibujarCasco(g, y0, y1, yH, t, rotulo = true) {
       const ini = Math.floor(y0 / CH) * CH;
       for (let y = ini; y < y1; y += CH) g.drawImage(casco.c, -CW, y, CW, CH);
       g.drawImage(hangarTex.c, -22, yH - 15, 22, 30);
@@ -1066,11 +1066,13 @@ export default {
         g.fillStyle = f < 0.3 ? C.ambar : '#4a3424';
         g.fillRect(-20 + k * 4.4, yH - 13, 2, 1); g.fillRect(-20 + k * 4.4, yH + 12, 2, 1);
       }
-      g.fillStyle = C.gris;
-      g.globalAlpha = 0.7;
-      g.font = `12px ${api.FUENTE}`; g.textAlign = 'right'; g.textBaseline = 'top';
-      g.fillText('HANGAR 2', -5, yH - 30);
-      g.globalAlpha = 1;
+      if (rotulo) {
+        g.fillStyle = C.gris;
+        g.globalAlpha = 0.7;
+        g.font = `12px ${api.FUENTE}`; g.textAlign = 'right'; g.textBaseline = 'top';
+        g.fillText('HANGAR 2', -5, yH - 30);
+        g.globalAlpha = 1;
+      }
       g.globalCompositeOperation = 'lighter';
       const pulso = 0.55 + 0.45 * Math.sin(t * 3);
       luz(g, -1, yH - 16, C.verde, 5, pulso);
@@ -1482,7 +1484,7 @@ export default {
         dibujarEstacion(g, geoFondo, 288, 170, t * 0.2, t, 0, 0, 0.55);
         g.save();
         g.translate(34, 0);
-        dibujarCasco(g, -2, alto + 2, 172, t);
+        dibujarCasco(g, -2, alto + 2, 172, t, false);
         g.restore();
         // la lanzadera sale del hangar y se aleja hacia la estación
         const ciclo = 13, f = (t % ciclo) / ciclo;
