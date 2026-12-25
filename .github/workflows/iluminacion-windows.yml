@@ -37,6 +37,7 @@ jobs:
       - run: |
           P=${{ matrix.parte }}; QUE=${P%-*}; export MODULOS="$PWD/herramientas/node_modules" ANGLE=d3d11-warp
           [ $QUE = nave ] && RAIZ=nueva/web/modulos/nave-unificada || RAIZ=iluminacion/demo
+          [ $QUE = demo ] && export W=1180 H=664
           node iluminacion/pruebas/mirar.cjs $QUE ${P#*-} salida $RAIZ
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

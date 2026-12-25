@@ -34,6 +34,8 @@ const t0 = Date.now(), T = () => ((Date.now() - t0) / 1000).toFixed(1).padStart(
         const s=p.motor.plano.salas[p.motor.plano.salaEn(${x},${z})];return {sala:s?.id||s?.nombre||'?',ms:+(ms.slice(-4).reduce((a,b)=>a+b)/4).toFixed(1),sal,guardada:p.motor.estado.guardada,pend:p.motor.reflejos.pendientes,vuelta:M.renderer.info.render.calls};})()`);
       const n = String(i + 1).padStart(2, '0') + '-' + r.sala; res.vistas[n] = r; await foto(n); console.log(T(), n, r.ms + ' ms', Object.entries(r.sal).map(([k, v]) => `${k} ${v.media.slice(0, 3).join('/')} máx ${v.max} ceros ${v.ceros}${v.rotos ? ' ROTOS ' + v.rotos : ''}`).join(' · '));
     }
+    // materiales de a bordo a los que no ha llegado la luz
+    res.sinLuz = await page.evaluate(`(async()=>{const M=window.Malkevnia,p=M.extensiones.iluminacion.pipeline;${fs.readFileSync(path.join(__dirname, 'sinluz.js'), 'utf8')}})()`); console.log(T(), 'sin luz:', JSON.stringify(res.sinLuz));
     // lo que cuesta un rebote entero al lado de un fotograma
     res.coste = await page.evaluate(async () => { const M = window.Malkevnia, p = M.extensiones.iluminacion.pipeline, m = p.motor, real = window.__real; window.__alDia(); const una = (f, n) => { const t = real(); for (let i = 0; i < n; i++) f(); window.__alDia(); return +((real() - t) / n).toFixed(2); }; const s = m.plano.salaEn(M.player.x ?? 51, M.player.z ?? 16); const g = []; for (let i = 0; i < 6; i++) g.push(await window.__paso(50)); return { todaLaNave: una(() => m.sondas.pasar(.5, null), 10), unaSala: una(() => m.sondas.pasar(.5, [s]), 10), fotograma: +(g.reduce((a, b) => a + b) / 6).toFixed(1) }; }).catch(e => String(e.message).slice(0, 300));
     console.log(T(), 'coste (ms)', JSON.stringify(res.coste));

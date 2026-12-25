@@ -228,6 +228,11 @@ const LUZ = /* glsl */`
 #endif
 `;
 
+// Mete `glsl` tras un trozo de Three. Si el parche de otro módulo ya se lo ha llevado (lo despliega para cambiarle una línea, o pone lo suyo
+// en su lugar), va justo antes de lo que viene detrás: sin esto, en bajo los trajes y la compuerta de la esclusa se quedaban sin luz.
+const FIN_LUZ = /vec3 (?:totalDiffuse|outgoingLight) = reflectedLight\.directDiffuse/;
+const tras = (fs, trozo, siguiente, glsl) => (fs.includes(trozo) ? fs.replace(trozo, () => trozo + '\n' + glsl) : fs.replace(siguiente, q => glsl + '\n' + q));
+
 /* --- niveles bajo y medio: la misma luz con menos cuentas --- */
 // Las luces llegan en uniformes y cada casilla del plano sabe cuáles son las suyas (ver luces.js), el brillo es la
 // aproximación de GGX para móviles (Karis, Lazarov) y el rebote sale de dos lecturas en vez de cuatro.
@@ -480,10 +485,8 @@ export function crearMotor(renderer, scene, camera, o = {}) {
         parche.call(m, shader);
         // familias: b (bajo), m (medio) y s (alto y ultra)
         const f = est.familia, def = f === 'b' ? '#define ILUM_RAPIDO\n#define ILUM_LUCES 3\n' : f === 'm' ? '#define ILUM_RAPIDO\n#define ILUM_LUCES 4\n#define ILUM_SOMBRAS\n#define ILUM_FOTOS\n' : '#define ILUM_SOMBRAS\n' + (espejo ? '#define ILUM_PLANAR\n' : '');
-        shader.fragmentShader = shader.fragmentShader
+        shader.fragmentShader = tras(tras(shader.fragmentShader, '#include <lights_fragment_begin>', '#include <lights_fragment_maps>', f === 's' ? LUZ : LUZ_RAPIDA), '#include <aomap_fragment>', FIN_LUZ, OCLUSION)
           .replace('#include <lights_pars_begin>', def + PARS + (f === 's' ? '' : PARS_RAPIDO) + (f === 'b' ? '' : SOMBRAS) + '#include <lights_pars_begin>')
-          .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + (f === 's' ? LUZ : LUZ_RAPIDA))
-          .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + OCLUSION)
           .replace('#include <opaque_fragment>', `#include <opaque_fragment>
 	#if defined( RE_Direct ) && ! defined( ILUM_RAPIDO )
 		// un brillo mayor que esto no se ve distinto, pero en un borde con multimuestreo hace un punto blanco

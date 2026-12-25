@@ -13,4 +13,4 @@ const mirar = (nombre, tex, w, h, d = 1) => {
 };
 const tam = t => [t?.image?.width || 0, t?.image?.height || 0];
 { const t = p.motor.sondas.textura, r = U.uRejilla.value; mirar('rebote', t, r.x, r.y, r.z * 6); }
-mirar('fotos', U.uRefl.value, ...tam(U.uRefl.value)); mirar('sombras', U.uSomb.value, ...tam(U.uSomb.value)); mirar('espejo', U.uPlanar.value, ...tam(U.uPlanar.value)); mirar('oclusion', U.uPant.value, ...tam(U.uPant.value)); mirar('visibilidad', U.uVis.value, ...tam(U.uVis.value));
+mirar('fotos', U.uRefl.value, ...tam(U.uRefl.value)); mirar('sombras', U.uSomb.value, ...tam(U.uSomb.value)); mirar('espejo', U.uPlanar.value, ...tam(U.uPlanar.value)); mirar('oclusion', U.uPant.value, ...tam(U.uPant.value));
