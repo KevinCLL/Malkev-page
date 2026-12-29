@@ -84,7 +84,7 @@ jobs:
       - run: |
           mkdir -p salida; P=modulos/historia/pruebas
           for c in ${{ matrix.parte.lista }}; do
-            f=$(ls ahora/$P/c*-$c.js ciudades/$P/c*-$c.js 2>/dev/null | head -n 1); t=$SECONDS
+            f=$(ls ahora/$P/c*-$c.js ciudades/$P/c*-$c.js 2>/dev/null | head -n 1 || true); t=$SECONDS
             node $P/navegadores.mjs $c "$f" salida/$c "&calidad=medio" > salida/$c.txt 2>&1 || echo "$c: con fallos"
             echo "== $c, $((SECONDS - t)) s"; grep -v "^(" salida/$c.txt | tail -n 5 | cut -c1-500
           done
