@@ -4,7 +4,7 @@ name: Papel en otros navegadores
 on:
   push:
     branches: [claude/project-thread-9k8mtr]
-    paths: ['modulos/historia/pruebas/navegadores.mjs', 'modulos/historia/pruebas/c10-grulla.js', 'modulos/historia/pruebas/c10-sonidos.js', '.github/workflows/papel-navegadores.yml']
+    paths: ['modulos/historia/pruebas/c10-grulla.js', 'modulos/historia/pruebas/c10-sonidos.js', '.github/workflows/papel-navegadores.yml']
 permissions:
   contents: read
 concurrency:
