@@ -32,7 +32,8 @@ function crea() {
   H = window.H = crearHistoria({ lienzo: l, contenedor: caja, calidad: calidad(), clave: CLAVE, prueba, audio: { crear: () => audio ||= new AC({ latencyHint: 'playback' }) }, salir: sale, textoSalir: 'Ir a la portada', alCambiarAjuste: guarda, alPausar: si => { if (!si && pideCambio) setTimeout(rehace); } }); const { M } = H; M.ponAjustes(ajustes);
   M.ajustes = [['Calidad', () => NOMBRE[calidad()], () => { guarda({ calidad: NIV[(NIV.indexOf(calidad()) + 1) % 4] }); pideCambio = calidad() !== M.calidad; }]];
   M.on('lento', () => { if (!ajustes.avisado && calidad() !== 'bajo') { guarda({ avisado: true }); M.hud.aviso('Si va a tirones, en la pausa puedes bajar la calidad.'); } });
-  l.addEventListener('webglcontextlost', e => { e.preventDefault(); if (mio !== sello || !dentro) return; sale(); H = null; window.avisaPortada('La tarjeta gráfica se ha reiniciado. Todo está guardado: vuelve a entrar cuando quieras.'); });
+  // el móvil quita el 3D cuando le parece, también con la portada delante: lo de antes se tira entero y al volver a entrar se monta otro
+  const este = H; l.addEventListener('webglcontextlost', e => { e.preventDefault(); if (mio !== sello || H !== este) return; const estaba = dentro; if (estaba) sale(); H = null; try { P.pon(JSON.stringify(este.P.d)); este.dispose(); } catch { /* ya no hay nada que soltar */ } if (estaba) { pinta(); window.avisaPortada('La tarjeta gráfica se ha reiniciado. Todo está guardado: vuelve a entrar cuando quieras.'); } });
 }
 let pideCambio = false;
 /** Con otra calidad hay que montar el sitio de nuevo: se vuelve al último paso dado, sin pasar por la portada. */
