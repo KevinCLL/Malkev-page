@@ -31,7 +31,7 @@ varying vec3 vP;
 ${glsl}
 ${GLSL_CIELO}
 ${GLSL_CUERPOS}
-uniform sampler2D uA,uB,uRizo,uRuido,uPisa,uMapa,uTapaSol,uTapaLuna; uniform mat4 uMSol,uMLuna; uniform vec4 uBruma; uniform float uSolTan,uLunaTan,uHayMapa; uniform vec3 uSolN,uSolC,uLunaN,uLunaC,uCieloA,uSueloA,uFuegoP; uniform vec2 uMesas;
+uniform sampler2D uA,uB,uRizo,uRuido,uPisa,uMapa,uTapaSol,uTapaLuna,uAo; uniform mat4 uMSol,uMLuna; uniform vec4 uBruma; uniform float uSolTan,uLunaTan,uHayMapa; uniform vec3 uSolN,uSolC,uLunaN,uLunaC,uCieloA,uSueloA,uFuegoP; uniform vec2 uMesas;
 uniform vec4 uFarol[${FAROLES}]; uniform vec3 uFarolC1,uFarolC2;
 #define PF (1.0/${LADO.toFixed(1)})
 #define GIRA(a,b) mat2(a,-(b),b,a)
@@ -67,7 +67,7 @@ void main(){
   // — la luz —
   float so=0.0; vec3 L=vec3(0.0); float dir=max(uSolC.r+uSolC.g+uSolC.b,0.0); if(dir>0.002){ so=smoothstep(-0.55,0.55,(uSolTan-B.x)/(0.010+0.010*clamp(uSolTan*6.0,0.0,1.0))); if(so>0.001){ if(uHayMapa>0.5) so*=silueta(uTapaSol,uMSol,vP+N*0.03); if(length(p-uCuerCaja.xy)<uCuerCaja.z) so*=capsulas(vP,uSolN,26.0,0.012); } float h=max(dot(normalize(uSolN+V),Nf),0.0); h*=h; h*=h; h*=h; h*=h; L+=uSolC*so*(grano(Nf,V,uSolN)+h*0.10*(1.0-max(dot(Nf,V),0.0))); }
   { float lu=smoothstep(-0.5,0.5,(uLunaTan-B.y)/0.05); if(uHayMapa>0.5&&lu>0.001) lu*=silueta(uTapaLuna,uMLuna,vP+N*0.03); if(lu>0.001&&length(p-uCuerCaja.xy)<uCuerCaja.z) lu*=capsulas(vP,uLunaN,14.0,0.045); L+=uLunaC*lu*grano(Nf,V,uLunaN); }
-  float abre=B.z*B.z*(1.0-0.30*hu.z); vec2 mq=p/${(ZONA * 2).toFixed(2)}+0.5; float en=0.0; vec4 M0=vec4(0.0,0.0,0.0,1.0),M1=vec4(0.0); vec2 bo=abs(mq-0.5); en=1.0-smoothstep(0.42,0.49,max(bo.x,bo.y)); if(uHayMapa>0.5&&en>0.0){ vec2 u=clamp(mq,0.004,0.996)*vec2(0.5,1.0); M0=texture2D(uMapa,u); M1=texture2D(uMapa,u+vec2(0.5,0.0)); abre*=mix(1.0,M0.a,en); }
+  float abre=B.z*B.z*(1.0-0.30*hu.z); vec2 mq=p/${(ZONA * 2).toFixed(2)}+0.5; float en=0.0; vec4 M0=vec4(0.0),M1=vec4(0.0); vec2 bo=abs(mq-0.5); en=1.0-smoothstep(0.42,0.49,max(bo.x,bo.y)); if(uHayMapa>0.5&&en>0.0){ vec2 u=(clamp(mq,0.0,1.0)*(147.0/148.0)+0.5/148.0)*vec2(0.5,1.0); M0=texture2D(uMapa,u); M1=texture2D(uMapa,u+vec2(0.5,0.0)); vec2 ua=p/50.0+0.5,ub=abs(ua-0.5); if(max(ub.x,ub.y)<0.49) abre*=mix(1.0,texture2D(uAo,ua).r,0.92); }
   L+=mix(uSueloA,uCieloA,Nf.y*0.5+0.5)*abre;
   if(en>0.0){ L+=M0.rgb*uGrupos.x*en*(0.80+0.20*clamp(1.0+dot(gw,normalize(p+1e-4))*2.0,0.0,2.0)); vec3 F=uFuegoP-vP; float d=length(F); F/=d; float rel=clamp(max(dot(Nf,F),0.0)/max(dot(N,F),0.10),0.0,2.2); float som=d<17.0?capsulas(vP,F,d-0.45,0.055):1.0; L+=M1.rgb*uGrupos.w*en*mix(1.0,rel,0.75)*mix(1.0,som,0.86); }
   for(int i=uCero;i<${FAROLES};i++){ vec4 q=uFarol[i]; if(q.w<=0.001) continue; vec3 l=q.xyz-vP; float d2=dot(l,l); if(d2>${(9.5 * 9.5).toFixed(2)}) continue; float v=1.0-d2*${(1 / 90.25).toFixed(6)}; L+=mix(uFarolC1,uFarolC2,float(i-(i/2)*2))*(q.w*v*v*(max(dot(Nf,l)/sqrt(d2+1e-4),0.0)*0.9+0.1)/max(d2,0.05)); }
@@ -82,12 +82,12 @@ void main(){
 
 export function crearArena(S, cielo, { A, B, sol, luna, manta }) {
   const vec = (n) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)), v3 = (a) => new THREE.Vector3(...(a || [0, 0, 0])), nada = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); nada.needsUpdate = true; const huecos = new Uint8Array(LH * LH * 4), pisa = new THREE.DataTexture(huecos, LH, LH, THREE.RGBAFormat, THREE.UnsignedByteType); pisa.wrapS = pisa.wrapT = THREE.RepeatWrapping; pisa.magFilter = pisa.minFilter = THREE.NearestFilter; pisa.needsUpdate = true;
-  const u = { ...cielo.uniformes, ...S.uniformes, uA: { value: A }, uB: { value: B }, uRizo: { value: texturaArena(S.calidad === 'bajo' ? 256 : 512) }, uRuido: { value: ruidoComun() }, uPisa: { value: pisa }, uMapa: { value: nada }, uTapaSol: { value: nada }, uTapaLuna: { value: nada }, uMSol: { value: new THREE.Matrix4() }, uMLuna: { value: new THREE.Matrix4() }, uMesas: { value: new THREE.Vector2(1024, 1024) }, uHayMapa: { value: 0 }, uBruma: { value: new THREE.Vector4(430, 26, 1, 0.985) },
+  const u = { ...cielo.uniformes, ...S.uniformes, uA: { value: A }, uB: { value: B }, uRizo: { value: texturaArena(S.calidad === 'bajo' ? 256 : 512) }, uRuido: { value: ruidoComun() }, uPisa: { value: pisa }, uMapa: { value: nada }, uTapaSol: { value: nada }, uTapaLuna: { value: nada }, uMSol: { value: new THREE.Matrix4() }, uMLuna: { value: new THREE.Matrix4() }, uMesas: { value: new THREE.Vector2(1024, 1024) }, uHayMapa: { value: 0 }, uAo: { value: nada }, uBruma: { value: new THREE.Vector4(430, 26, 1, 0.985) },
     uSolN: { value: v3(sol) }, uSolC: { value: v3() }, uSolTan: { value: sol[1] / Math.hypot(sol[0], sol[2]) }, uLunaN: { value: v3(luna) }, uLunaC: { value: v3() }, uLunaTan: { value: luna[1] / Math.hypot(luna[0], luna[2]) }, uCieloA: { value: v3() }, uSueloA: { value: v3() }, uFuegoP: { value: v3([0, 0.75, 0]) }, uFarol: { value: vec(FAROLES) }, uFarolC1: { value: new THREE.Color('#ffa24a') }, uFarolC2: { value: new THREE.Color('#ffd27a') }, uCuerA: { value: vec(CUERPOS) }, uCuerB: { value: vec(CUERPOS) }, uCuerCaja: { value: new THREE.Vector4(0, 0, 0, 0) } };
   const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG(S.glsl, S.calidad === 'bajo'), uniforms: u, side: THREE.DoubleSide }), g0 = manta.junta(0, 30), m = new THREE.Mesh(g0, mat); m.name = 'la arena'; m.frustumCulled = false; const ult = new THREE.Vector2(0, 30), cola = [], una = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType), en = new THREE.Vector2();
   // las pisadas se mandan de una en una: la hoja entera pesa tres megas
-  m.onBeforeRender = (r) => { for (let k = 0; k < 24 && cola.length; k++) { const [i, j] = cola.shift(), o = (j * LH + i) * 4; una.image.data.set(huecos.subarray(o, o + 4)); en.set(i, j); r.copyTextureToTexture(en, una, pisa); } };
-  return { malla: m, uniformes: u, huecos, pisa,
+  const antes = []; m.onBeforeRender = (r) => { for (const f of antes) f(r); for (let k = 0; k < 24 && cola.length; k++) { const [i, j] = cola.shift(), o = (j * LH + i) * 4; una.image.data.set(huecos.subarray(o, o + 4)); en.set(i, j); r.copyTextureToTexture(en, una, pisa); } };
+  return { malla: m, uniformes: u, huecos, pisa, antes,
     /** Alrededor de quién se junta la manta. Solo se rehace si ha andado unos metros. */
     sigue(x, z, ya = false) { if (!ya && Math.hypot(x - ult.x, z - ult.y) < 5) return; ult.set(x, z); m.geometry = manta.junta(x, z); },
     /** Una huella. tipo: 1 y 2, bota izquierda y derecha; 3, gato; 4 y 5, pata de la Caravana; 6, la cola. fuerza: 0 a 1. */
