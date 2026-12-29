@@ -95,6 +95,8 @@ export async function mallar(H, error, respiro = async () => {}, salto = 2) {
 
 // ——— la luz que rebota en el trozo de pared que ve el sol, y la escarcha donde no llega ———
 export const K = N / 4, PK = PASO * 4;
+/** El ojo se hace a la oscuridad mucho más que una pantalla: ahí abajo el rebote se pinta diez veces más fuerte de lo que es. */
+export const OJO = 10;
 /** Por cada medio metro, cuánta luz le llega de la pared de enfrente (1 = el sol de cara) y cuánta escarcha ha ido cuajando. */
 export async function rebote(H, S, respiro = async () => {}) {
   const M = N + 1, m = K + 1, luz = new Float32Array(m * m), hielo = new Float32Array(m * m), B = Array.from({ length: 30 }, () => ({ f: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 })), h = (i, j) => H[Math.min(N, j * 4) * M + Math.min(N, i * 4)];
@@ -105,7 +107,7 @@ export async function rebote(H, S, respiro = async () => {}) {
     for (let i = 0; i <= K; i++) {
       const x = X0 + i * PK, z = Z0 + j * PK, r = Math.hypot(x - CX, z - CZ), o = j * m + i; if (r > 33) { luz[o] = 0.012; continue; } const y = h(i, j) + 0.12, n = nor(i, j); let E = 0;
       for (const l of L) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz + 1, d = Math.sqrt(d2), a = (n[0] * dx + n[1] * dy + n[2] * dz) / d, b = -(l.nx * dx + l.ny * dy + l.nz * dz) / d; if (a <= 0 || b <= 0) continue; let v = 1; for (let k = 1; k < 13 && v > 0; k++) { const t = 0.02 * k * k * 0.32 + k * 0.012, px = (x + dx * t - X0) / PK, pz = (z + dz * t - Z0) / PK; v = Math.min(v, 0.5 + (y + dy * t - h(px + 0.5 | 0, pz + 0.5 | 0)) / (0.05 * d * t + 0.1)); } if (v > 0) E += l.f * a * b / d2 * v; }
-      const w = suave(31, 33, r); luz[o] = E * (1 - w) + 0.012 * w; const g = cercaGrieta(x, z), c = Math.min(g.d - g.W, Math.hypot(x - HOYO.x, z - HOYO.z) - HOYO.r); hielo[o] = r > 29 ? 0 : lim((1 - suave(0.0002, 0.0019, E)) * suave(9, 1.5, c) * (0.62 + 0.5 * m1(x * 1.7, z * 1.7) + 0.35 * m2(x * 1.3, z * 1.3)) + 0.12 * suave(26, 12, r) * suave(0.1, 0.6, m1(x, z)));
+      const w = suave(31, 33, r); luz[o] = Math.min(E * OJO, 0.04) * (1 - w) + 0.012 * w; const g = cercaGrieta(x, z), c = Math.min(g.d - g.W, Math.hypot(x - HOYO.x, z - HOYO.z) - HOYO.r); hielo[o] = r > 29 ? 0 : lim((1 - suave(0.0002, 0.0019, E)) * suave(9, 1.5, c) * (0.62 + 0.5 * m1(x * 1.7, z * 1.7) + 0.35 * m2(x * 1.3, z * 1.3)) + 0.12 * suave(26, 12, r) * suave(0.1, 0.6, m1(x, z)));
     } if (!(j & 7)) await respiro();
   }
   return { luz, hielo, focos: L };
@@ -113,12 +115,12 @@ export async function rebote(H, S, respiro = async () => {}) {
 
 // ——— lo lejano: el llano, los cráteres grandes y las montañas que ve el sol de frente ———
 export const NL = 1024, LADO_L = 7200, PL = LADO_L / NL;
-const l1 = giro(21, 1 / 1100), l2 = giro(22, 1 / 420), l3 = giro(23, 1 / 170), l4 = giro(24, 1 / 760), l5 = giro(25, 1 / 330), l6 = giro(26, 1 / 140), l7 = giro(27, 1 / 62);
+const l1 = giro(21, 1 / 1100), l2 = giro(22, 1 / 420), l3 = giro(23, 1 / 170), l4 = giro(24, 1 / 760), l5 = giro(25, 1 / 330), l6 = giro(26, 1 / 140), l7 = giro(27, 1 / 62), l8 = giro(28, 1 / 1500), l9 = giro(29, 1 / 620);
 let GRANDES = null; const grandes = () => GRANDES ||= (() => { const r = dado(405), L = []; for (let i = 0; i < 600 && L.length < 150; i++) { const R = 17 * Math.pow(1 - r() * 0.985, -0.72), a = r() * Math.PI * 2, d = 130 + 3300 * Math.sqrt(r()), x = CX + Math.sin(a) * d, z = CZ + Math.cos(a) * d; if (R > 380 || d < 105 + R * 1.9 || (z > CZ && Math.abs(x) < R * 1.4 + 60 && R > 60)) continue; L.push([x, z, R, 0.24 - 0.13 * r(), 0.07 - 0.04 * r()]); } return L; })();
 /** Altura de lo lejano, sin los cráteres grandes. */
 export function lejos(x, z) {
   const dx = x - CX, dz = z - CZ, r = Math.hypot(dx, dz), ca = dz / (r + 1e-3), f = suave(75, 420, r); let h = r < 520 ? (base(x, z)) * (1 - suave(300, 520, r)) - 0.7 * suave(300, 520, r) : -0.7; h += f * (9 * l1(x, z) + 5 * l2(x, z) + 2.2 * l3(x, z) + 0.7 * l6(z, x));
-  const lado = 0.17 + 0.83 * suave(0.05, -0.72, ca), m = suave(620, 2100, r) * lado; if (m > 0.002) { const c = 1 - Math.abs(l4(x, z)), a = 1 - Math.abs(l5(x, z)), b = 1 - Math.abs(l6(x, z)), t = c * c * 0.6 + a * a * 0.27 + b * b * 0.10 + 0.06 * l7(x, z); h += m * 980 * Math.pow(Math.max(t - 0.32, 0), 1.5) * (0.75 + 0.45 * l1(z, x)); }
+  const lado = 0.17 + 0.83 * suave(0.05, -0.72, ca), m = suave(620, 2100, r) * lado; if (m > 0.002) { const wx = x + 150 * l9(z, x), wz = z + 150 * l4(x, z), a = lim(0.52 + 0.62 * l8(wx, wz)), b = l9(wx + 400, wz), c = l5(wx, wz), e = a * a * (3 - 2 * a), cresta = 1 - Math.abs(l4(wz, wx)); h += m * (430 * e * (0.62 + 0.38 * cresta) + 105 * a * b + 46 * a * c + 13 * a * l3(x, z) + 5 * a * l6(x, z) + 1.6 * a * l7(x, z)); }
   if (ca > 0.2) h = Math.min(h, 1 + r * 0.016 + (h > 1 + r * 0.016 ? (h - 1 - r * 0.016) * 0.12 : 0)); return h - r * r / 5.3e6;
 }
 export async function lejania(respiro = async () => {}, n = NL) {
@@ -128,6 +130,6 @@ export async function lejania(respiro = async () => {}, n = NL) {
 function tazon(x, z, R, hondo, labio) { const q = Math.sqrt(x * x + z * z); if (q > 2.4) return 0; const l = labio * R; return q < 1 ? -hondo * R * (1 - q * q) * (1 - 0.25 * q * q) + l * q * q * q * q : l * Math.pow(q, -3.4) * (1 - suave(1.7, 2.4, q)); }
 export function alturaLejos(H, n, x, z) { const p = LADO_L / n, u = lim((x - CX + LADO_L / 2) / p - 0.5, 0, n - 1.001), v = lim((z - CZ + LADO_L / 2) / p - 0.5, 0, n - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, o = j * n + i; return (H[o] * (1 - a) + H[o + 1] * a) * (1 - b) + (H[o + n] * (1 - a) + H[o + n + 1] * a) * b; }
 /** Anillos desde el cuadro de cerca hasta el horizonte: más finos por el lado de las montañas. En gajos, para no dibujar los que no se ven. */
-export function mallarLejos(H, n, cerca, { gajos = 8, porGajo = 40, anillos = 44 } = {}) {
-  const sal = []; for (let g = 0; g < gajos; g++) { const P = [], I = [], w = porGajo + 1; for (let k = 0; k <= anillos; k++) for (let i = 0; i < w; i++) { const a = (g + i / porGajo) / gajos * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), r0 = (LADO / 2 - 0.6) / Math.max(Math.abs(s), Math.abs(c)), r = r0 * Math.pow(3560 / r0, Math.pow(k / anillos, 0.9)), x = CX + s * r, z = CZ + c * r, e = suave(0, 70, r - r0); P.push(x, k === 0 ? altura(cerca, x, z) - 0.06 : alturaLejos(H, n, x, z) * e + (r < 330 ? base(x, z) : 0) * (1 - e), z); if (k && i) { const o = k * w + i; I.push(o - w - 1, o - 1, o - w, o - w, o - 1, o); } } sal.push({ P, I }); } return sal;
+export function mallarLejos(H, n, cerca, { gajos = 8, porGajo = 64, anillos = 52 } = {}) {
+  const sal = []; for (let g = 0; g < gajos; g++) { const medio = Math.cos((g + 0.5) / gajos * Math.PI * 2), corte = medio < 0.5 ? porGajo : porGajo >> 1, P = [], I = [], w = corte + 1; for (let k = 0; k <= anillos; k++) for (let i = 0; i < w; i++) { const a = (g + i / corte) / gajos * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), r0 = (LADO / 2 - 0.6) / Math.max(Math.abs(s), Math.abs(c)), r = r0 * Math.pow(3560 / r0, Math.pow(k / anillos, 0.9)), x = CX + s * r, z = CZ + c * r, e = suave(0, 70, r - r0); P.push(x, k === 0 ? altura(cerca, x, z) - 0.06 : alturaLejos(H, n, x, z) * e + (r < 330 ? base(x, z) : 0) * (1 - e), z); if (k && i) { const o = k * w + i; I.push(o - w - 1, o - 1, o - w, o - w, o - 1, o); } } sal.push({ P, I }); } return sal;
 }

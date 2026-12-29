@@ -15,15 +15,15 @@ export async function texturasCerca({ fino, sombra, luz, hielo }, respiro) {
     const j0 = Math.max(0, j - 1), j1 = j + 1; for (let i = 0; i < N; i++) {
       const o = j * M + i, q = (j * N + i) * 4, i0 = Math.max(0, i - 1), i1 = i + 1, h = fino[o]; R[q] = medio((fino[j * M + i0] - fino[j * M + i1]) / ((i1 - i0) * PASO)); R[q + 1] = medio((fino[j0 * M + i] - fino[j1 * M + i]) / ((j1 - j0) * PASO));
       const a = Math.max(-40, sombra.baja[o] - h), b = Math.max(a + 0.02, Math.max(-40, sombra.alta[o] - h)); R[q + 2] = medio(a); R[q + 3] = medio(b); A[j * N + i] = medio(h);
-      const u = i / 4, v = j / 4, x = u | 0, y = v | 0, fx = u - x, fy = v - y, p = y * (K + 1) + x, mez = T => (T[p] * (1 - fx) + T[p + 1] * fx) * (1 - fy) + (T[p + K + 1] * (1 - fx) + T[p + K + 2] * fx) * fy; C[q] = Math.min(255, mez(hielo) * 255 + r() * 0.99); C[q + 1] = Math.min(255, Math.sqrt(mez(luz) / 0.02) * 255 + r() * 0.99); C[q + 2] = 0; C[q + 3] = 255;
+      const u = i / 4, v = j / 4, x = u | 0, y = v | 0, fx = u - x, fy = v - y, p = y * (K + 1) + x, mez = T => (T[p] * (1 - fx) + T[p + 1] * fx) * (1 - fy) + (T[p + K + 1] * (1 - fx) + T[p + K + 2] * fx) * fy; C[q] = Math.min(255, mez(hielo) * 255 + r() * 0.99); C[q + 1] = Math.min(255, Math.sqrt(mez(luz) / 0.04) * 255 + r() * 0.99); C[q + 2] = 0; C[q + 3] = 255;
     } if (!(j & 31)) await respiro();
   }
   const mate = new THREE.DataTexture(C, N, N); mate.magFilter = THREE.LinearFilter; mate.minFilter = THREE.LinearMipmapLinearFilter; mate.generateMipmaps = true; mate.needsUpdate = true;
-  return { relieve: textura(R, N, N, THREE.RGBAFormat, true, 8), alto: textura(A, N, N, THREE.RedFormat, false), mate };
+  return { relieve: textura(R, N, N, THREE.RGBAFormat, true, 16), alto: textura(A, N, N, THREE.RedFormat, false), mate };
 }
 export async function texturaLejos(H, sombra, n, respiro) {
   const p = LADO_L / n, R = new Uint16Array(n * n * 4); for (let j = 0; j < n; j++) { const j0 = Math.max(0, j - 1), j1 = Math.min(n - 1, j + 1); for (let i = 0; i < n; i++) { const o = j * n + i, q = o * 4, i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1), h = H[o]; R[q] = medio((H[j * n + i0] - H[j * n + i1]) / ((i1 - i0) * p)); R[q + 1] = medio((H[j0 * n + i] - H[j1 * n + i]) / ((j1 - j0) * p)); const a = Math.max(-900, sombra.baja[o] - h); R[q + 2] = medio(a - 0.5); R[q + 3] = medio(Math.max(a + 0.5, sombra.alta[o] - h)); } if (!(j & 63)) await respiro(); }
-  return textura(R, n, n, THREE.RGBAFormat, true, 8);
+  return textura(R, n, n, THREE.RGBAFormat, true, 16);
 }
 
 /** Lo que comparten el suelo, las rocas y la escarcha. */
@@ -50,7 +50,7 @@ float brillos(vec3 p, vec3 N, vec3 V, vec3 L, float d){ float e = exp2(floor(log
 /** Los rayos que bajan de las bandejas, con su dibujo, su sombra y sus destellos. x: luz ya multiplicada por cómo la devuelve el polvo. */
 void haces(vec3 p, vec3 N, vec3 V, float d, float hielo, out vec3 luz, out vec3 chispa){
   luz = vec3(0.); chispa = vec3(0.);
-  for (int i = uCero; i < 5; i++) {
+  for (int i = uCero; i < 4; i++) {
     vec4 A = uRayoA[i], B = uRayoB[i], C = uRayoC[i]; vec3 v = p - A.xyz; float t = dot(v, B.xyz); if (t <= 0. || t >= B.w + uRayoD[i]) continue;
     float k = enRayo(A, B, C.w, uRayoD[i], v, t); if (k < .002) continue; vec3 l = -B.xyz, q = v - B.xyz*t, ex = uEje[i].xyz; float r = A.w + t*C.w; vec2 u = vec2(dot(q, ex), dot(q, cross(B.xyz, ex)))/r;
     vec4 dib = textureLod(tBandeja, u*.5 + .5, clamp(log2(1. + t*C.w/A.w*90.), 0., 7.)); float m = dot(dib, vec4(equal(ivec4(0, 1, 2, 3), ivec4(int(uEje[i].w + .5))))); k *= .45 + m*.9; k *= monte(p, l, t);
@@ -60,10 +60,10 @@ void haces(vec3 p, vec3 N, vec3 V, float d, float hielo, out vec3 luz, out vec3 
 `;
 const VERT = 'varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }';
 const FRAG = glsl => /* glsl */`
-varying vec3 vW; uniform vec4 uEsc, uFuerza; uniform sampler2D tPisa, tHuella; uniform vec3 uGrisA, uGrisB, uHieloC;
+varying vec3 vW; uniform vec4 uEsc, uFuerza, uAncho; uniform sampler2D tPisa, tHuella; uniform vec3 uGrisA, uGrisB, uHieloC;
 ${COMUN(glsl)}
 void main(){
-  vec2 uv = enMapa(vW); vec4 R = texture2D(tRelieve, uv), M = texture2D(tMate, uv); vec3 V = uCam - vW; float d = max(length(V), 1e-3); V /= d; if (uMapa.w < .5) M = vec4(0., .775, 0., 1.);
+  vec2 uv = enMapa(vW); vec4 R = texture2D(tRelieve, uv), M = texture2D(tMate, uv); vec3 V = uCam - vW; float d = max(length(V), 1e-3); V /= d; if (uMapa.w < .5) M = vec4(0., .548, 0., 1.);
   vec4 a = texture2D(tGrano, vW.xz*uEsc.x), b = texture2D(tGrano, vec2(-vW.x, vW.z)*uEsc.y + .37), c = texture2D(tGrano, vW.xz*uEsc.z + .61), px = texture2D(tGrano, vW.zy*.21 + .13), pz = texture2D(tGrano, vec2(vW.x, vW.y)*.21 + .57);
   vec2 sa = (a.xy - .5)*(3.*uFuerza.x), sb = (b.xy - .5)*vec2(-3., 3.)*uFuerza.y, sc = (c.xy - .5)*(3.*uFuerza.z); float ny = inversesqrt(1. + dot(R.xy, R.xy)), pared = (1. - smoothstep(.50, .74, ny))*uMapa.w;
   // pisadas: cada casilla guarda una, y las cuatro de alrededor bastan
@@ -81,13 +81,13 @@ void main(){
   vec3 N = normalize(vec3(R.x - sa.x - sb.x - sc.x, 1., R.y - sa.y - sb.y - sc.y));
   if (pared > .01) { vec3 w = N*N; w /= w.x + w.y + w.z; vec2 g = (px.xy - .5)*2.6, h = (pz.xy - .5)*2.6; vec3 G = normalize(vec3(R.x, 1., R.y)); G = normalize(G - (vec3(0., g.y, g.x)*w.x + vec3(h.x, h.y, 0.)*w.z)); N = normalize(mix(N, G, pared)); }
   // el sol, a ras: lo que tapa el relieve, lo que tapa cada grano al de detrás y lo que tapa quien pasa
-  vec3 L = uSolDir; float t0 = uTan + R.y, w = .03 + min(d*.0006, .05), sol = smoothstep(R.z, R.w, .012);
-  float mic = smoothstep(-w, w, t0 - sb.y - sc.y - a.z*a.z*1.5*uFuerza.x)*smoothstep(-w, w, t0 - sc.y - b.z*b.z*1.5*uFuerza.y)*smoothstep(-w, w, t0 - c.z*c.z*1.5*uFuerza.z); mic = mix(mic, 1., pared)*tapa;
+  vec3 L = uSolDir; vec2 fx = dFdx(vW.xz), fy = dFdy(vW.xz); float pix = min(length(fx) + length(fy), 30.), t0 = uTan + R.y, wa = .03 + min(pix*uAncho.x, .5), wb = .03 + min(pix*uAncho.y, .5), wc = .03 + min(pix*uAncho.z, .5), sol = smoothstep(R.z, R.w, .012);
+  float mic = smoothstep(-wa, wa*.6, t0 - sb.y - sc.y - a.z*a.z*1.5*uFuerza.x)*smoothstep(-wb, wb*.6, t0 - sc.y - b.z*b.z*1.5*uFuerza.y)*smoothstep(-wc, wc*.6, t0 - c.z*c.z*1.5*uFuerza.z); mic = mix(mic, 1., pared)*tapa;
   float tono = (a.w - .5)*uFuerza.x + (b.w - .5)*.9 + (c.w - .5)*.8, k = clamp(.42 + tono, 0., 1.); vec3 alb = mix(uGrisA, uGrisB, k*k*(3. - 2.*k)); alb *= 1. - dentro*.16;
   float hielo = smoothstep(.28, .62, M.r + tono*.45 - dentro*.5)*uMapa.w; alb = mix(alb, uHieloC, hielo*.8);
   vec3 col = vec3(0.); if (sol*mic > .001) col += uSolColor*(sol*mic*polvo(N, V, L)*(uMapa.w > .5 ? cuerpos(vW + vec3(0., .01, 0.)) : 1.));
   // lo que devuelve la pared iluminada de enfrente, y las montañas
-  float re = M.g*M.g*.02; vec3 F = normalize(vec3(0., 1.5, ${(CZ - 29).toFixed(1)}) - vW); if (uMapa.w < .5 || length(vW.xz - vec2(${CX.toFixed(1)}, ${CZ.toFixed(1)})) > 33.) F = vec3(0., .19, -.98); col += uSolColor*(re*(.35 + .65*max(dot(N, F), 0.)*1.6)) + uAmbMin*(.6 + .4*N.y);
+  float re = M.g*M.g*.04; vec3 F = normalize(vec3(0., 1.5, ${(CZ - 29).toFixed(1)}) - vW); if (uMapa.w < .5 || length(vW.xz - vec2(${CX.toFixed(1)}, ${CZ.toFixed(1)})) > 33.) F = vec3(0., .19, -.98); col += uSolColor*(re*(.35 + .65*max(dot(N, F), 0.)*1.6)) + uAmbMin*(.6 + .4*N.y);
   vec3 lz, ch; haces(vW + vec3(0., .01, 0.), N, V, d, hielo, lz, ch); col += lz; vec3 li = linterna(vW, N); col += luzViva(vW, N) + li;
   col *= alb; col += ch; if (hielo > .02 && d < 14.) col += uLinternaColor*(brillos(vW, N, V, normalize(uLinternaPos - vW), d)*hielo*.05*step(.0001, li.r)/(.5 + d*d*.12));
   gl_FragColor = vec4(min(max(col, 0.), 48.), 1.);
@@ -103,7 +103,7 @@ void main(){
   float tono = (x.w*w.x + y.w*w.y + z.w*w.z - .5)*.8 + (x2.w*w.x + y2.w*w.y + z2.w*w.z - .5)*1.1, arr = smoothstep(.45, .9, N0.y + tono*.3), k = clamp(.50 + tono + (vR.y - .5)*.35, 0., 1.); vec3 alb = mix(uGrisA*1.15, uGrisB*1.12, k); alb = mix(alb, mix(uGrisA, uGrisB, .45), arr*.6);
   float hielo = smoothstep(.34, .7, M.r + tono*.5 + N0.y*.12); alb = mix(alb, uHieloC, hielo*.75); float s = smoothstep(R.z, R.w, sobre + min(vR.x*.45, .16)), ao = .45 + .55*smoothstep(-.05, max(vR.x*.5, .08), sobre);
   vec3 col = vec3(0.); if (s > .001) col += uSolColor*(s*polvo(N, V, uSolDir)*smoothstep(-.02, .12, dot(N0, uSolDir))*cuerpos(vW));
-  float re = M.g*M.g*.02; vec3 F = length(vW.xz - vec2(${CX.toFixed(1)}, ${CZ.toFixed(1)})) > 33. ? vec3(0., .19, -.98) : normalize(vec3(0., 1.5, ${(CZ - 29).toFixed(1)}) - vW); col += (uSolColor*(re*(.35 + max(dot(N, F), 0.))) + uAmbMin*(.6 + .4*N.y))*ao;
+  float re = M.g*M.g*.04; vec3 F = length(vW.xz - vec2(${CX.toFixed(1)}, ${CZ.toFixed(1)})) > 33. ? vec3(0., .19, -.98) : normalize(vec3(0., 1.5, ${(CZ - 29).toFixed(1)}) - vW); col += (uSolColor*(re*(.35 + max(dot(N, F), 0.))) + uAmbMin*(.6 + .4*N.y))*ao;
   vec3 lz, ch; haces(vW + N0*.02, N, V, d, hielo, lz, ch); col += lz*smoothstep(-.05, .1, sobre + .05) + (luzViva(vW, N) + linterna(vW, N))*ao; col *= alb; gl_FragColor = vec4(min(max(col + ch, 0.), 48.), 1.);
 }`;
 
@@ -113,7 +113,7 @@ export function crearSuelo(S, { cerca, lejos, grano, huella, bandeja, pisa }) {
   const mapa = new THREE.Vector4(X0 - PASO / 2, Z0 - PASO / 2, 1 / LADO, 1), mapaL = new THREE.Vector4(CX - LADO_L / 2, CZ - LADO_L / 2, 1 / LADO_L, 0);
   const comun = { ...U, tGrano: u(grano), tMate: u(cerca.mate), tAlto: u(cerca.alto), tBandeja: u(bandeja), uEje: v4(6), uCuerA: v4(CUERPOS), uCuerB: v4(CUERPOS), uCuerCaja: u(new THREE.Vector4(0, 0, -1, 0)), uTan: u(Math.tan(SOL_ALTO)), uGrisA: u(c('#4a4a50')), uGrisB: u(c('#a3a3aa')), uHieloC: u(c('#d7e6f7')) };
   for (const x of comun.uCuerA.value) x.w = 0; const mat = (vs, fs, mas) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: { ...comun, tRelieve: u(cerca.relieve), uMapa: u(mapa), ...mas }, toneMapped: false, blending: THREE.NoBlending });
-  const f = FRAG(gl), e = 1 / TESELA; const suelo = mat(VERT, f, { tPisa: u(pisa), tHuella: u(huella), uEsc: u(new THREE.Vector4(e, e * 0.31, e * 0.083, 0)), uFuerza: u(new THREE.Vector4(0.85, 0.42, 0.30, 0)) }), fuera = mat(VERT, f, { tRelieve: u(lejos), uMapa: u(mapaL), tPisa: u(pisa), tHuella: u(huella), uEsc: u(new THREE.Vector4(e * 0.31, e * 0.052, e * 0.0061, 0)), uFuerza: u(new THREE.Vector4(0.42, 0.45, 0.42, 0)) }), roca = mat(ROCA_V, ROCA_F(gl), {});
+  const f = FRAG(gl), e = 1 / TESELA; const suelo = mat(VERT, f, { tPisa: u(pisa), tHuella: u(huella), uEsc: u(new THREE.Vector4(e, e * 0.31, e * 0.083, 0)), uFuerza: u(new THREE.Vector4(0.85, 0.42, 0.30, 0)), uAncho: u(new THREE.Vector4(1.1, 0.36, 0.055, 0)) }), fuera = mat(VERT, f, { tRelieve: u(lejos), uMapa: u(mapaL), tPisa: u(pisa), tHuella: u(huella), uEsc: u(new THREE.Vector4(e * 0.31, e * 0.052, e * 0.0061, 0)), uFuerza: u(new THREE.Vector4(0.42, 0.45, 0.42, 0)), uAncho: u(new THREE.Vector4(0.36, 0.055, 0.009, 0)) }), roca = mat(ROCA_V, ROCA_F(gl), {});
   return { suelo, fuera, roca, comun, mat, COMUN: COMUN(gl) };
 }
 
