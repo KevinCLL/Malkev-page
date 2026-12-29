@@ -21,4 +21,4 @@ Una hoja del Atlas por detrás: un suelo de papel de 238 × 105 m que se dobla c
 - Los dibujos que se cruzan con otros van con `aparte: true`: no ocupan su sitio en la textura hasta que se empiezan.
 - La luz horneada es casi nada (el papel se alumbra solo), pero `reves.luz.json` tiene que estar: `node modulos/historia/horno/hornear.mjs modulos/historia/sitios/reves.js`.
 
-Medido el 29 de diciembre: 82.000 a 97.000 triángulos por fotograma, 25 llamadas, 15 programas (el más lento tarda 0,13 s en el compilador de Direct3D) y nada se compila con el capítulo empezado.
+Medido el 29 de diciembre: 82.000 a 97.000 triángulos por fotograma, 25 llamadas, 15 programas (el más lento tarda 0,18 s en el compilador de Direct3D) y nada se compila con el capítulo empezado.

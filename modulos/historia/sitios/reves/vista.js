@@ -58,8 +58,8 @@ void main(){
   vec2 ab = uv*vec2(${f(LARGO)}, ${f(ANCHO)}), da = fwidth(ab); float ver = (.5 - .5*cos(ab.y*${f(Math.PI * 2 / 0.062)}))*(1. - smoothstep(.012, .034, da.y)), co = abs(fract(ab.x/1.25) - .5)*1.25, cor = clamp(1. - co/max(.016, da.x), 0., 1.)*min(1., .016/max(da.x, .001))*(1. - smoothstep(.05, .5, da.x)), fib = smoothstep(.70, .95, t3.r)*cerca;
   float roce = max(max(m.x, m.y)*.8, max(kA*hA, kB*hB))*(.35 + 1.1*t3.a), fino = vTipo > 1.5 ? 1. : 0., pulpa = t.a*.56 + t3.a*.22 + t2.a*.14 + (ver - .5)*.055*(1. - fino) + cor*.24 - fib*.35;
   // el dibujo: rayas nítidas de cerca y su mancha de lejos
-  vec2 ry = raya(uv, vLado), px = uv*vec2(2048., ${f(2048 * ANCHO / LARGO)}); float lejos = smoothstep(1.3, 3.4, max(length(dFdx(px)), length(dFdy(px)))); vec4 db = texture2D(uDibujo, uv), dl = texture2D(uDibujo, uv, 1.6);
-  float ya = hecho(uv, vLado);
+  vec3 ry = raya(uv, vLado); vec2 px = uv*vec2(2048., ${f(2048 * ANCHO / LARGO)}); float lejos = smoothstep(1.3, 3.4, max(length(dFdx(px)), length(dFdy(px)))); vec4 db = texture2D(uDibujo, uv), dl = texture2D(uDibujo, uv, 1.6);
+  float ya = ry.z < 0. ? hecho(uv, vLado) : ry.z;
   float grano = smoothstep(.10, .62, t3.r*.75 + t.r*.35 + ry.x*.12), den = mix(ry.x*ry.y*mix(1., grano, .75*rev*(1. - lejos*.6)), clamp((vLado < 0. ? db.g : db.r)*1.15, 0., 1.)*ya, lejos)*plano*(1. - roce*.35);
   vec3 tinta = mix(vec3(.085, .040, .300), vec3(.135, .125, .165), rev), agua = texture2D(uAguada, uv).rgb, aguaT = texture2D(uAguada, uv, 2.2).rgb;
   vec3 alb = pap*(.90 + .16*t.r + .06*(t2.r - .5) + (ver - .5)*.035 - cor*.05); alb *= mix(agua, vec3(1.), rev); alb = mix(alb, pap*1.08, roce*.5); alb = mix(alb, tinta, den*.94);

@@ -1,4 +1,4 @@
-// oido.js · Lo que se oye en la hoja: el viento de cada cara, el papel que cruje cuando se dobla, el golpe de llegar al tope, la resbalada y la vuelta.
+// oido.js · Lo que se oye en la hoja: el viento de cada cara, las pisadas, el papel que cruje cuando se dobla, el golpe de llegar al tope, la resbalada y la vuelta.
 import { NP } from './hoja.js';
 
 const azar = (a, b) => a + Math.random() * (b - a), lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), MI = 1318.5, DO = 1046.5, LA = 880;
@@ -14,6 +14,11 @@ export function crearOido({ S, J, hoja }) {
   J.oyen.push((q, d) => {
     if (q === 'tope') { toque(d.id === 'loma' && d.k === 0.5 ? 0.5 : 1); if (d.id !== 'loma' || d.k !== 0.5) nota(d.id === 'barranco' ? [MI, DO, LA] : d.id === 'ladera' ? [DO, MI] : d.k > 0.5 ? [LA, DO, MI] : [MI, DO, LA]); }
     else if (q === 'cara') O.cara(d.cara); else if (q === 'cerrada' || q === 'abierta') { toque(1.25); nota(q === 'cerrada' ? [MI, DO, LA, DO] : [LA, DO, MI], 0.35, 0.4, 0.055); } else if (q === 'para') so.golpe({ tipo: 'tela', hz: 0.8, fuerza: 1 }); else if (q === 'resbala') { so.ruido({ hz: 500, a: 1200, q: 0.7, dura: 0.5, ataque: 0.12, fuerza: 0.1 }); panel = -1; }
+  });
+  // una hoja tensa suena un poco a tambor, y cruje. El gato, solo las uñas
+  S.alPisar(({ quien, en, pie, fuerza: f = 0.6 }) => {
+    if (quien === 'gato') { so.ruido({ hz: azar(3600, 5200), q: 2.2, dura: 0.03, fuerza: 0.03, en, alcance: 12, eco: 0.4 }); return; }
+    so.tono({ hz: pie > 0 ? 98 : 88, a: 54, dura: 0.16, ataque: 0.006, fuerza: 0.075 * f, eco: 0.5 }); so.ruido({ hz: azar(2300, 3500), a: 1300, q: 0.8, dura: 0.08, ataque: 0.008, fuerza: 0.07 * f, eco: 0.6 });
   });
   O.paso = dt => {
     let v = 0; for (let i = 0; i < ant.length; i++) { v += Math.abs(hoja.ang[i] - ant[i]) * BRAZO[i]; ant[i] = hoja.ang[i]; } v = lim(v / Math.max(dt, 1e-3) / 9, 0, 1.4); mueve += (v - mueve) * (1 - Math.exp(-dt * (v > mueve ? 14 : 5)));

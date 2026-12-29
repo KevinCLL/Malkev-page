@@ -31,7 +31,7 @@ void main(){
   vec4 t = texture2D(uPapel, (vP.xz + vP.y*vec2(.7, .4))*.31), t3 = texture2D(uPapel, (vP.xz + vP.y*vec2(.8, .6))*1.7); vec3 pap = vec3(.862, .791, .645)*(.88 + .2*t.r), alb = pap*uTintes[ti];
   // recortado de la hoja: por un lado trae el lápiz y por el otro, el mapa. Una colina (rel) es la propia hoja, que ahí sube
   float rel = vDat.w > 31.5 ? 1. : 0., hoja = ti == 0 ? 1. - rel : 0., noche = step(0., cara), doblez = hoja*vExtra.z, raja = doblez*(1. - smoothstep(0., max(.02, fwidth(vEje)*1.2), abs(vEje)));
-  bool lapiz = rel > .5 ? cara > 0. : gl_FrontFacing; vec2 ry = raya(uv, lapiz ? 1. : -1.)*step(float(ti), .5); vec3 agua = texture2D(uAguada, uv).rgb; if (ti == 0) alb = mix(alb*mix(vec3(1.), agua, lapiz ? .25*(1. - rel) : 1.), lapiz ? vec3(.135, .125, .165) : vec3(.085, .04, .3), ry.x*ry.y*.9);
+  bool lapiz = rel > .5 ? cara > 0. : gl_FrontFacing; vec2 ry = raya(uv, lapiz ? 1. : -1.).xy*step(float(ti), .5); vec3 agua = texture2D(uAguada, uv).rgb; if (ti == 0) alb = mix(alb*mix(vec3(1.), agua, lapiz ? .25*(1. - rel) : 1.), lapiz ? vec3(.135, .125, .165) : vec3(.085, .04, .3), ry.x*ry.y*.9);
   // los árboles están doblados por la mitad: cada lado mira a su parte. Las colinas, por sus aristas
   vec3 dw = fwidth(vBar); float filo = min(min(vBar.x/max(dw.x, .001), vBar.y/max(dw.y, .001)), vBar.z/max(dw.z, .001)), arista = rel*(1. - smoothstep(.4, 1.8, filo))*exp(-dist*.02); N = normalize(N + vK*(vEje < 0. ? -.42 : .42)*doblez); alb *= 1. + raja*.35 + arista*.22;
   // tumbada, una lámina recortada vuelve a ser la hoja: ni más clara ni más oscura que el papel de alrededor

@@ -101,7 +101,7 @@ export class Trazos {
   }
 }
 
-/** Las rayas en el sombreador. `raya(uv, lado)` da cuánto lápiz o tinta hay (0..1) y lo que aprieta; `hecho(uv, lado)`, cuánto lleva el dibujo que pasa por ahí, para verlo de lejos. */
+/** Las rayas en el sombreador. `raya(uv, lado)` da cuánto lápiz o tinta hay (0..1), lo que aprieta y si los trazos de al lado ya están hechos (−1 si no hay ninguno); `hecho(uv, lado)`, cuánto lleva el dibujo que pasa por ahí, para verlo de lejos. */
 const CH = Math.ceil(256 * ANCHO / LARGO);
 export const RAYAS = /* glsl */`
 uniform highp sampler2D uRayas, uPuntos, uCeldas, uAvance; uniform vec3 uRayasT;   // ancho, alto y metros de cada celda. uAvance, por dibujo: lo que lleva, lo que avanza por celda, medio grueso y tono
@@ -111,13 +111,13 @@ float tramo(vec2 p, vec4 a, vec4 b, vec4 c, vec2 gx, vec2 gy){
   vec2 u = b.xy - a.xy, q = p - a.xy; float l = max(dot(u, u), 1e-6), h = clamp(dot(q, u)/l, 0., 1.); q -= u*h; float d = length(q); vec2 s = vec2(-u.y, u.x)*inversesqrt(l), n = d > 1e-3 ? q/d : s; float an = max(abs(dot(gx, s)) + abs(dot(gy, s)), abs(dot(gx, n)) + abs(dot(gy, n))) + .02;   // en las puntas manda el lado que peor se ve: si no, salen motas de lejos
   return clamp((c.z - d)/an + .5, 0., 1.)*min(1., c.z*2./an)*smoothstep(0., .6, (c.x - mix(a.z, b.z, h))/max(c.y, 1e-6) + step(1., c.x)*4.)*step(1e-4, c.x);
 }
-vec2 raya(vec2 uv, float lado){
-  vec2 T = uRayasT.xy, p = uv*T, gx = dFdx(p), gy = dFdy(p), sal = vec2(0.); ivec2 e = ivec2(floor(p - .5)), tope = ivec2(T) - 1; int oy = lado < 0. ? int(T.y + .5) : 0, antes = 0;
+vec3 raya(vec2 uv, float lado){
+  vec2 T = uRayasT.xy, p = uv*T, gx = dFdx(p), gy = dFdy(p); vec3 sal = vec3(0., 0., -1.); ivec2 e = ivec2(floor(p - .5)), tope = ivec2(T) - 1; int oy = lado < 0. ? int(T.y + .5) : 0, antes = 0;
   for (int i = uCero; i < 4; i++) {
     vec2 t = texelFetch(uRayas, clamp(e + ivec2(i & 1, i >> 1), ivec2(0), tope) + ivec2(0, oy), 0).rg*255.; int k = int(t.x + t.y*256. + .5); if (k == 0 || k == antes) continue; antes = k;
     // el tramo que la celda tiene más cerca y los dos que siguen el mismo trazo
     vec4 z = punto(k - 1), a = punto(k), b = punto(k + 1), y = punto(k + 2), c = texelFetch(uAvance, ivec2(int(a.w + .5), 0), 0); float v = tramo(p, a, b, c, gx, gy); if (z.w > 0.) v = max(v, tramo(p, z, a, c, gx, gy)); if (b.w > 0.) v = max(v, tramo(p, b, y, c, gx, gy));
-    if (v*c.w > sal.x*sal.y) sal = vec2(v, c.w);
+    if (v*c.w > sal.x*sal.y) sal.xy = vec2(v, c.w); sal.z = max(sal.z, step(a.z, c.x)*step(1e-4, c.x));
   }
   return sal;
 }
