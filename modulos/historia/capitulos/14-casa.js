@@ -31,7 +31,7 @@ const HOJAS = ['Una portada sin título. A lápiz, al lado: «ya se nos ocurrir�
 const COSAS = {
   cometa: [CARTEL, 2.8, 'Leer el cartel', '«ESE» va recto. «EL OTRO» da un rodeo.'],
   farolillo: [V(PORCHE.farol.x, 3.4, PORCHE.farol.z), 4.6, 'Mirar el farol', 'Está apagado. De momento.', 'Encendido. Se ha movido alguien.'],
-  lirio: [V(-0.9, 4.9, -9.9), 5.4, 'Mirar por la ventana', 'A esta hora entra otra cosa: una galaxia entera.', 'Entra la luz de media tarde. Era verdad.'],
+  lirio: [V(-0.9, 5.4, -9.9), 8.4, 'Mirar por la ventana', 'A esta hora entra otra cosa: una galaxia entera.', 'Entra la luz de media tarde. Era verdad.'],
   paciencia: [null, 2.3, 'Mirar la tetera', 'Está a punto. Le falta un minuto. Lleva siglos faltándole.', 'Todavía quema un poco.'],
   marea: [V(-0.86, 0.62, MESA.z), 2.3, 'Mirar el barreño', 'Tiene un nombre escrito. Y el agua, a la altura justa.'],
   duermevela: [null, 2.4, 'Abrir el arcón', 'Mantas. De tres tallas, dobladas en cuatro.'],
@@ -94,7 +94,7 @@ export const capitulo = {
     const { S, M, hud, gato, puntos, piezas, cosas, partida: P } = C, e = C.estado, cap = S.capitan, son = S.sonido, { atlas, puerta, farol, hora, campanas, cuerda, reloj, alacena, arcon, horno, bizcocho, olor, zapatillas, pasillo } = piezas, R = cosas.reparto.con(C), hecho = p => P.hecho('casa', p), fin = P.fin('casa'), vistas = new Set(e.vistas || []), tactil = M.tactil;
     const dentro = () => cap.pos.z < -0.35 && cap.pos.z > -10.4 && cap.pos.x > -5.8 && cap.pos.x < 13, dCasa = () => Math.hypot(cap.pos.x, cap.pos.z), F = C.f = { libre: true, abierta: false, sentado: null, cuerda: false, atril: false, mesa: false };
     // el nombre de verdad no se sabe hasta que alguien contesta
-    const titulo = () => { M.subtitulo = e.titulo ? TITULO : ANTES; }; titulo(); C.rumbo = t => hud.rumbo(e.titulo ? TITULO : ANTES, t || '', COLOR);
+    if (hecho('campana')) e.titulo = 1; const titulo = () => { M.subtitulo = e.titulo ? TITULO : ANTES; }; titulo(); C.rumbo = t => hud.rumbo(e.titulo ? TITULO : ANTES, t || '', COLOR);
 
     // ——— cómo suena ———
     const viento = son.fondo({ tipo: 'viento', fuerza: 0.18 }), lumbre = son.fondo({ tipo: 'fuego', fuerza: 0.3, en: puntos.horno, alcance: 11 }), nana = crearNana(S, { voces: [], fuerza: 0, llamada: 0 }); let suena = null, calla = false, soplo = -1;
@@ -134,7 +134,7 @@ export const capitulo = {
     // ——— la nota y la puerta ———
     const dia = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), hoy = fin ? NOTAS[dia % NOTAS.length] : null; let leida = 0; if (hoy) puerta.dice(hoy[0]);
     C.usa({ id: 'nota', en: puerta.lee, texto: 'Leer la nota', radio: 2.4, tol: 0.5, cuando: () => F.libre && !F.sale, hacer: async () => { await C.lee({ titulo: 'Una nota en la puerta', texto: hoy ? hoy[1] : `Hemos salido un momento. Pasa, pasa, no te quedes en la puerta.${F.gracias ? ' Gracias por recoger.' : ''}`, boton: 'Dejarla' }); if (F.gracias && !F.leida) { F.leida = true; C.aviso('La última línea es nueva. Lleva lunas en las íes.'); } else if (!leida++ && !fin) C.aviso('La misma nota, tres veces: para un gato, para ti y para un campanario.'); } });
-    const abre = async (seg = 3) => { if (F.abierta) return; F.abierta = true; await puerta.abre(1.75, seg); }; C.usa({ id: 'puerta', en: puerta.pomo, texto: 'Empujar la puerta', radio: 2.3, tol: 0.5, cuando: () => !F.abierta, hacer: () => abre() });
+    const abre = async (seg = 3) => { if (F.abierta) return; F.abierta = true; await puerta.abre(1.75, seg); }; C.usa({ id: 'puerta', en: puerta.pomo, texto: 'Empujar la puerta', radio: 3, tol: 0.5, cuando: () => !F.abierta, hacer: () => abre() });
 
     // ——— Sputnik y la zapatilla ———
     const mete = async (ya = false) => { if (F.gato) return; F.gato = true; gato.sigue(false); if (ya) { gato.en(ZAPATILLA); gato.tumba(); return; } const p = gato.raiz.position; if (p.z > -0.6) await C.vivo(gato.ve([{ x: 0.7, y: 0, z: 0.2 }, { x: 0.9, y: 0, z: -1.6 }], { corre: true })); await C.vivo(gato.ve([{ x: 1.62, y: 0, z: -1.02 }], { v: 1.2 })); await C.vivo(gato.salta(ZAPATILLA, { alto: 0.42 })); gato.raiz.rotation.y = ZAPATILLA.ry; son.golpe({ tipo: 'tela', en: ZAPATILLA, fuerza: 0.5, hz: 0.7 }); gato.tumba(); };
@@ -244,7 +244,7 @@ export const capitulo = {
     }, { hecho: enMesa, en: { x: 0.8, y: 0, z: -2.6, yaw: 0.9 } });
     await C.paso('te', async () => {
       await C.radio([['paciencia', 'El agua está. Ha tardado lo que ha tardado.']]); C.rumbo('Acerca la tetera.'); C.pistas([[35, 'paciencia', 'La morada. Al lado del horno.']]); await C.toque({ id: 'tetera', en: puntos.tetera, texto: 'Coger la tetera', radio: 2.6, tol: 0.5, atraves: true }); F.tetera = true; C.rumbo(null); const va = R.sirveTe(); await C.espera(1.1); await C.radio([['paciencia', 'Déjala. Se sabe el camino.']]); await C.vivo(va); F.tetera = false;
-    }, { hecho: () => R.teServido(), en: { x: -1.6, y: 0, z: -3.2, yaw: 0.9 } });
+    }, { hecho: () => R.teServido(), en: { x: -0.4, y: 0, z: -3.3, yaw: 0.9 } });
     await C.paso('tarde', async () => {
       C.radio([['sextante', 'Queda una silla. No lleva nombre.']]); C.rumbo('Siéntate. Esa silla es la tuya.'); C.pistas([[30, 'sextante', 'La de la cabecera. Me la he medido. Casi: te la he medido.'], [80, 'sputnik', 'Mau. «La vacía.»', Z]]); await C.hasta(() => F.sentado === 'silla'); C.rumbo(null); C.pistas(null); vistas.add('sextante'); e.vistas = [...vistas];
       await C.espera(0.8); await C.radio([['sextante', 'Ahora sí es una silla.'], 0.5, ['sextante', 'En catorce. Iguales. Casi.'], () => { C.aparte(() => R.parteBizcocho()); }, 2.2, ['sputnik', 'Mrrau. «Quince.»', Z], 0.4, ['sextante', 'Quince. Perdón.'], () => { C.aparte(() => R.parteQuince({ x: ZAPATILLA.x - 0.25, y: 0.2, z: ZAPATILLA.z + 0.12 })); }, 1.8]);

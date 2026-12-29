@@ -31,7 +31,7 @@ function trozo() {
 export function ponReparto(S, { piezas }) {
   const gato = ponerGato(S, { en: { x: LLEGADA.x + 1.5, y: LLEGADA_Y, z: LLEGADA.z - 2.9, ry: 2.6 }, zona: '' }), sondas = {};
   for (const id of SALIDA) { const o = sondas[id] = crearSonda(S, id, { en: { x: 0, y: -60, z: 0 }, zona: '', choca: false }); o.visible = false; if (o.figura) o.figura.visible = false; }
-  const casita = crearCasita(S, { casilla: piezas.atlas.casilla, zona: 'cocina', px: 92 }); casita.visible = false;
+  const casita = crearCasita(S, { casilla: piezas.atlas.casilla, zona: 'cocina', px: 92, tinte: '#efe9f2' }); casita.visible = false;
   // la bola de agua en la que viaja Marea Lenta
   const bola = S.movil([[new THREE.SphereGeometry(0.6, 40, 26), { tipo: 'vidrio', color: '#5fa0bd', rugosidad: 0.04, opacidad: 0.26 }], [new THREE.SphereGeometry(0.565, 30, 18, 0, TAU, PI * 0.5, PI * 0.5).scale(1, 1, 1), { tipo: 'vidrio', color: '#3f7f9c', rugosidad: 0.05, opacidad: 0.34 }]], null, { en: { x: 0, y: -60, z: 0 }, choca: false, zona: '', fino: 0 }); bola.visible = false;
   // el bizcocho en catorce partes: tres tandas que salen de la bandeja y crecen por el camino

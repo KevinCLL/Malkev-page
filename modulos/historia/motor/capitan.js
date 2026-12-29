@@ -52,7 +52,7 @@ export class Capitan {
   gravedad(g) { this.g = g; if (this.modo === 'andar' && g <= 0.02) { this.modo = 'flotar'; this.enSuelo = false; } else if (this.modo === 'flotar' && g > 0.02) { this.modo = 'andar'; this.altura = this.pos.y; } }
   sienta(a) { this.asiento = a; this.desde.copy(this.camara.position); this.vuelta = this.pos.clone(); this.modo = 'sentado'; this.transito = 1; this.vel.set(0, 0, 0); this.yaw0 = this.yaw; this.pitch0 = this.pitch; this.suelto = false; }
   levanta() { if (this.modo !== 'sentado') return; const a = this.asiento; this.modo = this.g > 0.02 ? 'andar' : 'flotar'; this.asiento = null; this.transito = 0; this.pos.copy(this.vuelta); this.desde.copy(this.camara.position); this.transito = 1; this.altura = this.pos.y; a?.alLevantarse?.(); }
-  trepa(e) { this.escala = e; this.modo = 'escala'; this.vel.set(0, 0, 0); const l = w.subVectors(e.arriba, e.abajo).length(); e.k = lim(v.subVectors(this.pos, e.abajo).dot(w) / (l * l), 0.02, 0.98); this.desde.copy(this.camara.position); this.transito = 1; }
+  trepa(e) { this.escala = e; this.modo = 'escala'; this.vel.set(0, 0, 0); const l = w.subVectors(e.arriba, e.abajo).length(); e.k = lim(v.subVectors(this.pos, e.abajo).dot(w) / (l * l), 0.02, 0.98); this.desde.copy(this.camara.position); this.transito = 1; e.fijo = e.k < 0.5 && this.pitch < -0.55 ? this.pitch : null; }
   suelta(k = 0) { const e = this.escala; if (!e) return; this.modo = this.g > 0.02 ? 'andar' : 'flotar'; this.escala = null; if (k > 0) this.pos.copy(e.arriba).addScaledVector(e.hacia, 0.62); else if (k < 0) this.pos.copy(e.abajo).addScaledVector(e.hacia, -0.35); this.altura = this.pos.y; this.desde.copy(this.camara.position); this.transito = 1; e.alSoltar?.(); }
 
   /** Lo lleva a otra parte tal como va (velocidad, mirada y vaivén del paso), con el cambio T: si los dos sitios se ven iguales, no se nota. */
@@ -104,7 +104,8 @@ export class Capitan {
     this.rapidez = this.vel.length(); this.enSuelo = false; this.altura = this.pos.y;
   }
   _trepa(dt, o) {
-    const e = this.escala, l = w.subVectors(e.arriba, e.abajo).length(), dir = this.pitch < -0.55 ? -1 : 1, a = o.y * dir * 1.5 * dt / l; e.k += a; this.avance += Math.abs(a) * l; if (this.avance > 0.34) { this.avance = 0; this.pisa(2, 0.5); } this.pos.lerpVectors(e.abajo, e.arriba, lim(e.k, 0, 1)); this.altura = this.pos.y;
+    const e = this.escala, l = w.subVectors(e.arriba, e.abajo).length(); if (e.fijo != null && (this.pitch > -0.55 || this.pitch < e.fijo - 0.15)) e.fijo = null;   // quien la agarra desde abajo suele estar mirándose los pies: hasta que mueva la vista, adelante es subir
+    const dir = this.pitch < -0.55 && e.fijo == null ? -1 : 1, a = o.y * dir * 1.5 * dt / l; e.k += a; this.avance += Math.abs(a) * l; if (this.avance > 0.34) { this.avance = 0; this.pisa(2, 0.5); } this.pos.lerpVectors(e.abajo, e.arriba, lim(e.k, 0, 1)); this.altura = this.pos.y;
     if (e.k >= 1) this.suelta(1); else if (e.k <= 0) this.suelta(-1); else if (o.salta && this.transito <= 0) this.suelta(0);
   }
   _limita(dt) { const L = this.limite, C = v.set(this.pos.x - L.centro.x, this.modo === 'flotar' ? this.pos.y + OJO - L.centro.y : 0, this.pos.z - L.centro.z), d = C.length(); if (d > L.radio) { C.divideScalar(d); const f = this.vel.dot(C), k = lim((d - L.radio) / (L.blando ?? 6), 0, 1); if (f > 0) this.vel.addScaledVector(C, -f * Math.min(1, k * 1.6 + dt)); this.vel.addScaledVector(C, -dt * 2.4 * k); L.toca?.(); } }
