@@ -34,7 +34,8 @@ export async function construir(S) {
   const charca = FO.PLANOS.find(p => p.id === 'charca'), suelo = crearSuelo(S, { forma: tex.forma, dia: tex.dia, costra, charca }), m = await med('mallar', () => FO.mallar(R, bajo ? 70000 : 150000, 5, pausa)); S.progreso(0.75, 'Pisando sin hacer ruido');
   const trozos = []; let tri = 0; for (const [k, t] of m.trozos.entries()) {
     const q = puestas.trozos.get(k), n0 = t.P.length / 3, np = n0 + (q ? q.P.length / 3 : 0), P = new Float32Array(np * 3), W = new Int8Array(np * 4), I = q ? t.I.concat(q.I.map(i => i + n0)) : t.I; P.set(t.P); if (q) { P.set(q.P, n0 * 3); for (let i = 0; i < q.N.length; i += 4) { const o = n0 * 4 + i; for (let j = 0; j < 3; j++) W[o + j] = Math.round(q.N[i + j] * 127); W[o + 3] = Math.round(q.N[i + 3] / 4 * 127); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aN', new THREE.BufferAttribute(W, 4, true)); g.setIndex(I); g.computeBoundingSphere(); const o = new THREE.Mesh(g, suelo.suelo), c = g.boundingSphere.center, r = g.boundingSphere.radius; S.propio(o); tri += I.length / 3; const n = c.clone().sub(suelo.comun.uCentro.value).normalize(); trozos.push({ o, c, r, n }); if (!(k & 15)) await pausa(); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aN', new THREE.BufferAttribute(W, 4, true)); g.setIndex(I); g.computeBoundingSphere(); const o = new THREE.Mesh(g, suelo.suelo), c = g.boundingSphere.center, r = g.boundingSphere.radius; S.propio(o); tri += I.length / 3; trozos.push({ o, c, r }); if (!(k & 15)) await pausa(); }
+  const horizonte = FO.crearHorizonte(R, trozos);
 
   // ——— el cielo y la hora ———
   const cielo = crearCielo(S, { ruido }), L = S.uniformes.uSolDir.value, giro = { fase: S.estado.fase ?? -0.5, vel: Math.PI * 2 / 900, v: 0, tope: null }; function hora() { const f = giro.fase; L.set(0, Math.sin(f), -Math.cos(f)); suelo.comun.uFase.value.set(Math.cos(f), Math.sin(f)); cielo.gira(f); }
@@ -51,9 +52,9 @@ export async function construir(S) {
   const traje = crearTraje(S, suelo, solEn), fondo = V3(...FO.CENTRO).add(V3(...charca.p)), espejo = crearEspejo(S, { suelo, centro: fondo, arriba: V3(...charca.u), r: charca.r, traje: traje.malla }); { const nada = new THREE.BufferGeometry(); nada.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)); nada.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(4), 4, true)); nada.setIndex([]); const o = new THREE.Mesh(nada, suelo.suelo); o.frustumCulled = false; o.renderOrder = -90; o.onBeforeRender = (r, e, c) => espejo.pinta(r, e, c); S.propio(o); }   // lo primero que se pinta: así el espejo no va un fotograma por detrás
   const malkevnia = crearMalkevnia(S, geiseres.luz), vistas = crearVistas(S, { andares, giro, puntos, suelo, cielo, espejo, malkevnia, geiseres }), sonidos = crearSonidos(S, { andares, geiseres, vistas });
   hora(); S.alAcabar(() => { S.estado.fase = giro.fase % (Math.PI * 2); }); console.info('[cometa]', JSON.stringify(tiempos), tri, 'triángulos');
-  const cam = S.camara, v = V3(), aro = suelo.comun.uAro.value;
-  return { puntos, piezas: { suelo, cielo, giro, andares, piernas, solEn, R, trozos, puestas, nave, sombras, geiseres, espejo, malkevnia, vistas }, actualizar(dt) {
+  const cam = S.camara, aro = suelo.comun.uAro.value;
+  return { puntos, piezas: { suelo, cielo, giro, andares, piernas, solEn, R, trozos, horizonte, puestas, nave, sombras, geiseres, espejo, malkevnia, vistas }, actualizar(dt) {
     vistas.paso(dt); hora(); aro.set(andares.aro.x, andares.aro.y, andares.aro.z, andares.hayAro * 0.8); cielo.uniformes.uArriba.value.copy(andares.up); piernas.paso(dt); if (!espejo.sin.length && piernas.figura.mallas) espejo.sin = piernas.figura.mallas; sombras.paso(dt); traje.paso(andares.up); malkevnia.paso(dt); geiseres.paso(dt); sonidos.paso(dt);
-    for (const t of trozos) { v.subVectors(cam.position, t.c); t.o.visible = v.dot(t.n) > -t.r * 0.95 || v.lengthSq() < t.r * t.r * 2; }
+    horizonte.mira(cam.position);
   } };
 }

@@ -97,6 +97,20 @@ function polo(R, x, y, z, S, o) {
   const f = (donde + (mejor - 1) / 2) / RONDA * 6.2831853; S[o] = Math.cos(f); S[o + 1] = Math.sin(f); S[o + 2] = mejor === RONDA ? 3.4 : (mejor - 0.5) / RONDA * Math.PI; S[o + 3] = 0.62 + 0.3 * hay / RONDA;
 }
 
+/** ¿Se ve `q` desde `p`? Los dos, sin el centro sumado. Solo tapa el suelo, no las rocas. */
+export function alcanza(R, px, py, pz, qx, qy, qz) {
+  let dx = qx - px, dy = qy - py, dz = qz - pz; const L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; dx /= L; dy /= L; dz /= L; let t = 1.2; for (let k = 0; k < 120; k++) { if (t > L - 1) return true; const x = px + dx * t, y = py + dy * t, z = pz + dz * t, h = Math.sqrt(x * x + y * y + z * z) - radio(R, x, y, z); if (h < -0.6) return false; t += Math.max(0.9, h * 0.55); } return true;
+}
+/** Qué trozos asoman por encima del horizonte. De cada uno se miran los puntos más altos, uno por casilla: si no se ve ninguno, no se ve nada de él. Son unos rayos por fotograma; solo se miran todos de golpe al aparecer en otro sitio. */
+export function crearHorizonte(R, trozos) {
+  const C = 5 * 5, d = [0, 0, 0]; for (const t of trozos) { const P = t.o.geometry.attributes.position.array, casillas = new Map(); for (let i = 0; i < P.length; i += 3) {
+    const x = P[i] - CENTRO[0], y = P[i + 1] - CENTRO[1], z = P[i + 2] - CENTRO[2], ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z), l = x * x + y * y + z * z; let f, s, v, m; if (ax >= ay && ax >= az) { f = x > 0 ? 0 : 1; m = ax; s = z; v = y; } else if (ay >= az) { f = y > 0 ? 2 : 3; m = ay; s = x; v = z; } else { f = z > 0 ? 4 : 5; m = az; s = x; v = y; }
+    const k = (f * 64 + Math.floor((s / m + 1) * 0.4999 * C)) * 64 + Math.floor((v / m + 1) * 0.4999 * C), q = casillas.get(k); if (!q || q[3] < l) casillas.set(k, [x, y, z, l]); }
+    t.altos = new Float32Array(casillas.size * 3); let n = 0; for (const q of casillas.values()) { const k = 1 + 2.4 / Math.sqrt(q[3]); t.altos[n++] = q[0] * k; t.altos[n++] = q[1] * k; t.altos[n++] = q[2] * k; } t.ultimo = 0; }
+  const ve = (t, x, y, z) => { const A = t.altos, n = A.length; for (let i = 0; i < n; i += 3) { const j = (t.ultimo + i) % n; if (alcanza(R, x, y, z, A[j], A[j + 1], A[j + 2])) { t.ultimo = j; return true; } } return false; };
+  let i = 0, ax = 1e9, ay = 0, az = 0; return { ve, mira(p) { const x = p.x - CENTRO[0], y = p.y - CENTRO[1], z = p.z - CENTRO[2], n = Math.hypot(x - ax, y - ay, z - az) > 3 ? trozos.length : Math.ceil(trozos.length / 8); ax = x; ay = y; az = z; for (let k = 0; k < n; k++) { i = (i + 1) % trozos.length; const t = trozos[i], c = t.c; t.o.visible = Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < t.r + 6 || ve(t, x, y, z); } } };
+}
+
 /** Malla con más triángulos donde hace falta, hasta `tope`. Los bordes de las caras van enteros para que casen. Devuelve, por cada trozo, sus puntos y sus triángulos, ya en el mundo. */
 export async function mallar(R, tope = 170000, corte = 5, respiro = async () => {}) {
   const Es = [], T = Q * Q * 2 - 2, P0 = T - Q * Q, X = new Float32Array(M * M * 3), d = [0, 0, 0], puntos = []; for (let f = 0; f < 6; f++) {
