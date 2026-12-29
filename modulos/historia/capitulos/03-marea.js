@@ -99,7 +99,7 @@ export const capitulo = {
 
   // ——— lo que el capítulo pone en el sitio ———
   preparar(S, { puntos }) {
-    const p = puntos.sonda, sonda = crearSonda(S, 'marea', { en: { x: p.x, y: p.y, z: p.z, ry: -2.2 }, zona: 'sala' }), gato = ponerGato(S, { en: { x: -0.8, y: 0.35, z: 2.2, ry: Math.PI } }), recuerdo = crearRecuerdo(S, 'marea', { en: { x: 9, y: 1, z: -66, e: 3 }, oculto: true, tam: 0.115, radio: 2.8 });
+    const p = puntos.sonda, sonda = crearSonda(S, 'marea', { en: { x: p.x, y: p.y, z: p.z, ry: -2.2 }, zona: 'sala' }), gato = ponerGato(S, { en: { x: -0.8, y: 0.35, z: 2.2, ry: Math.PI } }), recuerdo = crearRecuerdo(S, 'marea', { en: { x: 9, y: 1, z: -66, e: 3 }, oculto: true, tam: 0.115, radio: 2.8, texto: 'Coger la caracola', textoLlevar: 'Llevártela a bordo', textoDejar: 'Dejarla ahí' });
     const cabo = adujar(S, { x: -26.15, y: 0, z: -4.35, ry: 0.5 }), focos = ['#3fedff', '#4f7dff', '#ff61e1'].map(color => S.luzViva({ color, fuerza: 0, alcance: 13 })), late = S.luzViva({ color: '#bff4ff', fuerza: 0, alcance: 9 }), agua = S.luzViva({ color: '#9fe8ff', fuerza: 0, alcance: 46 }), halos = S.destellos(10, '#8fe9ff', { zona: 'sala' }), motas = S.destellos(9, '#ffc9ee');
     return { sonda, gato, recuerdo, cabo, focos, late, agua, halos, motas };
   },

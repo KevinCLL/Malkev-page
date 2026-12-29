@@ -96,7 +96,7 @@ export class Hud {
   /** Seguir: completa la frase o pasa a la siguiente. true si ha hecho algo. */
   sigue() { const h = this.habla; if (!h || (!h.espera && !h.opciones)) return false; if (!h.fin) { this._acaba(); return true; } if (h.opciones) return this.elige(h.sel); h.ok(); this._siguiente(); return true; }
   get conversando() { return !!this.habla && (this.habla.espera || !!this.habla.opciones); }
-  callar() { for (const h of [this.habla, ...this.cola]) h?.ok(h.opciones ? 0 : undefined); this.cola = []; this.habla = null; this.dice.hidden = true; }
+  callar() { for (const h of [this.habla, ...this.cola]) h?.ok(h.opciones ? 0 : undefined); this.cola = []; this.habla = null; this.dice.hidden = true; this.coloca(); }
   actualiza(dt) {
     const h = this.habla; if (!h) return; const prisa = !h.espera && !h.opciones && this.cola.some(x => x.espera || x.opciones); h.t += prisa ? dt * 2.6 : dt;   // si alguien quiere hablar cara a cara, la radio abrevia
     if (!h.fin) { const n = Math.min(h.letras.length, Math.floor(h.t * (h.quien.ritmo || 46))); if (n > h.n) { const l = h.letras[n - 1]; if (h.quien.voz && /[\p{L}\d]/u.test(l) && n >= (h.v || 0)) { this.sonido?.voz(h.quien.voz, l); h.v = n + (h.quien.voz.cada || 3); } h.n = n; const s = h.letras.slice(0, n).join(''); h.a.textContent = s; h.b.textContent = h.letras.slice(n).join(''); } if (h.n >= h.letras.length) this._acaba(); }

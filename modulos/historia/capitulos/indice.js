@@ -5,7 +5,7 @@ export const medicion = (t = Date.now()) => (324132 + Math.floor((t - Date.UTC(2
 export const CAPITULOS = [
   { id: 'farolillo', listo: true, n: 1, titulo: 'La luz de la escalera', texto: 'Ya enciendo yo hasta que vuelvan.', dial: 0.42, carga: () => import('./01-farolillo.js') },
   { id: 'paciencia', listo: true, n: 2, titulo: 'Piedra 1', texto: () => `Piedra 1, medición ${medicion()}: igual.`, dial: 0.14, carga: () => import('./02-paciencia.js') },
-  { id: 'marea', n: 3, titulo: 'La segunda parte', texto: 'No puedo hablar. Vamos por la segunda parte.', dial: 0.63, modo: 'callada', carga: () => import('./03-marea.js') },
+  { id: 'marea', listo: true, n: 3, titulo: 'La segunda parte', texto: 'No puedo hablar. Vamos por la segunda parte.', dial: 0.63, modo: 'callada', carga: () => import('./03-marea.js') },
   { id: 'cometa', listo: true, n: 4, titulo: 'Despacio', texto: 'Por fin voy despacio. Qué bien se ve.', dial: 0.28, modo: 'deriva', carga: () => import('./04-cometa.js') },
   { id: 'polilla', listo: true, n: 5, titulo: 'Luz. Luz. Luz.', texto: 'Luz. Luz. Luz.', dial: 0.9, modo: 'repite', carga: () => import('./05-polilla.js') },
   { id: 'lirio', listo: true, n: 6, titulo: 'Cómo era la luz', texto: 'Aquí la luz es buena. Me quedo.', dial: 0.05, modo: 'cerrada', carga: () => import('./06-lirio.js') },
