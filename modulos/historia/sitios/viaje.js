@@ -96,7 +96,7 @@ export const capituloDe = cap => ({ id: 'viaje', titulo: cap.titulo, sonda: cap.
 } });
 export async function vuela(C, cap) {
   const { S, M, piezas, cosas } = C, { hud } = M, { mundo, estelas, gato } = cosas, G = piezas.mando, m = cap.mundo || {}, tinte = m.aspecto?.aire === false ? '#030206' : m.aspecto?.aire || m.aspecto?.c || '#b9a6ff'; let salta, saltado = false; const salto = new Promise(ok => { salta = () => { saltado = true; ok(); }; });
-  M.atado = true; M.capitan.sienta(piezas.asiento); M.capitan.transito = 0; piezas.destino({ nombre: (m.nombre || '').toUpperCase(), donde: m.donde || '', k: 0 }); S.luces.poner('cabina', 0, 0); S.luces.poner('hangar', 0.9, 0); S.luces.poner('mundo', 0, 0); piezas.tirada(cap.n || 20); mundo.pon(0); estelas.v = 0; piezas.abre(0); piezas.atras(0);
+  M.atado = true; M.capitan.sienta(piezas.asiento); M.capitan.transito = 0; piezas.destino({ nombre: (m.nombre || '').toUpperCase(), donde: m.donde || '', k: 0 }); S.luces.poner('cabina', 0, 0); S.luces.poner('hangar', 0.9, 0); S.luces.poner('mundo', 0, 0); piezas.tirada(cap.dado ?? cap.n ?? 20); mundo.pon(0); estelas.v = 0; piezas.abre(0); piezas.atras(0);
   const motor = S.sonido.fondo({ tipo: 'maquina', fuerza: 0 }), viento = S.sonido.fondo({ tipo: 'viento', fuerza: 0 }); hud.suelto('Saltar el viaje', 'Q', salta); M.alDejar = salta; await C.muestra();
   const tos = f => { S.sonido.tono({ hz: 48, a: 150 * f, dura: 0.9, forma: 'sawtooth', fuerza: 0.09, ataque: 0.05 }); S.sonido.ruido({ hz: 260, a: 700 * f, q: 0.8, dura: 0.9, fuerza: 0.16, ataque: 0.1 }); };
   const vuelo = async () => {

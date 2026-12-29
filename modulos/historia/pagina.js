@@ -2,7 +2,7 @@
 //   ?prueba=1 deja el tiempo parado para los robots · ?calidad=bajo|medio|alto|ultra
 import { crearHistoria, pideLuz } from './historia/historia.js';
 import { abrirPartida, ORDEN } from './historia/partida.js';
-import { CAPITULOS } from './capitulos/indice.js';
+import { CAPITULOS, de } from './capitulos/indice.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), prueba = q.has('prueba'), CLAVE = 'malkevnia.historia.v1', AJ = 'malkevnia.historia.ajustes', NIV = ['bajo', 'medio', 'alto', 'ultra'], NOMBRE = { bajo: 'Baja', medio: 'Media', alto: 'Alta', ultra: 'Máxima' };
 const portada = $('portada'), caja = $('caja'), entra = $('entra'), nueva = $('nueva'), tactil = matchMedia('(pointer:coarse)').matches, listos = CAPITULOS.filter(c => c.listo).length;
@@ -19,8 +19,8 @@ const propia = mide(), calidad = () => NIV.includes(q.get('calidad')) ? q.get('c
 // ——— portada ———
 const P = abrirPartida({ clave: CLAVE }); P.cierra(); $('luces').innerHTML = ORDEN.map(() => '<li></li>').join('');
 function pinta() {
-  const p = H?.P || P, n = p.hechos.length, d = p.d; [...$('luces').children].forEach((li, i) => li.classList.toggle('si', i < n)); const act = d.actual && CAPITULOS.find(c => c.id === d.actual);
-  $('van').hidden = !d.empezada; $('van').textContent = act ? `Te espera el capítulo ${act.n}, «${act.titulo}».` : n === 13 ? 'Las trece están en casa.' : n ? `Llevas ${n} de trece.` : 'Aún no has encontrado ninguna.';
+  const p = H?.P || P, n = p.hechos.length, d = p.d; [...$('luces').children].forEach((li, i) => li.classList.toggle('si', i < n)); const act = d.actual && de(d.actual);
+  $('van').hidden = !d.empezada; $('van').textContent = d.final ? 'Las trece contestan cuando las llamas.' : act?.n < 14 ? `Te espera el capítulo ${act.n}, «${act.titulo}».` : act ? 'Te esperan en el hangar.' : n === 13 ? 'Las has encontrado a las trece. Te esperan en el cuarto de escucha.' : n ? `Llevas ${n} de trece.` : 'Aún no has encontrado ninguna.';
   entra.textContent = d.empezada ? 'Continuar' : 'Empezar'; entra.disabled = false; nueva.hidden = !d.empezada; nueva.textContent = 'Empezar de nuevo'; nueva.dataset.k = '';
 }
 $('mandos').innerHTML = (tactil ? [['Izquierda', 'andar'], ['Derecha', 'mirar'], ['Usar', 'lo que tengas delante']] : [['W A S D', 'andar'], ['Ratón', 'mirar'], ['E', 'usar'], ['F', 'linterna'], ['Esc', 'pausa']]).map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('');

@@ -26,6 +26,7 @@ const CSS = `
 .hs-dice.radio{width:min(560px,calc(100vw - 28px));padding:10px 16px 11px;pointer-events:none;border-style:solid}.hs-dice.radio p{font-size:16px}
 .hs.con-ficha .hs-dice{bottom:auto;top:calc(20px + env(safe-area-inset-top,0px))}
 .hs-hablando .hs-dedos{opacity:0!important;pointer-events:none!important;transition:opacity .2s}
+.hs-con-ficha .cm-btns,.hs-con-ficha .cm-ghost{opacity:0!important}.hs-con-ficha .cm-btn{pointer-events:none!important}
 .hs-tactil .hs-dice{bottom:calc(18px + env(safe-area-inset-bottom,0px))}.hs-tactil .hs-dice.radio{bottom:auto;top:calc(92px + env(safe-area-inset-top,0px))}.hs-tactil .hs-lugar{top:33%}
 .hs-op{display:grid;gap:7px;margin-top:11px}.hs-op button{display:flex;align-items:center;gap:11px;width:100%;min-height:42px;padding:8px 13px;border:1px solid var(--hs-linea);border-radius:10px;background:#1c1436;text-align:left;font-size:16px;line-height:1.3}
 .hs-op button.on,.hs-op button:hover{border-color:var(--hs-a);background:#2c2050}.hs-op button.visto{color:var(--hs-s)}
@@ -64,7 +65,7 @@ export class Hud {
 <button class="hs-accion" type="button" tabindex="-1" hidden><kbd>E</kbd><span></span></button><div class="hs-lugar" aria-live="polite"><b></b><span></span></div><div class="hs-rumbo" hidden><b></b><span></span></div><div class="hs-avisos" aria-live="polite"></div>${tactil ? '<button class="hs-parar" type="button" aria-label="Pausa"><i></i><i></i></button>' : ''}
 <div class="hs-dice" role="log" aria-live="polite" hidden><b></b><p></p><div class="hs-op" hidden></div><div class="sig">${tactil ? '' : '<kbd>E</kbd>'}<span>${tactil ? 'Toca para seguir' : 'Seguir'}</span></div></div><div class="hs-pistas" hidden></div>`;
     const $ = s => r.querySelector(s); this.mira = $('.hs-mira'); this.aro = $('.hs-aro'); this.aroK = $('.hs-aro .k'); this.accion = $('.hs-accion'); this.accionT = $('.hs-accion span'); this.lugarE = $('.hs-lugar'); this.rumboE = $('.hs-rumbo'); this.avisos = $('.hs-avisos'); this.dice = $('.hs-dice'); this.pistasE = $('.hs-pistas');
-    this.dice.addEventListener('click', e => { if (!e.target.closest('.hs-op')) this.sigue(); }); this.accion.addEventListener('pointerdown', e => { e.preventDefault(); this.alUsar?.(true); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) this.accion.addEventListener(t, () => this.alUsar?.(false));
+    this.dice.addEventListener('click', e => { if (!e.target.closest('.hs-op') && !(this.habla?.opciones && this.habla.fin)) this.sigue(); }); this.accion.addEventListener('pointerdown', e => { e.preventDefault(); this.alUsar?.(true); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) this.accion.addEventListener(t, () => this.alUsar?.(false));
     $('.hs-parar')?.addEventListener('click', () => this.alParar?.());
     this.cola = []; this.habla = null; this.texto = ''; this.abiertos = new Set();
   }
@@ -115,8 +116,8 @@ export class Hud {
     });
   }
   /** Lo que se tiene en la mano: título, nota y botones. */
-  ficha({ titulo, texto, botones }) { this.quitaFicha(); const c = this.fichaE = E('div', 'hs-ficha'); c.append(Object.assign(E('h3'), { textContent: titulo })); if (texto) c.append(Object.assign(E('p'), { textContent: texto })); const f = E('div', 'hs-fila'); botones.forEach(([t, k, fn], i) => { const b = E('button', 'hs-b' + (i ? '' : ' pri')); b.type = 'button'; if (!this.tactil) b.append(Object.assign(E('kbd'), { textContent: k })); b.append(t); let mio = false; b.addEventListener('pointerdown', () => { mio = true; }); b.addEventListener('click', e => { if (mio || e.detail === 0) fn(); }); f.append(b); }); c.append(f); this.raiz.classList.add('con-ficha'); this.raiz.append(c); }
-  quitaFicha() { this.fichaE?.remove(); this.fichaE = null; this.raiz.classList.remove('con-ficha'); }
+  ficha({ titulo, texto, botones }) { this.quitaFicha(); const c = this.fichaE = E('div', 'hs-ficha'); c.append(Object.assign(E('h3'), { textContent: titulo })); if (texto) c.append(Object.assign(E('p'), { textContent: texto })); const f = E('div', 'hs-fila'); botones.forEach(([t, k, fn], i) => { const b = E('button', 'hs-b' + (i ? '' : ' pri')); b.type = 'button'; if (!this.tactil) b.append(Object.assign(E('kbd'), { textContent: k })); b.append(t); let mio = false; b.addEventListener('pointerdown', () => { mio = true; }); b.addEventListener('click', e => { if (mio || e.detail === 0) fn(); }); f.append(b); }); c.append(f); this.raiz.classList.add('con-ficha'); this.raiz.parentNode?.classList.add('hs-con-ficha'); this.raiz.append(c); }
+  quitaFicha() { this.fichaE?.remove(); this.fichaE = null; this.raiz.classList.remove('con-ficha'); this.raiz.parentNode?.classList.remove('hs-con-ficha'); }
   /** Un botón suelto, abajo a la derecha: para saltar algo que se está viendo. */
   suelto(texto, tecla, fn) { this.quitaSuelto(); const b = this.sueltoE = E('button', 'hs-b hs-suelto'); b.type = 'button'; if (!this.tactil) b.append(Object.assign(E('kbd'), { textContent: tecla })); b.append(texto); b.addEventListener('click', () => fn()); this.raiz.append(b); }
   quitaSuelto() { this.sueltoE?.remove(); this.sueltoE = null; }

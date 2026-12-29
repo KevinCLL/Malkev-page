@@ -4,6 +4,8 @@
 import fs from 'node:fs'; import path from 'node:path';
 const MIO = new URL('../', import.meta.url).pathname, COMUN = '/mnt/project-files/modulos/', NAVE = '/mnt/project-files/malkevnia-unificada/', sal = path.resolve(process.argv[2] || 'salida'), hechos = new Map(), faltan = [];
 const { CAPITULOS } = await import('./capitulos/indice.js'), fuera = new Set(CAPITULOS.filter(c => !c.listo).map(c => /import\('(.+?)'\)/.exec(String(c.carga))?.[1]).filter(Boolean).map(r => path.posix.join('historia/capitulos', r)));
+// hasta que estén los trece, el final no viaja con la página
+if (CAPITULOS.some(c => !c.listo)) for (const r of ['historia/capitulos/14-casa.js', 'historia/historia/ultima.js']) fuera.add(r);
 const busca = r => [MIO + r, COMUN + r].find(f => fs.existsSync(f) && fs.statSync(f).isFile()), pon = (r, t) => { const f = path.join(sal, r); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); hechos.set(r, t.length); };
 function sigue(r) {
   if (hechos.has(r) || fuera.has(r)) return; const f = busca(r); if (!f) { faltan.push(r); return; } const t = fs.readFileSync(f); pon(r, t); if (!r.endsWith('.js')) return; const s = t.toString('utf8').replace(/^\s*\/\/.*$/gm, ''), d = path.posix.dirname(r);
