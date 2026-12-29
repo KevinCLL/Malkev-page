@@ -1,7 +1,7 @@
 // Quién vive en la Caravana, dónde está cada cual y qué sombra echa.
 // En el corro esperan al que llega el último: la hoguera la enciende quien acaba de llegar, y esta noche es el capitán.
 import * as THREE from 'three';
-import { V } from '../comun/formas.js';
+import { V, torno } from '../comun/formas.js';
 import { crearReptil } from './reptiles.js';
 import { CUERPOS } from './arena.js';
 import { enRumbo } from './plano.js';
@@ -21,7 +21,7 @@ export const FICHAS = {
 };
 
 export async function gente(S, K) {
-  const F = K.fuego0 = V(0, 0.9, 0), G = K.gente = {}, P = K.puntos, lista = K.lista = [], corro = (az, r, dentro = 0) => { const q = enRumbo(az, r); return { x: q.x, z: q.z, ry: Math.atan2(-q.x, -q.z) + dentro }; }, mete = async (id, zona, mas = {}) => { const g = G[id] = crearReptil(S, K, { ...FICHAS[id], ...mas }); g.id = id; g.zona = zona; g.objetos.forEach((o) => S.propio(o, { zona })); g.manta = S.sombra?.(0.46 * g.e, 0.55); if (g.manta) { S.propio(g.manta, { zona }); } lista.push(g); await S.respiro(); return g; };
+  const F = K.fuego0 = V(0, 0.9, 0), G = K.gente = {}, P = K.puntos, lista = K.lista = [], corro = (az, r, dentro = 0) => { const q = enRumbo(az, r); return { x: q.x, z: q.z, ry: Math.atan2(-q.x, -q.z) + dentro }; }, mete = async (id, zona, mas = {}) => { const g = G[id] = crearReptil(S, K, { ...FICHAS[id], ...mas }); g.id = id; g.zona = zona; g.objetos.forEach((o) => S.propio(o, { zona })); g.manta = S.sombra?.(0.46 * g.e, 0.55); if (g.manta) S.propio(g.manta, { zona }); g.bulto = S.movil([[torno([[0.17 * g.e, -0.2], [0.17 * g.e, 1.35 * g.e], [0, 1.4 * g.e]], 8), { tipo: 'liso', color: '#8a6aa0' }]], null, { choca: true, invisible: true, zona, en: { x: 0, y: -30, z: 0 }, id: `bulto-${id}` }); lista.push(g); await S.respiro(); return g; };
   K.pisa = (x, z, yaw, tipo, e, g) => { if (Math.hypot(x, z) > 3.4 && g.zona !== 'en-linterna') K.arena.pisada(x, z, yaw, tipo, 0.7 * Math.min(1, e)); };
   const sentada = async (id, az, r, alto = 0.17, dentro = 0) => { const g = await mete(id, '', { punto: F }); g.en(corro(az, r, dentro)); g.sienta(alto, true); return g; };
   await sentada('haceMucho', 243, 2.55); await sentada('erase', 292, 2.6); await sentada('resulta', 58, 2.55); await sentada('mientras', 98, 2.5);
@@ -36,7 +36,7 @@ export async function gente(S, K) {
   // ——— las sombras: dos cápsulas por cuerpo, las de quien esté más cerca ———
   const A = K.arena.uniformes.uCuerA.value, B = K.arena.uniformes.uCuerB.value, caja = K.arena.uniformes.uCuerCaja.value, cap = S.capitan, orden = [], otros = K.otrosCuerpos = [];
   K.cada.push((dt) => {
-    for (const g of lista) { g.actualizar(dt); if (g.manta) { g.manta.position.set(g.st.x, g.st.y + 0.022, g.st.z); g.manta.visible = g.st.nv < 2; } }
+    for (const g of lista) { g.actualizar(dt); if (g.bulto) g.bulto.position.set(g.st.x, g.st.y, g.st.z); }
     const c = cap.pos, h = cap.cabeza ?? c; let k = 0; A[k].set(c.x, c.y + 0.12, c.z, 0.13); B[k].set(h.x, Math.max(h.y - 0.36, c.y + 0.3), h.z, 0.20); k++; A[k].set(h.x, h.y - 0.28, h.z, 0.075); B[k].set(h.x, h.y + 0.02, h.z, 0.115); k++;
     for (const q of otros) { if (k > 5) break; const o = q(); if (!o) continue; A[k].set(o.x, o.y, o.z, o.r); B[k].set(o.x2 ?? o.x, o.y2 ?? o.y + 0.01, o.z2 ?? o.z, o.r2 ?? o.r); k++; }
     orden.length = 0; for (const g of lista) { const d = Math.hypot(g.st.x - c.x, g.st.z - c.z); if (d < 24) orden.push([d - (Math.hypot(g.st.x, g.st.z) < 4 ? 3 : 0), g]); } orden.sort((a, b) => a[0] - b[0]);

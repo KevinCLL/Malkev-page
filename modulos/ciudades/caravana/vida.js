@@ -1,0 +1,49 @@
+// Lo que pasa en el campamento sin que nadie lo pida: el borde del mundo, que no se nota; las pisadas, el vaho del té, la Flor, que cierra de noche, las dunas que zumban y Pifia, que pasa cuando quiere.
+// Y lo único que sí se pide: la hoguera la enciende quien ha llegado el último.
+import * as THREE from 'three';
+import { V, suave, tope } from '../comun/formas.js';
+import { crearBrillos } from '../efectos.js';
+import { enRumbo, LADO, MITAD } from './plano.js';
+import { CORRO } from './plaza.js';
+
+/** Quien sale por un lado entra por el otro. Las dunas son las mismas, así que no se ve; lo único que no se repite es el campamento, y por eso siempre se vuelve a él. */
+export function borde(S, K) {
+  const c = S.capitan, M = MITAD + 0.6; K.vueltas = 0; S.alTrasladar(() => { K.arena.sigue(c.pos.x, c.pos.z, true); });
+  K.cada.push(() => { const p = c.pos; let x = 0, z = 0; if (p.x > M) x = -LADO; else if (p.x < -M) x = LADO; if (p.z > M) z = -LADO; else if (p.z < -M) z = LADO; if (x || z) { K.vueltas++; S.traslada({ de: { x: 0, y: 0, z: 0 }, a: { x, y: 0, z } }); S.emitir('borde', { vueltas: K.vueltas }); } });
+}
+
+export function vida(S, K) {
+  const { arena, alto, fuego, ocaso, piezas, puntos, cada, sitios } = K, son = S.sonido, c = S.capitan, az = S.azar('vida de la caravana'), bajo = K.bajo, cerca = (p, d) => Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < d;
+  // ——— pisadas ———
+  S.alPisar(({ quien, en, yaw, pie, fuerza }) => { if (Math.abs(en.y - alto(en.x, en.z)) > 0.14) return; const s = Math.sin(yaw), k = Math.cos(yaw), g = quien === 'gato', l = g ? 0 : 0.105 * pie; arena.pisada(en.x + k * l, en.z - s * l, yaw, g ? 3 : pie > 0 ? 2 : 1, g ? 0.6 : 0.55 + 0.45 * (fuerza ?? 0.6)); });
+  // ——— el vaho de la olla y del té ———
+  const vb = crearBrillos(S, (K.vahos || []).flatMap(([p, t, f], i) => [0, 1, 2].map((k) => ({ tipo: 'vaho', x: p.x, y: p.y + 0.02, z: p.z, dir: [0.05, 0.55 + 0.25 * f, 0.03], tam: t * (0.8 + 0.25 * k), color: '#d9c4dc', fuerza: 0.30 * f, fase: k * 0.33 + i * 0.1 })))); S.propio(vb.objeto, { zona: 'campo' });
+  // ——— la Flor cierra de noche ———
+  let flor = -1; cada.push(() => { const w = 0.55 * (1 - suave(0.30, 0.92, ocaso.hora)); if (Math.abs(w - flor) > 0.0005) { flor = w; K.lonas.uFlor.value.w = w; } });
+  // ——— las dunas zumban si se baja corriendo por la cara empinada ———
+  let zu = 0, tz = 0; K.zumba = () => zu; cada.push((dt) => { const p = c.pos, v = c.vel, h = Math.hypot(v.x, v.z); let k = 0; if (h > 1.2 && c.enSuelo !== false) { const q = 0.5, dx = (alto(p.x + q, p.z) - alto(p.x - q, p.z)) / (2 * q), dz = (alto(p.x, p.z + q) - alto(p.x, p.z - q)) / (2 * q), baja = -(dx * v.x + dz * v.z) / h; k = suave(0.30, 0.58, baja) * suave(1.2, 4.5, h); } zu += (k - zu) * Math.min(1, dt * (k > zu ? 2.2 : 0.9)); tz -= dt; if (zu > 0.05 && tz <= 0) { tz = 0.42; const f = 0.30 * zu, e = { x: p.x, y: p.y, z: p.z }; son.tono({ hz: 92 + 5 * az(), a: 86 + 4 * az(), dura: 1.5, forma: 'sawtooth', fuerza: f * 0.35, ataque: 0.35, vibra: 0.4, en: e, eco: 0.3 }); son.tono({ hz: 184 + 4 * az(), a: 176, dura: 1.3, forma: 'triangle', fuerza: f * 0.5, ataque: 0.3, en: e }); son.ruido({ hz: 900 + 500 * az(), q: 0.4, dura: 0.7, fuerza: 0.10 * zu, ataque: 0.15, en: e }); } });
+  // ——— Pifia: pequeña, con forma de patata, del revés y sin avisar ———
+  { const g = new THREE.IcosahedronGeometry(1, bajo ? 3 : 5), p = g.attributes.position, q = V(); for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i).normalize(); let r = 1 + 0.20 * q.x * q.x - 0.13 * q.y * q.y + 0.10 * Math.sin(q.x * 2.3 + q.y * 1.7) + 0.07 * Math.sin(q.z * 4.1 + q.x * 3.3 + 1.0); for (const [x, y, z, h] of [[0.6, 0.5, 0.62, 0.30], [-0.5, 0.2, 0.84, 0.22], [0.1, -0.6, 0.79, 0.26], [0.85, -0.3, 0.4, 0.2]]) { const d = Math.acos(tope(q.x * x + q.y * y + q.z * z, -1, 1)) / h; r -= 0.10 * h * 3 * Math.max(0, 1 - d * d) - 0.05 * h * Math.exp(-(((d - 1.05) / 0.22) ** 2)); } p.setXYZ(i, q.x * r * 1.32, q.y * r * 0.86, q.z * r); } g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...S.uniformes, uV: { value: 0 }, uL: { value: V(-0.62, 0.35, 0.55).normalize() } }, vertexShader: 'varying vec3 vN; varying vec3 vO; void main(){ vN=normalize(mat3(modelMatrix)*normal); vO=position; vec4 q=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.0); gl_Position=q; }', fragmentShader: `varying vec3 vN,vO; uniform float uV; uniform vec3 uL; ${S.glsl} void main(){ float l=max(dot(normalize(vN),uL),0.0); vec3 c=mix(vec3(0.30,0.25,0.33),vec3(0.62,0.55,0.60),0.5+0.5*sin(vO.x*5.0+vO.y*7.0+2.0*sin(vO.z*4.0))); gl_FragColor=vec4(c*(l*1.35+0.03)*uV,uV); }`, transparent: true, depthWrite: false })); m.frustumCulled = false; m.renderOrder = -20; m.name = 'Pifia'; S.propio(m, { cubre: true });
+    let t = -1, cada0 = 45, dura = 95; const pone = () => { const k = t / dura, a = 1.9 - 3.4 * k, e = 0.20 + 0.62 * Math.sin(Math.PI * tope(k * 1.06 - 0.03)), D = 520, o = S.camara.position; m.position.set(o.x + Math.sin(a) * Math.cos(e) * D, o.y + Math.sin(e) * D, o.z - Math.cos(a) * Math.cos(e) * D); m.scale.setScalar(6.6); m.rotation.set(t * 0.21, -t * 0.34, t * 0.13); const n = suave(0.35, 0.9, ocaso.hora); m.material.uniforms.uV.value = (0.25 + 0.75 * n) * suave(0, 0.05, k) * suave(1, 0.95, k); };
+    /** Que pase ya: «no pasa nunca cuando debe». */
+    K.pifia = piezas.pifia = { pasa(seg = 95) { t = 0; dura = seg; m.visible = true; }, get pasando() { return t >= 0; }, objeto: m }; m.visible = false; cada.push((dt) => { if (t < 0) { if (!K.sinPifia && ocaso.hora > 0.9 && (cada0 -= dt) < 0) K.pifia.pasa(); return; } t += dt; if (t > dura) { t = -1; m.visible = false; cada0 = 70 + 160 * az(); return; } pone(); }); }
+
+  // ——— la hoguera: la enciende quien ha llegado el último ———
+  const corro = ['haceMucho', 'erase', 'resulta', 'mientras', 'yEntonces'].map((n) => K.gente[n]), brasa = V(0, 0.62, 0); puntos.hoguera = V(0, 0.5, 0); puntos.cuentos = CORRO.map((q) => { const p = enRumbo(q.az, q.r); return V(p.x, 0.19, p.z); }); puntos.teatro = K.teatro.q(0, 2.0, 0.1); puntos.colorin = K.gente.colorin.punto; puntos.libelula = V(5.5, 0.6, 32);
+  let encendiendo = false;
+  /** Enciende el fuego y, con él, la noche. Se cumple cuando Violante se ha ido del todo. */
+  const enciende = piezas.enciende = async ({ seg = 28 } = {}) => {
+    if (encendiendo || fuego.encendida) return; encendiendo = true; S.emitir('hoguera', { encendida: false }); son.golpe({ tipo: 'piedra', en: brasa, fuerza: 0.5, hz: 1.7 }); son.golpe({ tipo: 'piedra', en: brasa, fuerza: 0.4, hz: 1.9, retraso: 0.28 }); await S.espera(0.7); fuego.enciende(6); son.ruido({ hz: 420, q: 0.5, dura: 2.6, fuerza: 0.35, ataque: 0.9, en: brasa }); fuego.atiza(1.2);
+    corro.forEach((g, i) => { S.espera(1.1 + i * 0.34).then(() => { g.papada(1, 2.6); g.gesto(i % 2 ? 'grande' : 'abre'); son.tono({ hz: 196 * [1, 1.125, 1.25, 1.5, 2][i], a: 208 * [1, 1.125, 1.25, 1.5, 2][i], dura: 0.5, forma: 'triangle', fuerza: 0.06, en: g.punto, eco: 0.3 }); }); S.espera(4.2 + i * 0.2).then(() => g.gesto(g.reposo ?? null)); });
+    (K.sonajas || []).forEach((p, i) => { for (let k = 0; k < 3; k++) son.campana({ hz: 523.3 * [1, 1.189, 1.335, 1.498, 1.782][(i * 2 + k) % 5], dura: 1.6, fuerza: 0.10, en: p, retraso: 1.2 + i * 0.35 + k * 0.17 }); }); await ocaso.pon(1, seg); S.emitir('hoguera', { encendida: true }); encendiendo = false; };
+  S.usar({ id: 'caravana-hoguera', en: brasa, radio: 2.6, tol: 0.5, mantener: 1.1, texto: 'Encender la hoguera', atraves: true, cuando: () => !fuego.encendida && !encendiendo && !K.calla && !c.sentado, hacer: () => { enciende().then(() => K.avisos?.encendida?.()); K.avisos?.enciende?.(); } });
+  { let i = 0; const D = ['Un tronco más. El fuego hace como que lo esperaba.', 'Chispas. Alguien las cuenta y nadie le corrige.', 'Este era de los buenos. Se nota en que nadie habla.']; S.usar({ id: 'caravana-tronco', en: brasa, radio: 2.4, tol: 0.42, texto: 'Echar un tronco', atraves: true, cuando: () => fuego.fuerza > 0.8 && !K.calla && !c.sentado, hacer() { fuego.atiza(1.3); son.golpe({ tipo: 'madera', en: brasa, fuerza: 0.5, hz: 0.7 }); S.aviso(D[i++ % D.length]); } }); }
+
+  // ——— lo que se oye: viento, lona, sonajas de barro y voces que bajan para que uno se arrime ———
+  const FO = { viento: 0.17, corro: 0.12 }, fo = { viento: son.fondo({ tipo: 'viento', fuerza: FO.viento }), corro: son.fondo({ tipo: 'voces', fuerza: FO.corro, en: V(0, 0.9, 0), alcance: 17 }), olla: sitios.olla && son.fondo({ tipo: 'fuego', fuerza: 0.22, en: sitios.olla, alcance: 6 }), yurta: sitios.brasero && son.fondo({ tipo: 'fuego', fuerza: 0.16, en: sitios.brasero, alcance: 5 }) };
+  const musica = () => son.musica({ raiz: 73.42, acordes: [[0, 7, 10, 15], [3, 10, 14, 19], [-2, 5, 10, 14], [5, 8, 12, 17]], compas: 10.5, densidad: 0.32, brillo: 560, fuerza: 0.42 }); musica();
+  /** Que se calle todo (menos el fuego) mientras un capítulo cuenta lo suyo. */
+  piezas.calla = (k) => { K.calla = !!k; for (const n of ['viento', 'corro']) fo[n]?.fuerza?.(k ? FO[n] * 0.5 : FO[n], 2); if (k) son.musica(null); else musica(); };
+  let ts = 2, tl = 3; cada.push((dt) => { if ((ts -= dt) < 0) { ts = 2.5 + 7 * az(); const p = K.sonajas?.[Math.floor(az() * K.sonajas.length)]; if (p && cerca(p, 30)) { const n = 1 + Math.floor(az() * 4); for (let i = 0; i < n; i++) son.campana({ hz: 523.3 * [1, 1.189, 1.335, 1.498, 1.782, 2][Math.floor(az() * 6)] * (0.995 + 0.01 * az()), dura: 0.9 + az(), fuerza: 0.035 + 0.05 * az(), en: p, retraso: i * (0.09 + 0.2 * az()) }); } } if ((tl -= dt) < 0) { tl = 2 + 5 * az(); const n = Object.keys(K.casas), h = K.casas[n[Math.floor(az() * n.length)]]; if (cerca(h, 16)) { const e = V(h.x, 2.4, h.z); if (az() < 0.5) son.golpe({ tipo: 'tela', en: e, fuerza: 0.10 + 0.12 * az(), hz: 0.7 + 0.4 * az() }); else son.ruido({ hz: 340 + 260 * az(), q: 0.7, dura: 1.2, fuerza: 0.05, ataque: 0.4, en: e }); } } });
+}
