@@ -1,0 +1,154 @@
+# La historia en una sola partida, como la viviría una persona: portada, primera noche, los trece capítulos seguidos y lo que va detrás, sin recargar y con la página ya construida.
+# En Chrome y Firefox de Windows y en el motor de Safari. Y aparte, el viaje imagen a imagen, antes y después del hangar nuevo. Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
+name: La historia en una sola partida
+on:
+  push:
+    branches: [claude/project-thread-cgqpwa]
+    paths: ['.github/workflows/partida-navegadores.yml']
+permissions:
+  contents: read
+concurrency:
+  group: partida-navegadores
+  cancel-in-progress: true
+jobs:
+  # la luz guardada de las tres ciudades pesa mucho y no está en ninguna rama: se hace aquí, con el horno de siempre
+  luz:
+    name: luz de ${{ matrix.ciudad }}
+    strategy:
+      matrix:
+        ciudad: [caravana, corona, coro]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: mio, sparse-checkout: entregas/repaso }
+      - uses: actions/checkout@v7
+        with: { ref: 7406f0760c07e4da9624f4be624a8cbf3efcd728, path: todo, sparse-checkout: modulos/historia }
+      - uses: actions/checkout@v7
+        with: { ref: e5fe1a7a618a162fd934c18e065c4ef5dbb44cf3, path: ciudades, sparse-checkout: modulos/ciudades }
+      - uses: actions/checkout@v7
+        with: { ref: 28b1346245e46bb8aa90603708d5764640512b4e, path: nave, sparse-checkout: web/modulos/nave-unificada/three }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: |
+          cp -r ciudades/modulos/ciudades todo/modulos/ && patch -p1 -d todo/modulos/ciudades < mio/entregas/repaso/errante/adelanta.patch
+          MALKEVNIA_THREE=$PWD/nave/web/modulos/nave-unificada/three node todo/modulos/historia/horno/hornear.mjs todo/modulos/ciudades/${{ matrix.ciudad }}.js
+      - uses: actions/upload-artifact@v7
+        with: { name: 'luz-${{ matrix.ciudad }}', path: 'todo/modulos/ciudades/${{ matrix.ciudad }}.luz.json', retention-days: 1 }
+
+  pagina:
+    name: construir la página
+    needs: luz
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: mio
+          sparse-checkout: |
+            modulos/historia/pruebas
+            entregas/repaso
+      # la historia de ahora, y la de antes del hangar nuevo
+      - uses: actions/checkout@v7
+        with: { ref: 7406f0760c07e4da9624f4be624a8cbf3efcd728, path: todo, sparse-checkout: modulos/historia }
+      - uses: actions/checkout@v7
+        with: { ref: 9532bd3e53fd737e6452a3526878f810aa77fc37, path: antes, sparse-checkout: modulos/historia }
+      # las ciudades y los pecios, de las ramas de sus hilos
+      - uses: actions/checkout@v7
+        with: { ref: e5fe1a7a618a162fd934c18e065c4ef5dbb44cf3, path: ciudades, sparse-checkout: modulos/ciudades }
+      - uses: actions/checkout@v7
+        with: { ref: c1681298ae2c0b7cfe691df2930590f4680ac3d1, path: pecios, sparse-checkout: modulos/pecios }
+      # three, las letras y los mandos del móvil, de la nave 1.9.9 construida
+      - uses: actions/checkout@v7
+        with:
+          ref: 28b1346245e46bb8aa90603708d5764640512b4e
+          path: nave
+          sparse-checkout: |
+            web/modulos/nave-unificada/three
+            web/modulos/nave-unificada/letras
+            web/modulos/nave-unificada/modulos/controles-moviles
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v7
+        with: { pattern: luz-*, path: luz, merge-multiple: true }
+      - run: |
+          N=nave/web/modulos/nave-unificada
+          cp -r ciudades/modulos/ciudades pecios/modulos/pecios $N/modulos/controles-moviles todo/modulos/
+          patch -p1 -d todo/modulos/ciudades < mio/entregas/repaso/errante/adelanta.patch; cp luz/*.luz.json todo/modulos/ciudades/
+          patch -p1 -d antes/modulos/historia < mio/entregas/repaso/tanda-2.patch
+          cp mio/modulos/historia/pruebas/partida-entera.cjs mio/modulos/historia/pruebas/parones.mjs mio/modulos/historia/pruebas/aperturas.mjs todo/modulos/historia/pruebas/
+          sudo mkdir -p /mnt/project-files && sudo ln -s "$PWD/$N" /mnt/project-files/malkevnia-unificada
+          node todo/modulos/historia/construir.mjs pagina
+          mkdir -p junto/antes/modulos && mv pagina junto/pagina && mv antes/modulos/historia junto/antes/modulos/ && mv todo/modulos junto/modulos && cp -r $N/three $N/letras junto/
+          rm -rf junto/modulos/ciudades/dev junto/modulos/pecios/dev; find junto -name '*.md' -delete; du -sh junto
+      - uses: actions/upload-artifact@v7
+        with: { name: junto, path: junto, retention-days: 1 }
+
+  jugar:
+    name: jugar en ${{ matrix.en.que }}
+    needs: pagina
+    strategy:
+      fail-fast: false
+      matrix:
+        en:
+          - { que: windows, maquina: windows-latest, navegador: chrome }
+          - { que: firefox-windows, maquina: windows-latest, navegador: firefox }
+          - { que: safari, maquina: ubuntu-latest, navegador: webkit }
+    runs-on: ${{ matrix.en.maquina }}
+    timeout-minutes: 90
+    continue-on-error: true
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { name: junto }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - if: matrix.en.navegador != 'chrome'
+        run: cd modulos/historia/pruebas && npx playwright install --with-deps ${{ matrix.en.navegador }}
+      - run: |
+          DETRAS=$(cd modulos/historia/pruebas && echo cuarto-d*.js cuarto-b*.js c14-c*.js | sed 's/\.js//g; s/ /,/g') node modulos/historia/pruebas/partida-entera.cjs pagina salida medio 960 540 0
+        env: { NAVEGADOR: '${{ matrix.en.navegador }}', TOPE: 400 }
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'partida-${{ matrix.en.que }}', path: salida, retention-days: 2 }
+
+  viaje:
+    name: viaje en ${{ matrix.en.que }}
+    needs: pagina
+    strategy:
+      fail-fast: false
+      matrix:
+        en:
+          - { que: windows, maquina: windows-latest, navegador: chrome }
+          - { que: firefox-windows, maquina: windows-latest, navegador: firefox }
+          - { que: safari, maquina: macos-latest, navegador: webkit, abrir: 1 }
+          - { que: safari-sin-tarjeta, maquina: ubuntu-latest, navegador: webkit }
+    runs-on: ${{ matrix.en.maquina }}
+    timeout-minutes: 45
+    continue-on-error: true
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { name: junto }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - if: matrix.en.navegador != 'chrome'
+        run: cd modulos/historia/pruebas && npx playwright install --with-deps ${{ matrix.en.navegador }}
+      # antes y ahora, dos veces cada uno y alternando; después, camino de los tres sitios que más tienen que preparar
+      - run: |
+          P=modulos/historia/pruebas/parones.mjs
+          for v in antes-1 ahora-1 antes-2 ahora-2; do echo "== $v"; R=.; [ ${v%-*} = antes ] && R=antes,.; RAICES=$R node $P salida/$v bajo farolillo 960 540 || true; done
+          for c in sextante errante marea; do echo "== ahora, camino de: $c"; RAICES=. node $P salida/ahora-$c bajo $c 960 540 || true; done
+        env: { NAVEGADOR: '${{ matrix.en.navegador }}' }
+      - if: matrix.en.abrir
+        run: RAICES=. node modulos/historia/pruebas/aperturas.mjs salida/aperturas alto
+        env: { NAVEGADOR: '${{ matrix.en.navegador }}' }
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'viaje-${{ matrix.en.que }}', path: salida, retention-days: 2 }

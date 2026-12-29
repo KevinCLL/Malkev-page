@@ -92,7 +92,7 @@ export function crearBandejas(S, { suelo, alto, solEn, marcha, alumbra, diana = 
     }
     if (!C) { const y = alto(Q.x, Q.z), P = tmp.set(Q.x, y + 1.0, Q.z); if (solEn(P) > 0.55 && Math.hypot(Q.x - CX, Q.z - CZ) < 37 && Math.hypot(Q.x, Q.z) > 5) C = V3().copy(P); } if (!C) return null; for (const b of lista) if (b.puesta && b.C.distanceTo(C) < 1.0) return null; return cuesta(C.x, C.z) > 1.05 ? null : C;
   }
-  const sitio = new THREE.Object3D(); let cand = null, vez = 0; S.usar({ id: 'plantar', en: sitio, radio: 4.6, tol: 0.7, texto: 'Plantar una bandeja', atraves: true, cuando: () => !!cand && !B.sujeta, hacer() { if (cand) planta(cand); } });
+  const sitio = new THREE.Object3D(); let cand = null, vez = 0; S.usar({ id: 'plantar', en: sitio, radio: 4.6, tol: 0.7, texto: 'Plantar una bandeja', atraves: true, cuando: () => !!cand && !B.sujeta, hacer() { const c = hueco() ?? cand; if (c) planta(c); } });   // donde se mira al pulsar, no donde se miraba hace un momento
   function planta(C, n = null, callado = false) {
     const b = lista.find(x => !x.puesta); if (!b) return null; b.puesta = true; b.C.copy(C); if (madre && !n) { tmp.subVectors(C, madre.C).normalize(); madre.n.copy(madre.entra.de).add(tmp).normalize(); pon(madre); reparte(); } B.quedan = Math.max(0, B.quedan - 1); const de = luzEn(C)?.de ?? SOLV; if (n) b.n.copy(n); else { tmp.copy(S.capitan.mira).setY(0).normalize().multiplyScalar(0.98); tmp.y = -0.1; b.n.copy(de).add(tmp); if (b.n.length() < 0.15) b.n.copy(de); b.n.normalize(); } b.k = 0; pon(b); reparte(); if (!callado) { S.sonido.golpe({ tipo: 'metal', en: b.C, fuerza: 0.8 }); S.emitir('bandeja', { i: b.i, id: b.id, quedan: B.quedan }); guarda(); sientate(b); } return b;
   }
@@ -104,9 +104,13 @@ export function crearBandejas(S, { suelo, alto, solEn, marcha, alumbra, diana = 
   const ojo = V3(), meta = V3(), fh = V3(); let giroOido = 0, iman = -1;
   function coge(b) { B.sujeta = b; b.antes = b.n.clone(); iman = -1; ojoDe(b, 1); S.emitir('sujeta', { i: b.i }); }
   function ojoDe(b, k) { fh.set(S.capitan.mira.x, 0, S.capitan.mira.z).normalize(); ojo.copy(b.C).addScaledVector(fh, -0.47); ojo.y += 0.63; ojo.y = Math.max(ojo.y, alto(ojo.x, ojo.z) + 0.55); b.silla.position.lerp(ojo, k); b.silla.updateMatrixWorld(); }
-  function suelta(b) { B.sujeta = null; const p = S.capitan.pos, x = b.C.x - fh.x * 0.82, z = b.C.z - fh.z * 0.82; if (Math.abs(alto(x, z) - alto(b.C.x, b.C.z)) < 0.75) p.set(x, alto(x, z) + 0.02, z); S.sonido.golpe({ tipo: 'metal', en: b.C, fuerza: 0.35 }); S.emitir('suelta', { i: b.i, da: b.da }); guarda(); }
+  /** ¿Cabe el capitán de pie en (x, z)? Se mira en lo que de verdad para los pies, que va a trozos más grandes que `alto`: en una cuesta puede estar medio metro más arriba. Da la altura, o null. */
+  const bola = V3(); function cabe(x, z) { const y0 = alto(x, z), g = S.sueloEn(x, y0 + 1.7, z, 2.6); if (!g?.d || g.ny < 0.68) return null; const y = y0 + 1.7 - g.d; if (Math.abs(y - y0) > 0.4) return null; for (const h of [0.72, 1.1, 1.46]) if (S.saca(bola.set(x, y + h, z), 0.34) && Math.hypot(bola.x - x, bola.z - z) > 0.1) return null; return y; }
+  /** Se queda detrás de la bandeja; si ahí no cabe (una pared, una cuesta), un poco a un lado, y si no, donde estaba al plantarla. */
+  function suelta(b) { B.sujeta = null; const p = S.capitan.pos; for (const a of [0, 0.5, -0.5, 1, -1]) { const c = Math.cos(a), s = Math.sin(a), x = b.C.x - (fh.x * c - fh.z * s) * 0.82, z = b.C.z - (fh.z * c + fh.x * s) * 0.82; if (Math.abs(alto(x, z) - alto(b.C.x, b.C.z)) > 0.75) continue; const y = cabe(x, z); if (y != null) { p.set(x, y + 0.01, z); break; } } S.sonido.golpe({ tipo: 'metal', en: b.C, fuerza: 0.35 }); S.emitir('suelta', { i: b.i, da: b.da }); guarda(); }
+  /** Se gira contando con la luz que pasa por donde está, aunque aún no le dé: al plantarla el cuerpo suele estar en medio, y girada hacia el sol ya no la recogería nunca. */
   function apunta(b, dt) {
-    ojoDe(b, 1 - Math.exp(-dt * 16)); const o = b.silla.position, d = S.capitan.mira, de = b.entra?.de ?? b.ultima ?? SOLV; let T = null; iman = -1; let mejor = 0.9;
+    ojoDe(b, 1 - Math.exp(-dt * 16)); const o = b.silla.position, d = S.capitan.mira, de = b.entra?.de ?? luzEn(b.C)?.de ?? b.ultima ?? SOLV; let T = null; iman = -1; let mejor = 0.9;
     for (const x of lista) { if (x === b || !x.puesta) continue; tmp.subVectors(x.C, o); const t = tmp.dot(d); if (t < 0.8) continue; const k = tmp.addScaledVector(d, -t).length() / Math.max(1, t / 14); if (k < mejor) { tmp2.subVectors(x.C, b.C); const L = tmp2.length(); tmp2.divideScalar(L); if (marcha(b.C, tmp2, L) > L - 0.4) { mejor = k; iman = x.i; T = meta.copy(x.C); } } }
     if (!T && diana) { tmp.subVectors(diana.centro, o); const t = tmp.dot(d), k = tmp.addScaledVector(d, -t).length(); if (t > 0.8 && k < 0.8) { iman = 9; T = meta.copy(diana.centro); } }
     if (!T) { const t = Math.min(marcha(o, d, 90), 90); T = meta.copy(o).addScaledVector(d, Math.max(t, 1.4)); }
@@ -135,7 +139,7 @@ export function crearBandejas(S, { suelo, alto, solEn, marcha, alumbra, diana = 
 
   // ——— cada fotograma ———
   B.actualizar = dt => {
-    if (B.sujeta) apunta(B.sujeta, dt); if (--vez <= 0) { vez = 4; cand = hueco(); } if (cand) { tmp.copy(S.camara.position).addScaledVector(S.capitan.mira, 1.6); sitio.position.copy(tmp); sitio.updateMatrixWorld(); } else sitio.position.set(0, -60, 0); B.cand = cand;
+    if (B.sujeta) apunta(B.sujeta, dt); if ((vez -= dt) <= 0) { vez = 0.06; cand = hueco(); } if (cand) { tmp.copy(S.camara.position).addScaledVector(S.capitan.mira, 1.6); sitio.position.copy(tmp); sitio.updateMatrixWorld(); } else sitio.position.set(0, -60, 0); B.cand = cand;
     for (const b of lista) { if (!b.puesta) continue; if (B.sujeta === b || b.k < 1) { b.k = 1; pon(b); } if (--b.vez <= 0) { b.vez = 9; alumbra(b.C, b.mat.uniforms.uCubo.value, b.dirAmb); }
       if (!S.capitan.sentado) { const p = S.capitan.pos, x = p.x - b.C.x, z = p.z - b.C.z, l = Math.hypot(x, z); if (l < 0.55 && l > 1e-3 && Math.abs(p.y - b.C.y + 1) < 1.8) { const k = (0.55 - l) * (1 - Math.exp(-dt * 14)) / l; p.x += x * k; p.z += z * k; } } }
     reparte();
