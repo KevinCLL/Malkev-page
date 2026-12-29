@@ -20,7 +20,7 @@ const TRES = [1318.5, 1046.5, 880], RY = Math.atan2(1.62, 1.40), ARRIBA_ = V(0, 
 export const capitulo = {
   id: 'duermevela', n: 8, titulo: 'Cinco minutos más', sonda: 'duermevela', recuerdo: 'duermevela',
   senal: { texto: 'Cinco minutos más.', dial: 0.71 },
-  mundo: { nombre: 'Umbra', donde: 'Luna de Izaro · cara oculta', aspecto: { a: '#15101f', b: '#3b2f52', c: '#9a8fb5', bandas: 0, nubes: 0, mar: 0, hielo: 0, luces: 0, relieve: 0.7, crateres: 12, aire: false } },
+  mundo: { nombre: 'Umbra', donde: 'Luna de Izaro · cara oculta', aspecto: { a: '#07050d', b: '#171024', c: '#352a4e', bandas: 0, nubes: 0, mar: 0, hielo: 0, luces: 0, relieve: 0.8, crateres: 14, aire: false } },
   sitio: () => import('../sitios/umbra.js'), luz: new URL('../sitios/umbra.luz.json', import.meta.url).href,
 
   // ——— a bordo ———
@@ -148,7 +148,7 @@ export const capitulo = {
       C.aparte(async () => { if (!dichas.cae) { const d = await C.evento('sonada', d => d.paso === 'cae' && fuera()); suelta('cae', ['vega', 'Se ha deshecho. Aparta la vista y espera un poco.']); await C.evento('sonada', e => e.paso === 'vuelve' && e.id === d.id); suelta('vuelve', ['vega', 'Ha vuelto. A lo débil hay que mirarlo de lado. Con las estrellas pasa igual.']); await C.espera(9); } await C.evento('sonada', d => d.paso === 'vuelve' && fuera()); suelta('reojo', ['sputnik', 'Mrrp. «Yo nunca miro de frente. Por eso lo veo todo.»']); });
       C.aparte(async () => { for (;;) { const d = await C.evento('ficha'); if (d.marca) suelta('marca', ['ada', 'A lápiz, que se pueda borrar.']); else suelta('blanco', ['ada', 'En blanco también vale. Es la casilla que más cuesta.']); } });
       await C.loQueSea([C.hasta(listo), C.todo([
-        C.parte('fichas', async () => { await C.hasta(() => vistas() >= 7 && fuera()); if (!ya('dormida')) suelta('siete', ['vega', 'Las siete. ¿Y quien las apuntó? De la cama sale un rastro, como de arrastrar una manta.']); }),
+        C.parte('fichas', async () => { await C.hasta(() => vistas() >= 7 && fuera()); if (!ya('dormida')) suelta('siete', ['vega', 'Las siete. Falta quien las apuntó. De la cama sale un rastro, como de arrastrar una manta.']); }),
         C.parte('dormida', async () => { await C.toque({ id: 'despertar', en: sonda, texto: 'Despertar a Duermevela', radio: 2.2, tol: 0.5, cuando: () => fuera() && !S.estado.tintero }); await C.charla([['sonda', 'Cinco minutos.'], 0.4, ['ada', 'Cinco minutos desde el ciclo 207. Van ochocientos diecinueve ciclos.'], ['sputnik', 'Mrrau. «Qué nivel.»'], ['vega', 'Si ella no sale, habrá que entrar. Hay una cama hecha.']], { mira: false }); }),
       ])]);
     }, { hecho: () => { if (!S.estado.tintero && vistas() < 5) for (const f of fichas) if (f.n) piezas.ponFicha(f, S.estado.marcas[f.n] || 0, true); }, en: { x: 0.35, y: alto(0.35, 3.6), z: 3.6, yaw: 0 } });

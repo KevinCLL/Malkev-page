@@ -5,8 +5,10 @@ const { crearRobot } = await import('/modulos/historia/pruebas/robot.js'); const
 window.ficha = async (n, veces, ...antes) => { const F = P().fichas[n], en = [F.en.x - F.hacia[0] * 0.75, F.en.z - F.hacia[1] * 0.75]; await R.anda([...antes, en], { cerca: 0.3 }); R.mira(F.en.x, F.en.y, F.en.z); await R.corre(1); for (let i = 0; i < veces; i++) { await R.usa('ficha-' + F.id); await R.corre(0.6); } R.mira(F.en.x, F.en.y, F.en.z); await R.corre(0.4); };
 /** Sube por la escalera del sueño, del peldaño a al b, a pie. */
 window.sube = async (a, b, corre = false) => { const s = P().sueno, l = []; for (let i = a; i < b; i++) { const p = s.peldano(i); l.push([p.x, p.z]); } await R.anda(l, { cerca: 0.32, corre }); };
+/** Despierto, la puerta roja solo se cruza de espaldas: si se la mira, se va. */
+window.deEspaldas = async () => { const p = Q().puerta, k = [0.92, -0.39]; await R.anda([[p.x - k[0], p.z - k[1]]], { cerca: 0.3 }); H.M.capitan.yaw = Math.atan2(k[0], k[1]); H.M.capitan.pitch = 0; await R.corre(2.6); R.tecla('keydown', 'KeyS'); try { await R.hasta(() => P().sueno.dentro, 8); await R.corre(0.5); } finally { R.tecla('keyup', 'KeyS'); } };
 /** Con &retoma=1 en la dirección, sale y vuelve a entrar al empezar cada paso, como quien lo deja para otro día. */
-window.otra = async paso => { if (!/[?&]retoma/.test(location.search)) return; const a = H.C; await R.corre(0.3); H.capitulo('duermevela', { viaje: false }); await R.hasta(() => H.C && H.C !== a && (H.C.enPaso || H.P.fin('duermevela')), 60); await R.corre(1.5); const p = R.paso(), s = H.C.sonda, g = H.C.gato, xyz = o => o.raiz.position.toArray().map(v => +v.toFixed(1)); console.log('RETOMA', JSON.stringify({ paso: p.paso, rumbo: p.rumbo, en: p.en, sonda: [xyz(s), +s.antifaz.toFixed(2), +s.tumba.toFixed(2)], gato: g.modo + ' ' + xyz(g), brillo: P().brillo.k, dosel: P().dosel.k, usables: p.usables.filter(u => u.d < 4).map(u => u.id) })); if ((p.paso || null) !== paso) throw new Error(`debía retomar en ${paso} y va por ${p.paso}`); };
+window.otra = async paso => { if (!/[?&]retoma/.test(location.search)) return; const a = H.C; await R.corre(0.3); H.capitulo('duermevela', { viaje: false }); for (let i = 0; i < 1600 && !(H.C && H.C !== a && (H.C.enPaso || H.P.fin('duermevela') && !H.M.hud.rumboE.hidden)); i++) { await new Promise(r => setTimeout(r, 20)); if (H.M.sitio) await R.corre(1 / 30); } await R.corre(1.5); const p = R.paso(), s = H.C.sonda, g = H.C.gato, xyz = o => o.raiz.position.toArray().map(v => +v.toFixed(1)); console.log('RETOMA', JSON.stringify({ paso: p.paso, rumbo: p.rumbo, en: p.en, sonda: [xyz(s), +s.antifaz.toFixed(2), +s.tumba.toFixed(2)], gato: g.modo + ' ' + xyz(g), brillo: P().brillo.k, dosel: P().dosel.k, usables: p.usables.filter(u => u.d < 4).map(u => u.id) })); if ((p.paso || null) !== paso) throw new Error(`debía retomar en ${paso} y va por ${p.paso}`); };
 await R.hasta(() => H.C?.enPaso, 60); await R.corre(4); return R.paso();
 ---
 // aviso
@@ -22,7 +24,7 @@ await R.corre(6); await ficha(2, 1, [2.4, -9.2]); return [R.paso().rumbo, R.dich
 await otra('repaso'); await ficha(3, 2, [0.4, -17.8]); return [R.paso().rumbo, R.dicho.slice(-7)];
 ---
 // vaso
-await ficha(4, 3, [3.2, -27.4]); await R.usa('vaso'); await R.corre(1); return [R.paso().rumbo, R.dicho.slice(-7)];
+await ficha(4, 3, [3.2, -27.4]); await R.anda([[-2.5, -30.7]], { cerca: 0.3 }); await R.usa('vaso'); await R.corre(1); return [R.paso().rumbo, R.dicho.slice(-7)];
 ---
 // escalera
 await ficha(5, 2, [-6, -28.4]); return [R.paso().rumbo, R.dicho.slice(-7)];
@@ -76,7 +78,7 @@ await R.anda([[-4.4, -54.9], [-7.6, -56.6], [-11, -55.9], [-13.4, -54.2]]); R.ca
 R.calla = false; await R.hasta(() => H.M.usables().some(u => u.id === 'hoja'), 60); R.calla = true; await R.usa('hoja'); await R.corre(1); return R.dicho.slice(-9);
 ---
 // cielo
-R.calla = false; await R.hasta(() => H.C.enPaso === 'dosel', 60); await otra('dosel'); await R.hasta(() => P().dosel.k > 0 && !H.M.enCharla, 60); { const d = P().dosel.dir; H.M.capitan.yaw = Math.atan2(-d.x, -d.z); H.M.capitan.pitch = Math.asin(d.y); } await R.corre(3); H.M.capitan.yaw -= 0.36; await R.corre(2.2); return [R.paso().rumbo, R.dicho.slice(-14), P().dosel.ve, P().dosel.visto];
+R.calla = false; await R.hasta(() => H.C.enPaso === 'dosel', 60); await otra('dosel'); await R.hasta(() => P().dosel.k > 0 && !H.M.enCharla, 60); { const d = P().dosel.dir; H.M.capitan.yaw = Math.atan2(-d.x, -d.z); H.M.capitan.pitch = Math.asin(d.y); } await R.corre(3); if (innerWidth > innerHeight) H.M.capitan.yaw -= 0.55; else H.M.capitan.pitch -= 0.40; await R.corre(2.2); return [R.paso().rumbo, R.dicho.slice(-14), P().dosel.ve, P().dosel.visto];
 ---
 // tapa
 await R.hasta(() => H.C.enPaso === 'tapa', 60); await otra('tapa'); await R.hasta(() => H.M.usables().some(u => u.id === 'tapa'), 60); { const g = Q().sonda; R.mira(g.x, g.y + 0.35, g.z); } await R.corre(0.4); return [R.paso().rumbo, R.dicho.slice(-9)];
@@ -97,13 +99,22 @@ R.pulsa('KeyE'); await R.corre(1); { const g = Q().sonda; R.mira(g.x + 0.3, g.y 
 await otra(null); await R.anda([...(R.paso().en[0] < -8 ? [[-13.4, -54.2], [-11, -55.9], [-4.4, -54.9]] : []), [0.2, -48.4]]); await R.corre(6); return [R.paso().rumbo, R.dicho.slice(-3), H.C.gato.modo, H.C.gato.raiz.position.toArray().map(v => +v.toFixed(1))];
 ---
 // otraVez
-await R.anda([[-1, -34]], { corre: true }); { const p = Q().puerta, n = [0.92, -0.39]; await R.anda([[p.x - n[0] * 1.6, p.z - n[1] * 1.6], [p.x + n[0] * 1.2, p.z + n[1] * 1.2]], { cerca: 0.3 }); } await R.corre(1.2); return [P().sueno.dentro, R.paso().rumbo, R.dicho.slice(-3)];
+await R.anda([[-1, -34], [4.5, -26]], { corre: true }); await deEspaldas(); await R.corre(1.2); return [P().sueno.dentro, R.paso().rumbo, R.dicho.slice(-3)];
 ---
 // arriba2
 { const p = P().sueno.pie, d = P().sueno.peldano(0), l = Math.hypot(d.x - p.x, d.z - p.z); await R.anda([[7.4, -28.2], [-4, -33.6], [-10, -38], [p.x - (d.x - p.x) / l, p.z - (d.z - p.z) / l], [p.x, p.z]], { corre: true }); } await sube(0, P().sueno.n, true); { const c = P().sueno.arriba(0, 0, 0.35); await R.anda([[c.x, c.z]], { cerca: 0.25 }).catch(e => { if (!H.M.enCharla && !R.paso().rumbo) throw e; }); const g = H.C.sonda.raiz.position; R.mira(g.x, g.y + 0.5, g.z); } await R.corre(3); return [R.paso().rumbo, R.dicho.slice(-6)];
 ---
-// sola
-{ const c = P().sueno.arriba(0, 0, 0.35), d = P().sueno.peldano(4), g = Q().telefono; H.M.capitan.pos.set(g.x - 1.2, P().alto(g.x - 1.2, g.z + 0.8) + 0.05, g.z + 0.8); void c; void d; } await R.corre(0.6); await R.usa('telefono'); await R.corre(9); return R.dicho.slice(-5);
+// tinta2
+await R.usa('tinta'); await R.corre(16); return [P().sueno.tinta.t, R.dicho.slice(-4)];
+---
+// cama2
+await R.hasta(() => !P().sueno.dentro && !P().sueno.tinta.activa && !P().sueno.ocupado, 60); await R.corre(3); return [R.paso().rumbo, R.dicho.slice(-3), H.C.gato.modo, P().brillo.k];
+---
+// habla
+R.tecla('keydown', 'KeyW'); await R.corre(0.5); R.tecla('keyup', 'KeyW'); await R.corre(1); await R.anda([[0.2, -48.4], [-4.4, -54.9], [-7.6, -56.6], [-11, -55.9], [-13.4, -54.2], [-15.4, -55.3]], { cerca: 0.4, corre: true }); R.calla = true; for (let i = 0; i < 5; i++) { R.calla = false; await R.corre(0.3); await R.usa('duermevela'); R.calla = i === 4; await R.corre(1.2); } return R.dicho.slice(-5);
+---
+// telefono2
+R.calla = false; await R.corre(0.5); await R.anda([[-13.4, -54.2], [-11, -55.9], [-4.4, -54.9], [0.2, -48.4], [2, -38], [4.5, -26]], { corre: true }); await deEspaldas(); { const g = Q().telefono; await R.anda([[11.5, -30], [g.x - 0.9, g.z + 0.6]], { cerca: 0.35, corre: true }); } for (const n of [0, 1, 2]) { R.elige = () => n; await R.usa('telefono'); await R.corre(9); } R.elige = () => 0; return R.dicho.slice(-13);
 ---
 // casa
-{ const p = Q().puerta, n = [0.92, -0.39]; await R.anda([[12, -30], [p.x + n[0] * 1.6, p.z + n[1] * 1.6], [p.x - n[0] * 1.4, p.z - n[1] * 1.4]], { cerca: 0.3 }); } await R.corre(1); await R.anda([[2, -14], [0, 0]], { corre: true }); await R.corre(1); { const g = H.C.gato.raiz.position; R.mira(g.x, g.y + 0.2, g.z); } await R.corre(1); return [P().sueno.dentro, R.paso(), R.dicho.slice(-3), H.C.gato.modo, H.C.gato.raiz.position.toArray().map(v => +v.toFixed(1))];
+{ const p = Q().puerta, n = [0.92, -0.39]; await R.anda([[11.5, -30], [p.x + n[0] * 1.6, p.z + n[1] * 1.6], [p.x - n[0] * 1.4, p.z - n[1] * 1.4]], { cerca: 0.3 }); } await R.corre(1); await R.anda([[2, -14], [0, 0]], { corre: true }); await R.corre(1); { const g = H.C.gato.raiz.position; R.mira(g.x, g.y + 0.2, g.z); } await R.corre(1); return [P().sueno.dentro, R.paso(), R.dicho.slice(-3), H.C.gato.modo, H.C.gato.raiz.position.toArray().map(v => +v.toFixed(1))];
