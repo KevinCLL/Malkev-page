@@ -129,7 +129,7 @@ async function fuera(C, pasa) {
     // Sputnik flota dormido por delante: siempre un trozo más allá, y nunca más lejos de lo que llega la luz
     if (!piezas.encendida) { const g = { gr: 12, a: 12, v: 0, y: 0, t: 0 }, TOPE = [33, 113, 177, 243, 304]; { const k = Math.min(4, carrete.tramo); if (k) g.gr = g.a = [12, 58, 136, 200, 268][k]; g.y = suelo(g.gr); } vuela.f = dt => {
       if (piezas.encendida) { vuela.f = null; const p = gato.pos; C.vivo(gato.salta({ x: p.x, y: suelo(g.gr), z: p.z }, { alto: 0.02, espera: 0 })).then(() => gato.sigue(true)); return; }
-      const c = cap.pos, k = grados(c); g.t += dt; if (dentroDe(c) && k > g.a - 15) g.a = Math.max(g.a, Math.min(TOPE[Math.min(4, carrete.tramo)], k + 17)); g.v += (lim((g.a - g.gr) * 0.9, -17, 17) - g.v) * (1 - Math.exp(-dt * 1.7)); g.gr += g.v * dt; g.y += (suelo(g.gr + 3) - g.y) * (1 - Math.exp(-dt * 2)); gato.pos.set(...A(G(g.gr), RM + 0.4 * Math.sin(g.t * 0.27), g.y + 1.2 + 0.13 * Math.sin(g.t * 0.5)));
+      const c = cap.pos, k = grados(c); g.t += dt; if (dentroDe(c) && k > g.a - 15) g.a = Math.max(g.a, Math.min(TOPE[Math.min(4, carrete.tramo)], k + 17)); g.v += (lim((g.a - g.gr) * 0.9, -17, 17) - g.v) * (1 - Math.exp(-dt * 1.7)); g.gr += g.v * dt; g.y += (suelo(g.gr + 3) - g.y) * (1 - Math.exp(-dt * 2)); gato.pos.set(...A(G(g.gr), RM + 0.4 * Math.sin(g.t * 0.27), g.y + 1.2 + 0.13 * Math.sin(g.t * 0.5))); gato.esquiva?.(dt);
     }; } else gato.sigue(true);
     if (!hecho('escotilla')) C.adelanta('gusano'); let leida = false; cadaVez(C, 'nota', d => { if (d.id === 'nota' && !leida) { leida = true; C.radio([0.3, ['ada', '«La sonda del foco.» Es ella.']]); } });
 

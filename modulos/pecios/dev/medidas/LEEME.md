@@ -12,5 +12,7 @@ Son los guiones con los que se han medido los quince sitios de la historia. Se l
 | `python3 /tmp/tres.py alto 640 360 5 "sitio.js=[vista]"` | Si pintar en otro orden ahorra, y si cambia algún punto de la imagen. |
 | `CAL=alto sh /tmp/mide.sh capitulo robot.js salida.txt` | Juega el capítulo entero contando lo que tarda cada fotograma, lo que nace a destiempo y la vista que más pesa de cada zona. |
 | `sh /tmp/cap.sh capitulo prefijo guion.js calidad ancho alto` | Juega un capítulo y saca una foto por paso, en `/tmp/f/`. |
+| `python3 /tmp/gato-mide.py robot.js salida.js [paso]` | Añade a un robot la medida de lo cerca que pasa Sputnik de la cámara cuando se flota; luego se juega con `cap.sh`. |
+| `sh /tmp/ver.sh hoja.jpg columnas prefijo pasos…` | Junta en una hoja las fotos de `cap.sh` (usa `hoja.py`). |
 
 Los tiempos son del navegador sin tarjeta gráfica: sirven para comparar, no para saber los fotogramas por segundo.
