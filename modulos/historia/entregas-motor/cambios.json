@@ -1,0 +1,202 @@
+[
+ {
+  "f": "materia.js",
+  "de": "6, VIVAS = 6;\nconst negr",
+  "a": "6, VIVAS = 6, RAYOS_MAX = 6;\nconst negr"
+ },
+ {
+  "f": "materia.js",
+  "de": "REE.Vector4() }, uFaroGi",
+  "a": "REE.Vector4(0, 0, 0, 0) }, uFaroGi"
+ },
+ {
+  "f": "materia.js",
+  "de": "0.97, 0.88),\n  };\n}\n\n/**",
+  "a": "0.97, 0.88),\n    ...Object.fromEntries(['uRayoA', 'uRayoB', 'uRayoC'].map(k => [k, { value: Array.from({ length: RAYOS_MAX }, () => new THREE.Vector4()) }])), uRayoD: { value: new Float32Array(RAYOS_MAX) },\n  };\n}\n\n/**"
+ },
+ {
+  "f": "materia.js",
+  "de": "-d)); }\n`;\n\nconst VERT =",
+  "a": "-d)); }\n`;\n\n/** Rayos de sol sueltos (S.rayo): solo entran en el programa si la ficha dice `rayos: n`. A: de dónde sale y su radio · B: hacia dónde y lo que mide hasta chocar · C: color y lo que se abre por metro · D: cuánto se alarga la mancha si da de refilón. */\nexport const glslRayos = n => /* glsl */`\nuniform vec4 uRayoA[${RAYOS_MAX}], uRayoB[${RAYOS_MAX}], uRayoC[${RAYOS_MAX}]; uniform float uRayoD[${RAYOS_MAX}];\nfloat enRayo(vec4 A, vec4 B, float abre, float cola, vec3 v, float t){   // un disco de luz que se difumina y se apaga como la imagen de un sol: nítido cerca, blando lejos\n  float b = t*abre + .012, k = min(A.w/b, 1.); return (1. - smoothstep(abs(A.w - b), A.w + b, length(v - B.xyz*t)))*k*k*(1. - smoothstep(B.w, B.w + cola, t));\n}\nvec3 rayos(vec3 pos, vec3 n){\n  vec3 s = vec3(0.);\n  for (int i = uCero; i < ${n}; i++) { vec4 A = uRayoA[i], B = uRayoB[i], C = uRayoC[i]; vec3 v = pos - A.xyz; float t = dot(v, B.xyz); if (t > 0. && t < B.w + uRayoD[i]) s += C.rgb*(enRayo(A, B, C.w, uRayoD[i], v, t)*max(-dot(n, B.xyz), 0.)); }\n  return s;\n}\n`;\n\nconst VERT ="
+ },
+ {
+  "f": "materia.js",
+  "de": "at;\n${GLSL}\nvec3 gira(ve",
+  "a": "at;\n${GLSL}\n//RAYOS\nvec3 gira(ve"
+ },
+ {
+  "f": "materia.js",
+  "de": "l), 0.)); }\n  col += dif",
+  "a": "l), 0.)); }\n#ifdef RAYOS\n  for (int i = uCero; i < RAYOS; i++) {\n    vec4 A = uRayoA[i], B = uRayoB[i], C = uRayoC[i]; vec3 v = vW - A.xyz; float t = dot(v, B.xyz);\n    if (t > 0. && t < B.w + uRayoD[i]) { vec3 e2 = C.rgb*enRayo(A, B, C.w, uRayoD[i], v, t), h = normalize(V - B.xyz); viva += e2*max(-dot(Np, B.xyz), 0.); float n2 = max(dot(Np, h), 0.), q2 = n2*n2*(a2 - 1.) + 1.; bri += e2*(min(a2/(3.1416*q2*q2 + 1e-5), 40.)*.25*max(-dot(N, B.xyz), 0.)); }\n  }\n#endif\n  col += dif"
+ },
+ {
+  "f": "materia.js",
+  "de": " fino = true }) {\n    th",
+  "a": " fino = true, rayos = 0 }) {\n    th"
+ },
+ {
+  "f": "materia.js",
+  "de": "fino = fino;\n    this.pr",
+  "a": "fino = fino; this.rayos = Math.min(rayos | 0, RAYOS_MAX);\n    this.pr"
+ },
+ {
+  "f": "materia.js",
+  "de": "agmentShader: FRAG, unif",
+  "a": "agmentShader: this.rayos ? FRAG.replace('//RAYOS', glslRayos(this.rayos)) : FRAG, unif"
+ },
+ {
+  "f": "materia.js",
+  "de": "this.fino ? { FINO: 1 } : {",
+  "a": "{ ...(this.fino ? { FINO: 1 } : {}), ...(this.rayos ? { RAYOS: this.rayos } : {}) "
+ },
+ {
+  "f": "capitan.js",
+  "de": ".Vector3();\n  }\n  coloca",
+  "a": ".Vector3();\n    this.base = new THREE.Quaternion(); this.girada = false; this.andares = null;   // `base`: hacia dónde cae «arriba» (S.andares); quieta, no cambia nada\n  }\n  coloca"
+ },
+ {
+  "f": "capitan.js",
+  "de": "= NADA;\n    if (this.mod",
+  "a": "= NADA;\n    if (this.andares && (this.modo === 'andar' || this.modo === 'flotar')) this.andares(dt, o, this); else if (this.mod"
+ },
+ {
+  "f": "capitan.js",
+  "de": "a.gira(q)); }\n    else {",
+  "a": "a.gira(q)); if (this.girada) cam.quaternion.premultiply(this.base); }\n    else {"
+ },
+ {
+  "f": "capitan.js",
+  "de": "* 0.018 * b; cam.positio",
+  "a": "* 0.018 * b; if (this.girada) cam.position.set(Math.cos(this.yaw) * lado, y - this.altura, -Math.sin(this.yaw) * lado).applyQuaternion(this.base).add(this.pos); else cam.positio"
+ },
+ {
+  "f": "capitan.js",
+  "de": "is.yaw, 0));\n    }\n    i",
+  "a": "is.yaw, 0)); if (this.girada) cam.quaternion.premultiply(this.base);\n    }\n    i"
+ },
+ {
+  "f": "sonido.js",
+  "de": "sampleRate;\n    for (con",
+  "a": "sampleRate;\n    this.casco = ctx.createBiquadFilter(); this.casco.type = 'lowpass'; this.casco.frequency.value = 330; this.casco.Q.value = 0.9; this.cuerpo = g(1.5); this.casco.connect(this.cuerpo); this.cuerpo.connect(this.master);\n    for (con"
+ },
+ {
+  "f": "sonido.js",
+  "de": "usica);\n  }\n  calla(si) ",
+  "a": "usica);\n  }\n  /** Sin aire: los pasos y los golpes llegan sordos, por el suelo y las manos; lo que está a más de dos brazos no se oye; no hay eco, y se oye uno respirar. La radio, la música y los avisos, igual. */\n  vacio(si) { this.sinAire = !!si; this.esfuerzo = 0; this.tResp = 1.2; }\n  _respira(d) { this.tResp -= d * (1 + this.esfuerzo * 0.9); if (this.tResp > 0 || !this.vivo) return; this.tResp = azar(4.1, 4.9); const f = 0.008 + this.esfuerzo * 0.015, k = azar(0.94, 1.06); this.ruido({ hz: 950 * k, a: 1500 * k, q: 0.7, dura: 1.35, fuerza: f, ataque: 0.7, eco: 0, tipo: 'bandpass' }); this.ruido({ hz: 640 * k, a: 360 * k, q: 0.8, dura: 1.9, fuerza: f * 1.25, ataque: 0.35, eco: 0, retraso: 1.55 / (1 + this.esfuerzo * 0.9) }); }\n  calla(si) "
+ },
+ {
+  "f": "sonido.js",
+  "de": "c = Math.cos(this.oido.yaw), s = Math.sin(this.oido.yaw), x = dx * c - dz * s",
+  "a": "D = this.oido.der, x = D ? dx * D.x + dy * D.y + dz * D.z : dx * Math.cos(this.oido.yaw) - dz * Math.sin(this.oido.yaw); if (this.sinAire && d > 2.4) return [0, 0]"
+ },
+ {
+  "f": "sonido.js",
+  "de": "l.connect(this.seco); if (eco",
+  "a": "if (this.sinAire && (en || this._sordo)) { l.connect(this.casco); return v > 0.002 ? g : null; } l.connect(this.seco); if (eco && !this.sinAire"
+ },
+ {
+  "f": "sonido.js",
+  "de": "\n  }\n  golpe({ tipo = 'm",
+  "a": "\n  }\n  golpe(o) { this._sordo = true; this._golpe(o); this._sordo = false; }\n  _golpe({ tipo = 'm"
+ },
+ {
+  "f": "sonido.js",
+  "de": ", f = 0.6) {\n    const q",
+  "a": ", f = 0.6) { this._sordo = true; this._pisada(suelo, f); this._sordo = false; }\n  _pisada(suelo, f) {\n    if (this.sinAire) this.tono({ hz: 78 * azar(0.92, 1.08), a: 46, dura: 0.11, fuerza: 0.2 * f });\n    const q"
+ },
+ {
+  "f": "sonido.js",
+  "de": " this.t = 0;\n    for (co",
+  "a": " this.t = 0; if (this.sinAire) this._respira(d);\n    for (co"
+ },
+ {
+  "f": "sitio.js",
+  "de": "mport { GLSL } from './m",
+  "a": "mport { GLSL, glslRayos, RAYOS_MAX } from './m"
+ },
+ {
+  "f": "sitio.js",
+  "de": "sombras: [], alAcabar: []",
+  "a": "sombras: [], alAcabar: [], rayos: [], alumbra: null, alPisar: null"
+ },
+ {
+  "f": "sitio.js",
+  "de": "GLSL, uniformes: motor?.uniformes ?? {}",
+  "a": "ficha.rayos ? GLSL + glslRayos(Math.min(ficha.rayos, RAYOS_MAX)) : GLSL, uniformes: motor?.uniformes ?? {}, calidad: motor?.calidad ?? 'alto'"
+ },
+ {
+  "f": "sitio.js",
+  "de": "  S.faro = o => { if (vivo) motor.faro(o); };\n",
+  "a": "  S.faro = o => { if (vivo) motor.faro(o); };\n  /** Un rayo de sol suelto: alumbra de lleno lo que toca y se corta donde choca. Pide `rayos: n` (hasta 6) en la ficha.\n   *  `desde` y `dir` son tuyos: muévelos cuando quieras. `corta(r)`: distancia a la que choca, si no lo puede saber el motor. `rebote`: luz que devuelve lo que toca. Cada fotograma deja en `toca` dónde da: { d, punto, normal, movil, cuerpo }. */\n  S.rayo = ({ desde, dir, hacia = null, radio = 0.3, abre = 0.0113, largo = 80, color = '#fff0dd', fuerza = 4, activo = true, corta = null, cuerpo = true, rebote = 0, alcance = 7 }) => {\n    const r = { desde: V3(desde.x, desde.y, desde.z), dir: V3(0, 0, -1), radio, abre, largo, fuerza, activo, corta, cuerpo, rebote, luz: null, toca: { d: 0, punto: V3(), normal: V3(0, 1, 0), movil: null, cuerpo: false }, get color() { return r._c; }, set color(c) { r._c = c; r.rgb = [...lineal(c)]; }, mira(p) { r.dir.set(p.x - r.desde.x, p.y - r.desde.y, p.z - r.desde.z).normalize(); return r; } };\n    r.color = color; if (dir) r.dir.set(dir.x, dir.y, dir.z).normalize(); else if (hacia) r.mira(hacia); if (!ficha.rayos) throw new Error(`«${ficha.id}» usa S.rayo: ponle rayos: n en la ficha`); if (R.rayos.length >= Math.min(ficha.rayos, RAYOS_MAX)) throw new Error(`no caben más de ${Math.min(ficha.rayos, RAYOS_MAX)} rayos`);\n    R.rayos.push(r); if (rebote) r.luz = S.luzViva({ fuerza: 0, alcance, color }); return r;\n  };\n  /** Luz tuya para lo que se mueve y para el ojo: `f(p, amb, dir)` llena los seis colores (+x −x +y −y +z −z) y la dirección, y devuelve true. */\n  S.alumbra = f => { R.alumbra = f; };\n  /** Andar tuyo: `f(dt, o, c)` mueve `c.pos` y `c.vel`, gira `c.base` si el suelo se curva y dice si pisa (`c.enSuelo`, `c.rapidez`). null: el de siempre. */\n  S.andares = f => { if (vivo) { motor.capitan.andares = f; motor.capitan.girada = !!f; if (!f) motor.capitan.base.identity(); } };\n  /** Aviso de cada pisada: `f({ quien: 'capitan' | 'gato', en, yaw, pie: −1 | 1, fuerza, suelo })`. Para dejar huellas propias. */\n  S.alPisar = f => { R.alPisar = f; };\n"
+ },
+ {
+  "f": "sitio.js",
+  "de": "Math.atan2(-(m.x - p.x), -(m.z - p.z)), Math.atan2(m.y - p.y, Math.hypot(m.x - p.x, m.z - p.z)",
+  "a": "...motor.rumbo(m.x - p.x, m.y - p.y, m.z - p.z"
+ },
+ {
+  "f": "motor.js",
+  "de": "teria, VIVAS } from './m",
+  "a": "teria, VIVAS, RAYOS_MAX } from './m"
+ },
+ {
+  "f": "motor.js",
+  "de": ", 'YXZ');\n  function pas",
+  "a": ", 'YXZ');\n  const arriba = V3(0, 1, 0);\n  function pas"
+ },
+ {
+  "f": "motor.js",
+  "de": "y -= m.sale && m.llevar ? (1 - k) * 0.7 : 0.03",
+  "a": "addScaledVector(arriba.set(0, 1, 0).applyQuaternion(capitan.base), m.sale && m.llevar ? (k - 1) * 0.7 : -0.03)"
+ },
+ {
+  "f": "motor.js",
+  "de": "w + m.gy, 0)); if (m.sal",
+  "a": "w + m.gy, 0)).premultiply(capitan.base); if (m.sal"
+ },
+ {
+  "f": "motor.js",
+  "de": "ok }; });\n  M.mirarPunto",
+  "a": "ok }; });\n  /** Yaw y pitch con los que el capitán mira en esa dirección, también donde el suelo se curva. */\n  M.rumbo = (x, y, z) => { const d = V3(x, y, z); if (capitan.girada) d.applyQuaternion(capitan.base.clone().invert()); return [Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z))]; };\n  M.mirarPunto"
+ },
+ {
+  "f": "motor.js",
+  "de": "Math.atan2(-(p.x - c.x), -(p.z - c.z)), Math.atan2(p.y - c.y, Math.hypot(p.x - c.x, p.z - c.z)",
+  "a": "...M.rumbo(p.x - c.x, p.y - c.y, p.z - c.z"
+ },
+ {
+  "f": "motor.js",
+  "de": "apoyo = null; for (const",
+  "a": "apoyo = null; capitan.andares = null; capitan.girada = false; capitan.base.identity(); sonido.vacio(false); for (const c of uniformes.uRayoC.value) c.set(0, 0, 0, 0); for (const b of uniformes.uRayoB.value) b.w = 0; for (const"
+ },
+ {
+  "f": "motor.js",
+  "de": "fino: N.fino });\n    const c",
+  "a": "fino: N.fino, rayos: ficha.rayos }); sonido.vacio(ficha.vacio);\n    const c"
+ },
+ {
+  "f": "motor.js",
+  "de": "= dir4) => { if (!sitio ",
+  "a": "= dir4) => { if (sitio?.R.alumbra?.(p, a, d)) return a; if (!sitio "
+ },
+ {
+  "f": "motor.js",
+  "de": "}\n    }\n  }\n  function p",
+  "a": "}\n    }\n  }\n  /** Los rayos sueltos: dónde choca cada uno y lo que la materia necesita saber de él. */\n  function pasoRayos() {\n    const n = Math.min(sitio.ficha.rayos | 0, RAYOS_MAX), U = uniformes, ch = sitio.choques; for (let i = 0; i < n; i++) {\n      const r = sitio.R.rayos[i], C = U.uRayoC.value[i], B = U.uRayoB.value[i]; if (!r || !r.activo || r.fuerza <= 0) { C.set(0, 0, 0, 0); B.w = 0; if (r) { r.toca.d = 0; if (r.luz) r.luz.fuerza = 0; } continue; }\n      const t = r.toca, p = r.desde, d = r.dir; t.movil = null; t.cuerpo = false; t.normal.copy(d).negate(); let L = r.corta?.(r); if (typeof L !== 'number') { const g = ch.rayo(p.x + d.x * 0.02, p.y + d.y * 0.02, p.z + d.z * 0.02, d.x, d.y, d.z, r.largo); L = g ? g.d + 0.02 : r.largo; if (g) { t.normal.set(g.nx, g.ny, g.nz); t.movil = g.movil?.grupo ?? null; } }\n      if (r.cuerpo && !capitan.sentado) { const h = d.x * d.x + d.z * d.z, x = capitan.pos.x - p.x, z = capitan.pos.z - p.z, k = h > 1e-6 ? (x * d.x + z * d.z) / h : 0, y = p.y + d.y * k - capitan.pos.y; if (k > 0.2 && k < L && y > 0 && y < 1.85 && (x - d.x * k) ** 2 + (z - d.z * k) ** 2 < 0.075) { L = k - 0.25; t.cuerpo = true; t.movil = null; t.normal.copy(d).negate(); } }\n      t.d = L; t.punto.copy(p).addScaledVector(d, L); const c = Math.max(0.05, Math.abs(t.normal.dot(d))); U.uRayoA.value[i].set(p.x, p.y, p.z, r.radio); B.set(d.x, d.y, d.z, L); C.set(r.rgb[0] * r.fuerza, r.rgb[1] * r.fuerza, r.rgb[2] * r.fuerza, r.abre); U.uRayoD.value[i] = 0.1 + Math.min(6, r.radio * 1.5 * Math.sqrt(1 - c * c) / c);\n      if (r.luz) { const q = Math.min(r.radio / (L * r.abre + 0.012), 1); r.luz.x = t.punto.x + t.normal.x * 0.3; r.luz.y = t.punto.y + t.normal.y * 0.3; r.luz.z = t.punto.z + t.normal.z * 0.3; r.luz.rgb = r.rgb; r.luz.fuerza = t.cuerpo || L >= r.largo ? 0 : r.fuerza * r.radio * r.radio * r.rebote * (0.35 + 0.65 * c) * (0.4 + 0.6 * q); }\n    }\n  }\n  function p"
+ },
+ {
+  "f": "motor.js",
+  "de": " pasoMano(dt); pasoMovil",
+  "a": " pasoMano(dt); if (sitio.ficha.rayos) pasoRayos(); pasoMovil"
+ },
+ {
+  "f": "motor.js",
+  "de": "sonido.actualiza(real, { x: camara.position.x, y: camara.position.y, z: camara.position.z, yaw: capitan.yaw }",
+  "a": "oido.x = camara.position.x; oido.y = camara.position.y; oido.z = camara.position.z; oido.yaw = capitan.yaw; oido.der.set(1, 0, 0).applyQuaternion(camara.quaternion); if (sonido.sinAire) sonido.esfuerzo += ((capitan.enSuelo ? lim((capitan.rapidez || 0) / 6) : 0) - sonido.esfuerzo) * (1 - Math.exp(-real * 0.35)); sonido.actualiza(real, oido"
+ },
+ {
+  "f": "motor.js",
+  "de": "capitan.pisa = (s, f) => sonido.pisada(s, f)",
+  "a": "const oido = { x: 0, y: 0, z: 0, yaw: 0, der: V3(1, 0, 0) }; let pie = 1; capitan.pisa = (s, f) => { pie = -pie; sitio?.R.alPisar?.({ quien: 'capitan', en: capitan.pos, yaw: capitan.yaw, pie, fuerza: f, suelo: s }); sonido.pisada(s, f); }"
+ }
+]
