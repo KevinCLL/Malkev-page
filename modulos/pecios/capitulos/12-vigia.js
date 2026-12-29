@@ -1,4 +1,4 @@
-// 12-vigia.js · «Novedad». Seis cajas a medias, un invento al que le faltan tres piezas y alguien que lleva mil ochocientos veinticuatro ciclos sin girarse.
+// 12-vigia.js · «Novedad». Seis cajas a medias, un invento al que le faltan tres piezas y alguien que lleva ochocientos veinticuatro ciclos sin girarse.
 import { crearSonda } from '../personajes/sondas.js';
 import { ponerGato } from '../personajes/gato.js';
 import { crearRecuerdo } from '../historia/recuerdos.js';
@@ -27,7 +27,7 @@ export const capitulo = {
     await C.charla([
       ['ada', 'Vigía-3. Ciclo 202. La pusieron a mirar El Abismo, por si salía algo.'],
       ['vega', 'De ahí no sale nada. Es lo único que se sabe de él.', { gesto: 'duda' }],
-      ['ada', 'Mil ochocientos veinticuatro ciclos. Todos con la misma frase.'],
+      ['ada', 'Ochocientos veinticuatro ciclos. Todos con la misma frase.'],
       ['pulcro', '¡Bip! ¡He contestado a la señal! ¡Me ha mandado un formulario! ¡Con casillas!'],
       ['tuerca', 'Hmpf. Se han encontrado.'],
       ['sputnik', 'Mau. «Sin novedad es una novedad buenísima.»'],
@@ -81,7 +81,7 @@ export const capitulo = {
       C.rumbo('Entra en El Trastero.'); C.pistas([[45, 'tuerca', 'Despega la cinta y empuja. Las dos cosas, y por ese orden.'], [95, 'vega', 'La puerta está al final de la cubierta, debajo del letrero.']]);
       C.deCamino([
         { tras: 2.2, di: [['tuerca', 'Cinta de embalar en una puerta. Quien cierra así piensa volver.']] },
-        { cerca: { x: 0, y: 1, z: 0 }, radio: 2.6, tras: 1.2, di: [['sputnik', 'Mrrau. «Una nave hecha de cajas. Por fin alguien con criterio.»']] },
+        { cerca: { x: 0, y: 1, z: 0 }, radio: 2.6, tras: 1.2, di: [['sputnik', 'Mrrau. «Una nave hecha de cajas. Me la pido.»']] },
       ]);
       await C.hasta(() => puerta.abierta && cap.pos.z < -0.7);
     }, { hecho: () => puerta.abre() });

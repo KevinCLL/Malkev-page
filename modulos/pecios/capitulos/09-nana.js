@@ -207,7 +207,7 @@ export const capitulo = {
 
     // 7 · nadie se ha dormido
     await C.paso('manana', async () => {
-      C.rumbo('Vuelve con Nana.'); C.aparte(() => C.radio([0.6, ['vega', '…y tres. No me he dormido. Miraba el mapa muy de cerca.'], ['tuerca', 'Hmpf. ¿Quién ha dado la luz?'], ['ada', 'Perdona. Estaba en 2011. ¿Y quién ha recogido?']]));
+      C.rumbo('Vuelve con Nana.'); C.aparte(() => C.radio([0.6, ['vega', '…y tres. No me he dormido. Miraba el mapa muy de cerca.'], ['tuerca', 'Hmpf. ¿Quién ha dado la luz?'], ['ada', 'Perdona. Estaba en 2013. ¿Y quién ha recogido?']]));
       await C.hasta(() => !cap.sentado); await C.cerca('sonda', 2.2, 3.4); C.rumbo(null);
       await habla([elige('Mmm. Buenos días. Has llegado a la sexta vuelta. Nadie había pasado de la cuarta.', ['¿Y la última estrofa?', '¿He roncado?', '¿Cuánto he dormido?'], { gesto: 'saludo' }), segun(['No la he cantado. No quedaba nadie. Me la guardo.', 'En la. Muy afinado. Lo han aprovechado todas.', 'Una canción. Ni un segundo más.']), () => C.decir('sonda', dijo ? 'La última estrofa, otro día. Es para cuando no se duerma nadie.' : 'Es para cuando no se duerma nadie. Alguna vez tocará.'), ['sputnik', 'Mrrau. «Yo no dormía. Te hacía de manta.»'], ['sonda', 'Llevo un papel detrás del altavoz. Por eso vibro un poco. ¿Me lo miras?']]);
       C.rumbo('Mira detrás del altavoz de Nana.'); await C.toque({ id: 'papel', en: donde.nana, texto: 'Mirar detrás del altavoz', radio: 2.3, tol: 0.6, atraves: true }); C.rumbo(null); libre = false; callate(3); S.sonido.golpe({ tipo: 'tela', en: donde.nana, fuerza: 0.6 }); await C.espera(0.6); await C.pliegue();
