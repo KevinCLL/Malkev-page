@@ -115,8 +115,8 @@ export class TablaPiezas {
 export class Obra {
   constructor({ finura = 0.5, celda = 30 } = {}) { this.finura = finura; this.celda = celda; this.piezas = []; this.tabla = new TablaPiezas(); this.tejido = new Tejido(); this.luces = []; this.grupos = ['base']; this.choques = new Tira(Float32Array, 9 * 4096); this.suelos = new Tira(Uint8Array, 4096); this.cerrada = false; }
   grupo(g = 'base') { let i = this.grupos.indexOf(g); if (i < 0) { if (this.grupos.length >= 4) throw new Error(`no caben más de 4 grupos de luz: «${g}»`); i = this.grupos.push(g) - 1; } return i; }
-  pieza(geo, m, op = {}) { const mt = material(m); mt.g = this.grupo(mt.grupo); this.piezas.push({ geo, mt, M: matriz(op.en), zona: op.zona || '', choca: op.choca ?? true, fino: op.fino, sombra: op.sombra ?? true, vidrio: false }); }
-  cristal(geo, op = {}) { const mt = material({ tipo: 'vidrio', color: '#dff2ff', rugosidad: 0.06, opacidad: 0.12, ...op, lamina: op.lamina }); mt.g = this.grupo(mt.grupo); this.piezas.push({ geo, mt, M: matriz(op.en), zona: op.zona || '', choca: op.choca ?? true, fino: op.fino, sombra: false, vidrio: true }); }
+  pieza(geo, m, op = {}) { const mt = material(m); mt.g = this.grupo(mt.grupo); this.piezas.push({ geo, mt, M: matriz(op.en), zona: op.zona || '', choca: op.choca ?? true, fino: op.fino, sombra: op.sombra ?? true, vidrio: op.vidrio ?? mt.opacidad < 1, movil: op.movil ?? null, local: op.local ?? null }); }
+  cristal(geo, op = {}) { const mt = material({ tipo: 'vidrio', color: '#dff2ff', rugosidad: 0.06, opacidad: 0.12, ...op, lamina: op.lamina }); mt.g = this.grupo(mt.grupo); this.piezas.push({ geo, mt, M: matriz(op.en), zona: op.zona || '', choca: op.choca ?? true, fino: op.fino, sombra: false, vidrio: true, movil: null, local: null }); }
   choque(geo, op = {}) { this._choca(geo, matriz(op.en), op.suelo ?? 0); }
   _choca(geo, M, suelo) {
     const p = geo.attributes.position, I = geo.index?.array, n = I ? I.length : p.count, t = this.choques, s = this.suelos; t.hazSitio(n * 3); s.hazSitio(n / 3);
@@ -125,7 +125,7 @@ export class Obra {
   /** Coloca, trocea y junta. `respiro` suelta la página cada pocos milisegundos. */
   async cierra(respiro) {
     for (const p of this.piezas) {
-      p.i = this.tabla.pon(p.geo, p.M, p.mt); const L = p.fino ?? this.finura; p.r = this.tejido.echa(p.geo, p.M, p.mt, p.i, L);
+      p.i = this.tabla.pon(p.geo, p.local || p.M, p.mt); const L = p.fino ?? this.finura; p.r = this.tejido.echa(p.geo, p.M, p.mt, p.i, L);
       if (p.mt.dosCaras) { const b = this.tejido.echa(p.geo, p.M, p.mt, p.i, L, true); p.r.v1 = b.v1; p.r.i1 = b.i1; }
       if (p.choca) this._choca(p.geo, p.M, p.mt.t); if (respiro) await respiro();
     }
@@ -139,8 +139,8 @@ export class Obra {
     const T = this.tejido, lotes = new Map(), C = this.celda, cen = new THREE.Vector3();
     for (const p of this.piezas) {
       if (p.r.i1 === p.r.i0) continue; let clave = `${p.zona}|${p.vidrio ? 'v' : 's'}`;
-      if (C) { p.geo.boundingSphere || p.geo.computeBoundingSphere(); cen.copy(p.geo.boundingSphere.center).applyMatrix4(p.M); clave += `|${Math.floor(cen.x / C)},${Math.floor(cen.z / C)}`; }
-      let l = lotes.get(clave); if (!l) lotes.set(clave, l = { zona: p.zona, vidrio: p.vidrio, piezas: [], v: 0, i: 0 }); l.piezas.push(p); l.v += p.r.v1 - p.r.v0; l.i += p.r.i1 - p.r.i0;
+      if (p.movil) clave += `|m${p.movil.n}`; else if (C) { p.geo.boundingSphere || p.geo.computeBoundingSphere(); cen.copy(p.geo.boundingSphere.center).applyMatrix4(p.M); clave += `|${Math.floor(cen.x / C)},${Math.floor(cen.z / C)}`; }
+      let l = lotes.get(clave); if (!l) lotes.set(clave, l = { zona: p.zona, vidrio: p.vidrio, movil: p.movil, piezas: [], v: 0, i: 0 }); l.piezas.push(p); l.v += p.r.v1 - p.r.v0; l.i += p.r.i1 - p.r.i0;
     }
     const sal = [];
     for (const l of lotes.values()) {
@@ -153,11 +153,17 @@ export class Obra {
         for (const k in a) { const [, s, de] = a[k]; if (k === 'normal') { for (let q = v0, o = w * 4; q < v1; q++, o += 4) { arr.normal[o] = Math.round(de[q * 3] * 127); arr.normal[o + 1] = Math.round(de[q * 3 + 1] * 127); arr.normal[o + 2] = Math.round(de[q * 3 + 2] * 127); } } else arr[k].set(de.subarray(v0 * s, v1 * s), w * s); }
         for (let q = i0; q < i1; q++) idx[j++] = T.idx[q] - v0 + w; w += v1 - v0;
       }
-      for (const k in a) g.setAttribute(k, new THREE.BufferAttribute(arr[k], a[k][1], a[k][3])); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
-      sal.push({ geometria: g, zona: l.zona, vidrio: l.vidrio });
+      if (l.movil) aLocal(arr, l.movil.M0); for (const k in a) g.setAttribute(k, new THREE.BufferAttribute(arr[k], a[k][1], a[k][3])); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
+      sal.push({ geometria: g, zona: l.zona, vidrio: l.vidrio, movil: l.movil });
     }
     return sal;
   }
+}
+
+/** Lo que se horneó en la postura en la que nace un móvil, pasado a las medidas de su grupo: así gira y viaja con él. */
+function aLocal(arr, M0) {
+  const I = new THREE.Matrix4().copy(M0).invert(), q = new THREE.Quaternion(), e = new THREE.Vector3(); I.decompose(v, q, e); const P = arr.position; for (let i = 0; i < P.length; i += 3) { v.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(I); P[i] = v.x; P[i + 1] = v.y; P[i + 2] = v.z; }
+  for (const k of ['normal', 'aDir']) { const N = arr[k]; if (N) for (let i = 0; i < N.length; i += 4) { v.set(N[i], N[i + 1], N[i + 2]).applyQuaternion(q); N[i] = Math.round(v.x); N[i + 1] = Math.round(v.y); N[i + 2] = Math.round(v.z); } }
 }
 
 /** Geometría para algo que se mueve, con sus partes ya pintadas. `partes`: [[geometría, material, en], …]. */

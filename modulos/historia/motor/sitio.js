@@ -3,7 +3,11 @@
 import * as THREE from 'three';
 import { Obra, PALETA, lineal, matriz, material, tejerMovil } from './obra.js';
 import { GLSL } from './materia.js';
-import { crearHaz, crearSombra } from './efectos.js';
+import { crearHaz, crearSombra, crearDestellos } from './efectos.js';
+import { ponerLibelula } from './libelula.js';
+import { crearMusgo } from './musgo.js';
+import { crearMarNiebla } from './niebla.js';
+import { crearCielo } from './cielo.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), suave = t => t * t * (3 - 2 * t);
 /** Azar con semilla: r() de 0 a 1, r.entre(a, b), r.entero(a, b), r.uno(lista), r.si(probabilidad). */
@@ -22,7 +26,7 @@ class Papel {
 
 export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, respiro = async () => {}, progreso = () => {} }) {
   const vivo = !!motor, obra = new Obra({ finura: ficha.finura ?? 0.5, celda: ficha.celda ?? 30 }), papel = new Papel(ficha.papel ?? 2048);
-  const R = { obra, papel, moviles: [], vivas: [], usables: [], zonas: [], propios: [], oidos: new Map(), pantallas: [], tareas: new Set(), asientos: [], fondos: [], niebla: null, salidas: [], flotantes: [], grupos: { base: { v: 1, a: 1, s: 1 } }, haces: [], sombras: [], alAcabar: [] };
+  const R = { obra, papel, moviles: [], vivas: [], usables: [], zonas: [], propios: [], oidos: new Map(), pantallas: [], tareas: new Set(), asientos: [], fondos: [], niebla: null, salidas: [], flotantes: [], grupos: { base: { v: 1, a: 1, s: 1 } }, haces: [], sombras: [], alAcabar: [], horneados: 0 };
   const nada = () => {}, S = { ficha, paleta: PALETA, estado, guardar, glsl: GLSL, uniformes: motor?.uniformes ?? {}, azar, respiro, progreso, lineal, matriz, THREE, horno: !vivo };
 
   // ——— geometría ———
@@ -30,7 +34,8 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   S.movil = (g, m, op = {}) => {
     const partes = Array.isArray(g) ? g : [[g, m]]; if (Array.isArray(g) && m && !op.en && (m.en || m.choca !== undefined || m.zona || m.flota)) op = m;
     const grupo = new THREE.Group(); matriz(op.en).decompose(grupo.position, grupo.quaternion, grupo.scale); grupo.userData.zona = op.zona || ''; grupo.choca = !!op.choca; grupo.brillo = 1; grupo.tinte = null; grupo.nombre = op.id || '';
-    if (vivo) { const r = { grupo, partes, op, tejidos: null, mat: null, choque: null, sonda: 0 }; R.moviles.push(r); if (op.flota) R.flotantes.push({ g: grupo, vel: V3(), giro: V3(), radio: op.radio ?? 0.25, q0: grupo.quaternion.clone(), quieto: false, k: Math.random() * 9 }); } else for (const [q, mt] of partes) obra.grupo(material(mt).grupo);
+    const hor = op.hornea ? { n: ++R.horneados, M0: matriz(op.en), grupo } : null; if (hor) for (const [q, mt, en] of partes) { const l = matriz(en); obra.pieza(q, mt, { en: new THREE.Matrix4().multiplyMatrices(hor.M0, l), local: l, movil: hor, choca: false, fino: op.fino, sombra: op.sombra, zona: op.zona }); }
+    if (vivo) { const r = { grupo, partes, op, hor, mat: null, choque: null, sonda: 0 }; R.moviles.push(r); if (op.flota) R.flotantes.push({ g: grupo, vel: V3(), giro: V3(), radio: op.radio ?? 0.25, q0: grupo.quaternion.clone(), quieto: false, k: Math.random() * 9 }); } else if (!hor) for (const [q, mt] of partes) obra.grupo(material(mt).grupo);
     return grupo;
   };
   /** Material con dibujo: `pintar(ctx, w, h)` en píxeles. La geometría lo recibe por su `uv` (0,0 abajo a la izquierda). */
@@ -58,6 +63,12 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   S.haz = (o, op = {}) => { if (!vivo) return new THREE.Group(); const h = crearHaz(o, motor.uniformes, motor.ruido); matriz(op.en).decompose(h.position, h.quaternion, h.scale); h.userData.zona = op.zona || ''; R.haces.push(h); R.propios.push(h); return h; };
   S.sombra = (radio, fuerza) => { const s = crearSombra(radio, fuerza); if (vivo) R.propios.push(s); return s; };
   S.faro = o => { if (vivo) motor.faro(o); };
+  /** Cosas ya hechas que sirven en más de un sitio. En el horno no pintan nada. */
+  S.libelula = op => ponerLibelula(S, op);
+  S.cielo = o => { if (!vivo) return null; const c = crearCielo(o, motor.uniformes); S.propio(c.grupo, { cubre: true }); return c; };
+  S.marNiebla = (o, op = {}) => { if (!vivo) return { luz: 0 }; return S.propio(crearMarNiebla(o, motor.uniformes, motor.ruido), op); };
+  S.musgo = (o, op = {}) => { if (!vivo) return { cargas: [], matas: o.matas, carga: 0, alumbra: nada, llena: nada, paso: nada }; const m = S.propio(crearMusgo(o, motor), op); R.tareas.add(m); return m; };
+  S.destellos = (n, color, op = {}) => { if (!vivo) return { pon: nada }; return S.propio(crearDestellos(n, color), op); };
 
   // ——— zonas y límites ———
   S.zona = (id, o) => { const c = o.caja, z = { id, eco: 0.25, exterior: false, ...o, a: V3(...c[0]), b: V3(...c[1]) }; z.vol = (z.b.x - z.a.x) * (z.b.y - z.a.y) * (z.b.z - z.a.z); R.zonas.push(z); return z; };

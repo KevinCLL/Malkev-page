@@ -61,7 +61,7 @@ void main(){
   if (uMovil > .5) {
     vN = gira(uGiro, normal); vQ = suma(uGiro, q); vec3 n = normalize(vN), k = n*n;
     vLuz = (n.x > 0. ? uAmb[0] : uAmb[1])*k.x + (n.y > 0. ? uAmb[2] : uAmb[3])*k.y + (n.z > 0. ? uAmb[4] : uAmb[5])*k.z; vDir = uAmbDir;
-  } else { vN = normal; vQ = q; vLuz = abre(aLuz0)*uGrupos.x + abre(aLuz1)*uGrupos.y + abre(aLuz2)*uGrupos.z + abre(aLuz3)*uGrupos.w; vDir = aDir; }
+  } else { vN = normal; vQ = q; vLuz = abre(aLuz0)*uGrupos.x + abre(aLuz1)*uGrupos.y + abre(aLuz2)*uGrupos.z + abre(aLuz3)*uGrupos.w; vDir = aDir; if (uMovil > .1) { vN = gira(uGiro, normal); vQ = suma(uGiro, q); vDir.xyz = gira(uGiro, aDir.xyz); } }
   gl_Position = projectionMatrix*viewMatrix*w;
 }`;
 
@@ -132,9 +132,9 @@ export class Materia {
     if (transparente) { m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; }
     return m;
   }
-  /** Material para algo que se mueve: la luz le llega de `amb` (seis colores, uno por lado) y no de sus vértices. */
-  movil(transparente = false) {
-    const suyos = { uMovil: { value: 1 }, uGiro: { value: new THREE.Vector4(0, 0, 0, 1) }, uAmb: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0.2, 0.2, 0.2)) }, uAmbDir: { value: new THREE.Vector4(0, 1, 0, 0) }, uTono: { value: new THREE.Vector4(1, 1, 1, 1) }, uOpaco: { value: transparente ? 0 : 1 } };
+  /** Material para algo que se mueve: la luz le llega de `amb` (seis colores, uno por lado) y no de sus vértices, salvo que sea grande y la lleve horneada. */
+  movil(transparente = false, horneado = false) {
+    const suyos = { uMovil: { value: horneado ? 0.25 : 1 }, uGiro: { value: new THREE.Vector4(0, 0, 0, 1) }, uAmb: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0.2, 0.2, 0.2)) }, uAmbDir: { value: new THREE.Vector4(0, 1, 0, 0) }, uTono: { value: new THREE.Vector4(1, 1, 1, 1) }, uOpaco: { value: transparente ? 0 : 1 } };
     const m = this._material(suyos, transparente); m.userData.suyos = suyos; this.moviles.add(m); return m;
   }
   dispose() { this.solida.dispose(); this.vidrio.dispose(); for (const m of this.moviles) m.dispose(); this.cuboNegro.dispose(); for (const k of ['uDetalle', 'uPiezas', 'uLaminas']) this.propios[k].value?.dispose(); }
