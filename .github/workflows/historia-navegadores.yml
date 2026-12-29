@@ -1,10 +1,10 @@
-# La historia en otros navegadores: la portada (en móvil, tableta y ordenador), la primera noche en el cuarto de escucha con el primer viaje, y los capítulos 1 y 5. En el motor de Safari, en Firefox, en el Chrome de Windows y en un Mac.
-# Juega la historia tal como está en la rama del hilo principal, con los arreglos de este repaso puestos encima (entregas/repaso/arreglos.cjs). Solo corre en esta rama, y solo al tocar estas pruebas o este fichero. No publica nada.
+# La historia entera en otros navegadores: los trece capítulos, cada uno con su robot, en el motor de Safari y en Chrome y Firefox de Windows.
+# Con el motor y los capítulos como están en las ramas de cada hilo, y los arreglos de este repaso puestos encima (entregas/repaso). Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
 name: La historia en otros navegadores
 on:
   push:
     branches: [claude/project-thread-cgqpwa]
-    paths: ['modulos/historia/pruebas/portada-navegadores.mjs', 'modulos/historia/pruebas/prologo.js', '.github/workflows/historia-navegadores.yml']
+    paths: ['.github/workflows/historia-navegadores.yml']
 permissions:
   contents: read
 concurrency:
@@ -12,20 +12,20 @@ concurrency:
   cancel-in-progress: true
 jobs:
   jugar:
-    name: historia en ${{ matrix.en.que }}
+    name: ${{ matrix.en.que }}, ${{ matrix.parte.n }}
     strategy:
       fail-fast: false
       matrix:
         en:
           - { que: safari, maquina: ubuntu-latest, navegador: webkit }
-          - { que: firefox, maquina: ubuntu-latest, navegador: firefox, ventana: 1 }   # sin tarjeta gráfica, Firefox solo tiene WebGL en una ventana
           - { que: windows, maquina: windows-latest, navegador: chrome }
           - { que: firefox-windows, maquina: windows-latest, navegador: firefox }
-          # los Mac son los únicos con tarjeta gráfica de verdad: en ellos se mide además lo que cuesta dibujar cada vista, y va todo de uno en uno
-          - { que: safari-mac, maquina: macos-latest, navegador: webkit, peso: 1, calidad: alto, lienzo: 1600x900 }
-          - { que: chrome-mac, maquina: macos-latest, navegador: chrome, peso: 1, calidad: alto, lienzo: 1600x900 }
+        parte:
+          - { n: 1, lista: 'farolillo marea polilla duermevela linterna' }
+          - { n: 2, lista: 'paciencia cometa lirio errante' }
+          - { n: 3, lista: 'nana grulla vigia sextante' }
     runs-on: ${{ matrix.en.maquina }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     continue-on-error: true
     defaults:
       run:
@@ -39,9 +39,28 @@ jobs:
             entregas/repaso
       - uses: actions/checkout@v7
         with:
-          ref: 7afcb62bfdb13e7e7e5319bcfc2ec16badefc66d
-          path: principal
+          ref: 9532bd3e53fd737e6452a3526878f810aa77fc37
+          path: ahora
           sparse-checkout: modulos/historia
+      # el sitio del capítulo 2, las ciudades con el capítulo 7 y los pecios, de las ramas de sus hilos
+      - uses: actions/checkout@v7
+        with:
+          ref: 0cab2913a3b2b0806aea01cd9854aa0c9bc8282b
+          path: paciencia
+          sparse-checkout: modulos/historia/sitios
+      - uses: actions/checkout@v7
+        with:
+          ref: 2c0ab3199bb076f99dea52dcecea60b8b0554263
+          path: ciudades
+          sparse-checkout: |
+            modulos/ciudades
+            modulos/historia/capitulos
+            modulos/historia/pruebas
+      - uses: actions/checkout@v7
+        with:
+          ref: c1681298ae2c0b7cfe691df2930590f4680ac3d1
+          path: pecios
+          sparse-checkout: modulos/pecios
       # three, las letras y los mandos del móvil, de la nave 1.9.9 construida
       - uses: actions/checkout@v7
         with:
@@ -54,31 +73,28 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: node entregas/repaso/arreglos.cjs principal/modulos/historia
+      - run: |
+          cp -r paciencia/modulos/historia/sitios/ceniza paciencia/modulos/historia/sitios/ceniza.js paciencia/modulos/historia/sitios/ceniza.luz.json ahora/modulos/historia/sitios/
+          patch -p1 -d ahora/modulos/historia < entregas/repaso/tanda-2.patch
       - run: npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - if: matrix.en.navegador != 'chrome'
         run: cd modulos/historia/pruebas && npx playwright install --with-deps ${{ matrix.en.navegador }}
       - run: |
-          mkdir -p salida; P=modulos/historia/pruebas; C="${{ matrix.en.calidad || 'medio' }}"
-          con() { if [ "$RUNNER_OS" = Linux ] && [ -n "$CON_VENTANA" ]; then xvfb-run -a -s "-screen 0 1400x900x24" "$@"; else "$@"; fi; }
-          uno() { local n=$1; shift; con node "$@" > "salida/$n.txt" 2>&1 || echo "$n: con fallos"; }
-          portada() { uno portada $P/portada-navegadores.mjs salida/portada "$C"; }
-          prologo() { uno prologo $P/navegadores.mjs "" $P/prologo.js salida/prologo "&cuarto=1&calidad=$C"; }
-          c1() { VIVO=1 uno c1 $P/navegadores.mjs farolillo principal/$P/c1-farolillo.js salida/c1 "&calidad=$C"; }
-          c5() { VIVO=1 uno c5 $P/navegadores.mjs polilla principal/$P/c5-polilla.js salida/c5 "&calidad=$C"; }
-          if [ "$RUNNER_OS" = macOS ]; then portada; prologo; c1; c5; else portada & prologo & wait; c1 & c5 & wait; fi
-          for f in salida/*.txt; do echo "::group::$f"; cut -c1-600 "$f"; echo "::endgroup::"; done; tail -qn 1 salida/*.txt
+          mkdir -p salida; P=modulos/historia/pruebas
+          for c in ${{ matrix.parte.lista }}; do
+            f=$(ls ahora/$P/c*-$c.js ciudades/$P/c*-$c.js 2>/dev/null | head -n 1); t=$SECONDS
+            node $P/navegadores.mjs $c "$f" salida/$c "&calidad=medio" > salida/$c.txt 2>&1 || echo "$c: con fallos"
+            echo "== $c, $((SECONDS - t)) s"; grep -v "^(" salida/$c.txt | tail -n 5 | cut -c1-500
+          done
         env:
           NAVEGADOR: ${{ matrix.en.navegador }}
-          CON_VENTANA: ${{ matrix.en.ventana }}
-          RAICES: principal,nave/web/modulos/nave-unificada
-          LIENZO: ${{ matrix.en.lienzo || '960x540' }}
-          PESO: ${{ matrix.en.peso }}
+          RAICES: ahora,ciudades,pecios,nave/web/modulos/nave-unificada
+          LIENZO: 960x540
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: historia-${{ matrix.en.que }}
+          name: historia-${{ matrix.en.que }}-${{ matrix.parte.n }}
           path: salida
           retention-days: 2
