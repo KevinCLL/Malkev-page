@@ -129,7 +129,7 @@ export const capitulo = {
       // la lámpara grande
       S.sonido.tono({ hz: 87.3, dura: 9, fuerza: 0.2, ataque: 1.4 }); for (let i = 0; i < 3; i++) S.sonido.campana({ hz: HZ[i], dura: 5, fuerza: 0.15, en: { x: 0, y: L.y, z: 0 }, retraso: i * 0.9 }); S.luces.poner('lampara', 1, 4.5); C.aparte(() => C.anima(4.5, k => { piezas.lampara.pon(k); crece.fuerza = 1.7 * (1 - k); })); C.musica(mayor); sonda.gesto('susto'); await C.espera(2.4);
       // y contestan de lejos
-      C.aparte(async () => { for (let i = 0; i < lejos.length; i++) { S.sonido.campana({ hz: HZ[i % 3], dura: 4, fuerza: 0.05, alcance: 900 }); C.aparte(() => C.anima(1.6, k => piezas.lejanas.pon(i, { k }))); await C.espera(0.55 + (i % 3) * 0.3); } });
+      C.aparte(async () => { for (let i = 0; i < lejos.length; i++) { S.sonido.campana({ hz: HZ[i % 3], dura: 4, fuerza: 0.05, alcance: 900 }); C.aparte(async () => { await C.anima(0.7, k => piezas.lejanas.pon(i, { k: 2.1 * k })); await C.anima(1.8, k => piezas.lejanas.pon(i, { k: 2.1 - 1.1 * k })); }); await C.espera(0.55 + (i % 3) * 0.3); } });
       await C.mira({ x: lejos[1].x, y: 26, z: lejos[1].z }, 2.6); await C.espera(2.6);
       await C.radio([['vega', 'Nueve faros. Contestan todos.']]);
     }, { hecho: () => { S.luces.poner('lampara', 1, 0); piezas.lampara.pon(1); piezas.LEJOS.forEach((_, i) => piezas.lejanas.pon(i, { k: 1 })); }, en: () => { const p = F.en(F.fin + 1.0, 1.35, H + 0.05); return { x: p.x, y: p.y, z: p.z, yaw: F.sale + Math.PI }; } });
