@@ -85,9 +85,9 @@ export function crearBandejas(S, { suelo, alto, solEn, marcha, alumbra, diana = 
   // ——— plantar y recoger ———
   const cuesta = (x, z, p = 0.4) => Math.hypot(alto(x + p, z) - alto(x - p, z), alto(x, z + p) - alto(x, z - p)) / (2 * p); let madre = null;
   function hueco() {   // dónde caería la bandeja si se plantara ahora
-    if (!B.activas || B.quedan <= 0 || S.capitan.sentado || S.capitan.modo !== 'andar') return null; const o = S.camara.position, d = S.capitan.mira; if (d.y > -0.12) return null; const t = marcha(o, d, 7); if (t >= 6.4) return null; const Q = aqui.copy(o).addScaledVector(d, t), lejos = Math.hypot(Q.x - o.x, Q.z - o.z); if (lejos < 0.55 || lejos > 3.6) return null;
+    if (!B.activas || B.quedan <= 0 || S.capitan.sentado || S.capitan.modo !== 'andar') return null; const o = S.camara.position, d = S.capitan.mira; if (d.y > -0.12) return null; const t = marcha(o, d, 7); if (t >= 6.4) return null; const Q = aqui.copy(o).addScaledVector(d, t), lejos = Math.hypot(Q.x - o.x, Q.z - o.z); if (lejos < 0.55 || lejos > 4.4) return null;
     let C = null, nota = 1.9; madre = null; for (const b of lista) {   // en la mancha de otra: el plato se pone en alto y la de antes se corrige lo justo para darle de lleno
-      if (!b.sale || !b.suelo0) continue; const k = Math.hypot(b.E.x - Q.x, b.E.z - Q.z); if (k > nota || Math.hypot(b.E.x - o.x, b.E.z - o.z) > 4.6) continue; const P = tmp.copy(b.E); dirv.subVectors(b.C, P).setY(0).normalize();
+      if (!b.sale || !b.suelo0) continue; const k = Math.hypot(b.E.x - Q.x, b.E.z - Q.z); if (k > nota || Math.hypot(b.E.x - o.x, b.E.z - o.z) > 5.2) continue; const P = tmp.copy(b.E); dirv.subVectors(b.C, P).setY(0).normalize();
       for (let a = 0; a < 7; a++) { const x = P.x + dirv.x * a * 0.22, z = P.z + dirv.z * a * 0.22; if (cuesta(x, z) > 0.95) continue; let bien = false; for (const h of [1.0, 0.85, 0.7, 0.58, 0.47]) { tmp2.set(x, alto(x, z) + h, z).sub(b.C); const l = tmp2.length(); if (marcha(b.C, tmp2.divideScalar(l), l) < l - 0.25) continue; C = V3(x, alto(x, z) + h, z); bien = true; break; } if (bien) { nota = k; madre = b; break; } }
     }
     if (!C) { const y = alto(Q.x, Q.z), P = tmp.set(Q.x, y + 1.0, Q.z); if (solEn(P) > 0.55 && Math.hypot(Q.x - CX, Q.z - CZ) < 37 && Math.hypot(Q.x, Q.z) > 5) C = V3().copy(P); } if (!C) return null; for (const b of lista) if (b.puesta && b.C.distanceTo(C) < 1.0) return null; return cuesta(C.x, C.z) > 1.05 ? null : C;
@@ -140,6 +140,8 @@ export function crearBandejas(S, { suelo, alto, solEn, marcha, alumbra, diana = 
       if (!S.capitan.sentado) { const p = S.capitan.pos, x = p.x - b.C.x, z = p.z - b.C.z, l = Math.hypot(x, z); if (l < 0.55 && l > 1e-3 && Math.abs(p.y - b.C.y + 1) < 1.8) { const k = (0.55 - l) * (1 - Math.exp(-dt * 14)) / l; p.x += x * k; p.z += z * k; } } }
     reparte();
   };
+  /** Las planta donde llegan de sobra: las primeras `n`, cada una mirando a la siguiente y la última, a la piedra. Es la ayuda de quien no da con ello. */
+  B.coloca = n => { const L = [[0.01, 0.70, -72], [10.82, -7.556, -52.48], [-4.2, -11.36, -50.09], [1.5, alto(1.5, -37.6) + 0.95, -37.6]].map(v => V3(...v)), de = SOLV.clone(); L.push(diana.centro.clone()); for (const b of lista) if (b.puesta) { b.puesta = false; pon(b); } B.quedan = 4; for (let i = 0; i < Math.min(4, n); i++) { const d = L[i + 1].clone().sub(L[i]).normalize(); planta(L[i], d.clone().add(de).normalize(), true); de.copy(d).negate(); } reparte(); guarda(); };
   B.plantar = planta; B.recoger = recoge; B.reparte = reparte; B.pon = pon; B.ojo = ojo;
   if (Array.isArray(E.bandejas)) { let n = 0; E.bandejas.forEach(v => { if (v) { const b = planta(V3(v[0], v[1], v[2]), V3(v[3], v[4], v[5]), true); if (b) n++; } }); B.quedan = E.quedan ?? 0; } for (const b of lista) pon(b);
   return B;

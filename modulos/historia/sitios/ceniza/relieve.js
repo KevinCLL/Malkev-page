@@ -26,6 +26,8 @@ export function cercaGrieta(x, z, sal = {}) {
   let mejor = 1e9, D = 0, W = 1, S = 0, s0 = 0; for (let i = 0; i < GRIETA.length - 1; i++) { const a = GRIETA[i], b = GRIETA[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = lim(((x - a[0]) * dx + (z - a[1]) * dz) / l2), px = a[0] + dx * t - x, pz = a[1] + dz * t - z, d = Math.sqrt(px * px + pz * pz), w = a[3] + (b[3] - a[3]) * t, k = d - w * 0.6; if (k < mejor) { mejor = k; D = a[2] + (b[2] - a[2]) * t; W = w; sal.d = d; S = s0 + Math.sqrt(l2) * t; } s0 += Math.sqrt(l2); } sal.D = D; sal.W = W; sal.s = S; return sal;
 }
 
+/** Por dónde se sube al rellano del sol. */
+export const RAMPA = 15.4, HUNDE = 2.2;
 /** El cráter grande y el llano, sin los pequeños ni la grieta. */
 export function base(x, z) {
   const dx = x - CX, dz = z - CZ, r = Math.sqrt(dx * dx + dz * dz), a = Math.atan2(dx, dz), ca = Math.cos(a), sa = Math.sin(a);
@@ -35,7 +37,9 @@ export function base(x, z) {
   let h; if (q < 1) { const t = lim((q - 0.52) / 0.48), pared = t * t * (1.62 - 0.62 * t) , fondo = -9.4 + 0.5 * g8(x, z) * (1 - t); h = fondo + (borde - fondo) * (0.16 * suave(0, 0.35, t) * t + pared * (1 - 0.16 * t)); }
   else h = borde + (-2.25) * (1 - Math.pow(q, -3.1)) - borde * suave(1, 1.9, q);
   // el rellano de la pared de enfrente, la que ve el sol: ahí se planta la primera bandeja
-  const lejos = suave(0.1, -0.55, ca); if (lejos > 0 && q > 0.8 && q < 1.02) { const b = -1.75 + borde * 0.7, k = lejos * suave(0.845, 0.885, q) * (1 - suave(0.945, 0.985, q)); h += (b - h) * k * 0.9; }
+  const lejos = suave(0.1, -0.55, ca); if (lejos > 0 && q > 0.8 && q < 1.02) { const b = -1.75 + borde * 0.7 - HUNDE * Math.exp(-(((x - RAMPA) / 5.6) ** 2)), k = lejos * suave(0.845, 0.885, q) * (1 - suave(0.945, 0.985, q)); h += (b - h) * k * 0.9; }
+  // y el derrubio por el que se sube a él, enfrente de la boca de la grieta
+  if (dz < 0 && q > 0.5 && q < 0.92) { const w = Math.exp(-(((x - RAMPA) / 2.9) ** 2)); if (w > 0.004) { const t = lim((q - 0.55) / 0.335), r = -9.3 + (borde * 0.7 + 7.55 - HUNDE) * (t - 0.02 * Math.sin(t * Math.PI * 2)); if (r > h) h += (r - h) * w * (1 - suave(0.885, 0.915, q)); } }
   h += muesca; const f = suave(0.2, 0.75, q); return h + 1.55 + f * (0.42 * g1(x, z) + 0.12 * g2(x, z));
 }
 

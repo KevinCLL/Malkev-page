@@ -94,7 +94,7 @@ void main(){
   vec3 col = vec3(0.); if (sol*mic > .001) col += SOL_C*(sol*mic*polvo(N, V, L)*(uMapa.w > .5 ? cuerpos(vW + vec3(0., .01, 0.)) : 1.));
   // lo que devuelve la pared iluminada de enfrente, y las montañas
   float re = M.g*M.g*.04; vec3 F = normalize(vec3(0., 1.5, ${(CZ - 29).toFixed(1)}) - vW); if (uMapa.w < .5 || length(vW.xz - vec2(${CX.toFixed(1)}, ${CZ.toFixed(1)})) > 33.) F = vec3(0., .19, -.98); col += SOL_C*(re*(.35 + .65*max(dot(N, F), 0.)*1.6)) + uAmbMin*(.6 + .4*N.y);
-  vec3 lz, ch; haces(vW + vec3(0., .01, 0.), N, V, d, hielo, lz, ch); col += lz; vec3 li = linterna(vW, N); col += luzViva(vW, N) + li;
+  vec3 lz, ch; haces(vW + vec3(0., .01, 0.), N, V, d, hielo, lz, ch); col += lz; vec3 li = linterna(vW, N)*.6; col += luzViva(vW, N) + li;
   col *= alb; col += ch; if (hielo > .02 && d < 14.) col += uLinternaColor*(brillos(vW, N, V, normalize(uLinternaPos - vW), d)*hielo*.05*step(.0001, li.r)/(.5 + d*d*.12));
   gl_FragColor = vec4(min(max(col, 0.), 48.), 1.);
 }`;
@@ -108,10 +108,10 @@ void main(){
   vec3 rel = vec3(0., x.y - .5, x.x - .5)*w.x + vec3(y.x - .5, 0., y.y - .5)*w.y + vec3(z.x - .5, z.y - .5, 0.)*w.z + (vec3(0., x2.y - .5, x2.x - .5)*w.x + vec3(y2.x - .5, 0., y2.y - .5)*w.y + vec3(z2.x - .5, z2.y - .5, 0.)*w.z)*.8, N = normalize(N0 - rel*2.0 - (vec3(0., x3.y - .5, x3.x - .5)*w.x + vec3(y3.x - .5, 0., y3.y - .5)*w.y + vec3(z3.x - .5, z3.y - .5, 0.)*w.z)*1.7*cerca);
   float tono = (x.w*w.x + y.w*w.y + z.w*w.z - .5)*.8 + (x2.w*w.x + y2.w*w.y + z2.w*w.z - .5)*1.1 + (x3.w*w.x + y3.w*w.y + z3.w*w.z - .5)*.6*cerca, arr = smoothstep(.45, .9, N0.y + tono*.3), k = clamp(.50 + tono + (vR.y - .5)*.35, 0., 1.); vec3 alb = mix(uGrisA*1.15, uGrisB*1.12, k); alb = mix(alb, mix(uGrisA, uGrisB, .45), arr*.6);
   float hielo = smoothstep(.34, .7, M.r + tono*.5 + N0.y*.12), filo = 0.; if (vR.y > 1.5) { float m = dot(N0, uLuzDe)*.5 + .5 + tono*.22, f = smoothstep(-.07, .07, m - 1.22 + uDeshielo*1.12); hielo = (1. - f)*(.86 + tono*.3); filo = f*(1. - f)*4.*step(.01, uDeshielo)*step(uDeshielo, .995); alb *= 1. - f*.12; }
-  if (vPi.z > .01) { float pi = texture2D(tNumeros, vPi.xy).r*smoothstep(.25, .55, vPi.z); alb = mix(alb, vec3(.86, .80, .62)*(.86 + tono*.5), clamp(pi*(1.15 + tono*1.6), 0., 1.)*.92); hielo *= 1. - pi*.75; } alb = mix(alb, uHieloC, hielo*.75); float s = smoothstep(R.z, R.w, sobre + min(vR.x*.45, .16)), ao = .45 + .55*smoothstep(-.05, max(vR.x*.5, .08), sobre);
+  if (vPi.z > .01) { float pi = texture2D(tNumeros, vPi.xy).r*smoothstep(.25, .55, vPi.z); alb = mix(alb, vec3(.60, .115, .045)*(.80 + tono*.6), clamp(pi*(1.15 + tono*1.6), 0., 1.)*.92); hielo *= 1. - pi*.75; } alb = mix(alb, uHieloC, hielo*.75); float s = smoothstep(R.z, R.w, sobre + min(vR.x*.45, .16)), ao = .45 + .55*smoothstep(-.05, max(vR.x*.5, .08), sobre);
   vec3 col = vec3(0.); if (s > .001) col += SOL_C*(.46*s*polvo(N, V, uSolDir)*smoothstep(-.02, .12, dot(N0, uSolDir))*cuerpos(vW));
   float re = M.g*M.g*.04; vec3 F = length(vW.xz - vec2(${CX.toFixed(1)}, ${CZ.toFixed(1)})) > 33. ? vec3(0., .19, -.98) : normalize(vec3(0., 1.5, ${(CZ - 29).toFixed(1)}) - vW); col += (SOL_C*(re*(.35 + max(dot(N, F), 0.))) + uAmbMin*(.6 + .4*N.y))*ao;
-  vec3 lz, ch; haces(vW + N0*.02, N, V, d, hielo, lz, ch); col += lz*smoothstep(-.05, .1, sobre + .05) + (luzViva(vW, N) + linterna(vW, N))*ao; col *= alb*(1. + filo*.9); gl_FragColor = vec4(min(max(col + ch*(1. + filo*3.), 0.), 48.), 1.);
+  vec3 lz, ch; haces(vW + N0*.02, N, V, d, hielo, lz, ch); col += lz*smoothstep(-.05, .1, sobre + .05) + (luzViva(vW, N) + linterna(vW, N)*.6)*ao; col *= alb*(1. + filo*.9); gl_FragColor = vec4(min(max(col + ch*(1. + filo*3.), 0.), 48.), 1.);
 }`;
 
 /** Prepara los uniform que comparten todos. `U`: S.uniformes. */
