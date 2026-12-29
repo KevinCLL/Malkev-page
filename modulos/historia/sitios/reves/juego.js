@@ -22,7 +22,8 @@ export function crearJuego({ S, hoja, mundo, trozos, pon, estado, avisa = () => 
   J.rumbo = (i, dx, ds, r = V()) => r.set(dx, 0, -ds).transformDirection(m0.multiplyMatrices(W, hoja.M[i]));
   const alMundo = () => { mundo.matrixWorldNeedsUpdate = true; mundo.updateMatrixWorld(true); IW.copy(W).invert(); };
   /** Mientras `f` manda, el capitán va donde ella diga. `f(dt, o, c)` devuelve true para seguir. */
-  const lleva = f => { const g = (dt, o, c) => { C = J.capitan = c; c.apoyo = null; c.enSuelo = true; c.rapidez = 0; if (f(dt, o, c) === false) { S.andares(null); c.altura = c.pos.y; if (J._lleva === g) J._lleva = null; } }; J._lleva = g; S.andares(g); };
+  // si por el camino ha empezado a mandar otra, esa se queda
+  const lleva = f => { const g = (dt, o, c) => { C = J.capitan = c; c.apoyo = null; c.enSuelo = true; c.rapidez = 0; if (f(dt, o, c) === false && J._lleva === g) { S.andares(null); c.altura = c.pos.y; J._lleva = null; } }; J._lleva = g; S.andares(g); };
   const mirar = (c, yaw, pitch, dt, f = 3) => { const k = 1 - Math.exp(-dt * f); if (yaw !== null) c.yaw += giro(yaw - c.yaw) * k; if (pitch !== null) c.pitch += (pitch - c.pitch) * k; };
 
   // ——— tirar de una esquina ———
@@ -36,8 +37,11 @@ export function crearJuego({ S, hoja, mundo, trozos, pon, estado, avisa = () => 
   function pasoTiras(dt) {
     let mueve = false; const A = J.agarre;
     if (A) {
-      const t = A.t, [x, s, y] = llano(t.trozo), dx = x - t.ra[0], ds = s - t.ra[1], q = (dx * t.dir[0] + ds * t.dir[1] - ASOMA - A.d) / t.largo, l = Math.abs(dx * t.dir[1] - ds * t.dir[0]); t.obj = lim(q);
-      if (l > 2.6 || q > 1.16 || q < -0.16 || Math.abs(y) > 2.4) J.suelta(true); else { const f = Math.exp(-dt * 9); cap.vel.x *= f; cap.vel.z *= f; }   // pesa: con ella en la mano se anda a la mitad
+      const t = A.t, [x, s, y] = llano(t.trozo), dx = x - t.ra[0], ds = s - t.ra[1], q = (dx * t.dir[0] + ds * t.dir[1] - ASOMA - A.d) / t.largo, l = dx * t.dir[1] - ds * t.dir[0]; t.obj = lim(q);
+      if (Math.abs(l) > 3.4 || q > 1.16 || q < -0.16 || Math.abs(y) > 2.4) J.suelta(true);
+      else {   // pesa: con ella en la mano se anda a la mitad. Y corre por su ranura: quien tira de lado acaba yendo recto
+        const f = Math.exp(-dt * 9), a = J.rumbo(t.trozo, t.dir[1], -t.dir[0], p1), de = cap.vel.x * a.x + cap.vel.z * a.z, k = (-l * 0.9 - de) * (1 - Math.exp(-dt * 26)); cap.vel.x = cap.vel.x * f + a.x * k; cap.vel.z = cap.vel.z * f + a.z * k;
+      }
     }
     for (const t of Object.values(J.tiras)) {
       if (Math.abs(t.obj - t.k) > 1e-5 || Math.abs(t.v) > 1e-4) { const w = J.agarre?.t === t ? 9 : 5.5, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, k0 = t.k; for (let i = 0; i < n; i++) { t.v += ((t.obj - t.k) * w * w - 2 * w * t.v) * h; t.k += t.v * h; } t.k = lim(t.k); if (Math.abs(t.obj - t.k) < 2e-5 && Math.abs(t.v) < 2e-4) { t.k = t.obj; t.v = 0; } for (const q of t.topes) if ((k0 < q - 0.004 && t.k >= q - 0.004) || (k0 > q + 0.004 && t.k <= q + 0.004)) avisa('tope', { id: t.id, k: q }); mueve = true; }
