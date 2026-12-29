@@ -4,7 +4,7 @@ name: Papel en otros navegadores
 on:
   push:
     branches: [claude/project-thread-9k8mtr]
-    paths: ['modulos/historia/pruebas/navegadores.mjs', 'modulos/historia/pruebas/c10-sonidos.js', '.github/workflows/papel-navegadores.yml']
+    paths: ['modulos/historia/pruebas/**', '.github/workflows/papel-navegadores.yml']
 permissions:
   contents: read
 concurrency:
@@ -18,7 +18,12 @@ jobs:
       matrix:
         include:
           - { que: safari, maquina: ubuntu-latest, navegador: webkit }
-          - { que: safari-mac, maquina: macos-latest, navegador: webkit }
+          # los Mac son los únicos con tarjeta gráfica de verdad: en ellos se mide además lo que cuesta dibujar cada vista
+          - { que: safari-mac, maquina: macos-latest, navegador: webkit, peso: 1 }
+          - { que: safari-mac-alto, maquina: macos-latest, navegador: webkit, peso: 1, calidad: alto, lienzo: 1600x900 }
+          - { que: chrome-mac-alto, maquina: macos-latest, navegador: chrome, peso: 1, calidad: alto, lienzo: 1600x900 }
+          - { que: chrome-mac-ultra, maquina: macos-latest, navegador: chrome, peso: 1, calidad: ultra, lienzo: 1920x1080 }
+          - { que: otro-mac-alto, maquina: macos-latest, navegador: chrome, peso: 1, calidad: alto, lienzo: 1600x900, cap: farolillo, robot: motor/modulos/historia/pruebas/c1-farolillo.js }   # otro sitio del mismo motor, para comparar
           - { que: firefox, maquina: ubuntu-latest, navegador: firefox, ventana: 1 }   # sin tarjeta gráfica, Firefox solo tiene WebGL en una ventana
           - { que: windows, maquina: windows-latest, navegador: chrome }
           - { que: firefox-windows, maquina: windows-latest, navegador: firefox }
@@ -56,11 +61,13 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - if: matrix.navegador != 'chrome'
         run: cd modulos/historia/pruebas && npx playwright install --with-deps ${{ matrix.navegador }}
-      - run: ${{ matrix.ventana && 'xvfb-run -a -s "-screen 0 1280x800x24"' || '' }} node modulos/historia/pruebas/navegadores.mjs grulla modulos/historia/pruebas/c10-grulla.js,modulos/historia/pruebas/c10-sonidos.js salida "&calidad=medio" || true
+      - run: ${{ matrix.ventana && 'xvfb-run -a -s "-screen 0 1280x800x24"' || '' }} node modulos/historia/pruebas/navegadores.mjs ${{ matrix.cap || 'grulla' }} ${{ matrix.robot || 'modulos/historia/pruebas/c10-grulla.js,modulos/historia/pruebas/c10-sonidos.js' }} salida "&calidad=${{ matrix.calidad || 'medio' }}" || true
         env:
           NAVEGADOR: ${{ matrix.navegador }}
           CON_VENTANA: ${{ matrix.ventana }}
           RAICES: .,motor,nave/web/modulos/nave-unificada
+          LIENZO: ${{ matrix.lienzo || '960x540' }}
+          PESO: ${{ matrix.peso }}
           VIVO: 1
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
