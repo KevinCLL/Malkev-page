@@ -51,3 +51,37 @@ await alza(); const b = B.lista.filter(x => x.puesta).pop(), E = b.E.clone(); aw
 ---
 // luz
 await alza(); R.mira(...H.C.piezas.piedra1.centro.toArray()); await R.corre(0.5); return [pinta(), H.C.piezas.tibia, R.paso(), R.dicho.slice(-9)];
+---
+// espera
+window.dice = t => R.dicho.some(d => d.includes(t)); window.piedraN = () => H.C.piezas.piedra1.centro.toArray();
+await R.anda([[0.8, -38.4], [-1.2, -37.0], [-3.4, -36.2], [-5.2, -34.2], [-5.9, -33.4]], { cerca: 0.6 }); await R.usa('piedra-banco'); await R.corre(5); R.mira(...piedraN()); await R.corre(0.2); return [R.paso().en, H.C.piezas.tibia, R.dicho.slice(-7)];
+---
+// tibia
+await R.hasta(() => H.C.piezas.tibia.k >= 1, 150); R.mira(...piedraN()); await R.corre(1); return [R.paso(), H.C.piezas.tibia, R.t, R.dicho.slice(-6)];
+---
+// en-punto
+await R.hasta(() => dice('Es la hora. En punto.'), 40); await R.corre(4.6); R.mira(...piedraN()); await R.corre(0.1); return [R.paso(), R.dicho.slice(-3)];
+---
+// distinta
+await R.hasta(() => dice(': Distinta.'), 40); R.mira(...piedraN()); await R.corre(0.4); return R.dicho.slice(-3);
+---
+// otra-vez
+await R.hasta(() => dice('empezar otra vez'), 40); await R.corre(0.4); R.mira(...['x', 'y', 'z'].map(k => H.C.sonda.raiz.position[k] + (k === 'y' ? 0.8 : 0))); await R.corre(0.1); return R.dicho.slice(-5);
+---
+// gato
+await R.hasta(() => H.C.enPaso === 'tapa', 60); await R.corre(1); R.mira(...['x', 'y', 'z'].map(k => H.C.puntos.tibia[k])); await R.corre(0.1); return [R.paso(), R.dicho.slice(-6)];
+---
+// tapa
+await alza().catch(() => {}); await R.hasta(() => H.M.usables().some(u => u.id === 'tapa'), 60).catch(e => e); const s = H.C.sonda.raiz.position; if (!H.M.usables().some(u => u.id === 'tapa')) await R.anda([[s.x + 1.5, s.z + 1.2]], { cerca: 0.7 }).catch(() => {}); await R.hasta(() => H.M.usables().some(u => u.id === 'tapa'), 30); R.calla = true; await R.usa('tapa'); await R.corre(1.2); R.mira(s.x, s.y + 0.7, s.z); await R.corre(0.1); return [R.paso(), R.dicho.slice(-4)];
+---
+// papel
+await R.corre(2.4); return [H.M.hud.abiertos.size, R.paso()];
+---
+// termometro
+R.calla = false; await R.hasta(() => dice('Está midiendo otro sitio'), 60); await R.hasta(() => H.C.cosas.recuerdo.grupo.visible, 40); const a = H.C.puntos.abierta; await R.anda([[a.x + 1.2, a.z + 0.9]], { cerca: 0.7 }).catch(() => {}); R.mira(a.x, a.y + 0.1, a.z); await R.corre(0.3); return [R.paso(), R.dicho.slice(-7)];
+---
+// recuerdo
+R.calla = true; await R.usa('recuerdo-paciencia'); await R.corre(1.2); return [R.paso(), R.dicho.slice(-3)];
+---
+// fin
+R.calla = false; R.pulsa('KeyE'); await R.corre(26); return [R.paso(), R.dicho.slice(-9), Object.keys(H.C.estado)];

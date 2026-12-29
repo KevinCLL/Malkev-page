@@ -36,7 +36,7 @@ export const capitulo = {
   // ——— lo que el capítulo pone en el sitio ———
   preparar(S, { puntos, piezas }) {
     const s = puntos.sonda, p = puntos.piedra, alto = piezas.alto, sonda = crearSonda(S, 'paciencia', { en: { x: s.x, y: s.y, z: s.z, ry: Math.atan2(s.z - p.z, p.x - s.x) } });
-    const gato = ponerGato(S, { en: { x: 1.5, y: alto(1.5, 0.3), z: 0.3, ry: 2.4 } }), a = puntos.abierta, recuerdo = crearRecuerdo(S, 'paciencia', { en: { x: a.x + 0.04, y: a.y + 0.045, z: a.z + 0.06, ry: 1.2 }, oculto: true });
+    const gato = ponerGato(S, { en: { x: 1.5, y: alto(1.5, 0.3), z: 0.3, ry: 2.4 } }), a = puntos.abierta, recuerdo = crearRecuerdo(S, 'paciencia', { en: { x: a.x + 0.04, y: piezas.mochila.apoyo(a.x, a.z).y + 0.004, z: a.z + 0.06, ry: 1.2 }, oculto: true, nota: 'Marca 11 grados. Aquí hay 170 bajo cero. No se lo discutas: lleva mil ciclos marcando 11.' });
     piezas.sombras.gato = gato.raiz; piezas.sombras.sonda = sonda.raiz; return { sonda, gato, recuerdo };
   },
 
@@ -47,15 +47,15 @@ export const capitulo = {
     const cambio = C.partida.hecho('paciencia', 'distinta'); C.musica(cambio ? mayor : menor); sonda.mirar(null); gato.sigue(true);
     // de lado a la piedra, para que el termómetro le caiga encima
     const s0 = puntos.sonda, ry0 = Math.atan2(s0.z - P1.z, P1.x - s0.x), frente = { x: s0.x + Math.sin(ry0) * 3, z: s0.z + Math.cos(ry0) * 3 };
-    /** Se estira, baja el termómetro, espera y vuelve. `a`: lo que sube la columna. */
-    const mide = async (a = 0.45, lento = 1) => { await C.vivo(sonda.encara(frente, 0.8)); sonda.mirar(P1.x, P1.y + 0.4, P1.z); await C.anima(0.9 * lento, k => { sonda.pata = 0.3 * k; }); await C.anima(0.9 * lento, k => { sonda.termometro = 0.74 * k; }); S.sonido.tono({ hz: LA, dura: 0.5, fuerza: 0.06, en: sonda.cara, alcance: 30 }); const g = sonda.grados; await C.anima(1.3 * lento, k => { sonda.grados = g + (a - g) * k; }); await C.espera(0.4 * lento); await C.anima(0.8, k => { sonda.termometro = 0.74 * (1 - k); }); await C.anima(0.6, k => { sonda.pata = 0.3 * (1 - k); }); };
+    /** Se estira, se inclina hacia la piedra, baja el termómetro, espera y vuelve. `a`: lo que sube la columna. */
+    const mide = async (a = 0.45, lento = 1) => { await C.vivo(sonda.encara(frente, 0.8)); sonda.mirar(P1.x, P1.y + 0.4, P1.z); await C.anima(0.9 * lento, k => { sonda.pata = 0.3 * k; sonda.raiz.rotation.z = -0.21 * k; }); await C.anima(0.9 * lento, k => { sonda.termometro = 0.74 * k; }); S.sonido.tono({ hz: LA, dura: 0.5, fuerza: 0.06, en: sonda.cara, alcance: 30 }); const g = sonda.grados; await C.anima(1.3 * lento, k => { sonda.grados = g + (a - g) * k; }); await C.espera(0.4 * lento); await C.anima(0.8, k => { sonda.termometro = 0.74 * (1 - k); }); await C.anima(0.6, k => { sonda.pata = 0.3 * (1 - k); sonda.raiz.rotation.z = -0.21 * (1 - k); }); };
     // Pulcro oye cada palmada
     C.aparte(async () => { for (let i = E.palmadas || 0; i < 3; i++) { await C.evento('alfombra'); E.palmadas = i + 1; await C.radio([['pulcro', ['¡Más fuerte! ¡Eso son cosquillas!', '¡Bip! ¡Once gramos! ¡Otra!', '¡Impecable! ¡Y ni un grano ha vuelto! ¡Qué sitio!'][i]]]); } });
 
     // 1 · la mochila de Tuerca
     await C.paso('mochila', async () => {
       C.rumbo('Coge la mochila de Tuerca.'); C.pistas([[45, 'tuerca', 'Redonda, violeta y apoyada en una piedra. Lleva mi nombre, por si quedan dudas.']]);
-      C.deCamino([{ tras: 1.2, di: [['vega', 'Aquí no hay aire. Solo oirás lo que pises y lo que toques.']] }, { cerca: piedra(5.85, 2.4), radio: 3.2, tras: 0.3, di: [['pulcro', '¡Bip! ¡La alfombra! ¡Con la mano abierta y sin miedo!']] }]);
+      C.deCamino([{ tras: 1.2, di: [['vega', 'Aquí no hay aire. Solo oirás lo que pises y lo que toques.']] }, { cerca: piedra(5.85, 2.4), radio: 3.2, tras: 0.3, di: [['pulcro', '¡Bip! ¡La alfombra! ¡Con la mano abierta y sin miedo!']] }, { cerca: s0, radio: 5, alto: 3, di: [['sonda', 'Un momento. Estoy midiendo.'], ['tuerca', '¿Y la mochila? Se ha quedado arriba, contra una piedra.']] }]);
       await C.toque({ id: 'mochila', en: mochila.malla, texto: 'Coger la mochila', radio: 2.1, tol: 0.6 }); mochila.quita(); S.estado.mochila = 1; S.guardar(); S.sonido.golpe({ tipo: 'tela', fuerza: 0.7 });
       const r = await C.elige('tuerca', 'Esa es la mía. No la abras hasta que yo te diga.', ['¿Qué lleva dentro?', 'Pesa mucho.', 'Suena a cocina.'], { mira: false }); await C.charla([['tuerca', ['Peso.', 'Ya lo sé. Lo pone en la etiqueta.', 'Pues no la muevas tanto.'][r]]], { mira: false });
     }, { hecho: () => { if (mochila.dePie) mochila.quita(); S.estado.mochila = 1; } });
@@ -75,7 +75,7 @@ export const capitulo = {
     }, { hecho: null });
 
     // 3 · Paciencia
-    const junto = en(-6.5, -35.2, 1.75, -0.12);
+    const junto = en(-6.7, -33.8, 1.29, -0.12);   // a un lado: por el medio pasa el rayo de la última bandeja
     await C.paso('encuentro', async () => {
       C.rumbo(null); await C.charla([['sonda', 'No te muevas. Estoy midiendo.'], () => mide(0.45), 0.6, ['sonda', `Piedra 1, medición ${n(num)}: igual.`], 0.8, ['sonda', 'Otra vez, por si acaso.'], () => mide(0.45, 0.6), ['sonda', 'Igual.']], { mira: false }); await C.vivo(sonda.encara(S.capitan.pos, 1.4)); E.antes = num;
       const r = await C.elige('sonda', 'Paciencia. Es mi nombre, no un consejo. ¿Vienes a medir algo?', ['Vengo a verte.', '¿Siempre sale igual?', 'El gato quería salir.']);
@@ -102,6 +102,7 @@ export const capitulo = {
     const total = () => B.lista.filter(b => b.puesta).length, con = () => B.lista.filter(b => b.puesta && b.entra).length;
     await C.paso('luz', async () => {
       let antes = '', tiempo = 0; C.vigila(() => { if (C.enPaso !== 'luz') return; const q = B.quedan, t = !total() ? 'Planta una bandeja donde dé el sol.' : `Lleva el sol hasta la piedra 1. ${q > 1 ? `Quedan ${q} bandejas.` : q ? 'Queda una bandeja.' : 'No quedan bandejas.'}`; if (t !== antes) { antes = t; C.rumbo(t); } });
+      if (!E.sabe) C.aparte(async () => { await C.hasta(() => B.sujeta); await C.espera(0.8); C.aviso(tactil ? 'La luz va a donde mires. Mueve el mando para soltar la bandeja.' : 'La luz va a donde mires. Echa a andar para soltar la bandeja.'); E.sabe = 1; });
       const DI = { acero: 'La de acero. Es la buena. Los domingos lleva mantel.', laton: 'Latón. La luz sale algo más amarilla. A la tarta también le pasa.', cobre: 'Ahí pone que no se saque de la cocina. Lo escribí yo. Hmpf.', violeta: 'La de las visitas. La pinté para que no se la llevara nadie. Ya ves.' }, dichas = E.dichas || (E.dichas = {});
       C.aparte(async () => { for (;;) { const d = await C.evento('bandeja'); if (C.enPaso === 'luz' && !dichas[d.id]) { dichas[d.id] = 1; C.aparte(() => C.radio([['tuerca', DI[d.id]]], { siempre: false })); } } }); C.aparte(async () => { await C.hasta(() => con() >= 2 || C.enPaso !== 'luz'); await C.espera(6); if (C.enPaso === 'luz') await C.radio([['tuerca', 'Dobla las esquinas. Así da gusto.']], { siempre: false }); });
       const ayuda = async () => { if (C.enPaso !== 'luz' || piezas.tibia.con) return; if (B.sujeta) await C.hasta(() => !B.sujeta); const k = Math.min(4, (E.ayuda || 0) + 1), r = await C.elige('tuerca', k > 1 ? '¿Muevo la siguiente?' : 'Llevan un motorcito. No preguntes. ¿Coloco yo la primera?', ['Sí, por favor.', 'Déjame probar otro rato.'], { mira: false }); if (!r) { E.ayuda = k; B.coloca(k); S.sonido.golpe({ tipo: 'metal', fuerza: 0.5 }); C.guarda(); } pistas(true); };
@@ -112,14 +113,14 @@ export const capitulo = {
     // 6 · sin prisa
     await C.paso('espera', async () => {
       C.rumbo('Espera a que la piedra se entere.'); C.musica({ ...menor, brillo: 640, fuerza: 0.4 }); let fuera = 0, dicho = false; C.vigila(dt => { if (C.enPaso !== 'espera' || tibia.k >= 1) return; fuera = tibia.con ? 0 : fuera + dt; const f = fuera > 3; if (f !== dicho) { dicho = f; C.rumbo(f ? 'La luz se ha ido de la piedra. Vuelve a apuntar.' : 'Espera a que la piedra se entere.'); } });
-      C.aparte(() => C.radio([1.6, ['sonda', 'Eso es nuevo.'], 1.5, ...(E.usadas && E.usadas < 4 ? [['tuerca', `Con ${['', 'una', 'dos', 'tres'][E.usadas]}. Yo había metido una de más. Por si acaso.`], ['sonda', 'Por si acaso. Qué bien dicho.']] : []), ['sonda', 'No la mires tan fijo. Se lo está pensando.'], 2.4, ['tuerca', 'Dieciséis años haciendo que las cosas vayan más deprisa. Es la primera vez que me piden lo contrario.'], ['sonda', 'Yo lo habría pedido antes. No sabía a quién.'], 1.2, ['tuerca', 'Hmpf.'], 2, () => S.capitan.sentado && C.radio([['sonda', 'Sentarse ayuda. A la piedra le da igual. A mí me ayuda.']])], { siempre: false }));
+      C.aparte(() => C.radio([1.6, ['sonda', 'Eso es nuevo.'], 1.5, ...(E.usadas && E.usadas < 4 ? [['tuerca', `Con ${['', 'una', 'dos', 'tres'][E.usadas]}. Yo había metido ${['', 'tres', 'dos', 'una'][E.usadas]} de más. Por si acaso.`], ['sonda', 'Por si acaso. Qué bien dicho.']] : []), ['sonda', 'No la mires tan fijo. Se lo está pensando.'], 2.4, ['tuerca', 'Dieciséis años haciendo que las cosas vayan más deprisa. Es la primera vez que me piden lo contrario.'], ['sonda', 'Yo lo habría pedido antes. No sabía a quién.'], 1.2, ['tuerca', 'Hmpf.'], 2, () => S.capitan.sentado && C.radio([['sonda', 'Sentarse ayuda. A la piedra le da igual. A mí me ayuda.']])], { siempre: false }));
       await C.hasta(() => tibia.k >= 1); C.rumbo(null); await C.espera(1.2);
     }, { hecho: () => tibia.pon(1), en: junto });
 
     // 7 · distinta
     const cima = puntos.tibia, gatoArriba = () => { gato.sigue(false); gato.en({ x: cima.x, y: cima.y, z: cima.z, ry: 1.9 }); gato.tumba(); };
     await C.paso('distinta', async () => {
-      const cerca = C.cerca('sonda', 4.2, 2.4); C.rumbo('Acércate a Paciencia.'); await cerca; C.rumbo(null); const ahora = Math.max((E.antes || num) + 1, medidas()); C.musica(null);
+      const junta = () => S.capitan.sentado ? Math.hypot(S.capitan.pos.x - P1.x, S.capitan.pos.z - P1.z) < 6 : Math.hypot(S.capitan.pos.x - P1.x, S.capitan.pos.z - P1.z) < 4.4; if (!junta()) C.rumbo('Acércate a Paciencia.'); await C.hasta(junta); C.rumbo(null); const ahora = Math.max((E.antes || num) + 1, medidas()); C.musica(null);
       await C.charla([['sonda', 'Es la hora. En punto.'], async () => { sonda.mirar(P1.x, P1.y + 0.4, P1.z); await mide(0.86, 1.9); }, 1.0, ['sonda', `Piedra 1, medición ${n(ahora)}:`], 2.6, () => { S.sonido.campana({ hz: DO, dura: 4, fuerza: 0.10 }); }, ['sonda', 'Distinta.', { gesto: 'susto' }], 3.0], { mira: false }); C.musica(mayor); await C.vivo(sonda.encara(S.capitan.pos, 1.4));
       await C.charla([['ada', 'Paciencia, la señal acaba de cambiar. ¿Va todo bien?'], ['sonda', 'Otra vez, por si acaso.'], async () => { await mide(0.86, 0.6); }, ['sonda', 'Distinta.'], async () => { await C.vivo(sonda.encara(S.capitan.pos, 0.9)); }, ['sonda', 'Ahora hay que empezar otra vez.', { gesto: 'salto' }], ['tuerca', '¿Desde el principio? Hmpf. Cuánto lo siento.'], ['sonda', '¿Por qué? Es lo mejor que me ha pasado en treinta y siete ciclos.', { gesto: 'salto' }]]); E.desde = Date.now(); C.guarda();
       const d = { x: cima.x - P1.x, z: cima.z - P1.z }, pie = piedra(P1.x + 0.86 + d.x, P1.z - 0.16 + d.z); await C.vivo(gato.ve(pie)); await gato.encara(cima, 0.3); await C.vivo(gato.salta({ x: cima.x, y: cima.y, z: cima.z }, { alto: 0.28, espera: 0.25 })); gato.tumba(); await C.espera(0.6);

@@ -26,6 +26,7 @@ export function cercaGrieta(x, z, sal = {}) {
   let mejor = 1e9, D = 0, W = 1, S = 0, s0 = 0; for (let i = 0; i < GRIETA.length - 1; i++) { const a = GRIETA[i], b = GRIETA[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = lim(((x - a[0]) * dx + (z - a[1]) * dz) / l2), px = a[0] + dx * t - x, pz = a[1] + dz * t - z, d = Math.sqrt(px * px + pz * pz), w = a[3] + (b[3] - a[3]) * t, k = d - w * 0.6; if (k < mejor) { mejor = k; D = a[2] + (b[2] - a[2]) * t; W = w; sal.d = d; S = s0 + Math.sqrt(l2) * t; } s0 += Math.sqrt(l2); } sal.D = D; sal.W = W; sal.s = S; return sal;
 }
 
+const LOMO = [[4.2, -46.5], [5.4, -43], [6.6, -39.5], [7.1, -36], [6.0, -32.5], [3.6, -30.2]];
 /** Por dónde se sube al rellano del sol. */
 export const RAMPA = 15.4, HUNDE = 2.2;
 /** El cráter grande y el llano, sin los pequeños ni la grieta. */
@@ -40,6 +41,8 @@ export function base(x, z) {
   const lejos = suave(0.1, -0.55, ca); if (lejos > 0 && q > 0.8 && q < 1.02) { const b = -1.75 + borde * 0.7 - HUNDE * Math.exp(-(((x - RAMPA) / 5.6) ** 2)), k = lejos * suave(0.845, 0.885, q) * (1 - suave(0.945, 0.985, q)); h += (b - h) * k * 0.9; }
   // y el derrubio por el que se sube a él, enfrente de la boca de la grieta
   if (dz < 0 && q > 0.5 && q < 0.92) { const w = Math.exp(-(((x - RAMPA) / 2.9) ** 2)); if (w > 0.004) { const t = lim((q - 0.55) / 0.335), r = -9.3 + (borde * 0.7 + 7.55 - HUNDE) * (t - 0.02 * Math.sin(t * Math.PI * 2)); if (r > h) h += (r - h) * w * (1 - suave(0.885, 0.915, q)); } }
+  // el lomo que tapa la piedra 1 desde el borde de levante: sin él bastaría una bandeja
+  if (x > -3 && x < 13 && z > -52 && z < -24) { let d = 1e9; for (let i = 0; i < LOMO.length - 1; i++) { const p = LOMO[i], q2 = LOMO[i + 1], ux = q2[0] - p[0], uz = q2[1] - p[1], t = lim(((x - p[0]) * ux + (z - p[1]) * uz) / (ux * ux + uz * uz)); d = Math.min(d, Math.hypot(p[0] + ux * t - x, p[1] + uz * t - z)); } h += 1.9 * Math.exp(-((d / 2.1) ** 2)) * (1 + 0.16 * g3(x, z)); }
   h += muesca; const f = suave(0.2, 0.75, q); return h + 1.55 + f * (0.42 * g1(x, z) + 0.12 * g2(x, z));
 }
 

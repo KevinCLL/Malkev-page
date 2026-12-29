@@ -19,7 +19,7 @@ const deListas = (P, I, extra = {}) => { const g = new THREE.BufferGeometry(); g
 export async function construir(S) {
   const pausa = S.respiro, vivo = !S.horno, tiempos = {}, med = async (n, f) => { const t = performance.now(), r = await f(); tiempos[n] = Math.round(performance.now() - t); return r; };
   S.zona('polo', { nombre: 'El polo de Ceniza', caja: [[-110, -30, -160], [110, 60, 70]], eco: 0, exterior: true, centro: [1.6, 1.5, -0.6] });
-  S.sol({ dir: RE.SOL, color: '#fff0dd', fuerza: 3, grosor: 1.3 }); S.ambiente({ cielo: '#8f9bc8', suelo: '#8a8a92', fuerza: 0.05, minimo: 0.018 }); S.exposicion(0.62, 2.9);
+  S.sol({ dir: RE.SOL, color: '#fff0dd', fuerza: 3, grosor: 1.3 }); S.ambiente({ cielo: '#8f9bc8', suelo: '#8a8a92', fuerza: 0.05, minimo: 0.018 }); S.exposicion(0.54, 2.9);
 
   // ——— el relieve ———
   const { malla, fino } = await med('levantar', () => RE.levantar(pausa)); S.progreso(0.25, 'Levantando el cráter'); const alto = (x, z) => RE.altura(malla, x, z);
@@ -41,7 +41,7 @@ export async function construir(S) {
   // para chocar con las rocas basta una versión tosca; las pequeñas se pisan sin notarlas
   const enMundo = (q, f) => new THREE.Matrix4().compose(V3(q.x, q.y, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q.inc, q.giro, q.inc * 0.6)), V3(q.R * q.ex, q.R * q.ey, q.R * q.ez).multiplyScalar(f)), formas = Array.from({ length: 7 }, (_, i) => [1, 2, 3, 9].map(d => piedra(RE.dado(900 + i), d)));
   for (const q of rocas) if (q.R > 0.24) { const f = formas[Math.floor(q.tono * 6.99)][0]; S.choque(deListas(f.P, f.I), { en: enMundo(q, 1), suelo: 13 }); }
-  const puntos = { sonda: V3(RE.HOYO.x - 0.54, 0, RE.HOYO.z + 0.42), piedra: V3(RE.HOYO.x, 0, RE.HOYO.z), mochila: V3(-1.32, 0, -2.25), abierta: V3(-8.0, 0, -35.7), gato: V3(-7.7, 0, -33.6) }; for (const p of Object.values(puntos)) p.y = alto(p.x, p.z);
+  const puntos = { sonda: V3(RE.HOYO.x - 0.48, 0, RE.HOYO.z + 0.375), piedra: V3(RE.HOYO.x, 0, RE.HOYO.z), mochila: V3(-1.32, 0, -2.25), abierta: V3(-8.0, 0, -35.7), gato: V3(-7.7, 0, -33.6) }; for (const p of Object.values(puntos)) p.y = alto(p.x, p.z);
   // la Libélula va antes de lo demás: es lo único que pasa por el horno
   const LX = 3.9, LZ = 3.4, LY = alto(LX, LZ), espia = espiar(S), lib = ponerLibelula(espia, { en: { x: LX, y: LY, z: LZ, ry: 0.16 }, zona: 'polo', salida: { texto: 'Subir a la Libélula' } });
   if (!vivo) return { puntos };
@@ -101,8 +101,10 @@ export async function construir(S) {
 
   // ——— la piedra 1: la luz le va quitando la escarcha, y lo que se suelta salta en chispas ———
   const UR = suelo.roca.uniforms, tibia = { k: +S.estado.deshielo || 0, con: false, cuenta: 0, pon(k) { tibia.k = k; UR.uDeshielo.value = k; if (k > 0 && !tibia.con && !S.estado.luzDe) UR.uLuzDe.value.set(0.96, 0.05, -0.27).normalize(); } }, chispa = V3(), eje1 = V3(P1.R * P1.ex, P1.R * P1.ey, P1.R * P1.ez); UR.uDeshielo.value = tibia.k; if (Array.isArray(S.estado.luzDe)) UR.uLuzDe.value.fromArray(S.estado.luzDe);
+  // la primera luz del hoyo: lo que rebota en la piedra alumbra alrededor, y crece según se entera
+  const brasa = S.luzViva({ x: P1.x, y: P1.y + 0.9, z: P1.z, color: '#ffcf9e', fuerza: 0, alcance: 10 });
   function deshiela(dt) {
-    const da = bandejas.enPiedra || 0, con = da > 0.2; if (con !== tibia.con) { tibia.con = con; S.emitir('piedra', { paso: con ? 'luz' : 'sombra', k: tibia.k }); } if (!con || tibia.k >= 1) return; UR.uLuzDe.value.lerp(piedra1.de, 1 - Math.exp(-dt * (tibia.k < 0.05 ? 30 : 1.5))).normalize(); tibia.k = Math.min(1, tibia.k + dt / 24 * Math.min(1, da / 0.6)); UR.uDeshielo.value = tibia.k; tibia.cuenta += dt * (bajo ? 14 : 34);
+    const da = bandejas.enPiedra || 0, con = da > 0.2, meta = con ? (0.12 + 0.5 * tibia.k) * Math.min(1.2, da / 0.9) : 0; brasa.fuerza += (meta - brasa.fuerza) * (1 - Math.exp(-dt * (con ? 0.9 : 5))); brasa.x += (P1.x + piedra1.de.x * 0.95 - brasa.x) * Math.min(1, dt * 6); brasa.z += (P1.z + piedra1.de.z * 0.95 - brasa.z) * Math.min(1, dt * 6); if (con !== tibia.con) { tibia.con = con; S.emitir('piedra', { paso: con ? 'luz' : 'sombra', k: tibia.k }); } if (!con || tibia.k >= 1) return; UR.uLuzDe.value.lerp(piedra1.de, 1 - Math.exp(-dt * (tibia.k < 0.05 ? 30 : 1.5))).normalize(); tibia.k = Math.min(1, tibia.k + dt / 24 * Math.min(1, da / 0.6)); UR.uDeshielo.value = tibia.k; tibia.cuenta += dt * (bajo ? 14 : 34);
     while (tibia.cuenta > 1) { tibia.cuenta--; for (let i = 0; i < 12; i++) { chispa.set(Math.random() * 2 - 1, Math.random() * 1.6 - 0.6, Math.random() * 2 - 1).normalize(); if (Math.abs(chispa.dot(UR.uLuzDe.value) * 0.5 + 0.5 - 1.22 + tibia.k * 1.12) < 0.09) break; } const v = 0.10 + 0.42 * Math.random(), up = 0.25 + 0.65 * Math.random(); polvo.uno(P1.x + chispa.x * eje1.x * 0.95, P1.y + chispa.y * eje1.y * 0.95, P1.z + chispa.z * eje1.z * 0.95, chispa.x * v, chispa.y * v * 0.5 + up, chispa.z * v, 2 * up / 3.728 + 0.12 + (Math.random() < 0.3 ? 10 : 0)); }
     if (tibia.k >= 1) { S.estado.deshielo = 1; S.estado.luzDe = UR.uLuzDe.value.toArray().map(v => +v.toFixed(4)); S.guardar(); S.emitir('piedra', { paso: 'tibia', k: 1 }); }
   }
