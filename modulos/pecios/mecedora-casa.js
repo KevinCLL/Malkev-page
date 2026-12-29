@@ -24,17 +24,17 @@ function seccionCasco({ W, H, B, yc = .9, n = 2.6 }) {
   const medio = t => { const q = K.topa(t) * L[N]; let i = 1; while (i < N && L[i] < q) i++; const k = (q - L[i - 1]) / (L[i] - L[i - 1] || 1); return [mezcla(P[i - 1][0], P[i][0], k), mezcla(P[i - 1][1], P[i][1], k)]; };
   return { W, punto: v => v <= .5 ? medio(v * 2) : (([x, y]) => [-x, y])(medio(2 - 2 * v)), v(y) { let i = 1; while (i < N && P[i][1] < y) i++; const t = K.topa((y - P[i - 1][1]) / (P[i][1] - P[i - 1][1] || 1)); return mezcla(L[i - 1], L[i], t) / L[N] / 2; } };
 }
-const fCOC = seccionCasco({ W: 3.03, H: 2.97, B: -.85 }), fLAT = seccionCasco({ W: 2.03, H: 2.72, B: -.7 }), fREC = seccionCasco({ W: 1.45, H: 2.7, B: -.32 });
+export const fCOC = seccionCasco({ W: 3.03, H: 2.97, B: -.85 }), fLAT = seccionCasco({ W: 2.03, H: 2.72, B: -.7 }), fREC = seccionCasco({ W: 1.45, H: 2.7, B: -.32 });
 const LPf = 2.86, LTf = 1.75, LLf = 2.1;
 export const cascoF = K.conNormal((u, v) => { const [x, y] = fCOC.punto(v); return [x, y, u]; }, centro(0, null), true);
-const cProaF = K.conNormal((a, v) => { const [x, y] = fCOC.punto(v * .5), r = -x / fCOC.W; return [-fCOC.W * r * cos(a), y, Z.cabB - LPf * r * sin(a)]; }, centro(0, Z.cabB), true);
-const cPopaF = K.conNormal((a, v) => { const [x, y] = fCOC.punto(v * .5), r = -x / fCOC.W; return [-fCOC.W * r * cos(a), y, -2.2 + LTf * r * sin(a)]; }, centro(0, -2.2), true);
-const cLadoF = s => K.conNormal((u, v) => { const [x, y] = fLAT.punto(v); return [s * u, y, Z.lado + x]; }, centro(null, Z.lado), true);
-const cAbsideF = s => K.conNormal((a, v) => { const [x, y] = fLAT.punto(v * .5), r = -x / fLAT.W; return [s * (X.recto + LLf * r * sin(a)), y, Z.lado - fLAT.W * r * cos(a)]; }, centro(s * X.recto, Z.lado), true);
-const cRecF = K.conNormal((u, v) => { const [x, y] = fREC.punto(v); return [x, y, u]; }, centro(0, null), true);
+export const cProaF = K.conNormal((a, v) => { const [x, y] = fCOC.punto(v * .5), r = -x / fCOC.W; return [-fCOC.W * r * cos(a), y, Z.cabB - LPf * r * sin(a)]; }, centro(0, Z.cabB), true);
+export const cPopaF = K.conNormal((a, v) => { const [x, y] = fCOC.punto(v * .5), r = -x / fCOC.W; return [-fCOC.W * r * cos(a), y, -2.2 + LTf * r * sin(a)]; }, centro(0, -2.2), true);
+export const cLadoF = s => K.conNormal((u, v) => { const [x, y] = fLAT.punto(v); return [s * u, y, Z.lado + x]; }, centro(null, Z.lado), true);
+export const cAbsideF = s => K.conNormal((a, v) => { const [x, y] = fLAT.punto(v * .5), r = -x / fLAT.W; return [s * (X.recto + LLf * r * sin(a)), y, Z.lado - fLAT.W * r * cos(a)]; }, centro(s * X.recto, Z.lado), true);
+export const cRecF = K.conNormal((u, v) => { const [x, y] = fREC.punto(v); return [x, y, u]; }, centro(0, null), true);
 
 export const PALETA = ['#c9b3f2', '#a78be0', '#8467c4', '#e3d5f5', '#f3e9dc', '#f2c4a8', '#ecaabb', '#d390b4', '#b3dccd', '#86b9aa', '#abc8ec', '#86a2d8', '#e3bd77', '#d49674', '#a77aa0', '#b9b0cc', '#f6dcc0', '#9d86c8'];
-const CASCO = ['#b89cf0', '#8d6fd6', '#6f54b4', '#5f4a8e', '#d8c4f2', '#efe4d6', '#e8b096', '#dc94ac', '#b9709a', '#9ccbbd', '#679f92', '#93b4dc', '#6480ba', '#d0a050', '#b9704e', '#85597f', '#a99fc0', '#74688c'];
+export const CASCO = ['#b89cf0', '#8d6fd6', '#6f54b4', '#5f4a8e', '#d8c4f2', '#efe4d6', '#e8b096', '#dc94ac', '#b9709a', '#9ccbbd', '#679f92', '#93b4dc', '#6480ba', '#d0a050', '#b9704e', '#85597f', '#a99fc0', '#74688c'];
 export const MADERA = '#94694e', MADERA2 = '#a87f5e', NOGAL = '#6b4a3a';
 export const VENTANA = { y0: .96, y1: 2.22, a: [14, 40, 66, 114, 140, 166].map(grados) };
 
@@ -149,7 +149,7 @@ function tabiques(O, azar) {
   pared(REC, ARCO.rec, frente(Z.recB), 'recibidor', lilas); pared(COC, ARCO.rec, vuelta(Z.cocA), 'cocina', claros); marco(ARCO.rec, .09, .37, frente((Z.recB + Z.cocA) / 2), 'cocina');
   pared(REC, ARCO.calle, vuelta(Z.recA), 'recibidor', lilas); marco(ARCO.calle, .07, .2, frente(.03), 'recibidor', mat.metal('#a99fc0'));
   pared(COC, ARCO.proa, frente(Z.cocB), 'cocina', claros); pared(CAB, ARCO.proa, vuelta(Z.cabA), 'cabina', lilas); marco(ARCO.proa, .11, .37, frente((Z.cocB + Z.cabA) / 2), 'cocina');
-  for (const s of [-1, 1]) { const z = s < 0 ? 'litera' : 'cuna'; pared(LAT, ARCO.lado, lugar(s * X.puerta, 0, Z.lado, 0, s * PI / 2), z, s < 0 ? lilas : ['#f4e3d6', '#f0dccf', '#f7e9de', '#ecd8d2']); marco(ARCO.lado, .14, .84, lugar(s * 2.59, 0, Z.lado, 0, PI / 2), 'cocina'); }
+  for (const s of [-1, 1]) { const z = s < 0 ? 'litera' : 'cuna'; pared(LAT, ARCO.lado, lugar(s * X.puerta, 0, Z.lado, 0, s * PI / 2), z, s < 0 ? lilas : ['#f4e3d6', '#f0dccf', '#f7e9de', '#ecd8d2']); marco(ARCO.lado, .14, .84, lugar(s * 2.59, 0, Z.lado, 0, PI / 2), 'cocina'); O.pon(K.tabique({ W: .64, alto: () => 2.3 }, [{ x: 0, ancho: 1.14, alto: 2.12, curva: .37 }], { base: 1.7, nx: 14, ny: 2 }), mat.madera('#7d5842'), lugar(s * 2.42, 0, Z.lado, 0, -s * PI / 2), { zona: 'cocina' }); }
   // la quilla del techo, con sus ganchos
   const viga = (a, b, zona) => O.pon(K.barrido([a, b], K.rect(.12, .07, .014), {}), mat.madera(NOGAL), null, { zona }), yq = .02;
   viga([0, COC.H - yq, Z.cocA], [0, COC.H - yq, -3.86], 'cocina'); viga([0, COC.H - yq, -5.14], [0, COC.H - yq, Z.cocB], 'cocina'); viga([0, CAB.H - yq, Z.cabA], [0, CAB.H - yq, Z.cabB - .3], 'cabina'); viga([0, REC.H - yq, Z.recA], [0, REC.H - yq, Z.recB], 'recibidor');
