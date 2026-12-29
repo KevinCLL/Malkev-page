@@ -31,7 +31,7 @@ export function bultos(x, y, z) {
   const k = Math.max(22 - Math.abs(s - t), 0); return Math.max(s, t) + k * k / 88;
 }
 /** Un farallón que serpentea: de un lado se está nueve metros más alto que del otro. `sal[2]`, dónde está la pared; `sal[3]`, si se está abajo. */
-const corte = (X, Y, Z) => ruido3(X / 74 + 1.7, Y / 74 + 4.1, Z / 74 - 2.3) + 0.10 * ruido3(X / 13, Y / 13 + 3.3, Z / 13) - 0.04;
+export const corte = (X, Y, Z) => ruido3(X / 74 + 1.7, Y / 74 + 4.1, Z / 74 - 2.3) + 0.10 * ruido3(X / 13, Y / 13 + 3.3, Z / 13) - 0.04;
 /** Las lomas grandes, con sus escalones y sus farallones. */
 function lomas(X, Y, Z) { let a = 4.6 * ruido3(X / 53 + 3.1, Y / 53, Z / 53) + 2.4 * ruido3(X / 24, Y / 24 + 9.4, Z / 24); const m = suave(-0.05, 0.25, ruido3(X / 71 + 7.7, Y / 71, Z / 71 + 2.2)); if (m > 0.001) { const T = 3.1, q = a / T, i = Math.floor(q); a = mez(a, T * (i + suave(0.02, 0.17, q - i) + 0.12 * (q - i)), m); } const c = corte(X, Y, Z); return a + 8.5 * (suave(-0.022, 0.022, c) - 0.5) + 1.6 * suave(0.16, 0.0, Math.abs(c)) * (c > 0 ? 1 : -0.4); }
 const PLANOS = [], POZOS = [];
@@ -43,15 +43,18 @@ const plano = (id, p, r, w, baja = 0) => { const u = vertical(...p); for (let k 
 }
 /** Centro del cometa, en el mundo: la entrada cae en el origen. */
 export const CENTRO = PLANOS[0].p.map(v => -v);
-plano('charca', ancla([0, 0, -17], 14, 63, 2), 10.5, 5, 1.6); plano('cresta', ancla(B, -26, 96, -8), 3.2, 6, -1.2); plano('punta', ancla(B, 6, 14, -99), 4.2, 7); plano('alba', ancla(B, 97, 6, 24), 5, 7);
+plano('charca', ancla([0, 0, -17], 14, 63, 2), 10.5, 5, 1.6); plano('cresta', ancla(B, -26, 96, -8), 3.2, 6, -1.2); plano('punta', ancla(B, 6, 14, -99), 4.2, 7); 
+{ // el alba: donde la vertical es justo la del eje de giro, y el sol rueda por el horizonte sin salir ni ponerse
+  let y = 6, z = 24, p = null; for (let i = 0; i < 60; i++) { p = ancla(B, 97, y, z); const u = vertical(...p); y -= u[1] * 55; z -= u[2] * 55; } plano('alba', p, 17, 10, 0.6);
+}
 // los pozos de los géiseres: [id, dirección desde el bulto, radio, hondura, hacia dónde sopla]
-for (const [id, c, d, r, h] of [['campo1', A, [31, 101, -56], 5.6, 3.6], ['campo2', A, [49, 88, -64], 4.2, 2.8], ['campo3', A, [22, 90, -76], 4.8, 3.2], ['campo4', A, [58, 98, -38], 3.6, 2.4], ['campo5', A, [44, 76, -81], 3.8, 2.6], ['campo6', A, [12, 104, -58], 3.2, 2.0], ['cuello', [0, 0, -17], [-17, 60, -12], 4.6, 3.0], ['cima', B, [30, 92, -22], 4.8, 3.2], ['proa', B, [-34, 40, -84], 5.2, 3.4], ['orilla', B, [91, 26, 22], 4.4, 2.8]]) { const p = ancla(c, ...d); POZOS.push({ id, p, u: vertical(...p), r, h }); }
+const AL = PLANOS.find(p => p.id === 'alba').p; for (const [id, c, d, r, h] of [['campo1', A, [31, 101, -56], 5.6, 3.6], ['campo2', A, [49, 88, -64], 4.2, 2.8], ['campo3', A, [22, 90, -76], 4.8, 3.2], ['campo4', A, [58, 98, -38], 3.6, 2.4], ['campo5', A, [44, 76, -81], 3.8, 2.6], ['campo6', A, [12, 104, -58], 3.2, 2.0], ['cuello', [0, 0, -17], [-17, 60, -12], 4.6, 3.0], ['cima', B, [30, 92, -22], 4.8, 3.2], ['proa', B, [35, -5, -91], 4.8, 3.0], ['orilla', B, [85, -32, -38], 4.6, 2.9], ['regreso', [0, 0, 0], [AL[0], AL[1] + 38, AL[2] - 14], 4.6, 2.9]]) { const p = ancla(c, ...d); POZOS.push({ id, p, u: vertical(...p), r, h }); }
 /** Distancia al centro en una dirección, con todo. `sal`, si se da, recibe [polvo 0..1, hielo 0..1]. */
 export function talla(x, y, z, sal = null) {
   const r0 = bultos(x, y, z), X = x * r0, Y = y * r0, Z = z * r0; let a = lomas(X, Y, Z); const hon = suave(20900, 22900, hondura(X, Y, Z)), e = ruido3(X / 5.1 + 2, Y / 5.1, Z / 5.1), n1 = ruido3(X / 31 + 5.5, Y / 31, Z / 31) + 0.22 * e, co = corte(X, Y, Z), pared = 1 - suave(0.018, 0.045, Math.abs(co)), polvo = lim(suave(0.0, 0.26, n1) * 0.7 + hon * 0.6 + suave(0.0, -0.10, co) * suave(-0.42, -0.12, co) * 0.55) * (1 - pared), q = 1 - polvo * 0.93;
   const c = ruido3(X / 12.5, Y / 12.5, Z / 12.5 + 4); let r = r0 + a + q * ((Math.abs(c) - 0.24) * 2.9 + 0.62 * e) + (1 - q) * 0.10 * e, hielo = pared * suave(-0.25, 0.15, c + 0.4 * e);
   for (const P of POZOS) { const dx = X + x * a - P.p[0], dy = Y + y * a - P.p[1], dz = Z + z * a - P.p[2], s = Math.sqrt(dx * dx + dy * dy + dz * dz) / P.r; if (s > 2.2) continue; const w = s + 0.10 * e; r += -P.h * (1 - suave(0.55, 0.96, w)) + 0.55 * suave(0.75, 1.06, w) * (1 - suave(1.1, 2.1, w)) - P.h * 0.35 * (1 - suave(0, 0.26, w)); hielo = Math.max(hielo, 1 - suave(0.62, 1.12, w)); }
-  let llano = 0; for (const P of PLANOS) { const co = x * P.u[0] + y * P.u[1] + z * P.u[2]; if (co < 0.2) continue; const t = P.k / co, dx = x * t - P.p[0], dy = y * t - P.p[1], dz = z * t - P.p[2], s = Math.sqrt(dx * dx + dy * dy + dz * dz); if (s > P.r + P.w || t < 0) continue; const k = 1 - suave(P.r, P.r + P.w, s + (P.id === 'charca' ? 1.6 * e : 0)); r = mez(r, t + (P.id === 'charca' ? 0 : 0.05 * e), k); llano = Math.max(llano, k); if (P.id === 'charca') hielo = Math.max(hielo, suave(0.75, 0.97, k) * 2); }
+  let llano = 0; for (const P of PLANOS) { const co = x * P.u[0] + y * P.u[1] + z * P.u[2]; if (co < 0.2) continue; const t = P.k / co, dx = x * t - P.p[0], dy = y * t - P.p[1], dz = z * t - P.p[2], s = Math.sqrt(dx * dx + dy * dy + dz * dz); if (s > P.r + P.w || t < 0) continue; const k = 1 - suave(P.r, P.r + P.w, s + (P.id === 'charca' ? 1.6 * e : 0)); r = mez(r, t + (P.id === 'charca' ? 0 : P.id === 'alba' ? (1.52 * suave(8, 16.5, s) + 0.55 * e * suave(6, 15, s) + 0.5 * n1 * suave(10, 17, s)) / co : 0.05 * e), k); llano = Math.max(llano, k); if (P.id === 'charca') hielo = Math.max(hielo, suave(0.75, 0.97, k) * 2); }
   if (sal) { sal[0] = Math.max(polvo * (1 - hielo), llano * (hielo > 0.5 ? 0 : 0.8)); sal[1] = hielo; } return r;
 }
 export { PLANOS, POZOS };
@@ -79,11 +82,19 @@ export async function normales(R, respiro = async () => {}) {
 /** Cuándo le sale y cuándo se le pone el sol a cada punto: la mitad del día (un vector unidad en el plano YZ) y media duración, en radianes. Con eso las sombras del relieve son exactas a cualquier hora. */
 export async function dias(R, N, respiro = async () => {}) {
   const D = [], d = [0, 0, 0], PASOS = [1.0, 1.5, 2.2, 3.2, 4.6, 6.6, 9.4, 13.4, 19, 27, 38, 54, 76, 107, 150, 205]; for (let f = 0; f < 6; f++) { const H = R[f], n = N[f], S = new Float32Array(M * M * 4); for (let j = 0; j < M; j++) { for (let i = 0; i < M; i++) {
-    hacia(f, i / Q * 2 - 1, j / Q * 2 - 1, d); const l = 1 / Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), o = j * M + i, r = H[o] + 0.05, x = d[0] * l * r, y = d[1] * l * r, z = d[2] * l * r; let uy = n[o * 3 + 1] * 0.55 + d[1] * l * 0.45, uz = n[o * 3 + 2] * 0.55 + d[2] * l * 0.45; const m = Math.hypot(uy, uz) || 1; uy /= m; uz /= m; const ey = -uz, ez = uy, W = [0, 0];
+    hacia(f, i / Q * 2 - 1, j / Q * 2 - 1, d); const l = 1 / Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), o = j * M + i, r = H[o] + 0.05, x = d[0] * l * r, y = d[1] * l * r, z = d[2] * l * r; let uy = n[o * 3 + 1] * 0.55 + d[1] * l * 0.45, uz = n[o * 3 + 2] * 0.55 + d[2] * l * 0.45; const m = Math.hypot(uy, uz) || 1; uy /= m; uz /= m; if ((x - AL[0]) ** 2 + (y - AL[1]) ** 2 + (z - AL[2]) ** 2 < 2100) { polo(R, x, y, z, S, o * 4); continue; } const ey = -uz, ez = uy, W = [0, 0];
     for (let k = 0; k < 2; k++) { const g = k ? -1 : 1; let t = -1e3; for (const s of PASOS) { const Y = y + ey * s * g, Z = z + ez * s * g, L = Math.sqrt(x * x + Y * Y + Z * Z), q = radio(R, x, Y, Z) / L, vy = Y * q - y, vz = Z * q - z, a = vy * uy + vz * uz, b = (vy * ey + vz * ez) * g; if (b > 0.2) { const T = a / b; if (T > t) t = T; } } W[k] = Math.atan(t); }
     // W: lo que se levanta el horizonte a cada lado. El sol va de −Z hacia +Y: la fase crece
     const fu = Math.atan2(uy, -uz), signo = ey * Math.cos(fu) + ez * Math.sin(fu) > 0 ? 1 : -1, mas = signo > 0 ? W[0] : W[1], menos = signo > 0 ? W[1] : W[0], medio = fu + (menos - mas) / 2, w = Math.PI / 2 - (mas + menos) / 2; S[o * 4] = Math.cos(medio); S[o * 4 + 1] = Math.sin(medio); S[o * 4 + 2] = w; S[o * 4 + 3] = 1 - lim((W[0] + W[1]) / 2.4 + 0.05);
   } if (!(j & 7)) await respiro(); } D.push(S); } return D;
+}
+
+/** Alrededor del eje de giro no hay mediodía: el sol rueda por el horizonte. Se mira en redondo, sin salir del plano por el que va, y se guarda el tramo de cielo más ancho. */
+const RONDA = 40, CO = Array.from({ length: RONDA }, (_, i) => [Math.cos(i / RONDA * 6.2831853), Math.sin(i / RONDA * 6.2831853)]), LEJOS = [0.7, 1.3, 2.2, 3.4, 5, 7, 9.5, 13, 17, 22, 29, 40, 60, 95, 140], ve = new Uint8Array(RONDA);
+function polo(R, x, y, z, S, o) {
+  x += 0.12; let hay = 0; for (let i = 0; i < RONDA; i++) { const c = CO[i]; ve[i] = 1; for (const t of LEJOS) { const Y = y + c[1] * t, Z = z - c[0] * t, l = Math.sqrt(x * x + Y * Y + Z * Z); if (radio(R, x, Y, Z) > l) { ve[i] = 0; break; } } hay += ve[i]; }
+  let mejor = 0, donde = 0; if (hay === RONDA) { mejor = RONDA; } else for (let i = 0; i < RONDA; i++) { if (!ve[i] || ve[(i + RONDA - 1) % RONDA]) continue; let n = 1; while (ve[(i + n) % RONDA]) n++; if (n > mejor) { mejor = n; donde = i; } }
+  const f = (donde + (mejor - 1) / 2) / RONDA * 6.2831853; S[o] = Math.cos(f); S[o + 1] = Math.sin(f); S[o + 2] = mejor === RONDA ? 3.4 : (mejor - 0.5) / RONDA * Math.PI; S[o + 3] = 0.62 + 0.3 * hay / RONDA;
 }
 
 /** Malla con más triángulos donde hace falta, hasta `tope`. Los bordes de las caras van enteros para que casen. Devuelve, por cada trozo, sus puntos y sus triángulos, ya en el mundo. */

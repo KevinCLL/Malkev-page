@@ -15,7 +15,7 @@ vec3 colas(vec3 o, vec3 d){
   vec3 T = -uSolDir, ex = vec3(1., 0., 0.), ey = cross(T, ex); float co = dot(d, T), x = dot(d, ex), y = dot(d, ey), th = acos(clamp(co, -1., 1.)), az = atan(y, x), lg = log(max(th, .01));
   float n1 = textureLod(uRuido, vec2(az*.6366, lg*.10 + uTiempo*.0022), .8).r, n2 = textureLod(uRuido, vec2(az*2.2282 + .3, lg*.17 + uTiempo*.0041), .6).r, n3 = textureLod(uRuido, vec2(az*.1592, lg*.38 + uTiempo*.0015), 1.5).r, hilo = smoothstep(.30, .86, n1*.42 + n2*.36 + n3*.34)*smoothstep(.0, .20, th);
   vec3 gas = vec3(.075, .21, 1.)*(exp(-th*1.5)*(.16 + .80*hilo*(.35 + .9*n2))) + vec3(.30, .55, 1.)*(exp(-th*6.5)*.34);
-  float psi = atan(y, co), be = asin(clamp(x, -1., 1.)), an = .085 + .30*max(psi, 0.), es = textureLod(uRuido, vec2(psi*.55 - be*.22, be*.35 + .2), .5).r; float pol = smoothstep(-.16, .14, psi)*exp(-max(psi, 0.)*1.25)*exp(-be*be/(2.*an*an))*(.42 + .95*smoothstep(.3, .75, es));
+  float psi = atan(y, co), be = asin(clamp(x, -1., 1.)), an = .085 + .30*max(psi, 0.), es = textureLod(uRuido, vec2(psi*.55 - be*.22, be*.35 + .2), .5).r; float pol = smoothstep(-.16, .14, psi)*(1. - smoothstep(1.7, 3.0, psi))*exp(-max(psi, 0.)*1.25)*exp(-be*be/(2.*an*an))*(.42 + .95*smoothstep(.3, .75, es));
   float som = 1. - (1. - tubo(o, d, T, ${P3(A)}, ${(RA - 3).toFixed(1)}))*(1. - tubo(o, d, T, ${P3(B)}, ${(RB - 3).toFixed(1)}));
   return (gas*.62 + vec3(1., .84, .62)*(pol*.30))*uCola*(1. - som*uSombra);
 }`;
@@ -38,5 +38,5 @@ export function crearCielo(S, { ruido }) {
   pon(c.boveda, 'vec3 d = normalize(vD);', 'vec3 d0 = normalize(vD), d = d0*uGiro;'); pon(c.boveda, 'varying vec3 vD; uniform int uCero;', 'varying vec3 vD; uniform mat3 uGiro; uniform int uCero;'); pon(c.boveda, 'vec3 q = d - uVentana.xyz;', 'vec3 q = d0 - uVentana.xyz;'); pon(c.puntos, 'vec4(position, 1.)', 'vec4(uGiro*position, 1.)'); pon(c.puntos, 'attribute vec4 aEs;', 'attribute vec4 aEs; uniform mat3 uGiro;');
   const u = value => ({ value }), propios = { uRuido: u(ruido), uSombra: u(0.35), uCola: u(1), uHalo: u(0), uArriba: u(new THREE.Vector3(0, 1, 0)) }, m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG(S.glsl), uniforms: { ...S.uniformes, ...propios }, side: THREE.BackSide, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   const b = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), m); b.frustumCulled = false; S.propio(b, { cubre: true }); b.renderOrder = -45;
-  return { uniformes: propios, gira(f) { const s = Math.sin(f), k = Math.cos(f); M3.set(1, 0, 0, 0, k, -s, 0, s, k); } };
+  return { uniformes: propios, malla: b, gira(f) { const s = Math.sin(f), k = Math.cos(f); M3.set(1, 0, 0, 0, k, -s, 0, s, k); } };
 }
