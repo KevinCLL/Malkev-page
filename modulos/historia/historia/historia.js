@@ -19,20 +19,28 @@ export function crearHistoria({ salir = () => {}, almacen = null, clave, ...op }
   let turno = 0, cortina = null;
   const { hud } = M;
 
-  /** Cambia de sitio: apaga, carga con su cortina y deja el guion preparado. El telón lo levanta el guion (`C.muestra`). */
-  async function monta({ modulo, cap, luz = null, nombre, sub = '', carga = nombre, presentes = [], medio = 'por la radio', estado = {}, entrada = null, rapido = false }) {
-    const t = ++turno; H.C?.muere(); H.C = null; M.alSalir = null; await M.velo(1, M.sitio ? 0.5 : 0); if (t !== turno) return null; cortina?.quita(); const c = cortina = hud.cortina(carga); hud.lugar('', '', 0);
+  /** Trae un sitio con lo que el capítulo pone en él, detrás de su cortina `c`. */
+  async function trae(t, c, { modulo, cap, luz = null, preparar, estado = {}, entrada = null }) {
     let cosas = {}; const [mod, l] = await Promise.all([typeof modulo === 'function' ? modulo() : modulo, pideLuz(luz)]); if (t !== turno) return null;
-    const sitio = await M.ir({ modulo: cap ? conCapitulo(mod, cap, x => { cosas = x; }) : mod, luz: l, estado, guardar: () => P.guarda(), entrada, mostrar: false, progreso: (k, x) => c.pon(k, x) }); if (!sitio || t !== turno) return null; M.velo(1, 0);
-    const C = H.C = crearGuion({ M, sitio, cap: cap || { id: 'farolillo', titulo: '' }, partida: P, cosas, medio, presentes, async alMostrar() { c.quita(); if (cortina === c) cortina = null; await M.espera(0.25); M.velo(0, rapido ? 0.6 : 1.3); if (nombre) hud.lugar(nombre, sub, 4200); await M.espera(0.7); } }); C.H = H; return C;
+    const sitio = await M.ir({ modulo: cap ? conCapitulo(mod, cap, x => { cosas = x; }, preparar) : mod, luz: l, estado, guardar: () => P.guarda(), entrada, mostrar: false, progreso: (k, x) => c.pon(k, x) }); if (!sitio || t !== turno) return null; return { sitio, cosas };
+  }
+  const quita = c => { c.quita(); if (cortina === c) cortina = null; };
+  /** Cambia de sitio: apaga, carga con su cortina y deja el guion preparado. El telón lo levanta el guion (`C.muestra`). */
+  async function monta({ cap, nombre, sub = '', carga = nombre, presentes = [], medio = 'por la radio', rapido = false, donde = null, alCambiar = null, ...que }) {
+    const t = ++turno; H.C?.muere(); H.C = null; M.alSalir = null; M.atado = false; await M.velo(1, M.sitio ? 0.5 : 0); if (t !== turno) return null; cortina?.quita(); const c = cortina = hud.cortina(carga); hud.lugar('', '', 0);
+    const r = await trae(t, c, { cap, ...que }); if (!r) return null; M.velo(1, 0);
+    const C = H.C = crearGuion({ M, ...r, cap: cap || { id: 'farolillo', titulo: '' }, partida: P, medio, presentes, donde, alCambiar, async alMostrar() { quita(c); await M.espera(0.25); M.velo(0, rapido ? 0.6 : 1.3); if (nombre) hud.lugar(nombre, sub, 4200); await M.espera(0.7); } }); C.H = H; return C;
   }
   const falla = e => { console.error('[historia]', e); hud.aviso('Algo no ha salido como en el guion. Lo hecho está guardado.'); H.fallo = e; };
 
   /** El sitio de un capítulo, tal como se dejó. */
   H.capitulo = async (id, { viaje = true } = {}) => {
     const cap = await cargaCapitulo(id); if (!cap) return hud.aviso('Esa señal llega demasiado débil. Prueba otro día.'); P.d.actual = id; P.guarda(); H.cap = cap;
-    if (viaje && cap.viaje) { const v = await import('../sitios/viaje.js').catch(() => null); pideLuz(cap.luz); cap.sitio(); if (v) { H.donde = 'viaje'; const C = await monta({ modulo: v.viajeA(cap), cap: v.capituloDe(cap), nombre: '', carga: 'La Libélula', luz: v.luz, rapido: true }); if (!C) return; try { await v.vuela(C, cap); } catch (e) { falla(e); } if (H.C !== C) return; } }
-    H.donde = 'sitio'; const m = cap.mundo || {}, C = await monta({ modulo: cap.sitio, cap, luz: cap.luz, nombre: '', carga: m.nombre || cap.titulo, estado: P.cap(id).sitio }); if (!C) return; M.subtitulo = `Capítulo ${cap.n}. ${cap.titulo}`; M.alSalir = () => H.sal();
+    // un capítulo puede tener varios sitios: `sitios: { uno: { sitio, luz, preparar }, … }`; se empieza por el primero y se retoma en el último pisado
+    const yo = P.cap(id), todos = cap.sitios || { '': cap }, donde = todos[yo.donde] ? yo.donde : Object.keys(todos)[0], ahi = todos[donde], trozo = (k, s) => ({ modulo: s.sitio, luz: s.luz, preparar: s.preparar || cap.preparar, estado: cap.sitios ? yo.sitio[k] ||= {} : yo.sitio });
+    const alCambiar = async (k, { velo, seg, solo }) => { const s = todos[k]; if (!s) throw new Error(`«${id}» no tiene ningún sitio «${k}»`); if (solo) { pideLuz(s.luz); s.sitio(); return null; } const t = ++turno, c = cortina = hud.cortina('', { color: velo, entra: seg }); M.atado = true; await c.cubre; if (t !== turno) return null; const r = await trae(t, c, { cap, ...trozo(k, s) }); if (!r) return null; M.atado = false; M.velo(0, 0); return { ...r, async alMostrar() { quita(c); if (s.nombre) hud.lugar(s.nombre, '', 4200); await M.espera(0.7); } }; };
+    if (viaje && cap.viaje) { const v = await import('../sitios/viaje.js').catch(() => null); pideLuz(ahi.luz); ahi.sitio(); if (v) { H.donde = 'viaje'; const C = await monta({ modulo: v.viajeA(cap), cap: v.capituloDe(cap), nombre: '', carga: 'La Libélula', luz: v.luz, rapido: true }); if (!C) return; try { await v.vuela(C, cap); } catch (e) { falla(e); } if (H.C !== C) return; } }
+    H.donde = 'sitio'; const m = cap.mundo || {}, C = await monta({ cap, nombre: '', carga: m.nombre || cap.titulo, donde, alCambiar, ...trozo(donde, ahi) }); if (!C) return; M.subtitulo = `Capítulo ${cap.n}. ${cap.titulo}`; M.alSalir = () => H.sal();
     const entra = C.muestra; C.muestra = async en => { const p = entra(en); hud.lugar(C.sitio.ficha.nombre, m.donde || '', 4800); return p; };
     try { const antes = P.fin(id); await cap.jugar(C); if (!antes) { P.termina(id); M.emite('historia', { evento: 'capitulo', id }); } await C.muestra(); if (antes && cap.visita) await cap.visita(C); } catch (e) { falla(e); C.muestra(); }
   };

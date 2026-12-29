@@ -1,6 +1,6 @@
 # Cómo se escribe un capítulo
 
-Versión 1.0 · 29 de diciembre de 2026 · con el motor 0.5. El ejemplo que funciona de principio a fin es `capitulos/01-farolillo.js`: cópialo y cambia lo de dentro.
+Versión 1.1 · 29 de diciembre de 2026 · con el motor 0.6. El ejemplo que funciona de principio a fin es `capitulos/01-farolillo.js`: cópialo y cambia lo de dentro.
 
 > El guion (`GUION.md`, `GUION-FINAL.md`) destripa la historia. Nada de lo que pasa en un capítulo se le cuenta a Malkev, ni en el chat ni en la descripción de nada: que lo descubra jugando.
 
@@ -93,6 +93,30 @@ Los puntos pueden ser `{ x, y, z }`, un Object3D, `'sonda'` o el nombre de uno d
 ## 6. El mundo del viaje
 
 `mundo.aspecto` es cómo se ve crecer por la burbuja de la Libélula: `{ a, b, c }` (colores oscuro, medio y claro), `bandas`, `nubes`, `mar`, `hielo` y `luces` de 0 a 1, `anillo` (color o nada) y `aire` (color del halo). Si no es un mundo (un pecio, un cometa, un trozo de papel), pon `mundo.modelo: THREE => Object3D` de radio 1, con materiales sencillos y menos de 8.000 triángulos.
+
+## Capítulos con más de un sitio
+
+Cuando un capítulo no cabe en un solo sitio, en vez de `sitio`, `luz` y `preparar` lleva `sitios`. Se empieza por el primero:
+
+```js
+sitios: {
+  rodeo:  { nombre: 'El Rodeo', sitio: () => import('../../pecios/rodeo.js'),  luz: new URL('../../pecios/rodeo.luz.json', import.meta.url).href,  preparar(S, sitio) { … } },
+  gusano: { nombre: '',         sitio: () => import('../../pecios/gusano.js'), luz: new URL('../../pecios/gusano.luz.json', import.meta.url).href, preparar(S, sitio) { … } },
+},
+async jugar(C) {
+  if (C.donde === 'rodeo') {
+    await C.paso('cable', …); C.adelanta('gusano');      // va trayendo el otro mientras se juega en este
+    await C.paso('asomarse', …);
+    await C.cambia('gusano', { velo: '#0b2a30' });       // funde a ese color, lo monta y lo enseña; `en`: dónde aparece el capitán (si no, en su entrada)
+  }
+  await C.paso('siete-salas', …);
+}
+```
+
+- Quien lo deja a medias vuelve al último sitio que pisó, y los `hecho` de los pasos del otro no se llaman: por eso van dentro del `if`.
+- `C.puntos`, `C.piezas`, `C.sonda` y `C.gato` pasan a ser los del sitio nuevo. No los guardes en variables antes de `C.cambia`.
+- Lo que estuviera esperando en el sitio viejo (vigilantes, radios, toques, pistas) se queda sin despertar. No hay que limpiar nada.
+- Cada sitio guarda su propio estado. Se sale desde donde se acabe.
 
 ## 7. Probarlo
 

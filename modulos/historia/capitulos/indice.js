@@ -1,8 +1,10 @@
 // indice.js · Los trece capítulos, en orden de guion. Aquí solo va lo que la radio necesita antes de abrir ninguno; lo demás se carga al sintonizarlo.
-//   dial: dónde cae su señal, de 0 a 1 · texto: lo que se oye
+//   dial: dónde cae su señal, de 0 a 1 · texto: lo que se oye (o una función que lo da) · modo: cómo se deja encontrar (historia/sintonia.js) · listo: ya se puede jugar
+/** Las mediciones que lleva Paciencia de su piedra 1: una cada hora en punto, sin fallar ninguna. */
+export const medicion = (t = Date.now()) => (324132 + Math.floor((t - Date.UTC(2026, 11, 24, 12)) / 36e5)).toLocaleString('de-DE');
 export const CAPITULOS = [
-  { id: 'farolillo', n: 1, titulo: 'La luz de la escalera', texto: 'Ya enciendo yo hasta que vuelvan.', dial: 0.42, carga: () => import('./01-farolillo.js') },
-  { id: 'paciencia', n: 2, titulo: 'Piedra 1', texto: 'Piedra 1, medición 324.NNN: igual.', dial: 0.14, carga: () => import('./02-paciencia.js') },
+  { id: 'farolillo', listo: true, n: 1, titulo: 'La luz de la escalera', texto: 'Ya enciendo yo hasta que vuelvan.', dial: 0.42, carga: () => import('./01-farolillo.js') },
+  { id: 'paciencia', n: 2, titulo: 'Piedra 1', texto: () => `Piedra 1, medición ${medicion()}: igual.`, dial: 0.14, carga: () => import('./02-paciencia.js') },
   { id: 'marea', n: 3, titulo: 'La segunda parte', texto: 'No puedo hablar. Vamos por la segunda parte.', dial: 0.63, modo: 'callada', carga: () => import('./03-marea.js') },
   { id: 'cometa', n: 4, titulo: 'Despacio', texto: 'Por fin voy despacio. Qué bien se ve.', dial: 0.28, modo: 'deriva', carga: () => import('./04-cometa.js') },
   { id: 'polilla', n: 5, titulo: 'Luz. Luz. Luz.', texto: 'Luz. Luz. Luz.', dial: 0.9, modo: 'repite', carga: () => import('./05-polilla.js') },
@@ -15,4 +17,5 @@ export const CAPITULOS = [
   { id: 'vigia', n: 12, titulo: 'Novedad', texto: 'Sin novedad. Sigo mirando.', dial: 0.56, modo: 'parte', carga: () => import('./12-vigia.js') },
   { id: 'sextante', n: 13, titulo: 'Todo cuadra, menos lo bonito', texto: 'Revisado. Todo cuadra, menos lo bonito.', dial: 0.97, modo: 'corrige', carga: () => import('./13-sextante.js') },
 ];
+export const textoDe = c => typeof c.texto === 'function' ? c.texto() : c.texto;
 export const de = id => CAPITULOS.find(c => c.id === id);
