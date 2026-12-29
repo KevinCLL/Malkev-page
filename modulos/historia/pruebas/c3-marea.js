@@ -105,7 +105,7 @@ await R.corre(22); return R.paso().rumbo;
 await R.corre(20.5); return R.paso().rumbo;
 ---
 // silencio
-await R.hasta(() => H.M.sitio.piezas.silencio.grupo.userData.brillo > 1.24, 60); { const s = H.C.sonda.raiz.position; return [R.paso().rumbo, s.toArray(), H.M.sonido.master?.gain.value]; }
+await R.hasta(() => H.M.sitio.piezas.silencio.grupo.brillo > 1.24, 60); { const s = H.C.sonda.raiz.position; return [R.paso().rumbo, s.toArray(), H.M.sonido.master?.gain.value]; }
 ---
 // palabra
 await R.hasta(() => R.dicho.some(d => /Precioso/.test(d)), 40).catch(e => e); await R.corre(0.4); return R.dicho.slice(-2);
@@ -126,7 +126,7 @@ R.calla = true; await R.usa('tapa'); await R.corre(2.6); return R.paso();
 R.calla = false; await R.hasta(() => H.C.enPaso === 'caracola', 40); await otra('caracola'); await R.hasta(() => /caracola/.test(R.paso().rumbo || ''), 30); { const s = H.C.cosas.recuerdo.grupo.position; R.mira(s.x, s.y, s.z); } await R.corre(0.5); return [R.paso(), R.dicho.slice(-5)];
 ---
 // final
-await R.usa(H.C.cosas.recuerdo.id || 'Coger'); await R.hasta(() => H.P.fin('marea'), 40); await otra(null); await R.corre(5); return [R.paso(), R.dicho.slice(-4)];
+await R.usa('recuerdo-marea'); await R.corre(1); R.pulsa('KeyE'); await R.hasta(() => H.P.fin('marea'), 40); await otra(null); await R.corre(5); return [R.paso(), R.dicho.slice(-4)];
 ---
 // vuelta
 if (H.M.capitan.pos.x > 5) await R.anda([[11.6, -61], [6, -55.6]]); await R.anda([[0, -51], [0, -41.5], [6, -35], [7.6, -28], [6.6, -21.5], [0, -14], [0, 1]]); await R.corre(9); return [R.paso(), R.dicho.slice(-4)];
