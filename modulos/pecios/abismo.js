@@ -29,7 +29,7 @@ function tabla(D) {
 
 /** Lo que se ve en la dirección `d`. `px`: lo que abarca un píxel, en radianes; con uno mayor, sale desenfocado sin costar más. */
 const VER = /* glsl */`
-uniform sampler2D uTabla, uRuido; uniform vec3 uE, uN, uX, uZ; uniform vec4 uM, uVentana; uniform float uT, uFuerza;   // uM: ángulo de la sombra, u de dentro, u de fuera, distancia
+uniform sampler2D uTabla, uRuido; uniform int uCero; uniform vec3 uE, uN, uX, uZ; uniform vec4 uM, uVentana; uniform float uT, uFuerza;   // uM: ángulo de la sombra, u de dentro, u de fuera, distancia. uCero vale siempre 0: un bucle que empieza en él no se despliega, y en Windows este sombreador se prepara en la décima parte
 float h1(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y)*q.z); }
 vec3 h3(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz)*q.zyx); }
 float mancha(vec3 d, float e){ vec3 w = d*d; w *= w; w /= w.x + w.y + w.z; return textureLod(uRuido, d.zy*e + .11, 0.).r*w.x + textureLod(uRuido, d.xz*e + .43, 0.).r*w.y + textureLod(uRuido, d.xy*e + .71, 0.).r*w.z; }
@@ -51,28 +51,28 @@ vec3 disco(float r, vec3 p, float px){
   vec3 c = t < .28 ? mix(vec3(.165, .030, .330), vec3(.80, .105, .48), t/.28) : t < .55 ? mix(vec3(.80, .105, .48), vec3(1., .33, .085), (t - .28)/.27) : t < .8 ? mix(vec3(1., .33, .085), vec3(1., .68, .29), (t - .55)/.25) : mix(vec3(1., .68, .29), vec3(.74, .84, 1.), (t - .8)/.2);
   return c*hebra*bordes*(.18 + 3.4*t*t*t + 1.0*t)*pow(g, 2.0);
 }
-// k: cuántas veces mayor que un píxel de verdad es px. En deja queda cuánto se ve de lo que haya detrás; con SUELTO, sin estrellas.
+// Por dónde anda un rayo: hacia qué lado del agujero pasa (t), a qué ángulo de su centro (th) y dónde corta el plano del disco (a).
+void arco(vec3 d, out vec3 t, out float th, out float a){ float co = clamp(-dot(d, uE), -1., 1.); th = acos(co); t = d + uE*co; t /= max(length(t), 1e-5); a = atan(-dot(uE, uN), dot(t, uN)); a += step(a, 0.)*3.14159265; }
+// Lo que dice la tabla: a qué distancia corta el disco en su primera, segunda y tercera vuelta, y por dónde sale.
+vec4 curvas(vec3 d){ vec3 t; float th, a; arco(d, t, th, a); float g = th < uM.x ? 1. - th/uM.x : (th - uM.x)/(3.14159 - uM.x), x = .5 + (th < uM.x ? -.5 : .5)*pow(max(g, 0.), .33333); vec2 T = textureLod(uTabla, vec2(x, a/9.42477796), 0.).rg;
+  return vec4(T.r, textureLod(uTabla, vec2(x, (a + 3.14159265)/9.42477796), 0.).r, textureLod(uTabla, vec2(x, (a + 6.2831853)/9.42477796), 0.).r, T.g); }
+// En deja queda cuánto se ve de lo que haya detrás; con SUELTO, sin estrellas. D: lo que cambia Q de un píxel al de al lado.
 float deja = 0.;
-vec3 elAbismo(vec3 d, float px, float k){
-  float co = clamp(-dot(d, uE), -1., 1.), th = acos(co); vec3 t = d + uE*co; float st = length(t); t /= max(st, 1e-5);
-  float g = th < uM.x ? 1. - th/uM.x : (th - uM.x)/(3.14159 - uM.x), x = .5 + (th < uM.x ? -.5 : .5)*pow(max(g, 0.), .33333), a = atan(-dot(uE, uN), dot(t, uN)); a += step(a, 0.)*3.14159265;
-  vec3 c = vec3(0.); float lleno = 0., luz = 1.;
-  // el disco, en su primera, segunda y tercera vuelta: por delante, doblado por encima y por debajo, y el hilo que ciñe la sombra
-  vec2 T0 = textureLod(uTabla, vec2(x, a/9.42477796), 0.).rg, T1 = textureLod(uTabla, vec2(x, (a + 3.14159265)/9.42477796), 0.).rg, T2 = textureLod(uTabla, vec2(x, (a + 6.2831853)/9.42477796), 0.).rg; float A, W;
-  vec3 U = vec3(T0.r, T1.r, T2.r), D = clamp(fwidth(U)*k, vec3(1e-5), vec3(3.));
-  #define VUELTA(I, G, E) W = D[I]; A = clamp((min(U[I] + W*.5, uM.y) - max(U[I] - W*.5, uM.z))/W, 0., 1.); if (A > .002) { float r = 1./clamp(U[I], uM.z, uM.y), s = a + G; vec3 p = uE*cos(s) + t*sin(s); vec3 b = disco(r, p, px*r); float o = A*(E); c += b*o*luz; luz *= 1. - min(A, 1.)*clamp(dot(b, vec3(.6)), .15, .92); }
-  VUELTA(0, 0., 1.)
-  VUELTA(1, 3.14159265, 1.)
-  VUELTA(2, 6.2831853, .8)
+vec3 pinta(vec3 d, vec4 Q, vec3 D, float px){
+  vec3 t, c = vec3(0.); float th, a, luz = 1.; arco(d, t, th, a);
+  // el disco: por delante, doblado por encima y por debajo, y el hilo que ciñe la sombra
+  for (int i = uCero; i < 3; i++) { float U = Q[i], W = D[i], A = clamp((min(U + W*.5, uM.y) - max(U - W*.5, uM.z))/W, 0., 1.); if (A > .002) { float r = 1./clamp(U, uM.z, uM.y), s = a + float(i)*3.14159265; vec3 b = disco(r, uE*cos(s) + t*sin(s), px*r); c += b*(i == 2 ? A*.8 : A)*luz; luz *= 1. - A*clamp(dot(b, vec3(.6)), .15, .92); } }
   // lo que haya detrás, por donde le toque salir
-  float sale = T0.g, ve = smoothstep(uM.x - px, uM.x + px, th); if (ve > 0.) { vec3 s = uE*cos(sale) + t*sin(sale); float estira = smoothstep(uM.x*1.04, uM.x*1.5, th); deja = luz*ve;
+  float sale = Q.w, ve = smoothstep(uM.x - px, uM.x + px, th); if (ve > 0.) { vec3 s = uE*cos(sale) + t*sin(sale); float estira = smoothstep(uM.x*1.04, uM.x*1.5, th); deja = luz*ve;
   #ifndef SUELTO
     c += fondo(normalize(s), px, smoothstep(.015, .16, abs(sin(sale))))*luz*ve*(.12 + .88*estira);
   #endif
   }
   { vec3 v = d - uVentana.xyz; float s = max(px*.9, .0014); c += vec3(1., .69, .35)*uVentana.w*(exp(-dot(v, v)/(s*s))*min(1., .000004/(s*s)) + .02*exp(-dot(v, v)*9e3)); }
   return min(max(c, 0.)*uFuerza, vec3(40.));
-}`;
+}
+// k: cuántas veces mayor que un píxel de verdad es px.
+vec3 elAbismo(vec3 d, float px, float k){ vec4 Q = curvas(d); return pinta(d, Q, clamp(fwidth(Q.xyz)*k, vec3(1e-5), vec3(3.)), px); }`;
 const V = 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix*mat4(mat3(viewMatrix))*vec4(position, 1.); gl_Position = p.xyww; }';
 const F = `varying vec3 vD; ${VER}
 void main(){ vec3 d = normalize(vD); float px = length(fwidth(vD))/length(vD)*.75; gl_FragColor = vec4(elAbismo(d, px, 1.), 1.); }`;
@@ -87,13 +87,21 @@ vec3 cosa(vec3 c, vec3 d, vec4 k, float i, float px){ if (k.w <= 0.) return c; v
 void main(){
   float lado = vU.x < 0. ? -1. : 1.; vec4 L = lado < 0. ? uLados[0] : uLados[1]; vec2 c = vec2(lado*uOjo.x*(1. - uJunta), uOjo.y), q = (vU - c)/uOjo.z; float r = length(q), aa = 1.5*uPx/uOjo.z;
   vec3 col = vec3(.0035, .003, .005); float dentro = smoothstep(1., 1. - aa*1.5, r)*uAbre;
-  if (r < 1.) { float p0 = uPx/uOjo.z*uZoom*.8, px = p0 + L.z*(.75 + .5*r); vec3 d = normalize(uMira*vec3(q*uZoom*(1. + .05*r*r) + L.xy, -1.)); vec3 v;
+  float p0 = uPx/uOjo.z*uZoom*.8, px = p0 + L.z*(.75 + .5*r); vec2 q1 = q*uZoom*(1. + .05*r*r) + L.xy; vec3 d = normalize(uMira*vec3(q1, -1.)), v = vec3(0.);
+  // lo que lleva derivadas va delante y para todos los puntos: lo demás se salta fuera del círculo, y se escribe una vez aunque se mire por cuatro sitios
+  #if MUESTRAS > 1
+    float p1 = p0 + (px - p0)*.62; vec4 Q[MUESTRAS]; vec3 E[MUESTRAS], D[MUESTRAS];
+    for (int j = 0; j < MUESTRAS; j++) { float a = 2.39996*float(j) + 1.; E[j] = normalize(uMira*vec3(q1 + vec2(cos(a), sin(a))*L.z*(.35 + .22*float(j)), -1.)); Q[j] = curvas(E[j]); D[j] = clamp(fwidth(Q[j].xyz)*p1/p0, vec3(1e-5), vec3(3.)); }
+  #else
+    vec4 Q = curvas(d); vec3 D = clamp(fwidth(Q.xyz)*px/p0, vec3(1e-5), vec3(3.));
+  #endif
+  if (r < 1.) {
     #if MUESTRAS > 1
-      v = vec3(0.); for (int j = 0; j < MUESTRAS; j++) { float a = 2.39996*float(j) + 1.; vec2 m = vec2(cos(a), sin(a))*L.z*(.35 + .22*float(j)); float p1 = p0 + (px - p0)*.62; v += elAbismo(normalize(uMira*vec3(q*uZoom*(1. + .05*r*r) + L.xy + m, -1.)), p1, p1/p0); } v /= float(MUESTRAS);
+      for (int j = uCero; j < MUESTRAS; j++) v += pinta(E[j], Q[j], D[j], p1); v /= float(MUESTRAS);
     #else
-      v = elAbismo(d, px, px/p0);
+      v = pinta(d, Q, D, px);
     #endif
-    for (int i = 0; i < 6; i++) v = cosa(v, d, uCosas[i], float(i), px);
+    for (int i = uCero; i < 6; i++) v = cosa(v, d, uCosas[i], float(i), px);
     if (uReloj > .001) v += vec3(.80, .66, 1.)*uFuerza*(.8*uReloj*esfera(d, px));
     float borde = smoothstep(1., .80, r), cruz = max(smoothstep(aa*1.1, 0., abs(q.x))*step(.93, abs(q.y)), smoothstep(aa*1.1, 0., abs(q.y))*step(.93, abs(q.x))); col = mix(col, v*(.25 + .75*borde) + vec3(.012, .006, .022)*(1. - borde), dentro); col += vec3(.6, .25, 1.)*exp(-pow((r - .985)*38., 2.))*.10*dentro; col += vec3(.9, .55, .3)*cruz*.35*dentro; }
   gl_FragColor = vec4(col, 1.);
@@ -107,7 +115,7 @@ const VL = 'varying vec2 vU; uniform vec2 uPantalla; void main(){ vU = position.
 function base(S, { hacia = [0, 0, -1], alza = 9, gira = 0, dista = 15, borde = 8.6, fuerza = 1, ventana = null }) {
   const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), H = V3(...hacia).normalize(), E = H.clone().negate(), dcha = V3().crossVectors(H, V3(0, 1, 0)).normalize(), sube = V3().crossVectors(dcha, H).normalize(), a = alza * PI / 180, g = gira * PI / 180;
   const N = E.clone().multiplyScalar(sin(a)).addScaledVector(sube, cos(a) * cos(g)).addScaledVector(dcha, cos(a) * sin(g)).normalize(), X = V3().crossVectors(N, E).normalize(), Z = V3().crossVectors(X, N).normalize(), u = value => ({ value });
-  const comun = { uTabla: u(S.horno ? null : tabla(dista)), uRuido: u(S.horno ? null : ruidoTex(256)), uE: u(E), uN: u(N), uX: u(X), uZ: u(Z), uM: u(new THREE.Vector4(critico(dista), 1 / 3, 1 / borde, 0)), uVentana: u(new THREE.Vector4(0, -1, 0, 0)), uT: S.uniformes?.uTiempo || u(0), uFuerza: u(fuerza) };
+  const comun = { uTabla: u(S.horno ? null : tabla(dista)), uRuido: u(S.horno ? null : ruidoTex(256)), uE: u(E), uN: u(N), uX: u(X), uZ: u(Z), uM: u(new THREE.Vector4(critico(dista), 1 / 3, 1 / borde, 0)), uVentana: u(new THREE.Vector4(0, -1, 0, 0)), uT: S.uniformes?.uTiempo || u(0), uCero: u(0), uFuerza: u(fuerza) };
   if (ventana) { const v = V3(...ventana).normalize(); comun.uVentana.value.set(v.x, v.y, v.z, 5); }
   return { comun, hacia: H, sombra: critico(dista), dcha, sube, eje: N };
 }
