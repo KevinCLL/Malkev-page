@@ -63,13 +63,13 @@ function pintaDentro(g) {
   rect(SUELO, (w, h) => { g.save(); g.translate(w, 0); g.rotate(PI / 2); tablas(h, 0, w, 6, [116, 60, 30], [70, 34, 19]); g.restore(); luz(w * 0.4, h * 0.2, w * 0.6, 0.7); });
   rect(TECHO, (w, h) => { g.fillStyle = '#2c1a30'; g.fillRect(0, 0, w, h); luz(w * 0.35, h * 0.3, w * 0.5, 0.35); });
 }
-const LW = 256, LH = 256, CHARCO = [0, 0, 192, 256], TIRA = [196, 4, 56, 248];
+const LW = 128, LH = 128, CHARCO = [0, 0, 96, 128], TIRA = [98, 2, 28, 124];
 /** La luz que se escapa: el charco del suelo, que sale de la rendija hacia popa, y la tira que deja en la pared. */
 function pintaLuz(g) {
   const im = g.createImageData(LW, LH), d = im.data, sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
   for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
     let v = 0; const i = (y * LW + x) * 4;
-    if (x < CHARCO[2]) { const u = (CHARCO[2] - 26 - x) / 166, w = (y + 0.5) / LH, r = Math.hypot(u, w), a = Math.atan2(w, u); v = sm(0.5, 0.74, a) * (1 - sm(1.35, 1.95, a)) * Math.exp(-r * 2.3) * (1 - sm(0.55, 0.98, r)) * 1.25; v = Math.min(1, v + 0.5 * Math.exp(-r * 13)); }
+    if (x < CHARCO[2]) { const u = (CHARCO[2] - 13 - x) / 83, w = (y + 0.5) / LH, r = Math.hypot(u, w), a = Math.atan2(w, u); v = sm(0.5, 0.74, a) * (1 - sm(1.35, 1.95, a)) * Math.exp(-r * 2.3) * (1 - sm(0.55, 0.98, r)) * 1.25; v = Math.min(1, v + 0.5 * Math.exp(-r * 13)); }
     else if (x >= TIRA[0] && x < TIRA[0] + TIRA[2] && y >= TIRA[1] && y < TIRA[1] + TIRA[3]) { const u = (x - TIRA[0]) / TIRA[2], w = (y - TIRA[1]) / TIRA[3]; v = Math.pow(u, 2.2) * sm(0, 0.06, w) * (1 - sm(0.93, 1, w)) * (0.5 + 0.5 * Math.exp(-Math.pow((w - 0.42) / 0.33, 2))); }
     d[i] = 255 * v; d[i + 1] = 255 * Math.pow(v, 1.12); d[i + 2] = 255 * Math.pow(v, 1.5); d[i + 3] = 255;
   }
@@ -163,7 +163,7 @@ export default async function montar(M) {
   }, { replace: false });
 
   /** Se vuelve a leer por dónde va: al entrar, al salir y cuando otra pestaña guarda. */
-  function alDia() { d = leer(PARTIDA); punto.label = rotulo(); meta = reposo(); if (d.final) puntoDeMas(); }
+  function alDia() { d = leer(PARTIDA); punto.label = rotulo(); meta = reposo(); }
 
   // ——— en cada fotograma, solo lo que se ve; lo demás, una vez por segundo ———
   let cuenta = 0, cerca = 0, libre = mio.oido ? -1 : mio.s || 0, toca = 6;
@@ -176,7 +176,7 @@ export default async function montar(M) {
   }
   function cadaSegundo(s) {
     if (activo || document.hidden || !document.getElementById('start')?.hidden) return; const l = lejos();
-    if (enElPasillo() && l < 2.7) { if ((cerca += s) >= 1) adelanta(); } else cerca = 0;
+    if (enElPasillo() && l < 2.4 && !M.player.moving) { if ((cerca += s) >= 1.8) adelanta(); } else cerca = 0;
     if (visto()) return;
     // algo rasca de vez en cuando, y se oye mejor cuanto más cerca
     if (enElPasillo() && l < 9 && (toca -= s) <= 0) { toca = 24 + Math.random() * 28; rasca(M, (1 - l / 9.5) ** 1.4); }
@@ -200,7 +200,7 @@ export default async function montar(M) {
   /** La de los viajes de la nave, con lo que lleva hecho de verdad. Si la última vez se abrió enseguida, espera más antes de salir (modulos/intro/montaje.js lo apunta). */
   async function pantallaDeCarga() {
     const m = await import('../intro/carga.js').catch(() => null), ms = leer('malkevnia.tardan')[MODO]; if (!m) return null;
-    const c = m.loadingScreen(document.body, { antetitulo: 'Pasillo central', titulo: 'Panel 14', texto: 'Apartando el panel…', pasos: false, indeterminada: true, quieta: M.calidad?.() === 'baja', retardo: !ms ? 1400 : ms < 1700 ? 2000 : 500 }); c.el.dataset.viaje = MODO; return c;
+    const c = m.loadingScreen(document.body, { antetitulo: 'Pasillo central', titulo: 'Panel 14', texto: 'Apartando el panel…', frases: ['Contando tornillos. Falta uno…', 'Soplando el polvo…', 'Buscando el interruptor…', 'Sacudiendo pelos de la manga…'], pasos: false, indeterminada: true, quieta: M.calidad?.() === 'baja', retardo: !ms ? 1400 : ms < 1700 ? 2000 : 500 }); c.el.dataset.viaje = MODO; return c;
   }
   async function entrar() {
     if (activo || !M.modos?.entrar) return; activo = true; meta = ABIERTO; const pronto = import('./abordo.js'); pronto.catch(() => {});
@@ -209,25 +209,28 @@ export default async function montar(M) {
     try {
       if (M.modos.actual !== 'nave') await M.modos.cerrado;
       carga = await pantallaDeCarga();
-      await M.modos.entrar(MODO, { lienzo: true, salirConEsc: false, botonSalir: false, ambiente: 'historia', enlace: '#historia', async crear(op) { const h = await (await pronto).abordar({ M, ...op, carga, alSalir }); apunta({ dentro: 1, oido: 1 }); libre = -1; elCuaderno().then(c => c?.sigue?.(h.historia)); return h; } });
-    } catch (e) { console.error('[historia]', e); } finally { carga?.hide({ duracion: 0 }); activo = false; alDia(); panel?.gira(meta); vel = 0; }
+      await M.modos.entrar(MODO, { lienzo: true, salirConEsc: false, botonSalir: false, ambiente: 'historia', enlace: '#historia', async crear(op) { const h = await (await pronto).abordar({ M, ...op, carga, alSalir }); apunta({ dentro: 1, oido: 1 }); libre = -1; elCuaderno().then(c => c?.sigue(h.historia)); callaAvisos(); return h; } });
+    } catch (e) { console.error('[historia]', e); } finally { carga?.hide({ duracion: 0 }); activo = false; alDia(); panel?.gira(meta); vel = 0; if (visto()) setTimeout(alTablero, 900); }
   }
   // al volver, la hoja ya está entornada cuando se aclara la imagen
   const alModo = e => { if (e.detail?.mode === 'nave' && activo) { alDia(); panel?.gira(meta); vel = 0; } }; addEventListener('malkevnia:mode', alModo);
-  const alGuardar = e => { if (e.key === PARTIDA && !activo) alDia(); }; addEventListener('storage', alGuardar);
+  const alGuardar = e => { if (e.key === PARTIDA && !activo) { alDia(); if (visto()) alTablero(); } }; addEventListener('storage', alGuardar);
 
   // ——— el diario, la misión y los logros: solo si ya se ha estado dentro, y con la nave entera puesta en marcha ———
-  const elCuaderno = () => cuaderno ||= import('./cuaderno.js').then(m => m.abrirCuaderno(M)).catch(e => { cuaderno = null; console.warn('[historia] cuaderno', e); });
-  if (visto()) Promise.resolve(M.preparada).then(() => { const f = () => !fuera && elCuaderno(); globalThis.requestIdleCallback ? requestIdleCallback(f, { timeout: 8000 }) : setTimeout(f, 3000); });
-
-  // ——— acabada la historia, en la mesa del puente hay un punto más ———
-  let demas = null; function puntoDeMas() { demas ||= elCuaderno().then(c => c?.puntoDeMas?.()); }
-  if (d.final) puntoDeMas();
+  const elCuaderno = () => cuaderno ||= import('./cuaderno.js').then(m => m.abrirCuaderno(M, { leer: () => mio, apunta })).catch(e => { cuaderno = null; console.warn('[historia] cuaderno', e); });
+  const alTablero = () => { if (!fuera && !activo) elCuaderno().then(c => c?.pon(leer(PARTIDA))); };
+  /** Dentro de la historia no salta ningún aviso de la nave: esperan a la vuelta. Quien los suelta es el propio módulo de logros, al volver a la nave. */
+  const callaAvisos = () => { for (const ms of [0, 3200]) setTimeout(() => { if (activo && M.modos?.actual === MODO) M.logros?.hold?.(true); }, ms); };
+  // Al arrancar, el tablero se entera antes de embarcar, para que la misión fijada ya esté; los avisos, con la nave a la vista.
+  const aBordo = () => !!document.getElementById('start')?.hidden, alEmbarcar = () => setTimeout(alTablero, 3400);
+  const presenta = async () => { await M.preparada; if (fuera || activo) return; const c = await elCuaderno(); if (fuera || !c) return; c.presenta(leer(PARTIDA)); if (aBordo()) alEmbarcar(); else addEventListener('malkevnia:start', alEmbarcar, { once: true }); };
+  const alCargar = () => setTimeout(presenta, 0);   // `M.preparada` se pone justo después de este aviso
+  if (visto()) { if (M.preparada) presenta(); else addEventListener('malkevnia:loaded', alCargar, { once: true }); }
 
   // ——— enlace directo (#historia): la capa avisa al embarcar; si se embarcó antes de que esto llegara, el aviso ya pasó ———
   const llevar = () => { M.teleport(X - 0.1, Z + 1.2, 0); M.player.pitch = 0; entrar(); };
   const alDestino = e => { if (e.detail?.modo === MODO) llevar(); }; addEventListener('malkevnia:destino', alDestino);
   if ((globalThis.MALKEVNIA_DESTINO?.modo === MODO || /^#?historia$/i.test(location.hash) || /[#?&]modo=historia\b/.test(location.hash + location.search)) && document.getElementById('start')?.hidden) llevar();
 
-  return { entrar, punto, get panel() { return panel; }, cuaderno: elCuaderno, dispose() { fuera = true; removeEventListener('malkevnia:mode', alModo); removeEventListener('malkevnia:destino', alDestino); removeEventListener('storage', alGuardar); puesto?.unmount?.(); } };
+  return { entrar, punto, get panel() { return panel; }, cuaderno: elCuaderno, dispose() { fuera = true; removeEventListener('malkevnia:mode', alModo); removeEventListener('malkevnia:destino', alDestino); removeEventListener('storage', alGuardar); removeEventListener('malkevnia:loaded', alCargar); removeEventListener('malkevnia:start', alEmbarcar); puesto?.unmount?.(); } };
 }

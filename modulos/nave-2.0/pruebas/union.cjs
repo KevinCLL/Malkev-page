@@ -2,7 +2,7 @@
 //   node fuente/humo/visita.cjs URL --preset bajo --antes pruebas/antes.js --guion pruebas/union.cjs --out fotos/union
 //   PRE=prefijo de las fotos · FOTOS=1 saca todas · DIRECTO=1 se ha abierto con --hash historia · HASTA=cuarto|radio|sitio|vuelta|todo
 const fs = require('fs'), path = require('path');
-const ROBOT = fs.readFileSync('/home/user/nave2/comun/pruebas/robot.js', 'utf8');
+const HIST = ['../../historia/pruebas', '../comun/pruebas'].map(d => path.join(__dirname, d)).find(d => fs.existsSync(d + '/robot.js')), ROBOT = fs.readFileSync(HIST + '/robot.js', 'utf8');
 module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   const PRE = process.env.PRE || '', HASTA = process.env.HASTA || 'todo', FOTOS = process.env.FOTOS !== '0', fallos = [];
   const di = (...a) => console.log(seg(), ...a), saca = async n => { if (FOTOS) await foto(PRE + n); };

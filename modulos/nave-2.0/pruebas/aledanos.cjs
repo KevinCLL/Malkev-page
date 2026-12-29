@@ -1,0 +1,71 @@
+// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|sonido|aviso|esc|arranque|capitulo … --guion pruebas/aledanos.cjs
+const fs = require('fs'), path = require('path'), HIST = ['../../historia/pruebas', '../comun/pruebas'].map(d => path.join(__dirname, d)).find(d => fs.existsSync(d + '/robot.js')), ROBOT = fs.readFileSync(HIST + '/robot.js', 'utf8');
+module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
+  let mal = 0; const bien = (si, que, mas = '') => { if (!si) mal++; console.log(seg(), si ? '✓' : '✗ FALLA', que, mas); }, PRE = process.env.PRE || '';
+  const ver = (x, z, y = 0.05, p = -0.1) => page.evaluate(([x, z, y, p]) => { const M = window.Malkevnia; M.teleport(x, z, y); M.player.pitch = p; }, [x, z, y, p]);
+  const anda = async ms => { const t = Date.now(); while (Date.now() - t < ms) { await pasos(1); await espera(30); } };
+  const hasta = async (f, tope = 90, arg) => { const t = Date.now(); while (!await page.evaluate(f, arg)) { if (Date.now() - t > tope * 1000) { await foto(PRE + 'atasco'); throw new Error('no llega: ' + String(f).slice(0, 160)); } await pasos(1); await espera(40); } return (Date.now() - t) / 1000; };
+  const tecla = async c => { await page.keyboard.down(c); await espera(60); await page.keyboard.up(c); };
+  const pide = () => page.evaluate(() => performance.getEntriesByType('resource').filter(r => /modulos\/(historia|pecios|ciudades)\//.test(r.name)).map(r => [r.name.replace(/.*modulos\//, ''), r.initiatorType, Math.round(r.transferSize / 1024)]));
+  const abre = async () => { await ver(21.6, 11.4); await pasos(4); await tecla('KeyE'); await hasta(() => !!window.Malkevnia.modos.instancia?.historia, 120); await hasta(() => !!document.querySelector('.mk-modo') && +getComputedStyle(document.getElementById('fade')).opacity < 0.02, 60); await espera(1800); await pasos(3); await page.evaluate(() => { window.H = Malkevnia.modos.instancia.historia; }); };
+  const sale = async () => { await page.evaluate(() => { H.sal(); }); await hasta(() => window.Malkevnia.modos.actual === 'nave' && !document.querySelector('.mk-modo'), 60); await espera(900); await pasos(4); await page.evaluate(() => { window.H = window.R = null; }); };
+  const avisos = () => page.evaluate(() => [...document.querySelectorAll('.lg-aviso, .toast, [class*=toast]')].filter(e => e.getClientRects().length && e.textContent.trim()).map(e => e.textContent.trim().replace(/\s+/g, ' ').slice(0, 110)));
+  const parte = {
+    /** Parado cerca del panel se traen los ficheros, sin ejecutar nada ni preparar un programa. */
+    async adelanto() {
+      await ver(30, 12); await anda(3000); const a = await pide(), i0 = await page.evaluate(() => { window.__lt = []; new PerformanceObserver(l => l.getEntries().forEach(e => window.__lt.push([Math.round(e.startTime), Math.round(e.duration)]))).observe({ type: 'longtask' }); const i = Malkevnia.renderer.info; return [i.programs.length, i.memory.geometries, i.memory.textures, document.querySelectorAll('*').length]; });
+      bien(a.length === 1, 'lejos del panel, solo montaje.js', JSON.stringify(a)); await ver(21.6, 12.2); await pasos(3); const l0 = await page.evaluate(() => performance.now()); await anda(500); const pronto = (await pide()).length; await anda(16000);
+      const b = await pide(), i1 = await page.evaluate(() => { const i = Malkevnia.renderer.info; return [i.programs.length, i.memory.geometries, i.memory.textures, document.querySelectorAll('*').length]; }), lt = await page.evaluate(t => window.__lt.filter(x => x[0] > t), l0);
+      bien(pronto === 1, 'de paso no se trae nada'); bien(b.length > 30, 'parado cerca, se trae lo que hace falta', `${b.length} ficheros, ${b.reduce((s, x) => s + x[2], 0)} KB`); console.log('   ', JSON.stringify(b.map(x => x[0] + ' ' + x[2])));
+      bien(i1[0] === i0[0], 'sin preparar programas', JSON.stringify([i0, i1])); console.log('    tareas largas mientras se trae:', JSON.stringify(lt.slice(0, 20)), 'suma', lt.reduce((s, x) => s + x[1], 0));
+      await ver(21.6, 11.4); await pasos(4); const t = Date.now(); await tecla('KeyE'); await hasta(() => !!window.Malkevnia.modos.instancia?.historia, 120); const c = await pide(); console.log('    abre en', ((Date.now() - t) / 1000).toFixed(1), 's; pedidos ahora', c.length - b.length); console.log('   ', JSON.stringify(c.slice(b.length).map(x => x[0] + ' ' + x[2])));
+    },
+    /** Un solo interruptor para las dos: lo que se cambia dentro vale fuera, y al revés. */
+    async sonido() {
+      const como = () => page.evaluate(() => ({ boton: document.getElementById('sound').textContent.trim(), nave: Malkevnia.audio.on, sala: window.AudioNave?.getState?.().room, historia: window.H ? { ajuste: H.M.ajustes?.sonido, calla: H.M.sonido?.callado ?? H.M.sonido?.mudo ?? null, vol: H.M.sonido?.maestro?.gain?.value ?? H.M.sonido?.salida?.gain?.value ?? null } : null }));
+      await abre(); let s = await como(); bien(s.nave && s.historia.calla === false && s.sala === 'historia', 'con sonido en la nave, con sonido dentro, y el pasillo se calla', JSON.stringify(s));
+      await page.evaluate(() => H.M.ponAjustes({ sonido: false })); await espera(600); await pasos(2); s = await como(); console.log('    ponAjustes no avisa', JSON.stringify(s)); await page.evaluate(() => H.M.ponAjustes({ sonido: true })); await espera(300);
+      // como lo hace una persona: por la pausa
+      await page.evaluate(() => document.exitPointerLock?.()); await espera(300); await pasos(1); if (!await page.evaluate(() => H.M.enPausa)) { await tecla('Escape'); await espera(300); await pasos(1); } const hay = await page.evaluate(() => [...document.querySelectorAll('.mk-modo button, .mk-modo label, .mk-modo input')].filter(e => e.getClientRects().length).map(e => (e.textContent || e.type || '').trim().slice(0, 40))); console.log('    en la pausa', JSON.stringify(hay));
+      const boton = page.locator('.mk-modo button', { hasText: /Sonido/ }).first(); if (await boton.count()) { await boton.click(); await espera(500); s = await como(); bien(!s.nave && /no/i.test(s.boton), 'quitado desde dentro, la nave también', JSON.stringify(s)); }
+      await foto(PRE + 'sonido-pausa'); await sale(); s = await como(); bien(!s.nave && /no/i.test(s.boton), 'al volver sigue quitado', JSON.stringify(s));
+      await abre(); s = await como(); bien(!s.nave && s.historia.calla === true, 'quitado fuera, quitado dentro', JSON.stringify(s)); await page.evaluate(() => document.exitPointerLock?.()); await espera(300); await pasos(1); if (!await page.evaluate(() => H.M.enPausa)) { await tecla('Escape'); await espera(300); await pasos(1); } const b2 = page.locator('.mk-modo button', { hasText: /Sonido/ }).first(); if (await b2.count()) { await b2.click(); await espera(3200); s = await como(); bien(s.nave && s.sala === 'historia', 'puesto desde dentro: suena la historia y el pasillo sigue callado', JSON.stringify(s)); }
+      await sale(); s = await como(); bien(s.nave && /sí/i.test(s.boton) && s.sala !== 'historia', 'y al volver suena la nave', JSON.stringify(s));
+    },
+    /** Al rato de no dar con el panel, un aviso: una vez y ninguna más. (--antes pruebas/antes-aviso.js) */
+    async aviso() {
+      await ver(57, 14, 0.4); let v = null; const t = Date.now(); while (!v && Date.now() - t < 40000) { await anda(400); v = (await avisos()).find(x => /rascar/.test(x)); } bien(!!v, 'sale el aviso', v || JSON.stringify(await avisos())); await foto(PRE + 'aviso-rasca');
+      const g = await page.evaluate(() => localStorage.getItem('malkevnia.historia.panel')); bien(/"oido":1/.test(g), 'y queda apuntado', g); await anda(6500); let otra = 0; for (let i = 0; i < 20; i++) { await anda(500); otra += (await avisos()).some(x => /rascar/.test(x)) ? 1 : 0; } bien(!otra, 'no se repite');
+    },
+    /** Esc nada más abrir: ni en negro, ni en la pausa de la nave, ni a medias. */
+    async esc() {
+      for (const ms of (process.env.MS || '80,400,1200,3000').split(',').map(Number)) {
+        await ver(21.6, 11.4); await pasos(4); await tecla('KeyE'); await espera(ms); await tecla('Escape'); await espera(120); await pasos(2); const t = Date.now(); let s;
+        for (;;) { s = await page.evaluate(() => ({ modo: Malkevnia.modos.actual, lista: !!Malkevnia.modos.instancia?.historia, pausaNave: !document.getElementById('pause').hidden, wraps: document.querySelectorAll('.mk-modo').length, carga: document.querySelectorAll('.mkc').length, negro: +getComputedStyle(document.getElementById('fade')).opacity, pausa: Malkevnia.modos.instancia?.historia?.M.enPausa })); if (Date.now() - t > 16000 || (s.lista && s.negro < 0.02 && !s.carga && Date.now() - t > 6000) || (s.modo === 'nave' && !s.wraps && !s.carga && s.negro < 0.02 && Date.now() - t > 6000)) break; await pasos(1); await espera(50); }
+        await foto(`${PRE}esc-${ms}`); bien(s.negro < 0.05 && !s.carga && !(s.lista && s.pausaNave), `Esc a los ${ms} ms`, JSON.stringify(s));
+        if (s.lista) { await page.evaluate(() => { window.H = Malkevnia.modos.instancia.historia; }); await sale(); } else if (s.pausaNave) { await page.evaluate(() => document.querySelector('#pause button')?.click()); await espera(300); await pasos(3); }
+        const f = await page.evaluate(() => ({ modo: Malkevnia.modos.actual, pausa: !document.getElementById('pause').hidden, wraps: document.querySelectorAll('.mk-modo').length, x: Malkevnia.player.x, corre: Malkevnia.running })); bien(f.modo === 'nave' && !f.wraps && !f.pausa, 'y se queda en la nave, sin pausa', JSON.stringify(f));
+      }
+    },
+    /** Quien vuelve otro día con la historia empezada: el tablero ya lo sabe al embarcar, y los avisos salen a bordo. (--antes pruebas/antes-partida.js) */
+    async arranque() {
+      const e = () => page.evaluate(() => { const L = Malkevnia.logros, s = L.state; return { actual: L.currentMission()?.id, pin: s.pin, diario: s.diario.filter(x => /^historia:/.test(x.k)).map(x => x.nombre), hist: L.list({ categoria: 'secretos' }).filter(l => l.hecho).map(l => l.id), pildora: document.querySelector('.lg-rastreo')?.textContent.trim().replace(/\s+/g, ' ') }; });
+      const a = await e(); bien(a.actual === 'las-trece', 'al embarcar, la misión ya está puesta', JSON.stringify(a)); const v = []; for (let i = 0; i < 40; i++) { await anda(400); for (const x of await avisos()) if (!v.includes(x)) v.push(x); } const b = await e(); bien(b.diario.length === 2 && b.hist.length === 2, 'y a bordo se pone al día', JSON.stringify(b)); console.log('    avisos', JSON.stringify(v, null, 1)); const l = await pide(); bien(l.length <= 3, 'de la historia solo se piden el panel y el cuaderno', JSON.stringify(l));
+    },
+    /** Un capítulo entero a bordo, con el robot de la historia, y lo que deja en la nave. */
+    async capitulo() {
+      const robot = async (que, fn, arg) => { const t = Date.now(), r = await page.evaluate(fn, arg); console.log(seg(), que, ((Date.now() - t) / 1000).toFixed(1) + ' s', r === undefined ? '' : JSON.stringify(r).slice(0, 500)); return r; };
+      await abre(); await page.evaluate(async src => { const u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), m = await import(u); window.R = m.crearRobot(window.H); }, ROBOT); const dentro = []; const mira = async () => { dentro.push(...await page.evaluate(() => [...document.querySelectorAll('.lg-aviso')].map(e => e.textContent.trim().slice(0, 60)))); };
+      await robot('prólogo', async () => { await R.hasta(() => H.M.usables().some(u => u.id === 'lampara'), 60); await R.usa('lampara', 30); await R.hasta(() => H.M.usables().some(u => u.id === 'radio'), 120); await R.anda([[0.1, 1.5], [0.62, 1.2], [0.75, 0.2], [0.35, -0.75]], { cerca: 0.25 }); await R.usa('radio'); await R.corre(1.5); const c = H.capitulos.find(c => c.id === 'farolillo'); await R.sintoniza(c.dial); await R.hasta(() => H.donde === 'sitio' && H.C?.enPaso, 320, 1 / 20); await R.corre(2); return R.paso(); }); await mira();
+      const trozos = fs.readFileSync(HIST + '/c1-farolillo.js', 'utf8').split(/^---$/m).map(t => t.replace(/^\s*\/\/.*$/gm, '').trim()).slice(1);
+      for (const [i, t] of trozos.entries()) { await robot('trozo ' + (i + 1), `(async () => { const H = window.H, R = window.R; ${t} })()`); await mira(); }
+      await robot('de vuelta al cuarto', async () => { H.sal(); await R.hasta(() => H.donde === 'cuarto' && H.C?.cap?.id === 'cuarto', 200, 1 / 20); await R.corre(12); return [R.dicho.slice(-6), H.P.d.caps.farolillo.fin, H.P.d.actual]; }); await mira(); await pasos(2); await foto(PRE + 'capitulo-cuarto');
+      bien(!dentro.length, 'dentro no ha saltado ningún aviso de la nave', JSON.stringify([...new Set(dentro)])); await sale(); const v = new Set(); for (let i = 0; i < 34; i++) { await anda(400); for (const a of await avisos()) v.add(a); if (i === 3 || i === 12) await foto(`${PRE}capitulo-fuera-${i}`); }
+      console.log('    avisos al volver:', JSON.stringify([...v], null, 1)); const e = await page.evaluate(() => { const L = Malkevnia.logros, s = L.state; return { diario: s.diario.filter(x => /^historia:/.test(x.k)), mision: L.get('las-trece')?.pasos.map(p => `${p.id} ${p.progreso}/${p.objetivo}`), pin: s.pin, hist: L.list({ categoria: 'secretos' }).filter(l => l.hecho).map(l => l.id), panel: localStorage.getItem('malkevnia.historia.panel') }; });
+      bien(e.diario.length === 1 && /tiradores/.test(e.diario[0].nota), 'el diario tiene su línea', JSON.stringify(e.diario)); bien(e.mision?.join() === 'senal 1/1,primera 1/1,todas 1/13', 'la misión, por donde va', JSON.stringify(e.mision)); bien(e.hist.includes('una-de-trece') && e.hist.includes('detras-del-panel'), 'los logros', JSON.stringify(e.hist)); console.log('   ', e.panel);
+      await ver(21.6, 11.4); await pasos(4); const l = await page.evaluate(() => document.getElementById('prompt').textContent.trim()); bien(/Entrar al cuarto de escucha/.test(l), 'el letrero vuelve a decir «Entrar al cuarto de escucha»', l);
+    },
+  };
+  for (const p of (process.env.PARTE || 'adelanto').split(',')) { console.log('———', p); await parte[p](); }
+  console.log(mal ? 'FALLOS: ' + mal : 'TODO BIEN');
+};

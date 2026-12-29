@@ -1,0 +1,5 @@
+// servidor de ficheros para las pruebas: node servidor.mjs CARPETA PUERTO
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const [raiz, puerto] = [path.resolve(process.argv[2]), +process.argv[3]];
+const T = { html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', bin: 'application/octet-stream', txt: 'text/plain' };
+http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html'; const f = path.join(raiz, p); if (!f.startsWith(raiz)) { r.writeHead(403); return r.end(); } fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end('no'); } r.writeHead(200, { 'content-type': T[f.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-cache' }); r.end(d); }); }).listen(puerto, () => console.log('sirviendo', raiz, puerto));
