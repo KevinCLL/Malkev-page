@@ -6,9 +6,10 @@ const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.spl
 srv.listen(0, async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: +(process.env.W || 1120), height: +(process.env.H || 630) } });
-  p.on('console', m => console.log('·', m.text())); p.on('pageerror', e => console.log('ERROR', e.stack || e.message));
+  p.on('console', m => { if (!m.text().includes('GL Driver')) console.log('·', m.text()); }); let roto = false; p.on('pageerror', e => { roto = true; console.log('ERROR', e.stack || e.message); });
   await p.goto(`http://localhost:${srv.address().port}/dev/previo.html?sitio=../${sitio}${process.env.Q || ''}`);
-  try { await p.waitForFunction('window.listo', null, { timeout: 90000 }); } catch { console.log('no ha cargado'); await b.close(); srv.close(); return; }
+  for (let i = 0; i < 300 && !roto; i++) { if (await p.evaluate('!!window.listo')) break; await new Promise(r => setTimeout(r, 200)); }
+  if (!(await p.evaluate('!!window.listo'))) { console.log('no ha cargado'); await b.close(); srv.close(); return; }
   console.log(JSON.stringify(await p.evaluate('cuenta')));
   fs.mkdirSync(salida, { recursive: true });
   for (const t of tomas) { const i = t.indexOf('='), n = t.slice(0, i); const v = await p.evaluate(`(async()=>{ const x = await (${t.slice(i + 1)}); return x && x.triangles !== undefined ? { tris: x.triangles, calls: x.calls } : x; })()`); await p.screenshot({ path: path.join(salida, n + '.png') }); console.log(n, JSON.stringify(v)); }

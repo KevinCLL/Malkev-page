@@ -207,8 +207,9 @@ export function chapa(contorno, g = 0.02, { b = min(0.006, g * 0.35), huecos = [
   const der = area(contorno) < 0 ? [...contorno].reverse() : contorno, ag = huecos.map(h => area(h) > 0 ? [...h].reverse() : h);
   const xs = der.map(p => p[0]), ys = der.map(p => p[1]), x0 = min(...xs), x1 = max(...xs), y0 = min(...ys), y1 = max(...ys), uv = (x, y) => [(x - x0) / (x1 - x0 || 1), (y - y0) / (y1 - y0 || 1)];
   const mete = c => c.map((p, i) => { const a = c[(i - 1 + c.length) % c.length], q = c[(i + 1) % c.length]; const e1 = [p[0] - a[0], p[1] - a[1]], e2 = [q[0] - p[0], q[1] - p[1]], l1 = hypot(...e1) || 1, l2 = hypot(...e2) || 1, n1 = [e1[1] / l1, -e1[0] / l1], n2 = [e2[1] / l2, -e2[0] / l2]; let nx = n1[0] + n2[0], ny = n1[1] + n2[1]; const l = nx * nx + ny * ny || 1, k = 2 / max(l, 0.5); return { n1, n2, d: [nx * k / 2 * 1, ny * k / 2 * 1] }; });
-  const caras = []; const corre = (c, inf, z) => c.map((p, i) => [p[0] - inf[i].d[0] * b, p[1] - inf[i].d[1] * b, z]);
-  const inf = [der, ...ag].map(c => [c, mete(c)]);
+  const tope0 = c => { const n = c.length, L = [0]; for (let i = 1; i <= n; i++) L.push(L[i - 1] + hypot(c[i % n][0] - c[i - 1][0], c[i % n][1] - c[i - 1][1])); return c.map((p, i) => { let m = b; for (let j = 0; j < n; j++) { if (j === i) continue; const d = hypot(p[0] - c[j][0], p[1] - c[j][1]), q = abs(L[i] - L[j]), arcoL = min(q, L[n] - q); if (arcoL > 2.4 * d) m = min(m, d * .4); } return m; }); };
+  const corre = (c, inf, z) => c.map((p, i) => [p[0] - inf[i].d[0], p[1] - inf[i].d[1], z]);
+  const inf = [der, ...ag].map(c => { const m = mete(c), t = tope0(c); m.forEach((q, i) => { q.d = [q.d[0] * t[i], q.d[1] * t[i]]; }); return [c, m]; });
   for (const [z, s] of atras ? [[g, 1], [0, -1]] : [[g, 1]]) {
     const cs = inf.map(([c, i]) => corre(c, i, z)), tr = THREE.ShapeUtils.triangulateShape(cs[0].map(p => new THREE.Vector2(p[0], p[1])), cs.slice(1).map(c => c.map(p => new THREE.Vector2(p[0], p[1])))), base = M.total;
     for (const p of cs.flat()) M.v(p[0], p[1], z, 0, 0, s, ...uv(p[0], p[1]));
@@ -216,22 +217,22 @@ export function chapa(contorno, g = 0.02, { b = min(0.006, g * 0.35), huecos = [
   }
   const tope = cos(grados(arista));
   for (const [c, i] of inf) {
-    const n = c.length, anillos = [[0, atras ? b : 0, atras ? -0.7 : 0], [0, 0, 0]]; void anillos;
+    const n = c.length;
     for (let k = 0; k < n; k++) {
       const j = (k + 1) % n, yo = i[k].n2, su = (q, otro) => { if (yo[0] * otro[0] + yo[1] * otro[1] < tope) return yo; const x = yo[0] + otro[0], y = yo[1] + otro[1], l = hypot(x, y) || 1; return [x / l, y / l]; };
       const na = su(k, i[k].n1), nb = su(j, i[j].n2), P = (q, z, d) => [c[q][0] - i[q].d[0] * d, c[q][1] - i[q].d[1] * d, z], base = M.total;
-      const cap = [...(atras ? [[0, b, -1]] : []), [b, 0, 0], [g - b, 0, 0], [g, b, 1]];
+      const cap = [...(atras ? [[0, 1, -1]] : []), [b, 0, 0], [g - b, 0, 0], [g, 1, 1]];
       for (const [z, d, nz] of cap) for (const [q, nn] of [[k, na], [j, nb]]) { const p = P(q, z, d), f = nz ? 0.3 : 1; const l = hypot(nn[0] * f, nn[1] * f, nz); M.v(p[0], p[1], p[2], nn[0] * f / l, nn[1] * f / l, nz / l, ...uv(p[0], p[1])); }
       for (let q = 0; q < cap.length - 1; q++) { const a = base + q * 2; M.quad(a, a + 1, a + 3, a + 2); }
     }
   }
-  void caras; return M.geo();
+  return M.geo();
 }
 /** Contorno de estrella, luna, nube, corazón, pez… para juguetes, adornos y ventanas. */
 export function silueta(cual, r = 0.1, n = 40) {
   const p = [];
   if (cual === 'estrella') for (let i = 0; i < 10; i++) { const a = PI / 2 + TAU * i / 10, q = i % 2 ? r * 0.46 : r; p.push([q * cos(a), q * sin(a)]); }
-  else if (cual === 'luna') { for (let i = 0; i <= n; i++) { const a = grados(58) + (TAU - grados(116)) * i / n; p.push([r * cos(a), r * sin(a)]); } const cx = r * 0.62, rr = hypot(r * cos(grados(58)) - cx, r * sin(grados(58))), b = atan2(r * sin(grados(58)), r * cos(grados(58)) - cx); for (let i = 1; i < n; i++) { const a = -b - (TAU - 2 * b) * i / n; p.push([cx + rr * cos(a), rr * sin(a)]); } }
+  else if (cual === 'luna') { const g = PI / 180, m = n >> 1; for (let i = 0; i <= m; i++) { const a = mezcla(56, 304, i / m) * g; p.push([r * cos(a), r * sin(a)]); } p.push([.6 * r, -.8 * r]); for (let i = 0; i <= m; i++) { const a = mezcla(280, 80, i / m) * g; p.push([r * (.42 + .78 * cos(a)), r * .78 * sin(a)]); } p.push([.6 * r, .8 * r]); }
   else if (cual === 'nube') { const B = [[-0.62, -0.08, 0.36], [-0.22, 0.24, 0.42], [0.3, 0.18, 0.38], [0.66, -0.1, 0.32]]; for (let i = 0; i <= n; i++) { const x = mezcla(-0.98, 0.98, i / n); let y = -0.42; for (const [cx, cy, q] of B) { const d = q * q - (x - cx) ** 2; if (d > 0) y = max(y, cy + sqrt(d)); } p.push([x * r, y * r]); } p.push([0.86 * r, -0.44 * r], [-0.86 * r, -0.44 * r]); p.reverse(); }
   else if (cual === 'corazon') for (let i = 0; i < n; i++) { const a = TAU * i / n; p.push([r * 0.062 * 16 * sin(a) ** 3, r * 0.062 * (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a))]); }
   else if (cual === 'pez') { const c = [[-1, 0.02], [-0.7, 0.3], [-0.25, 0.44], [0.2, 0.34], [0.55, 0.1], [0.98, 0.42], [0.84, 0], [0.98, -0.42], [0.55, -0.1], [0.2, -0.34], [-0.25, -0.44], [-0.7, -0.3]]; for (const q of new THREE.CatmullRomCurve3(c.map(([x, y]) => V3(x, y, 0)), true).getSpacedPoints(n)) p.push([q.x * r, q.y * r]); p.pop(); }

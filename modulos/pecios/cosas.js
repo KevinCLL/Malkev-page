@@ -64,7 +64,7 @@ export function maceta(azar, { r = .09, h = .15, c = '#d49674', hojas = 14, alto
 }
 /** Alfombra trenzada: cada vuelta, de lo que hubiera por casa. */
 export function trenzada(r = 1, colores = ['#c9b3f2', '#f2c4a8', '#8467c4', '#f3e9dc', '#ecaabb', '#86b9aa'], ancho = .06) {
-  const p = [], n = Math.round(r / ancho); for (let i = 0; i < n; i++) { const R = (i + .5) * ancho, seg = max(14, Math.round(R * 34)); p.push([torno([[max(0, R - ancho / 2), .002], [R - ancho * .28, .013], [R, .016], [R + ancho * .28, .013], [R + ancho / 2, .002]], seg, { arista: 180 }), mat.tela(colores[i % colores.length])]); } return compacta(p);
+  const p = [], n = Math.round(r / ancho); for (let i = 0; i < n; i++) { const R = (i + .5) * ancho, seg = max(14, Math.round(R * 34)); p.push([torno([[R + ancho / 2, .002], [R + ancho * .28, .013], [R, .016], [R - ancho * .28, .013], [max(0, R - ancho / 2), .002]], seg, { arista: 180 }), mat.tela(colores[i % colores.length])]); } return compacta(p);
 }
 export function banderines(a, b, n, colores, cae = .16) {
   const c = K.panza(a, b, cae, n * 2), p = [[tubo(c, .004, { lados: 5 }), mat.tela('#f3e9dc')]], d = V3(b[0] - a[0], 0, b[2] - a[2]).normalize(); for (let i = 0; i < n; i++) { const q = c[i * 2 + 1], w = .055, h = .13; p.push([une([chapa([[-w, 0], [0, -h], [w, 0]], .003, { b: .0008 }), new THREE.Matrix4().makeBasis(d, V3(0, 1, 0), d.clone().cross(V3(0, 1, 0))).multiply(new THREE.Matrix4().makeRotationX(.12 * sin(i * 2.3))).setPosition(q.x, q.y, q.z)]), mat.tela(colores[i % colores.length], { translucido: .3 })]); } return compacta(p);
