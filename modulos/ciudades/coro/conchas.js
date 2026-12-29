@@ -44,11 +44,24 @@ export function conchas(S, K) {
   silencios(S, K, s, cs, az);
 }
 
+/** Una concha para tenerla en la mano: con más anillos, un labio con grosor, nácar por fuera y la luz saliendo del fondo. No cuenta para la luz horneada. */
+function nueva(esp, co) {
+  const L = 28, E = ESPECIES[esp].f({ porVuelta: 34, lados: L, costillas: 17, relieve: 0.022, labio: 0.15 }), C = THREE.Color, a = new C('#ffd3e8'), b = new C(co).lerp(new C('#c86ad0'), 0.25), h = new C('#a03f92'), m = new C();
+  const nacar = (x, y) => { const q = y - E.alto * 0.55, t = 0.5 + 0.5 * Math.sin(Math.atan2(q, x) * 17 + 0.6), f = Math.max(0, 1.15 - Math.hypot(x, q) / E.ancho * 1.9); m.copy(a).lerp(b, 0.30 + 0.34 * t).lerp(h, Math.min(1, 0.55 * f)); return `#${m.getHexString()}`; };
+  // la boca: de rosa en el borde a casi blanca en lo hondo, que es de donde viene la luz
+  const p = E.dentro.attributes.position, n = p.count, k = new Float32Array(n * 3), filas = n / L - 1, v0 = new C('#8f3a74'), v1 = new C('#ffffff'); for (let i = 0; i < n; i++) { const v = Math.floor(i / L) / filas; m.copy(v0).lerp(v1, Math.min(1, v * 1.5) ** 1.4); k.set([m.r, m.g, m.b], i * 3); } E.dentro.setAttribute('color', new THREE.BufferAttribute(k, 3));
+  const borde = Array.from({ length: L }, (_, i) => new THREE.Vector3().fromBufferAttribute(p, i)), labio = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(borde, true), 56, E.ancho * 0.011, 7, true);
+  return [[E.fuera, { tipo: 'liso', color: nacar, brillo: 0.2, rugosidad: 0.18, translucido: 0.8 }], [labio, { tipo: 'liso', color: '#fff0f7', brillo: 0.42, rugosidad: 0.2, translucido: 0.6 }], [E.dentro, { tipo: 'liso', color: '#ffd9ef', brillo: 1.25, rugosidad: 0.35 }]];
+}
+
 /** Donde se guardan los silencios: a oscuras, con las conchas que lucen solas. */
 function silencios(S, K, s, cs, az) {
   const Zs = 'silencios', pon = (g, m, q, op) => S.pieza(g, m, { en: q, zona: Zs, choca: false, fino: 1.2, ...op }), atras = CONCHAS.az; suelo(S, s, s.R + 0.05, { zona: 'calle', mat: { ...M.estera2, color: '#4a3a70' } }); pon(torno([[1.5, 0], [1.48, 0.016], [0, 0.016]], 28), M.cojin, { x: s.x, z: s.z });
   balda(S, s, { az: atras, abre: 4.0, r: cs.Ri - 0.05, fondo: 0.45, y: 1.05, zona: Zs, n: 26, mat: { ...M.espumaSuelo, color: '#8f86b8' } }); S.choque(torno([[cs.Ri, 0], [cs.Ri, 1.3], [cs.Ri - 0.5, 1.3], [cs.Ri - 0.5, 0]], 20, { desde: atras - 2.0, hasta: atras + 2.0, tapas: true }), { en: { x: s.x, z: s.z } });
-  const tonos = ['#6fd7ff', '#b28cff', '#ff9ae0', '#7dffe0', '#ffd9a0', '#9ab4ff', '#ff9ae0', '#6fd7ff', '#b28cff']; tonos.forEach((co, i) => { const a = atras + ((i + 0.5) / 9 - 0.5) * 3.7, q = en(s, a, cs.Ri - 0.28, 1.055, (az() - 0.5) * 0.8), esp = ['luna', 'nautilo', 'peonza', 'torre', 'bocina'][i % 5], E = ESPECIES[esp].f({ porVuelta: 11, lados: 8 }), h = 0.26 + 0.12 * ((i * 5) % 4) / 3, k = h / Math.max(E.alto, E.ancho * 0.8); pon(E.fuera, { tipo: 'liso', color: co, brillo: 0.55, rugosidad: 0.4 }, { ...q, e: k }); pon(E.dentro, { tipo: 'liso', color: co, brillo: 1.9, rugosidad: 0.4 }, { ...q, e: k }); const p = polar(s, a, cs.Ri - 0.75); S.luz({ x: p.x, y: 1.4, z: p.z, color: co, fuerza: 0.42 * LUZD, alcance: 3.6 }); });
+  const tonos = ['#6fd7ff', '#b28cff', '#ff9ae0', '#7dffe0', '#ffd9a0', '#9ab4ff', '#ff9ae0', '#6fd7ff', '#b28cff']; tonos.forEach((co, i) => { const a = atras + ((i + 0.5) / 9 - 0.5) * 3.7, q = en(s, a, cs.Ri - 0.28, 1.055, (az() - 0.5) * 0.8), esp = ['luna', 'nautilo', 'peonza', 'torre', 'bocina'][i % 5], E = ESPECIES[esp].f({ porVuelta: 11, lados: 8 }), h = 0.26 + 0.12 * ((i * 5) % 4) / 3, k = h / Math.max(E.alto, E.ancho * 0.8), p = polar(s, a, cs.Ri - 0.75), partes = [[E.fuera, { tipo: 'liso', color: co, brillo: 0.55, rugosidad: 0.4 }], [E.dentro, { tipo: 'liso', color: co, brillo: 1.9, rugosidad: 0.4 }]];
+    // la del silencio sin estrenar va suelta, con su luz, por si alguien se la lleva
+    if (i === 6) { K.piezas.silencio = { grupo: S.movil(nueva(esp, co), null, { en: { ...q, e: k }, zona: Zs, id: 'silencio' }), luz: S.luzViva({ x: p.x, y: 1.4, z: p.z, color: co, fuerza: 0.42 * LUZD, alcance: 3.6 }) }; return; }
+    for (const [g, m] of partes) pon(g, m, { ...q, e: k }); S.luz({ x: p.x, y: 1.4, z: p.z, color: co, fuerza: 0.42 * LUZD, alcance: 3.6 }); });
   puf(S, { x: s.x, y: 0, z: s.z }, { r: 0.5, h: 0.4, mat: { ...M.cojin, color: '#5b3f8f' }, zona: Zs }); S.asiento({ id: 'coro-silencio', en: { x: s.x, y: 0.4, z: s.z }, mira: polar(s, atras, 2, 1.3), texto: 'Sentarse a no oír nada' });
   const LISTA = [['El que hay entre la primera parte y la segunda. Ciclo 1001.', -0.75], ['Uno muy corto: el del ciclón cuando pasa el ojo.', 0.02], ['Este está sin estrenar.', 0.78]]; LISTA.forEach(([dice, t], i) => { const e = polar(s, atras + t, cs.Ri - 0.4, 1.25); S.usar({ id: `coro-silencio-${i}`, en: e, radio: 1.5, texto: 'Escuchar un silencio', async hacer(u) { u.activo = false; K.calla?.(1); S.aviso(dice); S.emitir('silencio', { i }); await S.espera(6); K.calla?.(0); u.activo = true; } }); });
 }

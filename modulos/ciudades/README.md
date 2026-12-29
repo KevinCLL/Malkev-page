@@ -30,7 +30,13 @@ Tarda unos dos minutos y medio. Hay que repetirlo si cambia la geometría, un co
 
 ## Lo que usa la historia
 
-**Coro.** `piezas.cabos.{norte, este, oeste}` con `k` de 0 a 1, `puesta`, `pon(k)`, `toca()` y `nombre`; `piezas.conchas`; `piezas.cantores[i].canta(fuerza)`; `piezas.vecinos`. Puntos: `sonda` (agua de la sala de ensayo) y `publico` (las gradas). Sucesos: `cabo {id, k}`, `mirada`, `oeste`.
+**Coro.**
+
+- Puntos: `sonda` (agua de la sala de ensayo) y `publico` (las gradas). Sucesos: `cabo {id, k}`, `mirada`, `oeste`, `silencio`, `concha`, `cupula`.
+- `piezas.cabos.{norte, este, oeste}`: `k` de 0 a 1, `puesta`, `pon(k)`, `toca()`, `nombre`, `torno` y `nudo`. `piezas.conchas`, `piezas.vecinos`.
+- `piezas.cantores[i]`: `canta(fuerza, hz)`, `gesto(fuerza)` (lo mismo sin sonar) y `q`, con su sitio y cuánto asoma. `piezas.organo[i]`: `{ en, hz, luz(k) }`, un tubo.
+- `piezas.mar`: el del pozo y el de fuera (`altura`, `nota`, `uniformes`). `piezas.noche(k, seg)` va de día (0) a noche (1), y `piezas.calla(k)` deja la ciudad en silencio. Las lámparas de la sala de ensayo son el grupo de luz `sala`: `S.luces.poner('sala', k, seg)`.
+- `piezas.silencio`: `{ grupo, luz }`, la concha de los silencios que está sin estrenar, suelta por si alguien se la lleva. `piezas.bola`: `{ grupo, luz, punto(k), va(k) }`, la que marca por dónde va la partitura.
 
 **Corona.**
 
@@ -45,6 +51,7 @@ Tarda unos dos minutos y medio. Hay que repetirlo si cambia la geometría, un co
 
 ## Trampas
 
+- Todo lo que se ponga con `S.pieza` tiene que estar igual en el horno y en el navegador. Con un `if (S.horno)` de por medio, los vértices no cuadran, la luz guardada se descarta y la ciudad abre con una provisional; solo lo dice un aviso de la consola («la luz de … no casa»). Lo que solo sirve para dar luz va en una zona que no se enseña nunca, como la `gota` de la Corona.
 - Un disco hecho con un anillo interior de radio casi cero deja rayas en el suelo: el centro tiene que ser un punto.
 - Una cuerda que se estira escalando el móvil sale plana. Para eso está `comun/cabos.js`.
 - Con la espuma blanca, la luz rebota tanto que los interiores quedan planos: paredes a 0,45 y lámparas a la mitad.
