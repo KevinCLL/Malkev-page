@@ -21,6 +21,8 @@ const SITIOS = {
   linterna: ['El Rodeo', 'Pecio', 'pliegues', 24, 'Una caja cerrada', 'Una puerta daba al sitio del que venía. Colgué una bombilla y se lo pensó mejor.'],
   vigia: ['El Trastero', 'Pecio', 'malkevnia', 262, 'El cuaderno de guardia', 'Una guardia entera mirando un sitio donde nada termina de caer. El parte, por duplicado.'],
   sextante: ['La Corona de Vidrio', 'Ciudad', 'malkevnia', 152, 'Una X de latón', 'La votación se aplaza hasta después de merendar. Me parece un buen sistema de gobierno.'],
+  // esta no cuenta en la misión, y no asoma en ninguna parte hasta que se ha estado
+  casa: ['¡A merendar!', 'Casa', 'No sale en el Atlas', 32, 'Una casita de papel', 'Tres picaportes, a tres alturas. Al más alto sigo sin saber quién llega. Había silla para mí.'],
 };
 
 const L = (puntos, id, icono, nombre, descripcion, pista, frase) => ({ id, puntos, icono, nombre, descripcion, pista, frase, categoria: 'secretos', oculto: true, bonus: true, evento: 'historia', donde: () => false });
@@ -65,7 +67,7 @@ export async function abrirCuaderno(M, { leer = () => ({}), apunta = () => {} } 
       for (const id of hechos) if (!contadas.has(id)) { contadas.add(id); D.track('historia', { que: 'capitulo', id }); }
     }
     if (hechos.length) D.unlock('una-de-trece'); if (hechos.length > 6) D.unlock('medio-estante'); if (d.final) D.unlock('un-punto-mas');
-    const ya = new Set(leer().diario), nuevos = hechos.filter(id => !ya.has(id)); if (!nuevos.length) return; const n = nuevos.map(alDiario); apunta({ diario: [...ya, ...nuevos] });
+    const ya = new Set(leer().diario), nuevos = Object.keys(SITIOS).filter(id => d.caps?.[id]?.fin && !ya.has(id)); if (!nuevos.length) return; const n = nuevos.map(alDiario); apunta({ diario: [...ya, ...nuevos] });
     M.hud?.toast?.(n.length > 1 ? `${n.length} sitios más, anotados en el diario` : `${n[0]}, anotado en el diario`, { ms: 3600 });
   }
 
