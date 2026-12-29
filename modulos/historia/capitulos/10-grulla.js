@@ -171,7 +171,7 @@ export const capitulo = {
       await C.charla([['sonda', 'Y ahora, abajo. Una hoja tan grande se dobla entre dos. Como las sábanas.'], ['ada', 'Por el doblez, supongo.'], ['sonda', 'Por el doblez. Pero hay que tirar de una esquina.', { gesto: 'si' }], ['ada', 'No miro. Avisadme cuando acabe.'], ['sonda', 'Tú, esa de ahí detrás. Yo bajo a por la de tu nave.']]);
       C.rumbo('Ve a la esquina de arriba. Grulla coge la de abajo.'); const P = { x: -2.2, s: 5.6 }; await co.vuela(z => J.punto(margen, P.x, P.s, GRUESO, z), { v: 25, alto: 9 }); co.descansa(); co.posa(margen, P.x, P.s);
       C.aparte(() => C.radio([['sonda', 'Ya la tengo. A la de tres. O a la de una.', medio('desde la otra punta')]])); J.puede.cierra = true; C.rumbo('Tira de la esquina.'); C.pistas([[25, 'tuerca', 'La punta de la hoja, detrás de ti. Se levanta sola.'], [60, 'vega', 'La esquina está en lo más alto de la hoja. Tira de ella.']]);
-      await C.hasta(() => J.cierre > 0.004 || J.cerrada); C.rumbo(null); C.pistas(null); C.musica({ ...DIA, densidad: 1.5, fuerza: 0.5 });
+      await C.hasta(() => J.cierre > 0.004 || J.cerrada); C.rumbo(null); C.pistas(null); C.musica({ ...DIA, densidad: 1.5, fuerza: 0.5 }); if (J.calma) C.aviso('Puedes andar por aquí arriba mientras baja.');
       C.aparte(() => C.radio([1.6, ['tuerca', 'Un momento. ¿Eso baja encima de mi nave?'], ['sonda', 'Al lado. Lo he doblado muchas veces.', medio('desde la otra punta')], 0.8, ['vega', 'Saltar es doblar el mapa. Nunca lo había visto desde dentro.'], ['vega', 'Lo difícil es volver a plegarlo como estaba.']])); await C.hasta(() => J.cerrada); await C.espera(0.8);
     }, { hecho: () => { deja({ cerrada: true }); co.posa(margen, -2.2, 5.6); }, en: llega(pico, 4.2, 253, -0.1, -1) });
 
