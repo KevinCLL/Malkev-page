@@ -1,0 +1,11 @@
+#!/usr/bin/env node
+// medir.mjs · Levanta un sitio sin página y cuenta lo que gasta: triángulos por zona, piezas y móviles. No viaja a la nave.
+//   node dev/medir.mjs mecedora.js [--gordas]
+const T = process.env.TALLER || '/tmp/taller'; process.env.MALKEVNIA_THREE ||= T + '/malkevnia-unificada/three';
+await import(T + '/modulos/historia/horno/tres.mjs'); const { crearS } = await import(T + '/modulos/historia/motor/sitio.js'); const path = await import('node:path'), url = await import('node:url');
+const m = await import(url.pathToFileURL(path.resolve(process.argv[2])).href), { S, R } = crearS({ ficha: m.ficha }); let t0 = performance.now(); await m.construir(S); const t1 = performance.now(); await R.obra.cierra(); const t2 = performance.now();
+const z = {}; let tot = 0; for (const p of R.obra.piezas) { const n = (p.r.i1 - p.r.i0) / 3; tot += n; const q = z[p.zona || '·'] ||= { tris: 0, piezas: 0 }; q.tris += n; q.piezas++; }
+const mo = {}; let mt = 0; for (const { partes, op } of R.moviles) for (const [g] of partes) { const n = (g.index ? g.index.count : g.attributes.position.count) / 3; mt += n; mo[op.zona || '·'] = (mo[op.zona || '·'] || 0) + n; }
+console.log(`${m.ficha.id}: ${tot} triángulos quietos + ${mt} en ${R.moviles.length} móviles · ${R.obra.piezas.length} piezas · ${R.obra.tejido.vertices} vértices · ${R.obra.choques.length / 9} de choque · ${R.obra.luces.length} luces · grupos ${R.obra.grupos} · papel hasta y=${R.papel.y + R.papel.alto} de ${R.papel.lado} · construir ${(t1 - t0) | 0} ms, cerrar ${(t2 - t1) | 0} ms`); console.table(z); console.log('móviles', mo);
+for (const p of R.obra.piezas) { const g = p.geo; for (const k of ['position', 'normal']) { const a = g.attributes[k]?.array; if (a) for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) { console.log('NO ES UN NÚMERO', k, p.zona, p.mt.tipo, p.mt.color); break; } } }
+if (process.argv.includes('--gordas')) { const l = R.obra.piezas.map(p => [(p.r.i1 - p.r.i0) / 3, p.zona, p.mt.tipo, p.mt.color, (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3, [p.M.elements[12], p.M.elements[13], p.M.elements[14]].map(v => v.toFixed(1)).join(' ')]).sort((a, b) => b[0] - a[0]).slice(0, 45); console.table(l); }

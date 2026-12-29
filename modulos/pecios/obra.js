@@ -1,6 +1,6 @@
-// Lo que comparten los tres pecios al construirse: juntar piezas por material, retales de color sin repetir y lista de materiales.
+// Lo que comparten los tres pecios al construirse: retales de color sin repetir, lista de materiales y una forma corta de poner piezas.
 import * as THREE from 'three';
-import { une, lugar } from './kit.js';
+import { lugar } from './kit.js';
 
 const H = new THREE.Color(), HSL = {};
 const hex = c => '#' + H.set(c).getHexString();
@@ -34,21 +34,26 @@ export const mat = {
   planta: (color = '#6fae86', o) => ({ tipo: 'planta', color, rugosidad: .75, translucido: .35, ...o }),
 };
 
-/** Junta en una sola geometría todo lo que comparte material y opciones, para no gastar piezas. */
+/**
+ * Para poner piezas con pocas letras: O.pon(partes, matriz | [x, y, z, rx, ry, rz, e], { zona }) u O.pon(geometría, material, matriz, { zona }).
+ * Cada una va por separado, y así la veta de cada tabla corre a lo largo de la tabla: de juntarlas en pocas mallas se ocupa el motor.
+ * `luzPropia: 'casa'`: lo que brilla se enciende y se apaga con ese grupo de luces, y no tapa a su propia bombilla.
+ */
 export function obra(S, comunes = {}) {
-  const montones = new Map();
-  const clave = m => typeof m === 'string' ? m : m.tipo + '|' + (typeof m.color === 'function' ? 'f' + idDe(m.color) : m.color) + '|' + m.rugosidad + '|' + (m.metal || 0) + '|' + (m.brillo || 0) + '|' + (m.translucido || 0) + '|' + (m.mapa || m.lamina ? idDe(m) : '') + '|' + (m.grupo || '');
-  const ids = new WeakMap(); let n = 0; const idDe = o => { if (!ids.has(o)) ids.set(o, ++n); return ids.get(o); };
+  let n = 0;
   const O = {
-    /** partes: geometría, [[geometría, material], …] ya montadas; en: Matrix4 o números de `lugar`. */
     pon(g, m, en = null, op = {}) {
-      if (Array.isArray(g)) { const M = m && m.isMatrix4 ? m : Array.isArray(m) ? lugar(...m) : m ? aMatriz(m) : null; for (const [a, b] of g) O.uno(a, b, M, en || {}); return O; }
-      O.uno(g, m, en && en.isMatrix4 ? en : Array.isArray(en) ? lugar(...en) : en ? aMatriz(en) : null, op); return O;
+      if (Array.isArray(g)) { const M = aLugar(m); for (const [a, b] of g) O.uno(a, b, M, en || {}); return O; }
+      O.uno(g, m, aLugar(en), op); return O;
     },
-    uno(g, m, M, op) { const o = { ...comunes, ...op }, k = clave(m) + '#' + (o.zona || '') + (o.choca ? 1 : 0); let x = montones.get(k); if (!x) montones.set(k, x = { m, o, l: [] }); x.l.push([g, M]); },
-    choque(g, en) { S.choque(g, { en: Array.isArray(en) ? lugar(...en) : en }); return O; },
-    cierra() { let c = 0; for (const { m, o, l } of montones.values()) { S.pieza(une(...l), m, o); c++; } montones.clear(); return c; },
+    uno(g, m, M, op) {
+      const o = { ...comunes, ...op }; if (typeof m === 'object' && m.brillo) { if (o.luzPropia) m = { ...m, grupo: o.luzPropia }; o.sombra ??= false; }
+      delete o.luzPropia; if (M) o.en = M; S.pieza(g, m, o); n++;
+    },
+    choque(g, en) { S.choque(g, { en: aLugar(en) }); return O; },
+    get cuantas() { return n; },
   };
   return O;
 }
+const aLugar = m => !m ? undefined : m.isMatrix4 ? m : Array.isArray(m) ? lugar(...m) : aMatriz(m);
 const aMatriz = e => lugar(e.x || 0, e.y || 0, e.z || 0, e.rx || 0, e.ry || 0, e.rz || 0, e.e ?? 1);

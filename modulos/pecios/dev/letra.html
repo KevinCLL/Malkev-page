@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#f4eee2"><canvas id="c" width="1400" height="900"></canvas><script type="module">
+import { manuscrito, MANOS } from '../letra.js'; const x = document.getElementById('c').getContext('2d'); x.fillStyle = '#f7efdf'; x.fillRect(0, 0, 1400, 900); let y = 50;
+for (const [n, m] of Object.entries(MANOS)) { y = manuscrito(x, 'Me he cambiado de nave. Ahora somos tres y aquí cabíamos dos y medio. ¿Coged lo que queráis?', 30, y, 24, { mano: m, ancho: 900 }); y = manuscrito(x, 'abcdefghijklmnñopqrstuvwxyz áéíóúü 0123456789', 30, y, 24, { mano: m, color: '#8258c0' }); y = manuscrito(x, 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ ¡!¿?«»“”()·:;=+*%º→♪', 30, y, 24, { mano: m, color: '#b4485c' }); y += 14; }
+manuscrito(x, 'La Mecedora', 1180, 140, 60, { alinea: 'center', color: '#5a4390' }); manuscrito(x, 'texto pequeño para listas: las tazas, las tres', 1000, 220, 11, {}); manuscrito(x, 'MIAO', 1000, 300, 40, { mano: MANOS.peque, color: '#4a78c8' }); document.title = 'listo';
+</script>

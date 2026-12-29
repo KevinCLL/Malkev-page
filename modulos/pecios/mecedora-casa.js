@@ -68,7 +68,7 @@ export function casco(S, azar) {
   { const j = []; for (let i = 0; i <= 36; i++) { const v = mezcla(.1, .9, i / 36), [x, y] = fREC.punto(v), r = xCasco(y) / 3.03, q = max(0, r * r - (x / 3.03) ** 2); j.push(K.V3(x, y, -2.2 + LTf * Math.sqrt(q) + .02)); } O.pon(K.tubo(j, .055, { lados: 7 }), mat.goma('#3a3048')); }
   const boca = []; for (let i = 0; i < 44; i++) boca.push(fREC.punto(i / 44)); O.pon(K.chapa(boca.reverse(), .1, { huecos: [K.arco(1.02, 2.12, .3, 14, .0)], b: .02 }), mat.chapa('#6f54b4'), [0, 0, .06]);
   O.pon(K.barrido(K.arco(1.09, 2.155, .335, 16).map(([x, y]) => [x, y, .17]), K.rect(.07, .05, .014), { arriba: [0, 0, 1] }), mat.metal('#d9cfe6'));
-  ventanas(S, O); patines(O, azar); O.cierra();
+  ventanas(S, O); patines(O, azar);
 }
 function ventanas(S, O) {
   const A = VENTANA.a, marco = mat.madera(NOGAL), n = 9, medio = (a, y) => { const i = proaF(a, CAB.v(y) * 2).p, f = cProaF(a, fCOC.v(y + (y > 1.6 ? .1 : -.02)) * 2).p; return [K.V3(...i.map((x, k) => (x + f[k]) / 2)), Math.hypot(...i.map((x, k) => x - f[k]))]; };
@@ -96,8 +96,8 @@ function patines(O, azar) {
 export function salas(S, azar) {
   const color = retales(PALETA, azar, { luz: .05, sat: .08 }), O = obra(S, { choca: false });
   const blando = (F, u0, u1, v0, v1, pads, zona, op = {}) => O.pon(K.acolchado(F, { u0, u1, v0, v1, pads, grosor: .055, ...op }), mat.tela(op.color || color()), null, { zona });
-  const listo = (F, u0, u1, v0, v1, zona, op = {}) => O.pon(K.panel(F, { u0, u1, v0, v1, nu: 4, nv: 4, grosor: .022, ...op }), op.m || mat.madera(op.color || color()), null, { zona });
-  const fondo = (F, u0, u1, v0, v1, nu, nv, zona) => { const g = K.superficie((s, t) => { const q = F(mezcla(u0, u1, s), mezcla(v0, v1, t)); return [0, 1, 2].map(k => q.p[k] - q.n[k] * .01); }, nu, nv); const p = F(mezcla(u0, u1, .5), mezcla(v0, v1, .5)), n = g.attributes.normal; const m = (nu + 1) * (nv >> 1) + (nu >> 1); if (n.getX(m) * p.n[0] + n.getY(m) * p.n[1] + n.getZ(m) * p.n[2] < 0) { for (let i = 0; i < n.array.length; i++) n.array[i] *= -1; } O.pon(K.derecha(g), mat.mate('#2a2236'), null, { zona, choca: true }); };
+  const listo = (F, u0, u1, v0, v1, zona, op = {}) => O.pon(K.panel(F, { u0, u1, v0, v1, nu: 4, nv: 4, grosor: .022, ...op }), op.m || mat.madera(op.color || color(), { grano: 1.6 }), null, { zona });
+  const fondo = (F, u0, u1, v0, v1, nu, nv, zona) => { const g = K.superficie((s, t) => { const q = F(mezcla(u0, u1, s), mezcla(v0, v1, t)); return [0, 1, 2].map(k => q.p[k] - q.n[k] * .01); }, nu, nv); const p = F(mezcla(u0, u1, .5), mezcla(v0, v1, .5)), n = g.attributes.normal; const m = (nu + 1) * (nv >> 1) + (nu >> 1); if (n.getX(m) * p.n[0] + n.getY(m) * p.n[1] + n.getZ(m) * p.n[2] < 0) { for (let i = 0; i < n.array.length; i++) n.array[i] *= -1; } O.pon(K.derecha(g), mat.mate('#5d4c74'), null, { zona, choca: true }); };
   const cuaderna = (F, u, vs, zona, m = mat.madera('#7d5842'), ancho = .075, hondo = .07) => { const pts = []; const [a, b] = vs; const n = 22; for (let i = 0; i <= n; i++) { const q = F(u, mezcla(a, b, i / n)); pts.push(K.V3(...q.p)); } return [pts, m, ancho, hondo, zona]; };
   const pinta = ([pts, m, ancho, hondo, zona], arriba) => O.pon(K.barrido(pts, K.rect(hondo * 2, ancho, .012), { arriba, tapas: false }), m, null, { zona });
 
@@ -127,7 +127,7 @@ export function salas(S, azar) {
   fondo(proaF, 0, PI, 0, w0, 20, 6, zp); fondo(proaF, 0, PI, w1, .999, 20, 6, zp); fondo(proaF, 0, A[1], w0, w1, 2, 6, zp); fondo(proaF, A[6], PI, w0, w1, 2, 6, zp);
   for (let i = 0; i < 7; i++) { blando(proaF, A[i], A[i + 1], .01, w0 - .02, [i === 3 ? 6 : 3, 2], zp); listo(proaF, A[i], A[i + 1], w1 + .01, .985, zp, { m: mat.liso(color()), nu: 5, nv: 4 }); if (i === 0 || i === 6) blando(proaF, A[i], A[i + 1], w0, w1, [2, 4], zp); }
   for (const s of [0, 1]) for (const y of [.03, .89, 1.72, 2.32]) moldura(cabF, Z.cabA, Z.cabB, s ? 1 - cy(y) : cy(y), zp);
-  moldura(proaF, 0, PI, cy(.03) * 2, zp, undefined, 30);
+  moldura(proaF, 0, PI, cy(.03) * 2, zp, undefined, 30); for (const [a, b] of [[0, A[1]], [A[6], PI]]) for (const y of [VENTANA.y0 - .04, VENTANA.y1 + .06]) moldura(proaF, a, b, cy(y) * 2, zp, undefined, 5);
   // --- camarotes
   for (const s of [-1, 1]) {
     const F = ladoF(s), D = absideF(s), ly = y => LAT.v(y), z = s < 0 ? 'litera' : 'cuna', us = [X.puerta + .05, X.recto];
@@ -140,11 +140,11 @@ export function salas(S, azar) {
     for (const y of [.03, .805, 1.89]) moldura(D, 0, PI, ly(y) * 2, z, undefined, 30);
     for (const u of us) pinta(cuaderna(F, u, [0, 1], z), [1, 0, 0]);
   }
-  tabiques(O, azar); suelos(O, azar); O.cierra();
+  tabiques(O, azar); suelos(O, azar);
 }
 const ARCO = { rec: { x: 0, ancho: 1.1, alto: 2.12, curva: .4 }, proa: { x: 0, ancho: 2.0, alto: 2.2, curva: .55 }, lado: { x: 0, ancho: 1.0, alto: 2.05, curva: .3 }, calle: { x: 0, ancho: 1.02, alto: 2.1, curva: .3 } };
 function tabiques(O, azar) {
-  const claros = ['#efe4d6', '#e9dccb', '#f3eadf', '#e6d9d2'], lilas = ['#d9c8ee', '#cdbbe6', '#e1d3f2', '#d3c2ea'], pared = (sec, arco, M, zona, tintes) => { for (const g of K.tablas(sec, [arco], { paso: .2 })) O.pon(g, mat.madera(tintes[azar() * tintes.length | 0]), M, { zona }); O.pon(K.tabique(sec, [arco], { nx: 10, ny: 3 }), mat.mate('#2a2236'), M, { zona, choca: true }); };
+  const claros = ['#efe4d6', '#e9dccb', '#f3eadf', '#e6d9d2'], lilas = ['#d9c8ee', '#cdbbe6', '#e1d3f2', '#d3c2ea'], pared = (sec, arco, M, zona, tintes) => { for (const g of K.tablas(sec, [arco], { paso: .2 })) { g.computeBoundingBox(); const alto = g.boundingBox.max.y - g.boundingBox.min.y; O.pon(g, mat.madera(tintes[azar() * tintes.length | 0], { grano: 1.7 }), M, { zona, fino: alto < .7 ? .13 : .35 }); } O.pon(K.tabique(sec, [arco], { nx: 10, ny: 3 }), mat.mate('#5d4c74'), M, { zona, choca: true }); };
   const vuelta = z => lugar(0, 0, z, 0, PI), frente = z => lugar(0, 0, z), marco = (a, g, hondo, M, zona, m = mat.madera(MADERA)) => O.pon(K.barrido(K.arco(a.ancho + g, a.alto + g / 2, a.curva + g / 2, 18).map(([x, y]) => [x, y, 0]), K.rect(g, hondo, .02, 2), { arriba: [0, 0, 1], tapas: false }), m, M, { zona, choca: true });
   pared(REC, ARCO.rec, frente(Z.recB), 'recibidor', lilas); pared(COC, ARCO.rec, vuelta(Z.cocA), 'cocina', claros); marco(ARCO.rec, .09, .37, frente((Z.recB + Z.cocA) / 2), 'cocina');
   pared(REC, ARCO.calle, vuelta(Z.recA), 'recibidor', lilas); marco(ARCO.calle, .07, .2, frente(.03), 'recibidor', mat.metal('#a99fc0'));
@@ -157,6 +157,9 @@ function tabiques(O, azar) {
 function suelos(O, azar) {
   const tinte = l => mat.madera(l[azar() * l.length | 0]), roble = ['#b08a68', '#a78060', '#ba9674', '#9c7658'], miel = ['#c79f78', '#bd946c', '#d0aa84', '#b68c66'];
   const lama = (x0, x1, z0, z1, m, zona) => O.pon(K.losa(x0, x1, z0, z1, 0, .005, .002), m, null, { zona });
+  // debajo de la tarima, para que las juntas y los rincones no den al vacío
+  const bajo = (W, H, z0, x0, giro, zona, recto) => { const m = mat.madera('#5c4233', { grano: 1.5 }); O.pon(K.superficie((u, v) => { const a = PI * u, q = max(.02, v); return [-W * q * cos(a), -.007, -H * q * sin(a)]; }, 24, 3), m, [x0, 0, z0, 0, giro, 0], { zona, dosCaras: true }); if (recto) O.pon(K.losa(-W, W, 0, recto, -.007, .001, 0), m, [x0, 0, z0, 0, giro, 0], { zona }); };
+  bajo(2.66, LP + .05, Z.cabB, 0, 0, 'cabina', Z.cabA - Z.cabB); for (const s of [-1, 1]) bajo(1.74, LL + .05, Z.lado, s * X.recto, -s * PI / 2, s < 0 ? 'litera' : 'cuna', X.recto - X.puerta);
   // cabina: tarima a lo largo, recortada por la proa
   for (let i = 0; i < 28; i++) { const a = mezcla(-2.6, 2.6, i / 28), b = mezcla(-2.6, 2.6, (i + 1) / 28), q = max(abs(a), abs(b)) / 2.6, fin = Z.cabB - LP * Math.sqrt(max(0, 1 - q * q)) - .02; let z = Z.cabA; z -= .4 + azar() * 1.2; lama(a, b, max(fin, z), Z.cabA, tinte(roble), 'cabina'); while (z > fin) { const f = max(fin, z - 1.1 - azar() * .7); lama(a, b, f, z, tinte(roble), 'cabina'); z = f; } }
   // camarotes: tarima hacia el casco
