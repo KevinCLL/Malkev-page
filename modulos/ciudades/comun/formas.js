@@ -56,7 +56,10 @@ function perfilado(pts, pliegue, cerrado) {
   for (let i = 0; i < m; i++) {
     const ant = cerrado || i > 0 ? seg[(i - 1 + m) % m] : null, sig = cerrado || i < m - 1 ? seg[(i + 1) % m] : null, s = seg[i];
     const med = (o) => { if (!o || o[0] * s[0] + o[1] * s[1] < cos) return s; const x = o[0] + s[0], y = o[1] + s[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
-    const a = pts[i], b = pts[(i + 1) % n]; tramo.push([fila.length, fila.length + 1]); fila.push([a[0], a[1], ...med(ant)], [b[0], b[1], ...med(sig)]);
+    // donde la línea dobla suave, el vértice es el mismo para los dos tramos: con uno basta
+    const a = pts[i], b = pts[(i + 1) % n], na = med(ant), nb = med(sig), u = tramo[i - 1]?.[1], w = tramo[0]?.[0], igual = (k, q) => k !== undefined && Math.abs(fila[k][2] - q[0]) + Math.abs(fila[k][3] - q[1]) < 1e-6; let x, y;
+    if (i > 0 && igual(u, na)) x = u; else { x = fila.length; fila.push([a[0], a[1], ...na]); }
+    if (cerrado && i === m - 1 && i > 0 && igual(w, nb)) y = w; else { y = fila.length; fila.push([b[0], b[1], ...nb]); } tramo.push([x, y]);
   }
   return { fila, tramo };
 }
@@ -64,8 +67,9 @@ function perfilado(pts, pliegue, cerrado) {
 /** Pieza de torno: perfil [[radio, y], …] de abajo arriba (la cara buena queda fuera). */
 export function torno(perfil, n = 24, { pliegue = 0.6, desde = 0, hasta = TAU, tapas = false } = {}) {
   const { fila, tramo } = perfilado(perfil, pliegue, false), b = new Bloque(), entero = hasta - desde > TAU - 1e-4, m = entero ? n : n + 1;
-  for (const [r, y, nx, ny] of fila) for (let k = 0; k < m; k++) { const a = desde + (hasta - desde) * k / n, c = Math.cos(a), s = Math.sin(a); b.v(r * c, y, r * s, nx * c, ny, nx * s); }
-  for (const [i, j] of tramo) for (let k = 0; k < n; k++) { const k1 = entero ? (k + 1) % n : k + 1, A = i * m + k, B = j * m + k, C = j * m + k1, D = i * m + k1; if (fila[j][0] > 1e-5) b.t(A, B, C); if (fila[i][0] > 1e-5) b.t(A, C, D); }
+  const base = [], solo = []; for (let [r, y, nx, ny] of fila) { const uno = r < 1e-5 && (Math.abs(ny) > 0.995 || (pliegue >= 0.9 && Math.abs(ny) > 0.3)); if (uno) { nx = 0; ny = Math.sign(ny); } base.push(b.nv); solo.push(uno); for (let k = 0; k < (uno ? 1 : m); k++) { const a = desde + (hasta - desde) * k / n, c = Math.cos(a), s = Math.sin(a); b.v(r * c, y, r * s, nx * c, ny, nx * s); } }
+  const id = (i, k) => base[i] + (solo[i] ? 0 : k);
+  for (const [i, j] of tramo) for (let k = 0; k < n; k++) { const k1 = entero ? (k + 1) % n : k + 1, A = id(i, k), B = id(j, k), C = id(j, k1), D = id(i, k1); if (fila[j][0] > 1e-5) b.t(A, B, C); if (fila[i][0] > 1e-5) b.t(A, C, D); }
   if (tapas && !entero) for (const [a, s] of [[desde, 1], [hasta, -1]]) { const c = Math.cos(a), z = Math.sin(a), nx = z * s, nz = -c * s, forma = perfil.map((q) => new THREE.Vector2(q[0], q[1])), tri = THREE.ShapeUtils.triangulateShape(forma, []), o = b.nv; for (const q of perfil) b.v(q[0] * c, q[1], q[0] * z, nx, 0, nz); const dir = THREE.ShapeUtils.area(forma) > 0 ? 1 : -1; for (const [x, y, w] of tri) (dir * s > 0 ? b.t(o + x, o + y, o + w) : b.t(o + x, o + w, o + y)); }
   return tapas ? derecha(b.geo()) : b.geo();
 }
@@ -145,7 +149,7 @@ export function rejilla(nu, nv, f, { cierraU = false, cierraV = false, alReves =
 /** Elipsoide completo. */
 export function bola(rx, ry = rx, rz = rx, n = 14, m = 8) { const g = limpia(new THREE.SphereGeometry(1, n, m)), p = g.attributes.position.array, q = g.attributes.normal.array; for (let i = 0; i < p.length; i += 3) { const x = q[i] / rx, y = q[i + 1] / ry, z = q[i + 2] / rz, l = Math.hypot(x, y, z) || 1; p[i] *= rx; p[i + 1] *= ry; p[i + 2] *= rz; q[i] = x / l; q[i + 1] = y / l; q[i + 2] = z / l; } return g; }
 /** Casquete de esfera con el polo arriba, abierto `alfa` radianes. */
-export const casquete = (r, alfa = 1.2, n = 14, m = 4) => torno(Array.from({ length: m + 1 }, (_, i) => { const a = alfa * (1 - i / m); return [r * Math.sin(a), r * Math.cos(a)]; }), n, { pliegue: 3 });
+export const casquete = (r, alfa = 1.2, n = 14, m = 4) => { const g = torno(Array.from({ length: m + 1 }, (_, i) => { const a = alfa * (1 - i / m); return [r * Math.sin(a), r * Math.cos(a)]; }), n, { pliegue: 3 }), p = g.attributes.position.array, q = g.attributes.normal.array; for (let i = 0; i < p.length; i++) q[i] = p[i] / r; return g; };
 /** Cápsula vertical, con la base en y = 0. */
 export const capsula = (r, alto, n = 12, m = 4) => { const p = []; for (let i = 0; i <= m; i++) { const a = -Math.PI / 2 + i / m * Math.PI / 2; p.push([r * Math.cos(a), r + r * Math.sin(a)]); } for (let i = 0; i <= m; i++) { const a = i / m * Math.PI / 2; p.push([r * Math.cos(a), alto - r + r * Math.sin(a)]); } return torno(p, n, { pliegue: 3 }); };
 /** Aro. */

@@ -4,7 +4,7 @@
 //   c.eje[i], c.dorso[i]   nueve puntos del espinazo (0 = morro, 8 = cola) y hacia dónde queda el lomo en cada uno
 //   c.nota(1)              una nota: la luz le corre por el lomo
 import * as THREE from 'three';
-import { Bloque, V, TAU, tope, suave, mezcla } from './comun/formas.js';
+import { Bloque, V, TAU, tope, suave, mezcla, bola, tubo, mover, deformar, derecha } from './comun/formas.js';
 import { GLSL_AGUA, NOTAS } from './mar.js';
 import { ruidoComun, azarDe } from './comun/texturas.js';
 
@@ -90,4 +90,51 @@ export function crearCetaceo(S, { largo = 18, luz = 'cian', semilla = 'cetáceo'
     asomar(p, mira, { saca = 3, inclina = 0.5, t = 0, vaiven = 0.25, perfil = 1.05 } = {}) { const L = largo, f = V(mira.x - p.x, 0, mira.z - p.z).normalize(), lado = V(f.z, 0, -f.x), lomo = f.clone().multiplyScalar(-Math.cos(perfil)).addScaledVector(lado, Math.sin(perfil)); for (let i = 0; i < 9; i++) { const s = i / 8, y = p.y + saca - s * L, ad = inclina * Math.max(0, 1 - s * 4.2) ** 1.6 * L * 0.10; un.uEje.value[i].set(p.x + f.x * ad, y - Math.max(0, 1 - s * 8) * inclina * L * 0.018, p.z + f.z * ad); const v = Math.sin(t * 0.55 - s * 2.6) * vaiven * s * L * 0.10, h = Math.sin(t * 0.37 - s * 1.9) * vaiven * s * L * 0.06; un.uEje.value[i].addScaledVector(f, -s * s * L * 0.05 + v).addScaledVector(lado, h); un.uDor.value[i].copy(lomo); } un.uAleteo.value = Math.sin(t * 0.6) * 0.22; },
     actualizar(dt, t) { guino -= dt; if (guino <= 0) { gt = 1; guino = 3 + r() * 7; } gt = Math.max(0, gt - dt * 1.7); const k = gt > 0.5 ? (1 - gt) * 2 : gt * 2; un.uParpado.value = Math.max(un.uParpado.min || 0, k * k * (3 - 2 * k)); },
   };
+}
+
+/* ------------------------------------------------------------------ banco de peces */
+const V_PEZ = /* glsl */`
+attribute vec4 aI; varying vec3 vP,vN; varying vec3 vL; varying float vB; uniform vec4 uCorro; uniform float uGiro,uLargo; uniform float uTiempo;
+void main(){ float a=aI.x*6.2832+uGiro*(0.8+0.4*aI.w),r=uCorro.w*(0.45+0.55*aI.y)*(1.0+0.12*sin(uTiempo*0.31+aI.x*9.0)); float an=a+0.05; float h=(aI.z-0.5)*uCorro.w*0.62; vec3 c=vec3(cos(a)*r,h+sin(a*2.0+aI.x*7.0+uTiempo*0.2)*0.30,sin(a)*r*0.72),d=vec3(cos(an)*r,h+sin(an*2.0+aI.x*7.0+uTiempo*0.2)*0.30,sin(an)*r*0.72); vec3 f=normalize(d-c),l=normalize(cross(vec3(0.0,1.0,0.0),f)),u=cross(f,l); u=normalize(u-l*0.45); l=cross(u,f);
+  vec3 q=position*uLargo*(0.75+0.5*aI.w); float co=0.5-position.z; q.x+=sin(position.z*6.5+uTiempo*(8.0+4.0*aI.w)+aI.x*31.0)*0.085*uLargo*co*co*1.6; vec3 w=uCorro.xyz+c+l*q.x+u*q.y+f*q.z; vP=w; vN=normalize(l*normal.x+u*normal.y+f*normal.z); vL=position; vB=pow(max(cos(a-uTiempo*0.55),0.0),14.0)+0.12; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0); }`;
+const F_PEZ = (glsl) => /* glsl */`
+varying vec3 vP,vN,vL; varying float vB; uniform vec3 uTono,uBrillo;
+${glsl}
+${GLSL_AGUA}
+void main(){ vec3 N=normalize(vN),V=normalize(uCam-vP); if(dot(N,V)<0.0) N=-N; float pa=smoothstep(0.03,-0.10,vL.y); vec3 alb=mix(uTono,vec3(0.62,0.72,0.80),pa); vec3 L=mix(uAmbSuelo,uAmbCielo,N.y*0.5+0.5)*1.3+luzViva(vP,N); vec3 R=reflect(-V,N); float br=pow(max(R.y,0.0),6.0); vec3 c=alb*L+(uAmbCielo*1.8)*br*(0.25+0.75*pa); float ra=smoothstep(0.055,0.015,abs(vL.y+0.012))*smoothstep(-0.42,-0.30,vL.z)*smoothstep(0.36,0.24,vL.z); c+=uBrillo*ra*vB*1.5; float oj=smoothstep(0.034,0.022,length(vL.yz-vec2(0.02,0.33))); c=mix(c,vec3(0.01),oj); gl_FragColor=vec4(clamp(niebla(bajoAgua(c,vP),vP),0.0,48.0),1.0); }`;
+let mallaPez = null; const geoPez = () => { if (mallaPez) return mallaPez; const b = new Bloque(), est = [[0.5, 0.004, 0.004], [0.40, 0.045, 0.058], [0.22, 0.072, 0.115], [0.0, 0.066, 0.125], [-0.22, 0.036, 0.075], [-0.38, 0.012, 0.026]], m = 6; for (const [z, w, h] of est) for (let k = 0; k < m; k++) { const a = k / m * TAU + Math.PI / 6, x = Math.cos(a), y = Math.sin(a); b.v(x * w, y * h, z, x / w * 0.05, y / h * 0.05, 0); } for (let i = 0; i < est.length - 1; i++) for (let k = 0; k < m; k++) b.q(i * m + k, i * m + (k + 1) % m, (i + 1) * m + (k + 1) % m, (i + 1) * m + k); const t = [[-0.36, 0], [-0.56, 0.15], [-0.47, 0], [-0.56, -0.15]], o = b.nv; for (const [z, y] of t) b.v(0, y, z, 1, 0, 0); b.t(o, o + 1, o + 2); b.t(o, o + 2, o + 3); const d = b.nv; for (const [z, y] of [[0.14, 0.11], [-0.10, 0.20], [-0.18, 0.09]]) b.v(0, y, z, 1, 0, 0); b.t(d, d + 1, d + 2); return (mallaPez = b.geo()); };
+/** Un banco de peces que da vueltas en corro. `corro` es un Vector4: centro y radio. `giro(dt)` lo hace avanzar. */
+export function crearBanco(S, { cuantos = 110, largo = 0.3, semilla = 'banco', centro = [0, 0, 0], radio = 3, veloz = 0.32, agua, tono = '#16264a', brillo = '#7ff3ff' } = {}) {
+  const r = azarDe(semilla), q = geoPez(), g = new THREE.InstancedBufferGeometry(); g.setIndex(q.index); g.setAttribute('position', q.attributes.position); g.setAttribute('normal', q.attributes.normal); const A = new Float32Array(cuantos * 4); for (let i = 0; i < A.length; i++) A[i] = r(); g.setAttribute('aI', new THREE.InstancedBufferAttribute(A, 4)); g.instanceCount = cuantos;
+  const u = { ...S.uniformes, uCorro: { value: new THREE.Vector4(...centro, radio) }, uGiro: { value: r() * 6 }, uLargo: { value: largo }, uTono: { value: C(tono) }, uBrillo: { value: C(brillo) }, uAguaY: { value: agua?.y ?? -1e6 }, uAguaClaro: agua?.uniformes.uAguaClaro || { value: C('#2f7fa8') }, uAguaHondo: agua?.uniformes.uAguaHondo || { value: C('#0a2148') }, uAguaLuz: agua?.uniformes.uAguaLuz || { value: C('#fff') } }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: V_PEZ, fragmentShader: F_PEZ(S.glsl), uniforms: u, side: THREE.DoubleSide })); m.frustumCulled = false; m.name = 'banco'; return { objeto: m, corro: u.uCorro.value, uniformes: u, giro(dt, k = 1) { u.uGiro.value += dt * veloz * k; } };
+}
+
+/* ------------------------------------------------------------------ cangrejos de la marea */
+// aP: pieza (0 cuerpo, 1 pinza, 2 pata, 3 ojo), lado o número de pata, lo largo que va dentro de la pieza, reserva.
+const V_CAN = /* glsl */`
+attribute vec4 aP,aPos,aAnda; attribute vec3 aTono,aLuz; varying vec3 vP,vN,vT,vA; varying vec3 vL; uniform float uTiempo;
+vec3 gira(vec3 v,float a,int e){ float c=cos(a),s=sin(a); return e==1?vec3(v.x*c+v.z*s,v.y,v.z*c-v.x*s):vec3(v.x*c-v.y*s,v.x*s+v.y*c,v.z); }
+void main(){ vec3 q=position,n=normal; float tp=aP.x,an=aAnda.x,fa=aAnda.y,al=aAnda.z,e=aAnda.w; float bot=abs(sin(fa*2.0))*0.012*an;
+  if(tp>1.5&&tp<2.5){ float l=sign(aP.y),k=abs(aP.y)-1.0; float f=fa*2.0+k*2.1+(l>0.0?3.14159:0.0); vec3 o=vec3(l*0.105,0.075,0.055-0.050*k); vec3 r=q-o; float lev=max(sin(f),0.0)*0.42*an,bal=cos(f)*0.34*an; r=gira(r,l*lev,2); n=gira(n,l*lev,2); r=gira(r,bal,1); n=gira(n,bal,1); q=o+r; }
+  else if(tp>0.5&&tp<1.5){ float l=aP.y; vec3 o=vec3(l*0.095,0.085,0.085); vec3 r=q-o; float s=al*(0.55+0.22*sin(uTiempo*2.3+l+e*9.0)); r=gira(r,-l*0.25*al,1); float c=cos(-s*1.3),si=sin(-s*1.3); r.yz=vec2(r.y*c-r.z*si,r.y*si+r.z*c); n.yz=vec2(n.y*c-n.z*si,n.y*si+n.z*c); if(aP.w>0.5){ float ab=(0.18+0.18*sin(uTiempo*(1.4+2.0*al)+e*17.0+l))*aP.z; r.x+=l*ab*0.10; } q=o+r; }
+  else if(tp>2.5){ q.x+=sin(uTiempo*0.9+e*21.0+q.x*3.0)*0.010*aP.z; }
+  if(tp<1.5||tp>2.5) q.y+=bot+0.006*sin(uTiempo*1.6+e*30.0); q*=aPos.w*0.0+1.0; float esc=0.75+0.5*e; q*=esc; float c=cos(aPos.w),s=sin(aPos.w); q=vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s); n=vec3(n.x*c+n.z*s,n.y,n.z*c-n.x*s); vec3 w=aPos.xyz+q; vP=w; vN=n; vT=aTono; vA=aLuz; vL=vec3(tp,position.y,aP.z); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0); }`;
+const F_CAN = (glsl) => /* glsl */`
+varying vec3 vP,vN,vT,vA,vL; uniform sampler2D uRuido;
+${glsl}
+void main(){ vec3 N=normalize(vN),V=normalize(uCam-vP); if(dot(N,V)<0.0) N=-N; float r=texture2D(uRuido,vP.xz*1.7+vP.y).r; vec3 alb=vT*(0.70+0.6*r); alb=mix(alb,vec3(0.86,0.78,0.72),smoothstep(0.055,0.03,vL.y)*step(vL.x,0.5)*0.7); if(vL.x>0.5&&vL.x<1.5) alb=mix(alb,vec3(0.95,0.86,0.80),smoothstep(0.7,1.0,vL.z)*0.55); if(vL.x>1.5&&vL.x<2.5) alb*=mix(1.0,0.55,step(0.5,fract(vL.z*3.0))); float ojo=step(2.5,vL.x)*step(0.75,vL.z); alb=mix(alb,vec3(0.012),ojo); vec3 L=vA*(0.55+0.60*N.y)+mix(uAmbSuelo,uAmbCielo,N.y*0.5+0.5)*0.10+luzViva(vP,N)+linterna(vP,N); vec3 R=reflect(-V,N); float g=max(dot(R,normalize(vec3(0.2,1.0,0.1))),0.0); g*=g; g*=g; g*=g; float nv=max(dot(N,V),0.0); vec3 c=alb*L+vA*(g*(0.35+1.6*ojo)+0.25*pow(1.0-nv,4.0)); gl_FragColor=vec4(clamp(niebla(c,vP),0.0,48.0),1.0); }`;
+let mallaCangrejo = null; function geoCangrejo() {
+  if (mallaCangrejo) return mallaCangrejo; const b = new Bloque(), A = [], mete = (g, f) => { const o = b.nv, p = g.attributes.position, n = g.attributes.normal, I = g.index.array; for (let i = 0; i < p.count; i++) { b.v(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)); A.push(...f(p.getX(i), p.getY(i), p.getZ(i))); } for (let i = 0; i < I.length; i++) b.i.push(I[i] + o); };
+  mete(deformar(mover(bola(0.135, 0.055, 0.105, 14, 8), { y: 0.095 }), (p) => { if (p.y > 0.1) p.y += 0.012 * Math.sin(p.x * 60) * Math.sin(p.z * 55); p.x *= 1 + 0.9 * (p.z + 0.02) * (p.z > -0.02 ? 1 : 0); return p; }), () => [0, 0, 0, 0]);
+  for (const l of [-1, 1]) { mete(tubo([V(l * 0.095, 0.085, 0.085), V(l * 0.165, 0.10, 0.125), V(l * 0.150, 0.115, 0.185)], (t) => 0.020 + 0.006 * t, 6), () => [1, l, 0.2, 0]); mete(mover(bola(0.040, 0.034, 0.052, 9, 6), { x: l * 0.142, y: 0.120, z: 0.215 }), (x, y, z) => [1, l, 0.5, 0]); mete(tubo([V(l * 0.158, 0.120, 0.235), V(l * 0.168, 0.124, 0.285), V(l * 0.138, 0.124, 0.330)], (t) => 0.021 * (1 - t) + 0.003, 6), (x, y, z) => [1, l, suave(0.22, 0.33, z), 0]); mete(tubo([V(l * 0.122, 0.122, 0.240), V(l * 0.108, 0.128, 0.285), V(l * 0.128, 0.126, 0.322)], (t) => 0.014 * (1 - t) + 0.003, 5), (x, y, z) => [1, l, suave(0.22, 0.33, z), 1]);
+    for (let k = 0; k < 4; k++) { const z = 0.055 - 0.050 * k, d = 0.05 - 0.045 * k; mete(tubo([V(l * 0.105, 0.075, z), V(l * 0.185, 0.135 - 0.008 * k, z + d * 0.6), V(l * 0.225, 0.075, z + d * 1.0), V(l * 0.250, 0.0, z + d * 1.2)], (t) => 0.0145 * (1 - t) + 0.003, 5, { tapas: false }), (x) => [2, l * (k + 1), Math.min(1, (Math.abs(x) - 0.105) / 0.145), 0]); }
+    mete(tubo([V(l * 0.045, 0.13, 0.085), V(l * 0.055, 0.175, 0.105)], 0.007, 5), (x, y) => [3, l, suave(0.13, 0.175, y) * 0.6, 0]); mete(mover(bola(0.0165, 0.0185, 0.0165, 9, 6), { x: l * 0.056, y: 0.188, z: 0.108 }), () => [3, l, 1, 0]); }
+  const g = derecha(b.geo()); g.setAttribute('aP', new THREE.Float32BufferAttribute(A, 4)); return (mallaCangrejo = g);
+}
+/** Cangrejos de la marea, los de las pinzas: traen, llevan y remiendan. `c.pon(i, { x, y, z, yaw, anda, fase, alza })` los mueve quien los usa. */
+export function crearCangrejos(S, lista) {
+  const n = lista.length, q = geoCangrejo(), g = new THREE.InstancedBufferGeometry(); g.setIndex(q.index); for (const k of ['position', 'normal', 'aP']) g.setAttribute(k, q.attributes[k]); const at = (k, t, vivo) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * t), t); if (vivo) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }, pos = at('aPos', 4, 1), and = at('aAnda', 4, 1), ton = at('aTono', 3), luz = at('aLuz', 3, 1); g.instanceCount = n;
+  lista.forEach((c, i) => { const t = C(c.tono || '#c9553f'), l = C(c.luz || '#ffd9a8'), f = c.fuerza ?? 0.8; pos.setXYZW(i, c.x || 0, c.y || 0, c.z || 0, c.yaw || 0); and.setXYZW(i, 0, 0, c.alza || 0, c.talla ?? 0.5); ton.setXYZ(i, t.r, t.g, t.b); luz.setXYZ(i, l.r * f, l.g * f, l.b * f); });
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: V_CAN, fragmentShader: F_CAN(S.glsl), uniforms: { ...S.uniformes, uRuido: { value: ruidoComun() } } })); m.frustumCulled = false; m.name = 'cangrejos';
+  return { objeto: m, pon(i, { x, y, z, yaw, anda = 0, fase = 0, alza = 0 }) { pos.setXYZW(i, x, y, z, yaw); pos.needsUpdate = true; and.setXYZW(i, anda, fase, alza, and.getW(i)); and.needsUpdate = true; }, alumbra(i, r, v, a) { luz.setXYZ(i, r, v, a); luz.needsUpdate = true; } };
 }
