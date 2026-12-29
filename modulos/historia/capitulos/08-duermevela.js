@@ -58,8 +58,8 @@ export const capitulo = {
   async jugar(C) {
     const { S, M, hud, sonda, gato, puntos, piezas, cosas } = C, { garra, relleno } = cosas, uGato = M.sitio.R.usables.find(u => u.id === 'gato'), { sueno, sonadas, brillo, dosel, cama, telefono, fichas, alto } = piezas, est = C.estado, dichas = est.dichas ||= {}, capi = S.capitan, ya = p => C.partida.hecho('duermevela', p), NIDO = puntos.sonda, CAMA = puntos.cama;
     const sonando = () => sueno.dentro || sueno.tinta.activa, fuera = () => !sonando() && !sueno.ocupado, listo = () => S.estado.tintero && fuera(), vistas = () => S.estado.vistas.filter(Boolean).length, ve = id => sonadas.de[id].ve > 0.6, junto = (r, h = 2.2) => C.hasta(() => fuera() && !cama.tumbado && Math.hypot(capi.pos.x - sonda.raiz.position.x, capi.pos.z - sonda.raiz.position.z) < r && Math.abs(capi.pos.y - sonda.raiz.position.y) < h);
-    /** Lo que llega de la nave no entra en los sueños. */
-    const radio = (l, siempre = false) => C.radio(l.map(x => Array.isArray(x) ? () => sonando() ? null : C.decir(x[0], x[1], { espera: false, ...x[2] }) : x), { siempre });
+    /** Lo que llega de la nave no entra en los sueños. Con `si`, cada frase se calla cuando ya no viene a cuento. */
+    const radio = (l, siempre = false, si = () => true) => C.radio(l.map(x => Array.isArray(x) ? () => sonando() || !si() ? null : C.decir(x[0], x[1], { espera: false, ...x[2] }) : x), { siempre });
     /** De paso y una sola vez. */
     const suelta = (k, ...l) => { if (dichas[k] || sonando()) return false; dichas[k] = 1; C.guarda(); C.aparte(() => radio(l)); return true; };
     C.musica(NOCHE); gato.sigue(true); dosel.k = est.dosel ? 1 : 0;
@@ -75,6 +75,7 @@ export const capitulo = {
     nido();
 
     // ——— el gato y la cama ———
+    let conElla = false;   // ya se ha llegado a su hondonada: lo que se iba a contar de camino, sobra
     let enCama = false, orden = 0, casa = est.gatoEnNido ? 'nido' : 'capitan';
     const sube = async () => { enCama = true; const o = ++orden, p = gato.pos, d = Math.hypot(p.x - PIES.x, p.z - PIES.z); if (d > 2.2) { const k = 1.7 / d, x = PIES.x + (p.x - PIES.x) * k, z = PIES.z + (p.z - PIES.z) * k; await C.vivo(gato.ve({ x, y: alto(x, z), z }, { v: 3.2 })); } if (o !== orden) return; await C.vivo(gato.salta(PIES, { alto: 0.42, espera: 0.3 })); if (o !== orden) return; await C.vivo(gato.encara(ALMOHADA, 0.4)); if (o === orden) gato.tumba(); };
     const baja = async () => { enCama = false; const o = ++orden, l = capi.pos.x > CAMA.x ? 1 : -1, x = CAMA.x + l * 1.05, z = CAMA.z - 0.45; gato.enPie(); await C.espera(0.4); if (o !== orden) return; await C.vivo(gato.salta({ x, y: alto(x, z), z }, { alto: 0.16, espera: 0.25 })); if (o === orden) gato.sigue(true); };
@@ -131,7 +132,7 @@ export const capitulo = {
 
     // 2 · siete cosas: lo que está hace sombra, y lo que no, se va si se le mira
     await C.paso('repaso', async () => {
-      suelta('lapiz', ['ada', 'Siete. Y no apuntó cuáles.'], ['ada', 'Saca el lápiz. Cada cosa tiene su ficha, con dos casillas.']);
+      if (!listo()) suelta('lapiz', ['ada', 'Siete. Y no apuntó cuáles.'], ['ada', 'Saca el lápiz. Cada cosa tiene su ficha, con dos casillas.']);
       const cerca = (id, r, k, l, o = {}) => ({ cerca: id, radio: r, alto: 6, tras: 0.7, ...o, cuando: () => fuera() && !dichas[k] && !hud.habla && (!o.cuando || o.cuando()), di: () => { suelta(k, ...l); } }), DE = Object.fromEntries(fichas.filter(f => f.n).map(f => [f.id, f.en]));
       C.deCamino([
         cerca('farola', 9, 'farola', [['tuerca', '¿Una farola? ¿Enchufada a qué?']], { cuando: () => ve('farola') }),
@@ -156,13 +157,13 @@ export const capitulo = {
     // 3 · dormirse, o cruzar la puerta. Lo que pasa allí va arriba, en `escena`
     await C.paso('sueno', async () => {
       if (!S.estado.tintero) plan('Túmbate en la cama. Solo cinco minutos.', [[45, 'vega', 'La cama está en lo hondo, al fondo. Quédate quieto un momento cuando te tumbes.'], [110, 'sputnik', 'Mrrau. «Hay que cerrar los ojos. Lo demás viene solo.»']]); await C.hasta(listo); plan(null); await C.espera(0.6);
-      C.aparte(() => radio([['vega', 'Ya. Cinco minutos justos. No has dicho nada en todo el rato.'], ['vega', 'El vaso está volcado. Antes no.'], ['sputnik', 'Mau. «Ya estaba así.»'], ['vega', 'Y detrás de la última duna hay una luz. Dorada. Antes tampoco.']], true));
+      C.aparte(() => radio([['vega', 'Ya. Cinco minutos justos. No has dicho nada en todo el rato.'], ['vega', 'El vaso está volcado. Antes no.'], ['sputnik', 'Mau. «Ya estaba así.»'], ['vega', 'Y detrás de la última duna hay una luz. Dorada. Antes tampoco.']], true, () => !conElla));
     }, { hecho: () => { S.estado.tintero = true; sueno.vaso.volcado(true); if (!ya('antifaz')) est.vela = 1; nido(); }, en: { x: CAMA.x - 2.1, y: alto(CAMA.x - 2.1, CAMA.z + 2.2), z: CAMA.z + 2.2, yaw: -0.76 } });
 
     // 4 · despierta, más o menos
     const DELANTE = { x: NIDO.x + 1.62, y: alto(NIDO.x + 1.62, NIDO.z + 1.40), z: NIDO.z + 1.40, yaw: Math.atan2(1.62, 1.40) }, alSitio = async () => { casa = 'nido'; est.gatoEnNido = 1; enCama = false; const o = ++orden; await C.vivo(gato.ve(SITIO, { v: 1.6 })); if (o !== orden) return; await C.vivo(gato.encara(capi.pos, 0.5)); if (o === orden) gato.sienta(); };
     await C.paso('encuentro', async () => {
-      plan('Sigue el rastro de la manta.', [[50, 'vega', 'Sale de los pies de la cama y acaba detrás de la última duna.'], [110, 'vega', 'La luz dorada, al fondo a la izquierda. Es ahí.']]); await junto(2.5); plan(null); C.aparte(alSitio); S.sonido.golpe({ tipo: 'tela', en: sonda.raiz.position, fuerza: 0.4 }); C.aparte(() => C.vivo(sonda.encara(capi.pos, 1.6)));
+      plan('Sigue el rastro de la manta.', [[50, 'vega', 'Sale de los pies de la cama y acaba detrás de la última duna.'], [110, 'vega', 'La luz dorada, al fondo a la izquierda. Es ahí.']]); await junto(2.5); conElla = true; hud.callar(); plan(null); C.aparte(alSitio); S.sonido.golpe({ tipo: 'tela', en: sonda.raiz.position, fuerza: 0.4 }); C.aparte(() => C.vivo(sonda.encara(capi.pos, 1.6)));
       await C.charla([async () => { await C.anima(1.8, k => { sonda.antifaz = k; sonda.tumba = 1 - k; sonda.abierto = 0.12 + 0.5 * k * k; }); est.alzado = 1; C.guarda(); }, 0.6, ['sonda', 'Cinco minutos. Ya está. Ya me he… buenas.', { gesto: 'saludo' }]]);
       const r = await C.elige('sonda', 'Te he visto. ¿O te he soñado?', ['Me has visto.', 'Me has soñado.', 'Un poco de cada.']); est.quien = r; await C.charla([['sonda', ['Visto, entonces. Lo apunto en la hoja de… las cosas.', 'Pues me has salido muy bien. Hasta con… botas.', 'De esas es de las que más tengo.'][r]], ['sonda', 'Había un gato. Hablaba la mar de bien.', { mira: gato }], ['sputnik', 'Mau. «Sería otro.»'], ['sonda', 'Eras tú el del vaso.', { mira: gato }], ['sputnik', 'Mrrau. «Estaba en el borde.»'], ['sonda', 'Antes aquí era todo blanco. No había quien… cerrara la lente. Así está mejor.', { gesto: 'si' }]]);
       plan('Enséñale el repaso a Duermevela.'); await C.toque({ id: 'hoja', en: sonda, texto: 'Enseñarle el repaso', radio: 3.6, tol: 0.6, cuando: fuera }); plan(null); const m = S.estado.marcas, n = m.slice(1).filter(Boolean).length; await C.lee({ dibujo: piezas.hojaRepaso(m), boton: 'Enseñárselo' });

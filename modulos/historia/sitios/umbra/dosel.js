@@ -38,6 +38,6 @@ export function crearDosel(S, suelo, { az = 262, alto = 24, radio = 7.2 } = {}) 
   const o = { malla: q, dir: d, k: 0, ve: 0, visto: 0, caidas: 0, frente: false, suelta: 0, paso(dt, dormido) {
     if (o.k <= 0 || dormido) { o.ve = Math.max(0, o.ve - dt * 2); uVe.value = o.ve; q.visible = o.ve > 0.002; return; }
     const c = S.camara, vf = Math.tan(c.fov * Math.PI / 360), hf = vf * c.aspect, e = Math.min(1, Math.atan(Math.min(vf, hf)) / 0.56), an = Math.max(0, Math.acos(lim(S.capitan.mira.dot(d), -1, 1)) - radio * G * 1.15); if (o.frente ? an > 0.24 * e : an < 0.135 * e) { o.frente = !o.frente; o.suelta = 0; if (o.frente && o.ve > 0.3) { o.caidas++; S.emitir('dosel', { paso: 'cae', veces: o.caidas }); } } o.suelta += dt;
-    const va = o.k > 0 && !o.frente && o.suelta > 0.15; o.ve = va ? Math.min(1, o.ve + dt / 1.5) : Math.max(0, o.ve - dt / 0.55); uVe.value = o.ve; q.visible = o.ve > 0.002; v.copy(d).multiplyScalar(900).add(c.position).project(c); if (o.ve > 0.7 && v.z < 1 && Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98) o.visto += dt;
+    const va = o.k > 0 && !o.frente && o.suelta > 0.15; o.ve = va ? Math.min(1, o.ve + dt / 1.5) : Math.max(0, o.ve - dt / 0.55); uVe.value = o.ve; q.visible = o.ve > 0.002; if (o.ve > 0.7) c.updateMatrixWorld(); v.copy(d).multiplyScalar(900).add(c.position).project(c); if (o.ve > 0.7 && v.z < 1 && Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98) o.visto += dt;
   } }; return o;
 }
