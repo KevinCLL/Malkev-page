@@ -9,7 +9,7 @@ import { ponerTope, crearForro, crearLetreros, cajetin, ponerHoja, crearCruces, 
 import { SALAS, PUERTAS, base, rellano, armario, hotel, carton } from './gusano-salas.js';
 import { fichero, nevera, calcetines, honda, remolino, cajaCerrada, CAJA, GALERIA, BOLA } from './gusano-hondo.js';
 import { papeles, FILAS, CASI, cortinilla } from './gusano-papeles.js';
-import { crearCable } from './cable.js';
+import { crearCable, aUnLado } from './cable.js';
 import { crearAgujero } from './agujero.js';
 const { lugar, por, mezcla, topa, suave } = K, { PI, sin, cos, abs, max, min, round, hypot, exp } = Math, TAU = PI * 2, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -125,7 +125,7 @@ function vida(S, { est, az, T, H, F, puertas, D, agujero }) {
       if (!luz) for (const [p, i] of mios) { const l = letreros.L[i]; if (seVe(l.p, .5) || R.dentro) l.nv = 0; else if ((l.nv = (l.nv || 0) + dt) > .5 + (i % 3) * .3) { l.nv = -1.5; letreros.pon(i, otra(i)); void p; } } letreros.paso(dt, mios.map(m => m[1])); bailan(dt, t); escalera.paso(dt); caja.paso(dt, t);
       // el carrete va en la mano; el cable, detrás
       if (lleva) {
-        const cam = S.camara; de.crossVectors(c.mira, arriba).normalize(); ve.copy(cam.position).addScaledVector(c.mira, .56).addScaledVector(de, .31); ve.y -= .34; mano.position.lerp(ve, 1 - exp(-dt * 18)); m4.lookAt(c.mira, de.set(0, 0, 0), arriba); mano.quaternion.slerp(q4.setFromRotationMatrix(m4), 1 - exp(-dt * 12)); const v = hypot(c.vel.x, c.vel.y, c.vel.z); gira += v * dt;
+        const cam = S.camara; de.crossVectors(c.mira, arriba).normalize(); ve.copy(cam.position).addScaledVector(c.mira, .56).addScaledVector(de, aUnLado(cam, .56, .31)); ve.y -= .34; mano.position.lerp(ve, 1 - exp(-dt * 18)); m4.lookAt(c.mira, de.set(0, 0, 0), arriba); mano.quaternion.slerp(q4.setFromRotationMatrix(m4), 1 - exp(-dt * 12)); const v = hypot(c.vel.x, c.vel.y, c.vel.z); gira += v * dt;
         if (desdeFondo && R.modo === 'fuera' && R.d) { desdeFondo = max(0, desdeFondo - dt * 2.2); de.set(-.4, 2.0, -LARGO + .14).applyMatrix4(R.d.W); inicio.lerpVectors(R.d.clavo, de, suave(0, 1, desdeFondo)); const L = cable.tramos[cable.n]; if (L?.fijos[0]) L.fijos[0].p.copy(inicio), L.quieto = 0; }
         if (R.modo === 'cerrando') {   // lo que se lleva tendido entra con el capitán: la punta de atrás se va colando por la rendija
           if (!cierre) { const n = cable.n, h = est.hilos[s] ||= {}; if (luz && !con(R.d.sala) && n < 2 && !h.sale && cable.tramos[n]?.fijos.length) { h.sale = R.p.id; cable.cuelga(R.p.clavo, [], 1.05); cable.enciende(n, 1, .3); cable.enciende(n + 1, .55, .3); } else if (R.fondo.y < -50 && cable.tramos[n]) { cable.corta(n); cable.empieza(R.p.clavo); cable.enciende(n, .55, 0); } cierre = (cable.tramos[cable.n]?.fijos[0]?.p || R.p.clavo).clone(); }

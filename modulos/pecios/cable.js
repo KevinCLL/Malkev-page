@@ -16,8 +16,10 @@ const lineal = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; };
  *   enciende(i, v, seg)        bombillas del tramo i; suelta() recoge el tramo que se llevaba
  *   paso(dt, g)                cada fotograma. tira: de 0 a 1, lo cerca que está de no dar más de sí
  */
+/** Cuánto a un lado va lo que se lleva en la mano: `x` metros, o menos si la pantalla es estrecha y se saldría. */
+export const aUnLado = (cam, lejos, x) => min(x, lejos * Math.tan(cam.fov * Math.PI / 360) * cam.aspect * .74);
 export function crearCable(S, { tramos = 5, nudos = 37, cada = 3, radio = .0085, lados = 5, color = '#4a3f63', casquillo = '#c9a067', luz = '#ffc98a', bombilla = .027, largoMax = 9, fuerza = 3.4, limita = null, zona = '' } = {}) {
-  const N = nudos, nb = floor((N - 2) / cada), molde = K.une([K.esfera(bombilla, 9, 6), K.lugar(0, -bombilla * 1.55, 0, 0, 0, 0, [1, 1.2, 1])]), pie = K.cilindro(bombilla * .55, bombilla * 1.3, 7), mV = molde.attributes.position.count, pV = pie.attributes.position.count, VB = mV + pV, VT = N * lados + nb * VB;
+  const N = nudos, nb = floor((N - 2) / cada), molde = K.une([K.esfera(bombilla, 13, 8), K.lugar(0, -bombilla * 1.55, 0, 0, 0, 0, [1, 1.2, 1])]), pie = K.cilindro(bombilla * .55, bombilla * 1.3, 7), mV = molde.attributes.position.count, pV = pie.attributes.position.count, VB = mV + pV, VT = N * lados + nb * VB;
   const total = tramos * VT, pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 4), idx = [], cCable = lineal(color), cLuz = lineal(luz), cPie = lineal(casquillo);
   for (let t = 0; t < tramos; t++) {
     const b = t * VT; for (let i = 0; i < N; i++) for (let k = 0; k < lados; k++) { col.set([...cCable, 0], (b + i * lados + k) * 4); if (i < N - 1) { const a = b + i * lados + k, c = b + i * lados + (k + 1) % lados; idx.push(a, c, a + lados, c, c + lados, a + lados); } }

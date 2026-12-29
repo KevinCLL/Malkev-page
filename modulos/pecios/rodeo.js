@@ -7,7 +7,7 @@ import * as C from './cosas.js';
 import * as M from './rodeo-muebles.js';
 import { papeles } from './rodeo-papeles.js';
 import { sueltos, cajaDe } from './sueltos.js';
-import { crearCable } from './cable.js';
+import { crearCable, aUnLado } from './cable.js';
 import { crearAgujero } from './agujero.js';
 import { crearCielo } from '../historia/motor/cielo.js';
 import { casco, salas, SALAS, S5, A, en, RM, W, CZ, BOCA, VENTANA, G, PASO, TONOS, dentroF, cascoF, vPatio, vFuera } from './rodeo-casa.js';
@@ -220,7 +220,7 @@ export async function construir(S) {
     actualizar(dt, t) {
       const c = S.capitan, gr = gradosDe(c.pos), r = lejosDe(c.pos), dentroN = r < 6.42 && r > 2; F.actualizar(dt, t); E.paso(dt); boca.paso(dt); tob.paso(dt); for (const f of pasos) f(dt, t);
       if (lleva) {
-        const k = est.cable, d = G(gr - INICIO[k]) * RM, s = Math.sign(d), tope = G(FIN[k] - INICIO[k]) * RM + 1.9, sobra = abs(d) - tope, f = G(gr); de.crossVectors(c.mira, arriba).normalize(); h.copy(S.camara.position).addScaledVector(c.mira, .52).addScaledVector(de, .2); h.y -= .24; if (dentroN) limita(h); punta.position.lerp(h, 1 - exp(-dt * 16)); m4.lookAt(c.mira, ve.set(0, 0, 0), arriba); punta.quaternion.slerp(giro.setFromRotationMatrix(m4), 1 - exp(-dt * 10));
+        const k = est.cable, d = G(gr - INICIO[k]) * RM, s = Math.sign(d), tope = G(FIN[k] - INICIO[k]) * RM + 1.9, sobra = abs(d) - tope, f = G(gr); de.crossVectors(c.mira, arriba).normalize(); h.copy(S.camara.position).addScaledVector(c.mira, .52).addScaledVector(de, aUnLado(S.camara, .52, .2)); h.y -= .24; if (dentroN) limita(h); punta.position.lerp(h, 1 - exp(-dt * 16)); m4.lookAt(c.mira, ve.set(0, 0, 0), arriba); punta.quaternion.slerp(giro.setFromRotationMatrix(m4), 1 - exp(-dt * 10));
         cable.mano(atras.set(0, 0, -.05).applyQuaternion(punta.quaternion).add(punta.position)); if (sobra > 0) { ve.set(-cos(f) * s, 0, -sin(f) * s); const va = c.vel.dot(ve); if (va > 0) c.vel.addScaledVector(ve, -va * min(1, .25 + sobra * 2)); c.pos.addScaledVector(ve, -sobra * (1 - exp(-dt * 7))); if (t - avisado > 7) { avisado = t; S.aviso(s < 0 || abs(d) > 12 ? 'Por ahí no llega. Este cable solo sabe dar la vuelta.' : 'El cable no da para tanto sin colgarlo.'); S.emitir('cable', { tenso: true }); } }
         if (r > 6.95) { suelta(); S.aviso('El cable se queda dentro.'); } else alumbra(min(4.95, k + topa(abs(d) / (tope - 1.9))), .35); const v = abs(c.vel.x) + abs(c.vel.y) + abs(c.vel.z); vb += (min(5, v * 2.6) - vb) * min(1, dt * 5);
       } else { vb *= exp(-dt * 2); const d = descansa(); if (est.cable < 5) { ve.set(d.x, d.y - .28 - .03 * sin(t * .8), d.z); punta.position.lerp(ve, 1 - exp(-dt * 6)); cable.mano(null); const L = cable.tramos[est.cable]; if (L) { L.fijos.length = 1; L.fijos.push({ i: 39, p: punta.position, k: 1, r: 1 }); } } else { V3().setFromMatrixPosition(H.toma); punta.position.setFromMatrixPosition(H.toma); m4.copy(H.toma); punta.quaternion.setFromRotationMatrix(m4).multiply(giro.setFromAxisAngle(arriba, PI)); punta.position.addScaledVector(ve.set(0, 0, 1).transformDirection(m4), .09); } }
