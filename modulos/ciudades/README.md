@@ -6,7 +6,7 @@ Tres sitios que se recorren a pie, por fuera y por dentro, con el motor de `modu
 |---|---|---|
 | `coro.js` | Coro de Thalassa: plaza, cinco interiores y tres cúpulas sueltas que se acercan a torno | `coro.luz.json` |
 | `corona.js` | Corona de Vidrio, sobre Verdalia: muelle, 108 m de calle bajo cristal, sala de juegos, vivero, mirador con tres visores y asamblea | `corona.luz.json` |
-| `caravana.js` | Campamento de la Caravana, en Duna Violeta (en obras) | `caravana.luz.json` |
+| `caravana.js` | Campamento de la Caravana, en Duna Violeta: doce casas de tela, siete con cosas dentro, una hoguera, once vecinos, quince faroles en fila y dunas que se repiten cada 288 m | `caravana.luz.json` |
 
 ## Verlo
 
@@ -49,7 +49,20 @@ Tarda unos dos minutos y medio. Hay que repetirlo si cambia la geometría, un co
 - `corona/hojas.js`: montones que se apartan, hojas que vuelan hasta la mano y una lluvia de votos, en una sola malla. `corona/atrezo.js`: el guante, la pieza, el sombrero, el barquito, el taburete y el lápiz sobre la carta. Los pone el capítulo 13, no el sitio.
 - Sucesos: `visor {id, yaw, pitch, abre?, fin?}`, `voto`, `jugada`, `marcador`, `silla`, `pausa {empieza}`, `saludo`, `medirse`, `riego`, `brotes`, `ducha`, `ascensor`.
 
+**Caravana.** El mundo se repite cada 288 m: quien sale por un lado entra por el otro, y nunca está a más de 144 m de la hoguera, que es el punto (0, 0). El suceso `borde {vueltas}` avisa de cada vuelta.
+
+- Puntos: `hoguera`, `cuentos` (los tres cojines libres), `teatro`, `colorin` y `libelula`.
+- `piezas.enciende({ seg = 28 })` prende la hoguera y trae la noche; la promesa se cumple con Violante ya puesta. `piezas.ocaso.pon(h, seg)` pone la hora (0 atardecer, 1 noche) y `piezas.hoguera` tiene `enciende(seg)`, `apaga(seg)`, `atiza(k)` y `fuerza`.
+- `piezas.calla(true)` quita los usos, las conversaciones sueltas, el cuento y la música, para que un capítulo cuente lo suyo. Entonces la hoguera la enciende él, con un `C.toque` y `piezas.enciende()`. Los asientos siguen: `caravana-cojin-0…2`, `caravana-hamaca-0…1` y `caravana-flor`.
+- `piezas.gente.<nombre>` (haceMucho, erase, resulta, mientras, yEntonces, total, paraEmpezar, deRepente, porCierto, alFinal, colorin): `habla(seg)`, `mira(punto | true | null)`, `gesto(cuál)`, `papada(k, seg)`, `ve([puntos], { v })`, `gira(ry)`, `sienta(alto | null)`, `saluda()`, `rie(k)`. `punto` es su cara y sirve para `mira` o para la voz. Los gestos: abre, senala, grande, chico, pecho, arco, calla, calienta, sirve, remueve, sostiene y tira.
+- `piezas.faroles`: los quince de la fila, el primero delante. Van por la cresta y bajan a saludar. `pon({ x, z, yaw })` coloca la fila con el último ahí; `guia = (dt, cabeza) => ({ yaw, v, giro })` lleva al primero y los demás pisan donde él pisó; `sal()` los devuelve a su vuelta y `marcha` va de 0 a 3.
+- `piezas.alto(x, z)`: la altura de la arena. `piezas.arena.pisada(x, z, yaw, tipo, fuerza)` deja una huella (1 y 2 botas, 3 gato, 4 y 5 los de aquí, 6 cola).
+- `piezas.pifia.pasa(seg)`: la luna pequeña cruza el cielo. `piezas.cuerpos.push(() => ({ x, y, z, r, x2, y2, z2, r2 }))`: para que alguien más eche sombra.
+- Lo que esté en las dunas y se tenga que ver desde el campamento va en la zona `''`; en la zona `dunas` solo se dibuja desde ellas.
+
 ## Trampas
+
+- En un mundo que se repite, todo lo que ondula o se sortea por el suelo tiene que tener un periodo que quepa justo en el lado, o se nota la costura. Lo suelto se dibuja en su copia más cercana: `x − 288·round((x − cámara.x) / 288)`.
 
 - Todo lo que se ponga con `S.pieza` tiene que estar igual en el horno y en el navegador. Con un `if (S.horno)` de por medio, los vértices no cuadran, la luz guardada se descarta y la ciudad abre con una provisional; solo lo dice un aviso de la consola («la luz de … no casa»). Lo que solo sirve para dar luz va en una zona que no se enseña nunca, como la `gota` de la Corona.
 - Un disco hecho con un anillo interior de radio casi cero deja rayas en el suelo: el centro tiene que ser un punto.

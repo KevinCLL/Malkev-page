@@ -34,7 +34,7 @@ export async function gente(S, K) {
   { const g = await mete('colorin', ''); g.en({ x: 8.2, z: -21.5, ry: -0.35 }); }
 
   // ——— las sombras: dos cápsulas por cuerpo, las de quien esté más cerca ———
-  const A = K.arena.uniformes.uCuerA.value, B = K.arena.uniformes.uCuerB.value, caja = K.arena.uniformes.uCuerCaja.value, cap = S.capitan, orden = [], otros = K.otrosCuerpos = [];
+  const A = K.arena.uniformes.uCuerA.value, B = K.arena.uniformes.uCuerB.value, caja = K.arena.uniformes.uCuerCaja.value, cap = S.capitan, orden = [], otros = K.otrosCuerpos = K.piezas.cuerpos = [];   // `piezas.cuerpos`: quien traiga a alguien más (la sonda, el gato) mete aquí una función que devuelve { x, y, z, r, x2, y2, z2, r2 }, y echa sombra
   K.cada.push((dt) => {
     for (const g of lista) { g.actualizar(dt); if (g.bulto) g.bulto.position.set(g.st.x, g.st.y, g.st.z); }
     const c = cap.pos, h = cap.cabeza ?? c; let k = 0; A[k].set(c.x, c.y + 0.12, c.z, 0.13); B[k].set(h.x, Math.max(h.y - 0.36, c.y + 0.3), h.z, 0.20); k++; A[k].set(h.x, h.y - 0.28, h.z, 0.075); B[k].set(h.x, h.y + 0.02, h.z, 0.115); k++;
