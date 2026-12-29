@@ -5,7 +5,7 @@ const lim = (x, a, b) => Math.min(b, Math.max(a, x)), azar = (a, b) => a + Math.
 const PISADAS = ['suela', 'piedra', 'metal', 'madera', 'tela', 'espuma', 'hielo', 'papel', 'arena', 'vidrio', 'hierba', 'metal', 'arena', 'piedra', 'nieve', 'papel', 'tela'];
 
 export class Sonido {
-  constructor({ ctx = null, salida = null, crear = null } = {}) { this.crear = crear; this.fuera = salida; this.fuentes = new Set(); this.oido = { x: 0, y: 0, z: 0, yaw: 0 }; this.volumen = 1; this.mudo = false; this.t = 0; if (ctx) this._monta(ctx, salida); }
+  constructor({ ctx = null, salida = null, crear = null } = {}) { this.crear = crear; this.fuera = salida; this.fuentes = new Set(); this.oido = { x: 0, y: 0, z: 0, yaw: 0 }; this.volumen = 1; this.mudo = false; this.t = 0; this._tarde = 0; if (ctx) this._monta(ctx, salida); }
   /** En una página suelta el sonido solo puede nacer de un toque: llámalo en el primero. */
   despierta() { if (!this.ctx && this.crear) { try { const c = this.crear(); if (c) this._monta(c.ctx || c, c.salida); } catch { /* sin sonido */ } } if (this.ctx?.state === 'suspended') this.ctx.resume?.().catch(() => {}); }
   _monta(ctx, salida) {
@@ -29,17 +29,17 @@ export class Sonido {
   get vivo() { return this.ctx && this.ctx.state === 'running' && !this.mudo; }
 
   tono({ hz = 440, a = null, dura = 0.4, forma = 'sine', fuerza = 0.2, en = null, ataque = 0.012, eco = 1, retraso = 0, alcance, vibra = 0 } = {}) {
-    if (!this.vivo) return; const s = this._salida(en, fuerza, eco, alcance); if (!s) return; const c = this.ctx, t = c.currentTime + retraso, o = c.createOscillator(), g = c.createGain(); o.type = forma; o.frequency.setValueAtTime(hz, t); if (a) o.frequency.exponentialRampToValueAtTime(a, t + dura);
+    if (!this.vivo) return; const s = this._salida(en, fuerza, eco, alcance); if (!s) return; const c = this.ctx, t = c.currentTime + retraso + this._tarde, o = c.createOscillator(), g = c.createGain(); o.type = forma; o.frequency.setValueAtTime(hz, t); if (a) o.frequency.exponentialRampToValueAtTime(a, t + dura);
     if (vibra) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 5.2; lg.gain.value = hz * vibra; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dura + 0.1); }
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + ataque); g.gain.exponentialRampToValueAtTime(0.0008, t + dura); o.connect(g); g.connect(s); o.start(t); o.stop(t + dura + 0.05);
   }
   /** Campana: un tono con sus parciales. Es la voz de los faros. */
   campana({ hz = 880, dura = 2.2, fuerza = 0.16, en, retraso = 0, eco = 1, alcance = 40 } = {}) { for (const [m, f, d] of [[1, 1, 1], [2.01, 0.32, 0.7], [3.02, 0.12, 0.45], [4.2, 0.06, 0.25]]) this.tono({ hz: hz * m, dura: dura * d, fuerza: fuerza * f, en, retraso, eco, ataque: 0.02, alcance }); }
   ruido({ hz = 800, q = 1, dura = 0.2, fuerza = 0.2, en = null, tipo = 'bandpass', eco = 1, a = null, ataque = 0.004, retraso = 0, alcance } = {}) {
-    if (!this.vivo) return; const s = this._salida(en, fuerza, eco, alcance); if (!s) return; const c = this.ctx, t = c.currentTime + retraso, b = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); b.buffer = this.blanco; f.type = tipo; f.frequency.setValueAtTime(hz, t); if (a) f.frequency.exponentialRampToValueAtTime(a, t + dura); f.Q.value = q;
+    if (!this.vivo) return; const s = this._salida(en, fuerza, eco, alcance); if (!s) return; const c = this.ctx, t = c.currentTime + retraso + this._tarde, b = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); b.buffer = this.blanco; f.type = tipo; f.frequency.setValueAtTime(hz, t); if (a) f.frequency.exponentialRampToValueAtTime(a, t + dura); f.Q.value = q;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + ataque); g.gain.exponentialRampToValueAtTime(0.0008, t + dura); b.connect(f); f.connect(g); g.connect(s); b.start(t, Math.random() * 1.6); b.stop(t + dura + 0.05);
   }
-  golpe(o) { this._sordo = true; this._golpe(o); this._sordo = false; }
+  golpe(o) { this._sordo = true; this._tarde = o?.retraso || 0; this._golpe(o); this._sordo = false; this._tarde = 0; }
   _golpe({ tipo = 'metal', en = null, fuerza = 1, hz = 1 } = {}) {
     const f = fuerza, k = hz * azar(0.95, 1.06);
     if (tipo === 'metal') { this.ruido({ hz: 2600 * k, q: 2, dura: 0.05, fuerza: 0.16 * f, en }); for (const [m, d] of [[1, 0.5], [2.76, 0.32], [5.4, 0.18]]) this.tono({ hz: 210 * k * m, dura: d, fuerza: 0.07 * f / m ** 0.5, en }); }
