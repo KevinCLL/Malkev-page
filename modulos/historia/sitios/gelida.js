@@ -1,9 +1,9 @@
 // gelida.js · La Biblioteca de Hielo, en Gélida: un glaciar por dentro, con las hojas colgadas y seis auroras por techo.
 // Se entra por una grieta (z = 0), se cruza la galería y se llega a la sala de lectura, que tiene seis lados como un copo.
 import * as THREE from 'three';
-import { crearCielo } from '../motor/cielo.js';
-import { glaciar, CZ } from './gelida/glaciar.js';
+import { glaciar, nevada, CZ } from './gelida/glaciar.js';
 import { crearAuroras } from './gelida/auroras.js';
+import { amuebla } from './gelida/sala.js';
 
 export const ficha = {
   id: 'gelida', nombre: 'La Biblioteca de Hielo', clase: 'sitio', mundo: 'gelida', gravedad: 0.82, entorno: 'propio',
@@ -13,22 +13,23 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const ATRIL = V(0, 1.62, CZ), ASTRO = [0.11, 0.2, -1];
 
 export async function construir(S) {
-  S.zona('fuera', { nombre: 'El pie del glaciar', caja: [[-20, -2, -1.5], [20, 20, 28]], exterior: true, eco: 0.1 });
-  S.zona('galeria', { nombre: 'La galería', caja: [[-5, -1, -38], [5, 14, -1.5]], eco: 0.62 });
-  S.zona('sala', { nombre: 'La sala de lectura', caja: [[-19, -1, -64], [19, 16, -38]], eco: 0.7, centro: [0, 2.4, CZ + 3] });
-  S.zona('mirador', { nombre: 'El mirador', caja: [[-9, -2, -78], [9, 16, -64]], exterior: true, eco: 0.12 });
-  const solidos = [], solido = g => solidos.push(g); await glaciar(S, solido);
+  S.zona('fuera', { nombre: 'El pie del glaciar', caja: [[-20, -2, -1.5], [20, 20, 28]], exterior: true, eco: 0.1, se_ve: ['fachada', 'boca', 'galeria', 'hornacinas'] });
+  S.zona('galeria', { nombre: 'La galería', caja: [[-5, -1, -38], [5, 14, -1.5]], eco: 0.62, se_ve: ['boca', 'fuera', 'hornacinas', 'sala', 'mirador', 'lejos'] });
+  S.zona('sala', { nombre: 'La sala de lectura', caja: [[-19, -1, -64], [19, 16, -38]], eco: 0.7, centro: [0, 2.4, CZ + 3.4], se_ve: ['galeria', 'boca', 'mirador', 'lejos'] });
+  S.zona('umbral', { nombre: 'La sala de lectura', caja: [[-7, -1, -46], [7, 16, -37.6]], eco: 0.7, reflejo: 'sala', se_ve: ['sala', 'galeria', 'hornacinas', 'boca', 'mirador', 'lejos'] });
+  S.zona('mirador', { nombre: 'El mirador', caja: [[-9, -2, -78], [9, 16, -64]], exterior: true, eco: 0.12, se_ve: ['sala', 'galeria', 'lejos'] });
+  const solidos = [], solido = g => solidos.push(g); await glaciar(S, solido); const { puntos, piezas } = amuebla(S);
+  piezas.libelula = S.libelula({ en: { x: -6.4, y: nevada(-6.4, 12.5) + 0.02, z: 12.5, ry: 0.9 }, zona: 'fuera' });
 
-  S.sol({ dir: ASTRO, color: '#dbe8ff', fuerza: 1.5, grosor: 0.4 });
-  S.ambiente({ cielo: '#4f78dc', suelo: '#14264c', fuerza: 0.09 });
+  S.sol({ dir: ASTRO, color: '#dbe8ff', fuerza: 1.2, grosor: 0.4 });
+  S.ambiente({ cielo: '#4f78dc', suelo: '#14264c', fuerza: 0.07 });
   for (const [d, c, f] of [[[-0.42, 1, 0.18], '#59ffa6', 0.17], [[-0.16, 1, -0.3], '#3fedff', 0.13], [[-0.3, 1, -0.12], '#c481ff', 0.17]]) S.sol({ dir: d, color: c, fuerza: f, grosor: 16, grupo: 'norte' });
   for (const [d, c, f] of [[[0.4, 1, 0.1], '#ff89d3', 0.17], [[0.24, 1, -0.25], '#ffb347', 0.24], [[0.5, 1, 0.3], '#ff5a3a', 0.18]]) S.sol({ dir: d, color: c, fuerza: f, grosor: 16, grupo: 'sur' });
   S.luz({ x: ATRIL.x, y: 2.3, z: ATRIL.z, color: '#fff6e8', fuerza: 40, alcance: 40, radio: 0.3, grupo: 'blanco' });
-  S.luces.poner('sur', 0, 0); S.luces.poner('blanco', 0, 0); S.niebla({ color: '#14305c', desde: 40, hasta: 800 }); S.exposicion(0.8, 1.5);
+  S.luces.poner('sur', 0, 0); S.luces.poner('blanco', 0, 0); S.niebla({ color: '#14305c', desde: 40, hasta: 800 }); S.exposicion(0.75, 1.2);
   const HORIZONTE = '#14305c', ARRIBA = '#030818'; let auroras = null;
   if (!S.horno) {
-    const cielo = crearCielo({ arriba: ARRIBA, horizonte: HORIZONTE, abajo: '#0a1430', caida: 2.6, estrellas: 2600, brillo: 1.0, nebulosa: { a: '#28407a', b: '#6f62b8', eje: [0.6, 0.5, 0.4], fuerza: 0.15 }, sol: { dir: ASTRO, color: '#dbe8ff', fuerza: 1.0 }, planetas: [{ dir: [-0.5, 0.62, 0.7], radio: 0.85, a: '#cedde7', b: '#f1f6f9' }, { dir: [0.7, 0.5, 0.6], radio: 0.22, a: '#b3bccb', b: '#e1e7f1' }], luzPlanetas: ASTRO }, S.uniformes);
-    S.propio(cielo.grupo, { cubre: true }); auroras = crearAuroras(S, cielo.ruido, { horizonte: HORIZONTE, arriba: ARRIBA, astro: ASTRO, colorAstro: '#dbe8ff' });
+    const cielo = S.cielo({ arriba: ARRIBA, horizonte: HORIZONTE, abajo: '#0a1430', caida: 2.6, estrellas: 2600, brillo: 1.0, nebulosa: { a: '#28407a', b: '#6f62b8', eje: [0.6, 0.5, 0.4], fuerza: 0.15 }, sol: { dir: ASTRO, color: '#dbe8ff', fuerza: 1.0 }, planetas: [{ dir: [-0.5, 0.62, 0.7], radio: 0.85, a: '#cedde7', b: '#f1f6f9' }, { dir: [0.7, 0.5, 0.6], radio: 0.22, a: '#b3bccb', b: '#e1e7f1' }], luzPlanetas: ASTRO, ventana: [-0.62, 0.30, -0.72] }); auroras = crearAuroras(S, cielo.ruido, { horizonte: HORIZONTE, arriba: ARRIBA, astro: ASTRO, colorAstro: '#dbe8ff' });
   }
-  return { puntos: { atril: ATRIL }, piezas: { auroras } };
+  return { puntos: { ...puntos, atril: ATRIL }, piezas: { ...piezas, auroras } };
 }
