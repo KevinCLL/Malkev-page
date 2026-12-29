@@ -179,12 +179,30 @@ export function tejerMovil(partes, tabla, grupo, fino = 0) {
   return { geometria: g, vidrio, tejido: T };
 }
 
-/** Un personaje: muchos huesos, dos mallas como mucho (lo sólido y el vidrio). `huesos`: [{ o, partes: [[geometría, material, en], …] }, …]. */
+/** Lo que mide cada casilla (en metros) en las versiones de lejos de un personaje. */
+export const CASILLAS = [0.006, 0.013, 0.027, 0.055];
+/** El mismo cuerpo con menos triángulos: los vértices que caen en la misma casilla, son de la misma pieza y miran al mismo lado pasan a ser uno. No añade vértices, solo índices.
+ *  Devuelve { indices, tramos }: primero el cuerpo entero y luego uno por casilla, cada tramo [desde, cuántos]. */
+function aligera(P, nor, H, pie, I0) {
+  const n = H.length, lado = 1 << Math.ceil(Math.log2(n * 2 + 2)), tab = new Int32Array(lado), K = new Int32Array(n * 4), r = new Uint32Array(n), listas = [I0], tramos = [[0, I0.length]]; let total = I0.length, antes = I0;
+  for (const c of CASILLAS) {
+    tab.fill(0);
+    for (let i = 0; i < n; i++) {
+      const o = i * 4, x = K[o] = Math.round(P[i * 3] / c), y = K[o + 1] = Math.round(P[i * 3 + 1] / c), z = K[o + 2] = Math.round(P[i * 3 + 2] / c), d = K[o + 3] = (H[i] * 65536 + pie[i * 2]) * 27 + (Math.round(nor[o] / 106) + 1) * 9 + (Math.round(nor[o + 1] / 106) + 1) * 3 + Math.round(nor[o + 2] / 106) + 1;
+      let q = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(d, 1540483477)) >>> 0; q = (q ^ q >>> 15) & (lado - 1);
+      for (;;) { const e = tab[q]; if (!e) { tab[q] = i + 1; r[i] = i; break; } const w = (e - 1) * 4; if (K[w] === x && K[w + 1] === y && K[w + 2] === z && K[w + 3] === d) { r[i] = e - 1; break; } q = (q + 1) & (lado - 1); }
+    }
+    const s = new Uint32Array(antes.length); let k = 0; for (let i = 0; i < antes.length; i += 3) { const a = r[antes[i]], b = r[antes[i + 1]], e = r[antes[i + 2]]; if (a !== b && b !== e && a !== e) { s[k++] = a; s[k++] = b; s[k++] = e; } }
+    antes = s.subarray(0, k); listas.push(antes); tramos.push([total, k]); total += k;
+  }
+  const indices = new (n > 65535 ? Uint32Array : Uint16Array)(total); listas.forEach((l, i) => indices.set(l, tramos[i][0])); return { indices, tramos };
+}
+/** Un personaje: muchos huesos, dos mallas como mucho (lo sólido y el vidrio). `huesos`: [{ o, partes: [[geometría, material, en], …] }, …]. Cada malla lleva en `geometria.userData.tramos` sus versiones de lejos. */
 export function tejerFigura(huesos, tabla, grupo) {
   const sal = []; for (const vidrio of [false, true]) {
     const T = new Tejido(), H = []; huesos.forEach(({ o, partes }, h) => { o.updateWorldMatrix(true, false); const zurdo = o.matrixWorld.determinant() < 0, d0 = T.idx.n;   // un hueso reflejado da la vuelta a sus triángulos: se le dan ya vueltos
       for (const [geo, m, en] of partes) { const mt = material(m); if (mt.opacidad < 1 !== vidrio) continue; const M = matriz(en); mt.g = grupo(mt.grupo); const i = tabla.pon(geo, M, mt), v0 = T.vertices; T.echa(geo, M, mt, i, 0); if (mt.dosCaras) T.echa(geo, M, mt, i, 0, true); for (let v = v0; v < T.vertices; v++) H.push(h); } if (zurdo) for (let i = d0; i < T.idx.n; i += 3) { const t = T.idx.a[i]; T.idx.a[i] = T.idx.a[i + 1]; T.idx.a[i + 1] = t; } }); if (!H.length) continue;
     T.cierra(); const n = T.pos.length / 3, nor = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let e = 0; e < 3; e++) nor[i * 4 + e] = Math.round(T.nor[i * 3 + e] * 127);
-    const g = new THREE.BufferGeometry(); for (const [k, a, t, x] of [['position', T.pos, 3, false], ['normal', nor, 4, true], ['aColor', T.col, 4, true], ['aMat', T.mat, 4, true], ['aPieza', T.pie, 2, false], ['aUv', T.uv, 2, true], ['aDir', new Uint16Array(H), 1, false]]) g.setAttribute(k, new THREE.BufferAttribute(a, t, x)); g.setIndex(new THREE.BufferAttribute(n > 65535 ? T.idx : new Uint16Array(T.idx), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2); sal.push({ geometria: g, vidrio });
+    const g = new THREE.BufferGeometry(); for (const [k, a, t, x] of [['position', T.pos, 3, false], ['normal', nor, 4, true], ['aColor', T.col, 4, true], ['aMat', T.mat, 4, true], ['aPieza', T.pie, 2, false], ['aUv', T.uv, 2, true], ['aDir', new Uint16Array(H), 1, false]]) g.setAttribute(k, new THREE.BufferAttribute(a, t, x)); const { indices, tramos } = aligera(T.pos, nor, H, T.pie, T.idx); g.setIndex(new THREE.BufferAttribute(indices, 1)); g.userData.tramos = tramos; g.setDrawRange(...tramos[0]); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2); sal.push({ geometria: g, vidrio });
   } return sal;
 }

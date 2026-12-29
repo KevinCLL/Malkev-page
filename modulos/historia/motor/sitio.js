@@ -26,8 +26,8 @@ class Papel {
 
 export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, respiro = async () => {}, progreso = () => {} }) {
   const vivo = !!motor, obra = new Obra({ finura: ficha.finura ?? 0.5, celda: ficha.celda ?? 30 }), papel = new Papel(ficha.papel ?? 2048);
-  const R = { obra, papel, moviles: [], vivas: [], usables: [], zonas: [], propios: [], oidos: new Map(), pantallas: [], tareas: new Set(), asientos: [], fondos: [], niebla: null, salidas: [], flotantes: [], grupos: { base: { v: 1, a: 1, s: 1 } }, haces: [], sombras: [], alAcabar: [], rayos: [], huecos: [], figuras: [], alumbra: null, alPisar: null, alTrasladar: [], horneados: 0 };
-  const nada = () => {}, S = { ficha, paleta: PALETA, estado, guardar, glsl: (ficha.faro ? '#define FARO\n' : '') + (ficha.rayos ? GLSL + glslRayos(Math.min(ficha.rayos, RAYOS_MAX)) : GLSL), uniformes: motor?.uniformes ?? {}, calidad: motor?.calidad ?? 'alto', azar, respiro, progreso, lineal, matriz, THREE, horno: !vivo };
+  const R = { obra, papel, moviles: [], vivas: [], usables: [], zonas: [], propios: [], oidos: new Map(), pantallas: [], tareas: new Set(), asientos: [], fondos: [], niebla: null, salidas: [], flotantes: [], grupos: { base: { v: 1, a: 1, s: 1 } }, haces: [], sombras: [], alAcabar: [], rayos: [], huecos: [], figuras: [], alumbra: null, alPisar: null, alTrasladar: [], alLuz: [], horneados: 0 };
+  const nada = () => {}, S = { ficha, paleta: PALETA, estado, guardar, glsl: (ficha.faro ? '#define FARO\n' : '') + (ficha.rayos ? GLSL + glslRayos(Math.min(ficha.rayos, RAYOS_MAX)) : GLSL), uniformes: motor?.uniformes ?? {}, ruido: motor?.ruido ?? null, calidad: motor?.calidad ?? 'alto', azar, respiro, progreso, lineal, matriz, THREE, horno: !vivo };
 
   // ——— geometría ———
   S.pieza = (g, m, op = {}) => obra.pieza(g, m, op); S.cristal = (g, op = {}) => obra.cristal(g, op); S.choque = (g, op = {}) => obra.choque(g, op);
@@ -57,6 +57,8 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
     S.pieza(plano(ancho, alto, d), m, { en, zona, choca: false, fino: 9, sombra: false });
   };
   S.pantalla = ({ ancho, alto, en, pintar, cadaMs = 250, px = 220, brillo = 1.1, zona, mate = {} }) => { const w = Math.round(ancho * px), h = Math.round(alto * px), m = S.lamina(w, h, (g, a, b) => pintar(g, a, b, 0), { brillo, rugosidad: 0.25, ...mate }); S.pieza(plano(ancho, alto), m, { en, zona, choca: false, fino: 9, sombra: false }); const p = { m: m.lamina, pintar, cada: cadaMs / 1000, t: 0, en: matriz(en), activa: true, repinta: false }; R.pantallas.push(p); return p; };
+  /** Las pantallas del sitio, por si una lámina con otra forma quiere repintarse como ellas: { m, pintar, cada, t, en, activa, repinta }. */
+  S.pantallas = R.pantallas;
   S.propio = (o, op = {}) => { if (!vivo) return o; o.userData.zona = op.zona || ''; R.propios.push(o); if (op.cubre) o.traverse(x => { x.renderOrder = -50 + (x.renderOrder % 10); x.frustumCulled = false; }); return o; };
 
   // ——— luz ———
@@ -80,6 +82,8 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   S.alumbra = f => { R.alumbra = f; };
   /** Luz horneada en un punto, para lo que pintes con tu propio material: llena seis colores (Vector3: +x −x +y −y +z −z) y la dirección (Vector4). */
   S.luzEn = (p, amb, d) => { if (vivo) return motor.luzEn(p, amb, d); for (const a of amb) a.set(0.4, 0.4, 0.45); d?.set(0, 1, 0, 0.2); return amb; };
+  /** Cuando la luz ya está: `f({ obra, luz })`, antes del primer dibujo. Para llevar la luz horneada de una pieza a un dibujo propio (ejemplo: la hierba de sitios/casa/hierba.js). */
+  S.alLuz = f => { R.alLuz.push(f); };
   /** Andar tuyo: `f(dt, o, c)` mueve `c.pos` y `c.vel`, gira `c.base` si el suelo se curva y dice si pisa (`c.enSuelo`, `c.rapidez`). null: el de siempre. */
   S.andares = f => { if (vivo) { motor.capitan.andares = f; motor.capitan.girada = !!f; if (!f) motor.capitan.base.identity(); } };
   /** Aviso de cada pisada: `f({ quien: 'capitan' | 'gato', en, yaw, pie: −1 | 1, fuerza, suelo })`. Para dejar huellas propias. */
@@ -117,7 +121,7 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   };
   S.salida = ({ en, radio = 2, texto = 'Volver a la Libélula', cuando = null }) => { const u = S.usar({ id: 'salida', en, radio, texto, cuando, hacer() { motor.salir(); } }); R.salidas.push(u); return u; };
   S.asiento = ({ id, en, mira = null, texto = 'Sentarse', radio = 1.7, alto = 0.78, alSentarse = null, alLevantarse = null }) => {
-    const obj = en?.isObject3D ? en : null, base = obj ? V3(0, alto, 0) : V3(en.x, en.y + alto, en.z), a = { id, objeto: obj, punto(p) { p.copy(base); if (obj) obj.localToWorld(p); return p; }, gira: obj ? q => { obj.getWorldQuaternion(q); const e = giroSolo(q); return e; } : null, alLevantarse() { S.emitir('levantarse', { id }); alLevantarse?.(); } };
+    if (Array.isArray(mira)) mira = V3(...mira); const obj = en?.isObject3D ? en : null, base = obj ? V3(0, alto, 0) : V3(en.x, en.y + alto, en.z), a = { id, objeto: obj, punto(p) { p.copy(base); if (obj) obj.localToWorld(p); return p; }, gira: obj ? q => { obj.getWorldQuaternion(q); const e = giroSolo(q); return e; } : null, alLevantarse() { S.emitir('levantarse', { id }); alLevantarse?.(); } };
     const u = S.usar({ id, en: obj || V3(en.x, en.y + 0.25, en.z), radio, texto, cuando: () => !motor.capitan.sentado, hacer() { if (mira) { const p = a.punto(V3()), m = mira.isObject3D ? mira.getWorldPosition(V3()) : mira; motor.mirarA(...motor.rumbo(m.x - p.x, m.y - p.y, m.z - p.z), 0.6); } motor.capitan.sienta(a); S.emitir('sentarse', { id }); alSentarse?.(); } }); u.asiento = a; R.asientos.push(a); return u;
   };
   S.escala = ({ abajo, arriba, texto = 'Trepar', hacia = null, radio = 1.5, alSoltar = null, id = 'escala' }) => {

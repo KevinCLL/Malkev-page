@@ -143,7 +143,7 @@ export const capitulo = {
       late *= Math.exp(-dt * 6); let suena = false;
       for (const q of lista) {
         const { E } = q; if (q.vuelve) { const u = q.vuelve; u.k = Math.min(1, u.k + dt / 0.7); E.nudo.lerpVectors(u.de, q.noray, suave(u.k)); E.nudo.y += Math.sin(Math.PI * u.k) * 0.25; if (u.k >= 1) { q.vuelve = null; E.nudo.copy(q.noray); S.sonido.golpe({ tipo: 'madera', en: q.noray, fuerza: 0.3 }); } }
-        if (q.fase === 'torno' && E.k >= 0.74 && !E.ocupado) { q.fase = 'noray'; suelta('mano', ['tuerca', 'Lo último, a mano. Un torno no tiene oído.']); }
+        if (q.fase === 'torno' && E.k >= 0.74 && !E.ocupado) q.fase = 'noray';
         if (q === coge) {
           const c = M.camara; c.updateMatrixWorld(); q.t += dt; mano.set(0.27, -0.33, -0.62).applyMatrix4(c.matrixWorld); gancho(q); const d = largo(mano, q), x = q.x = d - TIRA[E.id], sola = ultima(q), mal = sola ? -(3 + 1.25 * Math.max(0, d)) : Math.abs(x) < 0.4 ? x * 0.9 : Math.sign(x) * (2.6 * Math.abs(x) + 0.9 * x * x), a = tiembla(q, dt, mal, lim(q.t / 0.8)); suena = true;
           /* el chicote queda fuera de cuadro: se ve entrar el cabo en la mano, no dónde se acaba */ mano.set(0.4, -0.5, -0.12).applyMatrix4(c.matrixWorld); mano.y += 0.03 * a * Math.sin(onda); mano.x += 0.014 * a * Math.sin(onda * 0.71); E.nudo.lerp(mano, 1 - Math.exp(-dt * 16)); if (d > 10.5) { soltar(true); continue; }
@@ -223,7 +223,7 @@ export const capitulo = {
       const q = coge, de = f => lista.find(o => o.fase === f), s = de('sola'), v = de('viene'), n = de('noray'), k = q ? 'mano' + q.E.id + (ultima(q) ? 'u' : '') + q.n : s ? 'sola' : v ? 'viene' + v.E.id : (n ? 'noray' + n.E.id : 'torno') + puestas(); if (k === clave) return; clave = k;
       if (q && ultima(q)) { C.rumbo('Afina el cabo.'); return C.pistas([[9, 'tuerca', 'Cuanto más tiras, más tiembla. Me suena de algo. Hmpf.'], [24, 'sputnik', 'Mau. «Suéltalo. Es lo que hago siempre.»'], [55, 'ada', 'Primero se escucha. Suéltalo y escucha.']]); }
       if (q) { C.rumbo('Aléjate o acércate hasta que no tiemble.'); suelta('casi', ['ada', 'El cabo y la cúpula suenan casi igual. Lo que tiembla es el casi.']); const h = () => { if (coge === q) radio([['vega', q.x < 0 ? 'El cabo suena por debajo de la cúpula. Aléjate un poco.' : 'Ahora suena por encima. Acércate un poco.']]); }; return C.pistas([[15, h], [32, h], [52, h], [80, h]]); }
-      if (s) { C.rumbo('Déjalo estar.'); return C.pistas(null); } if (v) { C.rumbo(null); return C.pistas(null); } if (n) { C.rumbo('Coge el cabo del noray.'); return C.pistas([[30, 'tuerca', 'El noray está junto al torno. Es la seta donde se ata el cabo.']]); }
+      if (s) { C.rumbo('Déjalo estar.'); return C.pistas(null); } if (v) { C.rumbo(null); return C.pistas(null); } if (n) { C.rumbo('Coge el cabo del noray.'); suelta('mano', ['tuerca', 'Lo último, a mano. Un torno no tiene oído.']); return C.pistas([[30, 'tuerca', 'El noray está junto al torno. Es la seta donde se ata el cabo.']]); }
       C.rumbo(`Trae las cúpulas con los tornos. Van ${puestas()} de 3.`); C.pistas([[45, () => { const o = lista.filter(x => x.fase === 'torno').sort((a, b) => a.noray.distanceTo(capi.pos) - b.noray.distanceTo(capi.pos))[0]; if (o) radio([['tuerca', `Te queda ${CASAS[o.E.id]}. Tres vueltas de torno y casi está.`]]); }], [110, 'vega', 'Hay dos tornos en la plaza, a los lados, y otro en la terraza de detrás de la sala.']]);
     }, amarra = q => { if (!q.E.puesta) q.E.pon(1); q.fase = 'puesta'; };
     await paso('cupulas', async () => {

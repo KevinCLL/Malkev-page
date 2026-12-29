@@ -1,7 +1,7 @@
 # Contrato de los sitios que se exploran por dentro (historia de las trece sondas)
 
-Versión 0.7 · 29 de diciembre de 2026 · la mantiene el hilo «Crear la historia de las trece sondas».
-**Lo nuevo de la 0.7 está al final, en la sección 12.** Lo de la 0.5 y la 0.6, en `CONTRATO-CAPITULOS.md`, secciones 9 y 10. La 0.4, en la sección 11: personajes y sondas ya hechos, huecos, rayos de sol, suelos que se curvan, sin aire, luz por zonas. Lo de la 0.3 sigue valiendo tal cual; solo conviene volver a hornear.
+Versión 0.8 · 29 de diciembre de 2026 · la mantiene el hilo «Crear la historia de las trece sondas».
+**Lo nuevo de la 0.8 está al final, en la sección 13; lo de la 0.7, en la 12.** Lo de la 0.5 y la 0.6, en `CONTRATO-CAPITULOS.md`, secciones 9 y 10. La 0.4, en la sección 11: personajes y sondas ya hechos, huecos, rayos de sol, suelos que se curvan, sin aire, luz por zonas. Lo de la 0.3 sigue valiendo tal cual; solo conviene volver a hornear.
 Lo marcado con ✔ no va a cambiar. Lo marcado con ~ puede ganar opciones, pero lo que pone aquí seguirá valiendo.
 
 Un **sitio** es un faro, una ciudad, un pecio o cualquier lugar en el que se entra andando. Lo construye un módulo pequeño y lo
@@ -150,7 +150,7 @@ Todo va con el reloj del motor, así que se para en la pausa: no uses `setTimeou
 
 Sonido: `S.sonido.tono({ hz, dura, forma, fuerza, en })`, `S.sonido.golpe({ tipo: 'metal' | 'madera' | 'agua' | 'tela' | 'piedra', en })` y
 `S.sonido.fondo({ tipo: 'mar' | 'viento' | 'maquina' | 'fuego' | 'hielo' | 'voces', fuerza, en, alcance })`. Todo sintetizado, sin ficheros.
-`S.sonido.campana({ hz, fuerza, en })` para lo que resuena y `S.sonido.musica({ raiz: 43.65, acordes: [[0,7,12,16], …], compas: 7.3, densidad: 0.5, brillo: 0.4, fuerza: 0.5 })` para un fondo tranquilo que no se repite (`null` lo calla).
+`S.sonido.campana({ hz, fuerza, en })` para lo que resuena y `S.sonido.musica({ raiz: 43.65, acordes: [[0,7,12,16], …], compas: 7.3, densidad: 0.5, brillo: 720, fuerza: 0.4 })` para un fondo tranquilo que no se repite (`null` lo calla). `brillo` son hercios, hasta dónde se abre el filtro: con 400 suena apagada, con 720 normal y con 1100 clara.
 
 ## 6 bis. Dibujos propios ✔
 
@@ -313,3 +313,16 @@ Nada de esto cambia lo que ya funciona, y no hay que volver a hornear.
 - `sonda.cara` es ya el punto vivo de la cara. Los avisos y la radio no se pisan en el móvil, y con los dedos hay un botón de pausa arriba a la derecha: no pongas nada ahí.
 - Los triángulos de choque sin área (los polos de una esfera o de una cápsula) se descartan solos: andar de frente contra uno rompía la posición del capitán.
 - El `hz` de `S.sonido.golpe` es un multiplicador (1 = el suyo), no hercios.
+
+## 13. Lo nuevo de la 0.8
+
+Nada de lo de antes cambia y **no hay que volver a hornear**. Para usarla basta con coger `motor/` entero.
+
+- **Personajes más ligeros de lejos.** Las sondas, el gato y los hologramas pierden triángulos con la distancia ellos solos. No hay que hacer nada.
+- **`S.zona(id, { …, con })`**: una lista de zonas, o una función que la da, que se dibujan siempre que el capitán esté en esa. Solo cuenta cuando el sitio tiene huecos (`S.hueco`). Sirve para partir en dos una zona grande: lo que solo se ve desde fuera, aparte.
+- **`S.asiento({ mira })`** admite un `Vector3`, un objeto `{ x, y, z }` o una lista `[x, y, z]`. Antes, la lista dejaba la pantalla en negro.
+- **Mantener pulsado con el dedo** ya no se corta al moverlo un poco (`.hs-accion` lleva `touch-action: none`).
+- **`S.pantallas`**: la lista de lienzos que se repintan. Una `S.lamina` se puede repintar en marcha añadiendo `{ m: lamina.lamina, pintar, cada: 1e9, t: 0, en, activa: false, repinta: false }` y poniendo luego `repinta = true`.
+- **`S.alLuz(f)`** y **`S.ruido`**: para quien haga su propio sombreador. `f({ obra, luz })` corre cuando la luz horneada ya está puesta; `S.ruido` es la textura de ruido común, de un canal.
+- **`M.escribe({ titulo, texto, valor, max = 40, pista, nombre, boton, otro })`** → lo que se ha escrito, o `null` si se deja para otro día. Saca el teclado en el móvil. Dentro de un capítulo se espera con `await C.vivo(M.escribe({ … }))`.
+- **`motor/letra.js`**: letra a mano con pulso. `manuscrito(ctx, texto, x, y, tam, { mano: MANOS.redonda | prisa | limpia | peque, ancho, color, alinea, interlinea, ajusta })`.

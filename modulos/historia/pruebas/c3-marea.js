@@ -129,4 +129,4 @@ R.calla = false; await R.hasta(() => H.C.enPaso === 'caracola', 40); await otra(
 await R.usa('recuerdo-marea'); await R.corre(1); R.pulsa('KeyE'); await R.hasta(() => H.P.fin('marea'), 40); await otra(null); await R.corre(5); return [R.paso(), R.dicho.slice(-4)];
 ---
 // vuelta
-if (H.M.capitan.pos.x > 5) await R.anda([[11.6, -61], [6, -55.6]]); await R.anda([[0, -51], [0, -41.5], [6, -35], [7.6, -28], [6.6, -21.5], [0, -14], [0, 1]]); await R.corre(9); return [R.paso(), R.dicho.slice(-4)];
+if (H.M.capitan.pos.z < -50) { if (H.M.capitan.pos.x > 5) await R.anda([[11.6, -61], [6, -55.6]]); await R.anda([[0, -51], [0, -41.5], [6, -35], [7.6, -28], [6.6, -21.5], [0, -14], [0, 1]]); } await R.corre(9); return [R.paso(), R.dicho.slice(-4)];
