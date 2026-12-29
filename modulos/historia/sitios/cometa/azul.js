@@ -3,7 +3,7 @@
 //   z.pon(punto, { alto })      la deja encima de un punto del suelo · await z.va(punto, { alto, seg, arco }) · z.lado(punto, dir, metros) un sitio a la izquierda de quien mira hacia `dir`
 //   z.chispa = 0..1             lo que se ve de lejos · z.mira = V3 | null · z.suya = false: la percha la mueve otro (el cordel)
 import * as THREE from 'three';
-import { CENTRO, radio } from './forma.js';
+import { CENTRO, piso } from './forma.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), suave = (a, b, x) => { const t = lim((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const DE_PIE = 0.55;   // de los patines al centro del cuerpo
@@ -11,13 +11,13 @@ export const DE_PIE = 0.55;   // de los patines al centro del cuerpo
 export function crearAzul(S, { sonda, percha, andares: A, R, geiseres }) {
   const C0 = V3(...CENTRO), P = percha.position, up = V3(0, 1, 0), f = V3(0, 0, 1), d = V3(), e = V3(), g = V3(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), cap = S.capitan, rastro = [], luz = geiseres.luz([0.9, 1.7, 5.2], 0), cola = [0.06, 0.13, 0.22].map((s, i) => ({ s, l: geiseres.luz([0.5 - i * 0.14, 1.0 - i * 0.26, 3.4 - i * 0.8], 0) })), viva = S.luzViva({ color: '#4a7bff', fuerza: 0, alcance: 7 });
   const Z = { percha, sonda, chispa: 1, mira: null, suya: true, alto: DE_PIE, corre: 0, base: V3() }; let vuelo = null, t = 3, tam = 0, orden = 0; const antes = V3();
-  const alza = v => { d.subVectors(v, C0); const l = d.length(); return l - radio(R, d.x, d.y, d.z); };
+  const alza = v => { d.subVectors(v, C0); const l = d.length(); return l - piso(R, d.x, d.y, d.z); };
   /** La posa encima de un punto del suelo. `alto`: del suelo al centro del cuerpo. */
   Z.pon = (p, { alto = DE_PIE, mira = Z.mira } = {}) => { orden++; vuelo = null; Z.base.copy(p); A.posa(Z.base); Z.alto = alto; Z.mira = mira; P.copy(Z.base).addScaledVector(A.verticalEn(Z.base, up), alto); rastro.length = 0; antes.copy(P); gira(1); return Z; };
   /** Va a otro punto por encima del hielo. Se cumple al llegar. */
   Z.va = (p, { alto = DE_PIE, seg = 3.4, arco = 9, mira = Z.mira, pausa = 3.4 } = {}) => {
     const n = ++orden, a = P.clone(), G = A.posa(p.clone()), b = G.clone().addScaledVector(A.verticalEn(G, up), alto), da = a.clone().sub(C0).normalize(), db = b.clone().sub(C0).normalize(), w = Math.acos(lim(da.dot(db), -1, 1)), N = 26, L = [], r = [], ha = alza(a), hb = alza(b), largo = a.distanceTo(b), h = Math.min(arco, largo * 0.35);
-    for (let i = 0; i <= N; i++) { const k = i / N, s = Math.sin(w); if (w < 1e-3) d.lerpVectors(da, db, k); else d.copy(da).multiplyScalar(Math.sin((1 - k) * w) / s).addScaledVector(db, Math.sin(k * w) / s); d.normalize(); L.push(d.clone()); r.push(radio(R, d.x, d.y, d.z) + ha + (hb - ha) * k + h * Math.sin(Math.PI * k)); }
+    for (let i = 0; i <= N; i++) { const k = i / N, s = Math.sin(w); if (w < 1e-3) d.lerpVectors(da, db, k); else d.copy(da).multiplyScalar(Math.sin((1 - k) * w) / s).addScaledVector(db, Math.sin(k * w) / s); d.normalize(); L.push(d.clone()); r.push(piso(R, d.x, d.y, d.z) + ha + (hb - ha) * k + h * Math.sin(Math.PI * k)); }
     for (let v = 0; v < 9; v++) for (let i = 1; i < N; i++) r[i] = Math.max(r[i], (r[i - 1] + r[i + 1]) / 2); const via = new THREE.CatmullRomCurve3(L.map((u, i) => u.clone().multiplyScalar(r[i]).add(C0)));
     Z.base.copy(G); Z.alto = alto; return new Promise(ok => { vuelo = { via, t: 0, seg, pausa, ok: () => { if (n === orden) { Z.mira = mira; ok(); } } }; });
   };

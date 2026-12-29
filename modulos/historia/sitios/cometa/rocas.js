@@ -1,7 +1,7 @@
 // rocas.js · Lo que hay de pie en el cometa: pedruscos caídos al pie de los farallones y cuchillas de hielo que el sol ha ido afilando.
 // Las cuchillas quedan todas en el mismo plano, el del camino del sol, como los penitentes de los glaciares altos. Todo va soldado a los trozos del suelo: ni una llamada más.
 import { dado } from '../ceniza/relieve.js';
-import { CENTRO, PLANOS, POZOS, Q, M, corte, hacia, radio, ruido3, vertical } from './forma.js';
+import { CENTRO, PLANOS, POZOS, Q, M, corte, hacia, piso, ruido3, vertical } from './forma.js';
 
 const lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), suave = (a, b, x) => { const t = lim((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** Un icosaedro partido `n` veces: [puntos, triángulos]. */
@@ -19,7 +19,7 @@ export function alturaRoca(o, a, c) { const n = o.n, k = (n - 1) / (2 * o.w), x 
 
 /** Devuelve { rocas, hojas, trozos, estampar() }. `campos`: dónde crecen las cuchillas, [x, y, z, radio, cuántas] sin el centro sumado. */
 export async function sembrar(R, { corteMalla = 5, bajo = false, campos = [], claros = [] } = {}, respiro = async () => {}) {
-  const r = dado(451), rocas = [], hojas = [], T = new Map(), u = [0, 1, 0], suelo = (x, y, z) => { const l = Math.hypot(x, y, z), k = radio(R, x, y, z) / l; return [x * k, y * k, z * k]; };
+  const r = dado(451), rocas = [], hojas = [], T = new Map(), u = [0, 1, 0], suelo = (x, y, z) => { const l = Math.hypot(x, y, z), k = piso(R, x, y, z) / l; return [x * k, y * k, z * k]; };
   const libre = (p, m) => { for (const c of claros) if (Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < 3.4 + m) return false; for (const P of PLANOS) if (Math.hypot(p[0] - P.p[0], p[1] - P.p[1], p[2] - P.p[2]) < P.r + (P.id === 'entrada' ? 4.5 : 1.2) + m) return false; for (const P of POZOS) if (Math.hypot(p[0] - P.p[0], p[1] - P.p[1], p[2] - P.p[2]) < P.r * 1.25 + m) return false; return true; };
   const saco = p => { const k = trozoDe(...p, corteMalla); let t = T.get(k); if (!t) T.set(k, t = { P: [], N: [], I: [] }); return t; };
   // ——— pedruscos: al pie de lo que se ha caído, y en corros ———

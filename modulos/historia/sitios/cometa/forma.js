@@ -67,6 +67,15 @@ export function radio(R, x, y, z) {
   const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, s, t, m; if (ax >= ay && ax >= az) { m = ax; if (x > 0) { f = 0; s = -z; } else { f = 1; s = z; } t = -y; } else if (ay >= az) { m = ay; s = x; if (y > 0) { f = 2; t = z; } else { f = 3; t = -z; } } else { m = az; t = -y; if (z > 0) { f = 4; s = x; } else { f = 5; s = -x; } }
   const u = (s / m + 1) * 0.5 * Q, v = (t / m + 1) * 0.5 * Q, i = u >= Q ? Q - 1 : u | 0, j = v >= Q ? Q - 1 : v | 0, a = u - i, b = v - j, H = R[f], o = j * M + i; return (H[o] * (1 - a) + H[o + 1] * a) * (1 - b) + (H[o + M] * (1 - a) + H[o + M + 1] * a) * b;
 }
+/** Lo mismo, pero en el triángulo que se dibuja: por aquí se pisa. Mientras no haya malla, da `radio`. */
+export function piso(R, x, y, z) {
+  if (!R.parte) return radio(R, x, y, z); const px = Math.abs(x), py = Math.abs(y), pz = Math.abs(z); let f, s, t, m; if (px >= py && px >= pz) { m = px; if (x > 0) { f = 0; s = -z; } else { f = 1; s = z; } t = -y; } else if (py >= pz) { m = py; s = x; if (y > 0) { f = 2; t = z; } else { f = 3; t = -z; } } else { m = pz; t = -y; if (z > 0) { f = 4; s = x; } else { f = 5; s = -x; } }
+  const u = (s / m + 1) * 0.5 * Q, v = (t / m + 1) * 0.5 * Q, P = R.parte[f]; let ax = 0, ay = 0, bx = Q, by = Q, cx = Q, cy = 0; if (v > u) { ax = ay = Q; bx = by = cx = 0; cy = Q; }
+  while (Math.abs(ax - cx) + Math.abs(ay - cy) > 1) { const mx = (ax + bx) >> 1, my = (ay + by) >> 1; if (!P[my * M + mx]) break; if ((u - mx) * (bx - ax) + (v - my) * (by - ay) > 0) { ax = bx; ay = by; bx = cx; by = cy; } else { bx = ax; by = ay; ax = cx; ay = cy; } cx = mx; cy = my; }
+  const H = R[f]; hacia(f, ax / Q * 2 - 1, ay / Q * 2 - 1, D0); hacia(f, bx / Q * 2 - 1, by / Q * 2 - 1, D1); hacia(f, cx / Q * 2 - 1, cy / Q * 2 - 1, D2); for (const [D, o] of [[D0, ay * M + ax], [D1, by * M + bx], [D2, cy * M + cx]]) { const k = H[o] / Math.sqrt(D[0] * D[0] + D[1] * D[1] + D[2] * D[2]); D[0] *= k; D[1] *= k; D[2] *= k; }
+  const e0 = D1[0] - D0[0], e1 = D1[1] - D0[1], e2 = D1[2] - D0[2], g0 = D2[0] - D0[0], g1 = D2[1] - D0[1], g2 = D2[2] - D0[2], n0 = e1 * g2 - e2 * g1, n1 = e2 * g0 - e0 * g2, n2 = e0 * g1 - e1 * g0; return (n0 * D0[0] + n1 * D0[1] + n2 * D0[2]) / (n0 * x + n1 * y + n2 * z) * Math.sqrt(x * x + y * y + z * z);
+}
+const D0 = [0, 0, 0], D1 = [0, 0, 0], D2 = [0, 0, 0];
 export async function levantar(respiro = async () => {}) {
   const R = [], T = [], d = [0, 0, 0], sal = [0, 0]; for (let f = 0; f < 6; f++) { const H = new Float32Array(M * M), C = new Float32Array(M * M * 2); for (let j = 0; j < M; j++) { for (let i = 0; i < M; i++) { hacia(f, i / Q * 2 - 1, j / Q * 2 - 1, d); const l = 1 / Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), o = j * M + i; H[o] = talla(d[0] * l, d[1] * l, d[2] * l, sal); C[o * 2] = sal[0]; C[o * 2 + 1] = sal[1]; } if (!(j & 7)) await respiro(); } R.push(H); T.push(C); } return { R, T };
 }
@@ -111,19 +120,21 @@ export function crearHorizonte(R, trozos) {
   let i = 0, ax = 1e9, ay = 0, az = 0; return { ve, mira(p) { const x = p.x - CENTRO[0], y = p.y - CENTRO[1], z = p.z - CENTRO[2], n = Math.hypot(x - ax, y - ay, z - az) > 3 ? trozos.length : Math.ceil(trozos.length / 8); ax = x; ay = y; az = z; for (let k = 0; k < n; k++) { i = (i + 1) % trozos.length; const t = trozos[i], c = t.c; t.o.visible = Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < t.r + 6 || ve(t, x, y, z); } } };
 }
 
-/** Malla con más triángulos donde hace falta, hasta `tope`. Los bordes de las caras van enteros para que casen. Devuelve, por cada trozo, sus puntos y sus triángulos, ya en el mundo. */
+/** El mismo punto del borde, visto desde cada una de las dos caras que lo comparten: parejas [cara, punto, cara, punto]. */
+function costuras() { const de = new Map(), d = [0, 0, 0], L = []; for (let f = 0; f < 6; f++) for (let n = 0; n < 4; n++) for (let k = 1; k < Q; k++) { const i = n === 0 ? 0 : n === 1 ? Q : k, j = n === 2 ? 0 : n === 3 ? Q : k; hacia(f, i / Q * 2 - 1, j / Q * 2 - 1, d); const c = d.map(v => Math.round(v * Q)).join(), o = j * M + i, q = de.get(c); if (q) L.push(q[0], q[1], f, o); else de.set(c, [f, o]); } return L; }
+/** Malla con más triángulos donde hace falta, hasta `tope`. Donde se juntan dos caras parten las dos por los mismos puntos, y así casan. Devuelve, por cada trozo, sus puntos y sus triángulos, ya en el mundo. A partir de aquí, `piso` da la altura exacta de lo que se ve. */
 export async function mallar(R, tope = 170000, corte = 5, respiro = async () => {}) {
-  const Es = [], T = Q * Q * 2 - 2, P0 = T - Q * Q, X = new Float32Array(M * M * 3), d = [0, 0, 0], puntos = []; for (let f = 0; f < 6; f++) {
-    const H = R[f], E = new Float32Array(M * M), V = new Float32Array(M * M * 3); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { hacia(f, i / Q * 2 - 1, j / Q * 2 - 1, d); const o = j * M + i, r = H[o] / Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); V[o * 3] = d[0] * r; V[o * 3 + 1] = d[1] * r; V[o * 3 + 2] = d[2] * r; if (i === 0 || j === 0 || i === Q || j === Q) E[o] = 1e6; } puntos.push(V); await respiro();
-    for (let i = T - 1; i >= 0; i--) {
-      let id = i + 2, ax = 0, ay = 0, bx = 0, by = 0, cx = 0, cy = 0; if (id & 1) { bx = by = cx = Q; } else { ax = ay = cy = Q; }
-      while ((id >>= 1) > 1) { const mx = (ax + bx) >> 1, my = (ay + by) >> 1; if (id & 1) { bx = ax; by = ay; ax = cx; ay = cy; } else { ax = bx; ay = by; bx = cx; by = cy; } cx = mx; cy = my; }
-      const mx = (ax + bx) >> 1, my = (ay + by) >> 1, kx = mx + my - ay, ky = my + ax - mx, m = my * M + mx, a = (ay * M + ax) * 3, b = (by * M + bx) * 3, qx = (V[a] + V[b]) / 2, qy = (V[a + 1] + V[b + 1]) / 2, qz = (V[a + 2] + V[b + 2]) / 2, e = Math.abs(Math.sqrt(qx * qx + qy * qy + qz * qz) - radio(R, qx, qy, qz)); if (e > E[m]) E[m] = e;
-      if (i < P0) { const l = ((ay + ky) >> 1) * M + ((ax + kx) >> 1), r = ((by + ky) >> 1) * M + ((bx + kx) >> 1); if (E[l] > E[m]) E[m] = E[l]; if (E[r] > E[m]) E[m] = E[r]; } if (!(i & 32767)) await respiro();
-    } Es.push(E);
-  }
+  const Es = [], T = Q * Q * 2, X = new Float32Array(M * M * 3), d = [0, 0, 0], puntos = [], cose = costuras(); for (let f = 0; f < 6; f++) { const H = R[f], V = new Float32Array(M * M * 3); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { hacia(f, i / Q * 2 - 1, j / Q * 2 - 1, d); const o = j * M + i, r = H[o] / Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); V[o * 3] = d[0] * r; V[o * 3 + 1] = d[1] * r; V[o * 3 + 2] = d[2] * r; } puntos.push(V); Es.push(new Float32Array(M * M)); }
+  // de los triángulos pequeños a los grandes, las seis caras a la vez
+  for (let nivel = T / 2; nivel > 1; nivel >>= 1) { for (let f = 0; f < 6; f++) { const E = Es[f], V = puntos[f]; for (let n = nivel; n < nivel * 2; n++) {
+    let id = n, ax = 0, ay = 0, bx = 0, by = 0, cx = 0, cy = 0; if (id & 1) { bx = by = cx = Q; } else { ax = ay = cy = Q; }
+    while ((id >>= 1) > 1) { const mx = (ax + bx) >> 1, my = (ay + by) >> 1; if (id & 1) { bx = ax; by = ay; ax = cx; ay = cy; } else { ax = bx; ay = by; bx = cx; by = cy; } cx = mx; cy = my; }
+    const mx = (ax + bx) >> 1, my = (ay + by) >> 1, kx = mx + my - ay, ky = my + ax - mx, m = my * M + mx, a = (ay * M + ax) * 3, b = (by * M + bx) * 3, qx = (V[a] + V[b]) / 2, qy = (V[a + 1] + V[b + 1]) / 2, qz = (V[a + 2] + V[b + 2]) / 2, e = Math.abs(Math.sqrt(qx * qx + qy * qy + qz * qz) - radio(R, qx, qy, qz)); if (e > E[m]) E[m] = e;
+    if (nivel < T / 2) { const l = ((ay + ky) >> 1) * M + ((ax + kx) >> 1), r = ((by + ky) >> 1) * M + ((bx + kx) >> 1); if (E[l] > E[m]) E[m] = E[l]; if (E[r] > E[m]) E[m] = E[r]; } } if (nivel > 8000) await respiro(); }
+    for (let k = 0; k < cose.length; k += 4) { const A = Es[cose[k]], B = Es[cose[k + 2]], a = cose[k + 1], b = cose[k + 3]; if (A[a] > B[b]) B[b] = A[a]; else A[a] = B[b]; } }
   const corre = (f, umbral, hoja) => { const E = Es[f], pila = [0, 0, Q, Q, Q, 0, Q, Q, 0, 0, 0, Q]; let n = 0; while (pila.length) { const cy = pila.pop(), cx = pila.pop(), by = pila.pop(), bx = pila.pop(), ay = pila.pop(), ax = pila.pop(), mx = (ax + bx) >> 1, my = (ay + by) >> 1; if (Math.abs(ax - cx) + Math.abs(ay - cy) > 1 && E[my * M + mx] > umbral) pila.push(cx, cy, ax, ay, mx, my, bx, by, cx, cy, mx, my); else { n++; if (hoja) hoja(ax, ay, bx, by, cx, cy); } } return n; };
-  let umbral = 0.05; for (let k = 0; k < 14; k++) { let n = 0; for (let f = 0; f < 6; f++) n += corre(f, umbral, null); await respiro(); if (n <= tope) break; umbral *= 1.22; }
+  let umbral = 0.05; for (let k = 0; k < 40; k++) { let n = 0; for (let f = 0; f < 6; f++) n += corre(f, umbral, null); await respiro(); if (n <= tope) break; umbral *= 1.12; }
+  R.parte = Es.map(E => { const P = new Uint8Array(M * M); for (let o = 0; o < P.length; o++) P[o] = E[o] > umbral ? 1 : 0; return P; });
   const trozos = [], w = Q / corte; for (let f = 0; f < 6; f++) {
     const V = puntos[f], L = Array.from({ length: corte * corte }, () => ({ P: [], I: [], de: new Map() })); corre(f, umbral, (ax, ay, bx, by, cx, cy) => { const t = L[Math.min(corte - 1, Math.floor((ay + by + cy) / 3 / w)) * corte + Math.min(corte - 1, Math.floor((ax + bx + cx) / 3 / w))], v = (x, y) => { const o = y * M + x; let k = t.de.get(o); if (k === undefined) { k = t.P.length / 3; t.de.set(o, k); t.P.push(V[o * 3] + CENTRO[0], V[o * 3 + 1] + CENTRO[1], V[o * 3 + 2] + CENTRO[2]); } return k; }; t.I.push(v(ax, ay), v(bx, by), v(cx, cy)); });
     // que miren hacia fuera
