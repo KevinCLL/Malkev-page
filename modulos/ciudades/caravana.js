@@ -10,6 +10,10 @@ import { crearOcaso } from './caravana/ocaso.js';
 import { nuevasLonas } from './caravana/lonas.js';
 import { sueloHorno, crearSombras } from './caravana/sombras.js';
 import { casas } from './caravana/casas.js';
+import { interiores, zonas } from './caravana/interiores.js';
+import { lenaYpiedras, crearHoguera } from './caravana/hoguera.js';
+import { plaza, huellasViejas } from './caravana/plaza.js';
+import { gente } from './caravana/gente.js';
 import { LLANOS } from './caravana/plano.js';
 
 export const ficha = {
@@ -23,12 +27,10 @@ export async function construir(S) {
   // — la hora: el último cuarto de hora de Violante —
   S.sol({ dir: VIOLANTE, color: '#ffc3a2', fuerza: 3.4, grosor: 0.35, grupo: 'sol' }); S.ambiente({ cielo: '#8f6cc4', suelo: '#7a4a86', fuerza: 0.60, grupo: 'sol' });
   S.ambiente({ cielo: '#4a4690', suelo: '#241a3c', fuerza: 0.16, grupo: 'luna' }); S.sol({ dir: CRITICO, color: '#c4c0ff', fuerza: 0.62, grosor: 0.6, grupo: 'luna' }); S.exposicion(0.62, 1.9);
-  S.progreso(0.05, 'Amontonando arena'); const H = await levantar(pausa, LLANOS), alto = K.alto = alturaDe(H); S.zona('dunas', { nombre: 'Duna Violeta', caja: [[-MITAD - 60, -40, -MITAD - 60], [MITAD + 60, 90, MITAD + 60]], exterior: true, eco: 0.05, sondas: true, centro: [0, 1.6, 0], se_ve: () => ['campo'] });
+  S.progreso(0.05, 'Amontonando arena'); const H = await levantar(pausa, LLANOS), alto = K.alto = alturaDe(H);
   S.progreso(0.2, 'Peinando las dunas'); const trozos = await trocear(H, TOL, FAL, pausa); S.choque(suelo(trozos, 1), { suelo: 8 });
-  S.zona('campo', { nombre: '', caja: [[-34, -3, -34], [34, 12, 34]], dentro: () => false, sondas: true, reflejo: false, se_ve: () => [] });
   S.luz({ x: 0, y: 0.95, z: 0, color: '#ff9446', fuerza: 24, alcance: 42, radio: 0.35, grupo: 'fuego' });
-  const L = K.L = nuevasLonas(S); K.S = S; const suelos = sueloHorno(S, alto); await pausa(); S.progreso(0.25, 'Desplegando las casas'); casas(K); await pausa();
-  for (const [n, y, f] of [['fuelle', 2.0, 3.2], ['abanico', 2.1, 2.4], ['yurta', 2.6, 3.0], ['linterna', 2.9, 3.4], ['paraguas', 2.5, 2.4], ['flor', 2.0, 2.0], ['caracol', 2.3, 2.6], ['cubo', 1.7, 2.2], ['cometa', 1.6, 1.6], ['biombo', 1.9, 2.0], ['barco', 2.2, 1.4], ['chica', 0.7, 0.5]]) { const p = K.casas[n].p(0, y, 0); S.luz({ x: p.x, y, z: p.z, color: '#ffb25e', fuerza: f, alcance: 10, radio: 0.12 }); }
+  const L = K.L = nuevasLonas(S); K.S = S; const suelos = sueloHorno(S, alto); await pausa(); S.progreso(0.25, 'Desplegando las casas'); casas(K); zonas(K, MITAD); await pausa(); interiores(K); await pausa(); lenaYpiedras(K); plaza(K); K.libelula = S.libelula({ en: { x: 5.5, y: 0.06, z: 32, ry: 0.5 }, zona: 'campo' }); await pausa();
   if (!vivo) return { puntos: K.puntos };
 
   S.progreso(0.3, 'Bajando el sol'); const T = await texturas(H, VIOLANTE, CRITICO, pausa);
@@ -36,5 +38,6 @@ export async function construir(S) {
   const manta = crearManta(trozos, bajo ? [24, 60, 120, 240] : [36, 85, 170, 330]), arena = crearArena(S, cielo, { A: T.A, B: T.B, sol: VIOLANTE, luna: CRITICO, manta }); S.propio(arena.malla); K.arena = arena; K.cielo = cielo; arena.sigue(ficha.entrada.x, ficha.entrada.z, true);
   const ocaso = K.ocaso = crearOcaso(S, { cielo, arena });
   K.piezas.arena = arena; K.piezas.cielo = cielo; K.piezas.ocaso = ocaso; crearSombras(S, { arena, suelos }); { const { uCuerA, uCuerB, uCuerCaja, uFuegoP } = arena.uniformes; K.lonas = L.junta({ uCuerA, uCuerB, uCuerCaja, uFuegoP }); K.lonas.uFlor.value.set(K.flor.x, K.flor.z, K.flor.r, 0); }
-  return { puntos: K.puntos, piezas: K.piezas, actualizar(dt, t) { cielo.actualizar(dt); ocaso.actualizar(dt); const c = S.capitan.pos; arena.sigue(c.x, c.z); for (const f of K.cada) f(dt, t); } };
+  const fuego = K.fuego = crearHoguera(S, K); huellasViejas(K); K.piezas.hoguera = fuego; K.piezas.casas = K.casas; K.piezas.alto = alto; S.progreso(0.45, 'Llamando a la gente'); await gente(S, K); K.piezas.gente = K.gente;
+  return { puntos: K.puntos, piezas: K.piezas, actualizar(dt, t) { cielo.actualizar(dt); ocaso.actualizar(dt); fuego.actualizar(dt); const c = S.capitan.pos; arena.sigue(c.x, c.z); for (const f of K.cada) f(dt, t); } };
 }
