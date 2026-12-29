@@ -124,7 +124,7 @@ export function crearMotor({ lienzo, contenedor, audio = null, calidad = 'alto',
         if (h.centro.distanceToSquared(c) > h.cerca) { let x0 = 9, y0 = 9, x1 = -9, y1 = -9, detras = 0; for (const e of h.esquinas) { esq.set(e.x, e.y, e.z, 1).applyMatrix4(vp); if (esq.w < 0.02) { detras++; continue; } const x = esq.x / esq.w, y = esq.y / esq.w; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } if (detras === 4) continue; q = detras ? LLENO : [x0, y0, x1, y1]; }
         const a = [Math.max(q[0], r[0]), Math.max(q[1], r[1]), Math.min(q[2], r[2]), Math.min(q[3], r[3])]; if (a[0] >= a[2] || a[1] >= a[3]) continue; const v = visto.get(o), u = v ? [Math.min(v[0], a[0]), Math.min(v[1], a[1]), Math.max(v[2], a[2]), Math.max(v[3], a[3])] : a; if (v && u.every((k, i) => Math.abs(k - v[i]) < 0.02)) continue; visto.set(o, u); cola.push(o);
       }
-    } return [...visto.keys()];
+    } { const mas = typeof z.con === 'function' ? z.con() : z.con; if (mas) for (const m of mas) visto.set(m, LLENO); } return [...visto.keys()];
   }
   let vistas = '';
   /** Cada fotograma: si lo que se ve ha cambiado (un hueco que entra en la imagen, una puerta que se abre), se enciende o se apaga lo que toque. */
