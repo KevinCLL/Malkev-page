@@ -38,7 +38,7 @@ export async function gente(S, K) {
   K.cada.push((dt) => {
     for (const g of lista) { g.actualizar(dt); if (g.bulto) g.bulto.position.set(g.st.x, g.st.y, g.st.z); }
     const c = cap.pos, h = cap.cabeza ?? c; let k = 0; A[k].set(c.x, c.y + 0.12, c.z, 0.13); B[k].set(h.x, Math.max(h.y - 0.36, c.y + 0.3), h.z, 0.20); k++; A[k].set(h.x, h.y - 0.28, h.z, 0.075); B[k].set(h.x, h.y + 0.02, h.z, 0.115); k++;
-    for (const q of otros) { if (k > 5) break; const o = q(); if (!o) continue; A[k].set(o.x, o.y, o.z, o.r); B[k].set(o.x2 ?? o.x, o.y2 ?? o.y + 0.01, o.z2 ?? o.z, o.r2 ?? o.r); k++; }
+    for (const q of otros) { if (k > 8) break; const o = q(); if (!o) continue; A[k].set(o.x, o.y, o.z, o.r); B[k].set(o.x2 ?? o.x, o.y2 ?? o.y + 0.01, o.z2 ?? o.z, o.r2 ?? o.r); k++; }
     orden.length = 0; for (const g of lista) { const d = Math.hypot(g.st.x - c.x, g.st.z - c.z); if (d < 24) orden.push([d - (Math.hypot(g.st.x, g.st.z) < 4 ? 3 : 0), g]); } orden.sort((a, b) => a[0] - b[0]);
     for (const [, g] of orden) { if (k > CUERPOS - 2) break; const q = g.cuerpo, e = g.e; A[k].set(q.a.x, q.a.y, q.a.z, 0.155 * e); B[k].set(q.b.x, q.b.y, q.b.z, 0.12 * e); k++; A[k].set(q.c.x, q.c.y, q.c.z, 0.060 * e); B[k].set(q.d.x, q.d.y, q.d.z, 0.062 * e); k++; }
     for (; k < CUERPOS; k++) A[k].w = 0; caja.set(c.x, c.z, 28, 0);

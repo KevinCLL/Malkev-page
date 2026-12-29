@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { crearCielo } from './cielo.js';
 import { crearLunaCerca, crearGigante, crearAnilloLejos } from './planetas.js';
 import { crearVidrio } from './vidrio.js';
-import { ruidoComun } from './comun/texturas.js';
+import { ruidoComun, alSalir } from './comun/texturas.js';
 import { V } from './comun/formas.js';
 import { pliego } from './comun/pliego.js';
 import { repartir } from './comun/reparto.js';
@@ -48,7 +48,7 @@ export async function ciudad(S, solo = null) {
   if (si('mirador')) { S.progreso(0.6, 'Limpiando las lentes'); await mirador(S, K); await S.respiro(); }
   if (si('asamblea')) { S.progreso(0.7, 'Convocando a la asamblea'); await asamblea(S, K); await S.respiro(); }
   K.J.acaba('calle'); await S.respiro(); if (K.brillos.length) { K.br = crearBrillos(S, K.brillos); S.propio(K.br.objeto); }
-  S.propio(K.vidrio.malla()); const rr = crearRayas(S, K.tiras, { ruido: ruidoComun(), gota: K.gota || [0, 0, 1, 1] }); if (K.tiras.length) S.propio(rr.objeto);
+  alSalir(S, ruidoComun()); S.propio(K.vidrio.malla()); const rr = crearRayas(S, K.tiras, { ruido: ruidoComun(), gota: K.gota || [0, 0, 1, 1] }); if (K.tiras.length) S.propio(rr.objeto);
   if (si('calle')) { S.progreso(0.8, 'Avisando a los vecinos'); vida(S, K); usos(S, K); await S.respiro(); } else K.cada.push((dt) => { for (const a of K.arboles) a.actualizar(dt); });
   // qué se ve desde la calle: las piezas, solo si la mirada cabe por su pasadizo; la asamblea y el muelle, si su puerta está abierta; lo menudo, si no queda lejos
   const LEJOS = { bajo: 24, medio: 36, alto: 48 }[S.calidad] ?? 110; K.postigo = () => { const p = K.piezas.postigo; return !!p && (p.k > 0.002 || p.a > 0); };

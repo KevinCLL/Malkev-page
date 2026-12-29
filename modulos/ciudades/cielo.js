@@ -7,7 +7,7 @@
 //   cielo.actualizar(dt)    una vez por fotograma
 //   ventana: [x, y, z]      una estrella que no titila
 import * as THREE from 'three';
-import { azarDe, ruidoComun, panoramaNubes } from './comun/texturas.js';
+import { azarDe, ruidoComun, panoramaNubes, alSalir } from './comun/texturas.js';
 
 const C = (h) => (h?.isColor ? h : Array.isArray(h) ? new THREE.Color(...h) : new THREE.Color(h));
 
@@ -104,7 +104,7 @@ export async function crearCielo(S, op = {}) {
   };
   for (const k of ['uCenit', 'uMedio', 'uHorSol', 'uHorFuera', 'uBajo']) u[k] = { value: new THREE.Color() };
   soles.forEach((s, i) => { u[`uS${i + 1}Dir`].value.set(...s.dir).normalize(); u.uSolR.value.setComponent(i, (s.grados ?? 0.54) * Math.PI / 360 * (s.agranda ?? 1)); });
-  const def = { ENTERO: op.entero ? 1 : 0 }; if (op.agua) def.AGUA = 1; if (op.nebulosa) def.NEBULOSA = 1; if (op.aurora) def.AURORA = 1; if (soles.length) def.SOLES = 1; if (op.nubes?.velos) def.VELOS = 1; if (op.nubes?.cantidad) { def.NUBES = 1; const movil = op.nubes.ligera; u.uNubes.value = await panoramaNubes({ semilla: op.nubes.semilla || op.semilla || 'nubes', cantidad: op.nubes.cantidad, ancho: movil ? 1024 : 2048, alto: movil ? 320 : 640, respiro: S.respiro }); }
+  const def = { ENTERO: op.entero ? 1 : 0 }; if (op.agua) def.AGUA = 1; if (op.nebulosa) def.NEBULOSA = 1; if (op.aurora) def.AURORA = 1; if (soles.length) def.SOLES = 1; if (op.nubes?.velos) def.VELOS = 1; if (op.nubes?.cantidad) { def.NUBES = 1; const movil = op.nubes.ligera; u.uNubes.value = await panoramaNubes({ semilla: op.nubes.semilla || op.semilla || 'nubes', cantidad: op.nubes.cantidad, ancho: movil ? 1024 : 2048, alto: movil ? 320 : 640, respiro: S.respiro }); } alSalir(S, u.uNubes.value, u.uRuido.value);
   const frag = FRAG.replace('uniform vec3 uNebEje;', 'uniform vec3 uNebEje; uniform vec2 uSolR;');
   const bov = new THREE.Mesh(new THREE.IcosahedronGeometry(10, 3), new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms: u, defines: def, side: THREE.BackSide, depthWrite: false, depthTest: true })); bov.frustumCulled = false; bov.renderOrder = -100; G.add(bov);
   let est = null; if (op.estrellas !== false) {

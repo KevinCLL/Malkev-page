@@ -12,7 +12,7 @@ const Z = 'taller', NO = { zona: Z, choca: false };
 export function taller(S, K) {
   const c = TALLER, az = S.azar('taller de espuma'), e = { x: c.x, z: c.z }, pon = (g, m, q = e, op) => S.pieza(g, m, { en: q, ...NO, fino: 1.2, ...op }), T = K.telas, fondo = c.az, dl = V(Math.cos(0.9), 0, Math.sin(0.9)), pd = c.puerta;
   const cu = levantar(S, Z, c, { deforma: (p) => { const k = 0.20 * suave(1.6, 6.2, p.y) * Math.max(0, p.y - 1.2); p.x += dl.x * k; p.z += dl.z * k; p.x *= 1; return p; }, molde: { pompas: 62, n: 9, ventana: (i, y) => i % 6 === 2 && y > 2 && y < 5 }, cabos: 6 }); zonas(S, Z, c, 'El taller de la espuma', { eco: 0.35 });
-  suelo(S, c, c.R + 0.05, { zona: 'calle', hueco: 1.3, mat: { ...M.espumaSuelo, color: '#b9bfd0' } });
+  suelo(S, c, c.R + 0.05, { zona: 'piel-taller', hueco: 1.3, mat: { ...M.espumaSuelo, color: '#b9bfd0' } });
   // --- la boca por donde se bate el mar
   pon(torno([[1.86, 0], [1.88, 0.18], [1.78, 0.30], [1.62, 0.34], [1.42, 0.30], [1.30, 0.14], [1.27, -0.3], [1.34, -1.6]], 40, { pliegue: 1 }), M.espuma); S.choque(torno([[1.84, 0], [1.84, 0.34], [1.3, 0.34], [1.3, 0]], 28), { en: e }); S.choque(muro(1.12, 1.6, [], { grueso: 0.2, y: 0, n: 28 }), { en: e }); { const g = []; for (let i = 0; i < 15; i++) { const a = i * 2.4, r = 0.5 + 0.68 * ((i * 7) % 10) / 10, q = 0.10 + 0.16 * az(); g.push(mover(casquete(1, 1.7, 8, 3), { x: Math.cos(a) * r, y: MAR - 0.02, z: Math.sin(a) * r, e: q })); } pon(unir(g), M.espuma, e, { fino: 3 }); }
   K.cola = cola(S, K, c);

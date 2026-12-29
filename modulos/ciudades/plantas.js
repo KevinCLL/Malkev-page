@@ -3,7 +3,7 @@
 //   const J = crearPlantas(S, { sombra: { glsl, uniforms } });  J.mata('helecho', x, y, z, { e: 0.9, tono: 0.3 });  J.acaba();   J.actualizar(dt); J.noche(k);
 import * as THREE from 'three';
 import { V, TAU, tope, mezcla } from './comun/formas.js';
-import { azarDe } from './comun/texturas.js';
+import { azarDe, alSalir } from './comun/texturas.js';
 
 const VERT = (glsl) => /* glsl */`
 attribute vec3 aT; attribute vec2 aH; attribute vec4 aS,aV; attribute vec3 aL; varying vec3 vP,vN,vL; varying vec4 vT; varying vec2 vH; uniform float uCuelga,uTam;
@@ -60,7 +60,7 @@ export function crearPlantas(S, { sombra = null, semilla = 'jardín', trozo = 14
         const esp = k.split('|')[0], E = ESPECIES[esp]; geos[esp] ||= [1, 0].map((d) => { const m = new Mata(); E.hace(m, azarDe(`especie ${esp}`), d); return m.geo(); }); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(az() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
         const A = new Float32Array(L.length * 4), B = new Float32Array(L.length * 4), D = new Float32Array(L.length * 3).fill(0.35), c = V(); L.forEach((q, i) => { A.set(q.slice(0, 4), i * 4); B.set(q.slice(4), i * 4); c.add(V(q[0], q[1], q[2])); }); c.multiplyScalar(1 / L.length); let r = 0; for (const q of L) r = Math.max(r, c.distanceTo(V(q[0], q[1], q[2])) + q[3] * 1.4);
         const aS = new THREE.InstancedBufferAttribute(A, 4), aV = new THREE.InstancedBufferAttribute(B, 4), luz = new THREE.InstancedBufferAttribute(D, 3); luz.setUsage(THREE.DynamicDrawUsage); const [cerca, lejos] = geos[esp].map((G) => { const g = new THREE.InstancedBufferGeometry(); g.index = G.index; for (const n of Object.keys(G.at)) g.setAttribute(n, G.at[n]); g.setAttribute('aS', aS); g.setAttribute('aV', aV); g.setAttribute('aL', luz); g.instanceCount = L.length; g.boundingSphere = new THREE.Sphere(c, r); return g; });
-        const co = colores[esp] || E.col, lu = E.luz || ['#000000', '#000000'], u = { ...S.uniformes, ...(sombra?.uniforms || {}), uA1: C(co[0][0]), uA2: C(co[0][1]), uB1: C(co[1][0]), uB2: C(co[1][1]), uLuz1: C(lu[0]), uLuz2: C(lu[1]), uNoche: uN, uCuelga: { value: E.cuelga || 0 }, uTam: { value: 1 }, uHoja: { value: new THREE.Vector2(...E.hoja) } }, m = new THREE.Mesh(cerca, new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: u, side: THREE.DoubleSide })); m.name = `plantas ${esp}`; mallas.push({ m, L, luz, u, c, r, cerca, lejos, nivel: 1 }); S.propio(m, { zona }); }
+        const co = colores[esp] || E.col, lu = E.luz || ['#000000', '#000000'], u = { ...S.uniformes, ...(sombra?.uniforms || {}), uA1: C(co[0][0]), uA2: C(co[0][1]), uB1: C(co[1][0]), uB2: C(co[1][1]), uLuz1: C(lu[0]), uLuz2: C(lu[1]), uNoche: uN, uCuelga: { value: E.cuelga || 0 }, uTam: { value: 1 }, uHoja: { value: new THREE.Vector2(...E.hoja) } }, m = new THREE.Mesh(cerca, new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: u, side: THREE.DoubleSide })); m.name = `plantas ${esp}`; mallas.push({ m, L, luz, u, c, r, cerca, lejos, nivel: 1 }); S.propio(m, { zona }); alSalir(S, cerca, lejos); }
       monton.clear(); return mallas.length;
     },
     noche(k) { uN.value = k; }, get mallas() { return mallas; }, geos,

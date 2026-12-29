@@ -3,6 +3,9 @@ import * as THREE from 'three';
 
 export function azarDe(s) { let h = 1779033703 ^ String(s).length; for (const c of String(s)) { h = Math.imul(h ^ c.charCodeAt(0), 3432918353); h = (h << 13) | (h >>> 19); } let a = h >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
+/** Suelta de la tarjeta, al salir del sitio, lo que three no suelta solo: texturas, y mallas que no estaban puestas. Lo que se guarda de una visita a otra sigue en memoria y se vuelve a subir la próxima vez. */
+export function alSalir(S, ...cosas) { S.alAcabar?.(() => { for (const c of cosas) c?.dispose?.(); }); }
+
 /** Un canal de ruido en capas que se repite cada N píxeles. */
 function capa(N, r, celdas, octavas, dobla = false) {
   const s = new Float32Array(N * N); let am = 1, tot = 0;

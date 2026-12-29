@@ -30,7 +30,7 @@ export function crearSombras(S, { arena, suelos }) {
     if (quedan === null) { r.setRenderTarget(ao); r.clear(); quedan = ND; suma.uniforms.uPeso.value = 1 / ND; } for (let k = 0; k < 7 && quedan > 0; k++) { quedan--; foto(r, chico, DIR[quedan], suma.uniforms.uM.value); r.setRenderTarget(ao); r.render(esc2, cam2); }
     r.setRenderTarget(rt); r.setClearColor(cc, ca); r.autoClear = ac;
   };
-  u.uTapaSol.value = sol.depthTexture; u.uTapaLuna.value = luna.depthTexture; u.uMesas.value.set(L, L); u.uAo.value = ao.texture; arena.antes.push(antes); S.alAcabar(() => { for (const t of [sol, luna, chico, ao]) { t.depthTexture?.dispose(); t.dispose(); } prof.dispose(); suma.dispose(); malla?.geometry.dispose(); });
+  u.uTapaSol.value = sol.depthTexture; u.uTapaLuna.value = luna.depthTexture; u.uMesas.value.set(L, L); u.uAo.value = ao.texture; arena.antes.push(antes); S.alAcabar(() => { for (const t of [sol, luna, chico, ao]) { t.depthTexture?.dispose(); t.dispose(); } prof.dispose(); suma.dispose(); quad.geometry.dispose(); malla?.geometry.dispose(); });
   S.alLuz(({ obra, luz }) => {
     const T = obra.tejido, I = [], pz = new Map(obra.piezas.map((p) => [p.geo, p])); for (const p of obra.piezas) { if (!p.sombra || p.vidrio || suelos.includes(p.geo) || p.movil) continue; const n = p.mt.dosCaras ? (p.r.i1 - p.r.i0) / 2 : p.r.i1 - p.r.i0; for (let i = 0; i < n; i++) I.push(T.idx[p.r.i0 + i]); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(T.pos, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1)); malla = new THREE.Mesh(g, prof); malla.frustumCulled = false; malla.matrixAutoUpdate = false; esc.add(malla); esc.matrixWorldAutoUpdate = false;

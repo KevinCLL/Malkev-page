@@ -8,7 +8,7 @@
 //   seco: { x, z, r }            un pozo por el que se baja sin mojarse
 //   GLSL_AGUA                    para que lo que está debajo (los cetáceos) se pierda en el azul
 import * as THREE from 'three';
-import { texturaRizos } from './comun/texturas.js';
+import { texturaRizos, alSalir } from './comun/texturas.js';
 import { GLSL_CIELO } from './cielo.js';
 
 const C = (h) => (h?.isColor ? h : new THREE.Color(h));
@@ -80,7 +80,7 @@ export async function crearMar(S, cielo, op = {}) {
   const u = { ...uc, uOla: { value: ola.map((q) => new THREE.Vector4(q.x, q.z, q.a, q.w)) }, uFase: { value: ola.map((q) => q.f) }, uCalma: { value: new THREE.Vector3(o.centro[0], o.centro[1], o.calma) }, uCentro: { value: new THREE.Vector3(o.centro[0], o.centro[1], o.alcance) }, uAguaY: { value: o.y }, uAguaClaro: op.claro ? { value: C(o.claro) } : uc.uAguaClaro || { value: C(o.claro) }, uAguaHondo: op.hondo ? { value: C(o.hondo) } : uc.uAguaHondo || { value: C(o.hondo) }, uAguaLuz: uc.uAguaLuz || { value: C(o.luz || '#ffffff').clone() }, uRizos: { value: texturaRizos() }, uCanto: { value: 1 }, uNoche: { value: 0 }, uCero: { value: 0 },
     uCup: { value: Array.from({ length: NC }, V4) }, uCupF: { value: Array.from({ length: NC }, () => new THREE.Vector4(1, 0, 0, 0)) }, uBorA: { value: Array.from({ length: NB }, () => new THREE.Vector4(1e4, 1e4, 1e4, 1e4)) }, uBorR: { value: Array.from({ length: NB }, () => new THREE.Vector2()) }, uLam: { value: Array.from({ length: NL }, V4) }, uLamC: { value: Array.from({ length: NL }, () => new THREE.Color(0, 0, 0)) }, uNota: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uNotaC: { value: Array.from({ length: 8 }, () => new THREE.Color(0, 0, 0)) },
     uSala: { value: new THREE.Vector4(sala?.x ?? 1e5, 0, sala?.z ?? 1e5, sala?.r ?? 0) }, uSalaF: { value: new THREE.Vector4(sala?.alto ?? 10, sala?.ojo ?? 2, 0, 0) }, uSalaC: { value: C(sala?.color || '#c79a78').clone().multiplyScalar(sala?.fuerza ?? 1) }, uSeco: { value: new THREE.Vector3(op.seco?.x ?? 0, op.seco?.z ?? 0, op.seco?.r ?? 0) } };
-  cup.forEach((q, i) => { u.uCup.value[i].set(q.x, q.y ?? 0, q.z, q.r); u.uCupF.value[i].set(q.h ?? q.r, q.luz ?? 0.12, 0, 0); }); bor.forEach((q, i) => { u.uBorA.value[i].set(q.x, q.z, q.x2 ?? q.x, q.z2 ?? q.z); u.uBorR.value[i].set(q.r, q.hueco ?? 0); }); lamp.forEach((q, i) => { u.uLam.value[i].set(q.x, q.y, q.z, q.fuerza ?? 1); u.uLamC.value[i].copy(C(q.color || '#ffd499')); });
+  alSalir(S, u.uRizos.value); cup.forEach((q, i) => { u.uCup.value[i].set(q.x, q.y ?? 0, q.z, q.r); u.uCupF.value[i].set(q.h ?? q.r, q.luz ?? 0.12, 0, 0); }); bor.forEach((q, i) => { u.uBorA.value[i].set(q.x, q.z, q.x2 ?? q.x, q.z2 ?? q.z); u.uBorR.value[i].set(q.r, q.hueco ?? 0); }); lamp.forEach((q, i) => { u.uLam.value[i].set(q.x, q.y, q.z, q.fuerza ?? 1); u.uLamC.value[i].copy(C(q.color || '#ffd499')); });
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, defines: { N_CUP: NC, N_BOR: NB, N_LAM: NL, ...(uc.uNubes.value ? { NUBES: 1 } : {}) }, transparent: true, depthWrite: true, side: THREE.DoubleSide })); m.position.set(o.centro[0], o.y, o.centro[1]); m.frustumCulled = false; m.renderOrder = 2; m.name = 'mar'; let sig = 0;
   const calma = (x, z) => { const r = Math.hypot(x - o.centro[0], z - o.centro[1]), t = Math.max(0, Math.min(1, (r - o.calma) / (o.calma * 2))); return 0.32 + 0.68 * t * t * (3 - 2 * t); };
   return {

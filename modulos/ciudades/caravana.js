@@ -38,10 +38,10 @@ export async function construir(S) {
 
   S.progreso(0.3, 'Bajando el sol'); const T = await texturas(H, VIOLANTE, CRITICO, pausa);
   const cielo = await crearCielo(S, { semilla: 'duna violeta', dia: { cenit: '#2a1742', medio: '#7a4f9c', horSol: '#ffc2a0', horFuera: '#a37bb8', bajo: '#6a4684' }, nocheC: { cenit: '#070418', medio: '#160d3a', horSol: '#3a2358', horFuera: '#2a1b50', bajo: '#120a2a' }, forma: [2.3, 8.5], soles: [{ dir: VIOLANTE, color: '#cdb4ff', grados: 0.11, fuerza: 3, agranda: 4 }], nubes: { cantidad: 0.0, velos: 0.55 }, nebulosa: { fuerza: 0.55 }, estrellas: { cuantas: bajo ? 2200 : 4200 }, ventana: VENTANA, planetas: [{ dir: CRITICO, grados: 5.2, colores: ['#cfc6e6', '#f2ecff', '#8f82b8'], velo: 0.5, veloNoche: 1, fuerza: 1.25, fase: 2.55 }] }); S.propio(cielo.objeto, { cubre: true });
-  const manta = crearManta(trozos, bajo ? [24, 60, 120, 240] : [36, 85, 170, 330]), arena = crearArena(S, cielo, { A: T.A, B: T.B, sol: VIOLANTE, luna: CRITICO, manta }); S.propio(arena.malla); K.arena = arena; K.cielo = cielo; arena.sigue(ficha.entrada.x, ficha.entrada.z, true);
+  const manta = crearManta(trozos, bajo ? [24, 60, 120, 240] : [36, 85, 170, 330]), arena = crearArena(S, cielo, { A: T.A, B: T.B, sol: VIOLANTE, luna: CRITICO, manta }); S.propio(arena.malla); S.alAcabar(() => arena.suelta()); K.arena = arena; K.alto = (x, z) => alto(x, z) + arena.bulto(x, z); K.cielo = cielo; arena.sigue(ficha.entrada.x, ficha.entrada.z, true);
   const ocaso = K.ocaso = crearOcaso(S, { cielo, arena });
   K.piezas.arena = arena; K.piezas.cielo = cielo; K.piezas.ocaso = ocaso; crearSombras(S, { arena, suelos }); { const { uCuerA, uCuerB, uCuerCaja, uFuegoP } = arena.uniformes; K.lonas = L.junta({ uCuerA, uCuerB, uCuerCaja, uFuegoP }); K.lonas.uFlor.value.set(K.flor.x, K.flor.z, K.flor.r, 0); }
-  const fuego = K.fuego = crearHoguera(S, K); huellasViejas(K); K.piezas.hoguera = fuego; K.piezas.casas = K.casas; K.piezas.alto = alto; borde(S, K);
+  const fuego = K.fuego = crearHoguera(S, K); huellasViejas(K); K.piezas.hoguera = fuego; K.piezas.casas = K.casas; K.piezas.alto = K.alto; borde(S, K);
   S.progreso(0.45, 'Llamando a la gente'); await gente(S, K); K.piezas.gente = K.gente; S.progreso(0.6, 'Encendiendo faroles'); K.piezas.faroles = K.faroles = await faroles(S, K); vida(S, K); usos(S, K);
   return { puntos: K.puntos, piezas: K.piezas, actualizar(dt, t) { cielo.actualizar(dt); ocaso.actualizar(dt); fuego.actualizar(dt); const c = S.capitan.pos; arena.sigue(c.x, c.z); for (const f of K.cada) f(dt, t); } };
 }

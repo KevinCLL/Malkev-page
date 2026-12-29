@@ -2,7 +2,7 @@
 // Son listas de partes para `S.movil`, menos el lápiz, que es un dibujo propio. Nada de esto entra en la luz horneada.
 import * as THREE from 'three';
 import { V, TAU, bola, tubo, aro, mover, unir, torno, rejilla, curva } from '../comun/formas.js';
-import { ruidoComun } from '../comun/texturas.js';
+import { ruidoComun, alSalir } from '../comun/texturas.js';
 import { M } from './materiales.js';
 
 const lana = (c) => ({ tipo: 'tela', color: c, rugosidad: 0.98 });
@@ -46,7 +46,7 @@ export function crearLapiz(S, { en, zona = '', tam = 1.16 }) {
   const N = 512, lienzo = document.createElement('canvas'); lienzo.width = lienzo.height = N; const g = lienzo.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.textBaseline = 'middle';
   // rojo: «Error»; verde: «mío.» y el año. Con letra de quien escribe siempre igual
   const pon = (t, x, y, px, c, giro = 0) => { g.save(); g.translate(x, y); g.rotate(giro); g.fillStyle = c; g.font = `italic 600 ${px}px "Exo 2", system-ui, sans-serif`; g.fillText(t, 0, 0); g.restore(); }; g.globalCompositeOperation = 'lighter'; g.textAlign = 'left'; g.font = 'italic 600 62px "Exo 2", system-ui, sans-serif'; const a = g.measureText('Error ').width, b = g.measureText('mío.').width, x0 = (N - a - b) / 2; pon('Error ', x0, 222, 62, '#f00', -0.012); pon('mío.', x0 + a, 221, 62, '#0f0', 0.008); g.textAlign = 'center'; pon('989', N / 2, 298, 52, '#0f0', 0.01);
-  const tex = new THREE.CanvasTexture(lienzo); tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 4; const amb = Array.from({ length: 6 }, () => V()), u = { ...S.uniformes, uTex: { value: tex }, uRuido: { value: ruidoComun() }, uK: { value: new THREE.Vector4(0, 0, 0, 0) }, uL: { value: V(0.3, 0.3, 0.35) }, uX: { value: new THREE.Vector4(x0 / N, (x0 + a) / N, 1 - 260 / N, 1 - 180 / N) } };
+  const tex = new THREE.CanvasTexture(lienzo); tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 4; alSalir(S, tex); const amb = Array.from({ length: 6 }, () => V()), u = { ...S.uniformes, uTex: { value: tex }, uRuido: { value: ruidoComun() }, uK: { value: new THREE.Vector4(0, 0, 0, 0) }, uL: { value: V(0.3, 0.3, 0.35) }, uX: { value: new THREE.Vector4(x0 / N, (x0 + a) / N, 1 - 260 / N, 1 - 180 / N) } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(tam, tam).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, vertexShader: 'varying vec2 vU; varying vec3 vP; void main(){ vU=uv; vec4 w=modelMatrix*vec4(position,1.0); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: /* glsl */`
 varying vec2 vU; varying vec3 vP; uniform sampler2D uTex,uRuido; uniform vec4 uK,uX; uniform vec3 uL;
 ${S.glsl}

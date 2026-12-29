@@ -5,7 +5,7 @@
 //   L.junta({ cuerpos })        una vez; devuelve los uniformes. La luz le llega sola cuando está horneada.
 import * as THREE from 'three';
 import { V, TAU, mover } from '../comun/formas.js';
-import { ruidoComun, azarDe } from '../comun/texturas.js';
+import { ruidoComun, azarDe, alSalir } from '../comun/texturas.js';
 import { GLSL_CUERPOS } from './arena.js';
 import { VIENTO } from './plano.js';
 
@@ -129,7 +129,7 @@ export function nuevasLonas(S) {
     /** Prepara el dibujo. Los uniformes de los cuerpos y del fuego son los mismos que los de la arena. */
     junta(comunes) {
       if (S.horno) return null; const P = new Float32Array(pal.length * 16); pal.forEach((p, i) => P.set(p, i * 16)); const tp = new THREE.DataTexture(P, 4, pal.length, THREE.RGBAFormat, THREE.FloatType); tp.minFilter = tp.magFilter = THREE.NearestFilter; tp.needsUpdate = true;
-      u = api.uniformes = { ...S.uniformes, uPaleta: { value: tp }, uNPal: { value: pal.length }, uDib: { value: tejerDibujos() }, uRuido: { value: ruidoComun() }, uViento: { value: new THREE.Vector2(...VIENTO) }, uFuelle: { value: new THREE.Vector4(0, 0, 1, 0) }, uFuelle2: { value: new THREE.Vector4(8, 0, 0, 0) }, uFlor: { value: new THREE.Vector4(0, 0, 1, 0) }, uLamp: { value: lamparas }, uGiraLinterna: { value: 0.16 }, ...comunes };
+      u = api.uniformes = { ...S.uniformes, uPaleta: { value: tp }, uNPal: { value: pal.length }, uDib: { value: tejerDibujos() }, uRuido: { value: ruidoComun() }, uViento: { value: new THREE.Vector2(...VIENTO) }, uFuelle: { value: new THREE.Vector4(0, 0, 1, 0) }, uFuelle2: { value: new THREE.Vector4(8, 0, 0, 0) }, uFlor: { value: new THREE.Vector4(0, 0, 1, 0) }, uLamp: { value: lamparas }, uGiraLinterna: { value: 0.16 }, ...comunes }; alSalir(S, tp, u.uDib.value, u.uRuido.value);
       const mat = new THREE.ShaderMaterial({ vertexShader: VERT(S.glsl), fragmentShader: FRAG(S.glsl, S.calidad === 'bajo'), uniforms: u, side: THREE.DoubleSide }); mat.name = 'lonas'; const mallas = api.mallas = [];
       S.alLuz(({ obra, luz }) => {
         const T = obra.tejido, pz = new Map(obra.piezas.map((p) => [p.geo, p])), por = new Map(); for (const l of L) { const k = `${l.zona}|${l.grupo}`; if (!por.has(k)) por.set(k, []); por.get(k).push(l); }

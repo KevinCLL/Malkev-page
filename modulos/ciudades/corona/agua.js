@@ -1,7 +1,7 @@
 // El agua de la Corona: la gota del depósito, que hace de lente, y los chorros de las fuentes, que aquí caen despacio.
 import * as THREE from 'three';
 import { V, TAU, bola, tubo, disco, unir } from '../comun/formas.js';
-import { ruidoComun, texturaRizos } from '../comun/texturas.js';
+import { ruidoComun, texturaRizos, alSalir } from '../comun/texturas.js';
 
 /** La gota: una bola de vidrio llena hasta dos tercios. El rayo se tuerce al entrar, cruza el agua y sale por el otro lado, donde a veces está el sol. */
 export function crearGota(S, { c, R, llena = 0.42 }) {
@@ -55,7 +55,7 @@ void main(){ vec3 N=normalize(vN); float d=abs(dot(N,uSolDir)); vec3 L=uAmbCielo
  * `geo` va en medidas del mundo. Devuelve { objeto, actualizar(dt, pos, pisa) }.
  */
 export function crearCharco(S, geo, { color = '#3f9aa0', tapa = 0.42, escala = 0.42, fuerza = 0.5, varas = 0 } = {}) {
-  const ondas = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0)), u = { ...S.uniformes, uRizos: { value: texturaRizos() }, uColor: { value: new THREE.Color(color) }, uA: { value: new THREE.Vector4(tapa, escala, fuerza, varas) }, uOndas: { value: ondas } };
+  const ondas = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0)), u = { ...S.uniformes, uRizos: { value: texturaRizos() }, uColor: { value: new THREE.Color(color) }, uA: { value: new THREE.Vector4(tapa, escala, fuerza, varas) }, uOndas: { value: ondas } }; alSalir(S, u.uRizos.value);
   const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.0); }', fragmentShader: /* glsl */`
 varying vec3 vP; uniform sampler2D uRizos; uniform vec3 uColor; uniform vec4 uA,uOndas[4];
 ${S.glsl}
