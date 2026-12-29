@@ -29,7 +29,7 @@ jobs:
       # el motor de la historia, en la rama del hilo que la junta
       - uses: actions/checkout@v7
         with:
-          ref: f5a40fb7305543d72c8aa7d744bd21b9869c498c
+          ref: c2234182be71ef8e606c2bc81398983fa0913d4d
           path: motor
           sparse-checkout: modulos/historia
       # three, las letras y los mandos del móvil, de la nave 1.9.9 construida

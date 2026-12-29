@@ -4,7 +4,7 @@ name: Papel en otros navegadores
 on:
   push:
     branches: [claude/project-thread-9k8mtr]
-    paths: ['modulos/historia/pruebas/**', '.github/workflows/papel-navegadores.yml']
+    paths: ['modulos/historia/pruebas/navegadores.mjs', 'modulos/historia/pruebas/c10-grulla.js', 'modulos/historia/pruebas/c10-sonidos.js', '.github/workflows/papel-navegadores.yml']
 permissions:
   contents: read
 concurrency:
@@ -23,7 +23,6 @@ jobs:
           - { que: safari-mac-alto, maquina: macos-latest, navegador: webkit, peso: 1, calidad: alto, lienzo: 1600x900 }
           - { que: chrome-mac-alto, maquina: macos-latest, navegador: chrome, peso: 1, calidad: alto, lienzo: 1600x900 }
           - { que: chrome-mac-ultra, maquina: macos-latest, navegador: chrome, peso: 1, calidad: ultra, lienzo: 1920x1080 }
-          - { que: otro-mac-alto, maquina: macos-latest, navegador: chrome, peso: 1, calidad: alto, lienzo: 1600x900, cap: farolillo, robot: motor/modulos/historia/pruebas/c1-farolillo.js }   # otro sitio del mismo motor, para comparar
           - { que: firefox, maquina: ubuntu-latest, navegador: firefox, ventana: 1 }   # sin tarjeta gráfica, Firefox solo tiene WebGL en una ventana
           - { que: windows, maquina: windows-latest, navegador: chrome }
           - { que: firefox-windows, maquina: windows-latest, navegador: firefox }
@@ -41,7 +40,7 @@ jobs:
       # el motor de la historia, en la rama del hilo que la junta
       - uses: actions/checkout@v7
         with:
-          ref: f5a40fb7305543d72c8aa7d744bd21b9869c498c
+          ref: c2234182be71ef8e606c2bc81398983fa0913d4d
           path: motor
           sparse-checkout: modulos/historia
       # three, las letras y los mandos del móvil, de la nave 1.9.9 construida

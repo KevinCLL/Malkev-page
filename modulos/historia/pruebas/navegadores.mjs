@@ -5,6 +5,7 @@
 //   RAICES      carpetas de donde salen los ficheros, por orden y separadas por comas: esta rama, el motor de la historia y una nave construida (three, letras y mandos del móvil)
 //   LIENZO      ancho x alto de la imagen (960x540)      PESO=1  mide además cuánto tarda en dibujarse cada vista (con tarjeta gráfica de verdad solo en los Mac de GitHub)
 //   VIVO=1      además lo abre como lo abre una persona: con su bucle, sus teclas y su sonido, unos segundos
+// (Safari enseña el lienzo un cuadro después de pintarlo: por eso se espera antes de cada foto.)
 // De cada paso guarda en resultado.json la imagen reducida a 64 × 36 cuadros, para compararla con la de otro navegador: node …/navegadores.mjs compara carpetaA carpetaB
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 const [, , cap, guiones, salida = 'salida', extra = ''] = process.argv, lee = d => JSON.parse(fs.readFileSync(path.join(d, 'resultado.json'), 'utf8'));
@@ -32,7 +33,7 @@ const nueva = async (w, h, donde) => { const p = await (await b.newContext({ vie
     try { Object.assign(paso, await p.evaluate(() => { const s = window.sitio, c = document.getElementById('c'); if (!s) return {}; s.pintar(); s.pintar(); s.pintar(); const gl = H.M.renderer.getContext(), q = document.createElement('canvas'), W = q.width = 960, A = q.height = 540, x = q.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, W, A); const d = x.getImageData(0, 0, W, A).data, mini = [];
       for (let j = 0; j < 36; j++) for (let i = 0; i < 64; i++) { const m = [0, 0, 0]; for (let v = 0; v < 15; v++) for (let u = 0; u < 15; u++) { const k = ((j * 15 + v) * W + i * 15 + u) * 4; m[0] += d[k]; m[1] += d[k + 1]; m[2] += d[k + 2]; } mini.push(...m.map(v => Math.round(v / 225))); } return { mini, gl: gl.getError(), perdido: gl.isContextLost(), programas: H.M.renderer.info.programs.length }; }));
       if (process.env.PESO) paso.peso = await p.evaluate(() => { const s = window.sitio, gl = H.M.renderer.getContext(), px = new Uint8Array(4), uno = () => { s.pintar(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; uno(); uno(); const t = performance.now(); let n = 0; do { uno(); n++; } while (n < 60 && performance.now() - t < 1500); return +((performance.now() - t) / n).toFixed(2); });
-      await p.screenshot({ path: path.join(salida, `${String(R.pasos.length).padStart(2, '0')}-${nombre}.jpg`), type: 'jpeg', quality: 88 }); } catch (e) { malos++; di(nombre, 'sin foto', corta(e.message, 400)); }
+      await p.evaluate(async () => { const c = () => new Promise(r => requestAnimationFrame(r)); await c(); window.sitio?.pintar(); await c(); await c(); }); await p.screenshot({ path: path.join(salida, `${String(R.pasos.length).padStart(2, '0')}-${nombre}.jpg`), type: 'jpeg', quality: 88 }); } catch (e) { malos++; di(nombre, 'sin foto', corta(e.message, 400)); }
     if (paso.gl || paso.perdido) malos++; paso.ms = Date.now() - t; di(nombre.padEnd(12), paso.ms, 'ms', 'gl', paso.gl, 'programas', paso.programas, paso.peso ? `dibujo ${paso.peso} ms` : '', corta(JSON.stringify(paso.devuelve) ?? '', 300));
   } await p.context().close(); }
 // ——— como lo abre una persona ———
