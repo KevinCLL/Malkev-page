@@ -1,0 +1,174 @@
+--- construir.py
++++ construir.py
+@@ -33,7 +33,9 @@
+ EXCLUIR_DIR = {'capturas', 'demo', 'prueba', 'pruebas', 'test', 'tests', 'node_modules', '__pycache__', 'build', 'dist', 'out', 'dev', 'trabajo', 'src', 'fuente', 'scripts'}
+ PERMITIDAS = {'.js', '.mjs', '.json', '.jpg', '.jpeg', '.webp', '.css', '.woff2', '.glb', '.gltf', '.bin', '.ktx2', '.svg', '.txt'}
+ # módulos que viven en otro sitio, que no son de la nave o que se han descartado (la nave se vive en solitario)
+-NO_COPIAR = {'nave-unificada', 'multijugador'}
++NO_COPIAR = {'nave-unificada', 'nave-2.0', 'multijugador'}
++# la historia y los sitios que visita: son muchos ficheros de otros hilos, con capítulos a medias. Solo viaja lo que se pide desde su entrada (llevar_historia)
++A_PEDIDO = {'historia', 'pecios', 'ciudades'}
+ # arreglos de una línea que ya se han pedido al hilo del módulo: (fichero de la build, texto roto, texto bueno, motivo).
+ # En cuanto el módulo trae el suyo, el texto roto deja de aparecer y el parche no hace nada (se puede borrar).
+ PARCHES = [
+@@ -382,6 +384,73 @@
+     return rotas
+ 
+ 
++def sin_comentarios(texto: str) -> str:
++    return re.sub(r'^\s*//.*$', '', re.sub(r'/\*.*?\*/', '', texto, flags=re.S), flags=re.M)
++
++
++def llevar_historia(dist: Path, reg: dict):
++    """La historia de las trece sondas. Sigue los import (también los de import() y new URL) desde modulos/historia/montaje.js y se lleva justo eso, esté
++    en la carpeta que esté. De los capítulos, solo los que tienen `listo: true` en capitulos/indice.js: a los demás se les quita el camino, y la radio
++    los da por perdidos. Al final escribe en montaje.js lo que se puede ir trayendo cuando el capitán se queda delante del panel."""
++    entrada = MODULOS / 'historia' / 'montaje.js'
++    if not entrada.is_file():
++        return
++    base, indice, hechos, capitulos = MODULOS.resolve(), 'historia/capitulos/indice.js', {}, []
++
++    def sin_listo(m):
++        listo = re.search(r'\blisto:\s*true\b', m[0])
++        if listo:
++            capitulos.append(re.search(r"id:\s*'([^']+)'", m[0])[1])
++        return m[0] if listo else re.sub(r"carga:\s*\(\)\s*=>\s*import\('[^']+'\)", "carga: () => Promise.reject(new Error('aún no está hecho'))", m[0])
++
++    def pide(r, estaticos=False):
++        """Los ficheros de la carpeta de módulos que pide `r`."""
++        t, l = sin_comentarios(hechos[r]), []
++        for rel in [m[1] for m in ESTATICO.findall(t)] if estaticos else [m[2] for m in RELATIVA.finditer(t)]:
++            if rel.startswith('.'):
++                l.append(os.path.normpath(os.path.join(os.path.dirname(r), rel.split('?')[0].split('#')[0])))
++        return l
++
++    cola = ['historia/montaje.js']
++    while cola:
++        r = cola.pop(0)
++        if r in hechos or r.startswith('..'):
++            continue
++        origen = base / r
++        if (dist / 'modulos' / r).is_file() or not origen.is_file():    # de un módulo de la nave, o falta: lo dirá importaciones_rotas
++            continue
++        destino = dist / 'modulos' / r
++        destino.parent.mkdir(parents=True, exist_ok=True)
++        if origen.suffix not in {'.js', '.mjs'}:
++            shutil.copy2(origen, destino)
++            hechos[r] = ''
++            continue
++        texto = origen.read_text(encoding='utf-8')
++        if r == indice:
++            texto = re.sub(r"^\s*\{ id: '.*$", sin_listo, texto, flags=re.M)
++        destino.write_text(texto, encoding='utf-8')
++        hechos[r] = texto
++        cola += pide(r)
++
++    # lo que hace falta para abrir el cuarto, en el orden en que se necesita
++    alado, cola = [], ['historia/abordo.js', 'historia/historia/cuarto.js', 'historia/sitios/cuarto.js']
++    while cola:
++        r = cola.pop(0)
++        if r in alado or r not in hechos:
++            continue
++        alado.append(r)
++        if r.endswith('.js'):
++            cola += pide(r, True)
++            cola += [x for x in pide(r) if x.endswith('.json')] if r.startswith('historia/historia/') else []
++    m = dist / 'modulos' / 'historia' / 'montaje.js'
++    texto = m.read_text(encoding='utf-8')
++    if '[/* construir.py */]' not in texto:
++        sys.exit('historia/montaje.js: no encuentro la lista ALADO')
++    m.write_text(texto.replace('[/* construir.py */]', json.dumps([os.path.relpath(r, 'historia') if not r.startswith('historia/') else './' + r[9:] for r in alado]), 1), encoding='utf-8')
++    reg['piezas']['historia'] = {'ficheros': len(hechos), 'capitulos': capitulos, 'alado': len(alado)}
++    print(f'  historia: {len(hechos)} ficheros, capítulos {", ".join(capitulos)}')
++
++
+ def poner_parches(dist: Path, reg: dict) -> set:
+     """Pone los PARCHES que encajen y devuelve cuáles. Se llama dos veces (con los módulos recién copiados y tras el canon,
+     que cambia textos), así que un parche ya puesto no se repite."""
+@@ -511,6 +580,7 @@
+     'modulos/camarote': 'camarote montaje',
+     'modulos/civilizaciones': 'civilizaciones',
+     'modulos/cuerpo-fps': 'cuerpo-fps montaje vestidor',
++    'modulos/historia': 'montaje',
+     'modulos/iluminacion': 'comun guardado iluminacion luces montaje motor nave pantalla parches plano postproceso reflejos sombras volumetricos',
+     'modulos/kallax-3d': 'kallax-3d',
+     'modulos/libreria-3d': 'libreria-3d montaje',
+@@ -603,13 +673,14 @@
+     # 2. universo y módulos
+     copiar_arbol(UNIVERSO, dist / 'universo-3d', reg['piezas'], 'universo-3d')
+     for m in sorted(p for p in MODULOS.iterdir() if p.is_dir()):
+-        if m.name in NO_COPIAR:
++        if m.name in NO_COPIAR or m.name in A_PEDIDO:
+             continue
+         n = copiar_arbol(m, dist / 'modulos' / m.name, reg['piezas'], m.name)
+         if not n:
+             shutil.rmtree(dist / 'modulos' / m.name, ignore_errors=True)
+             reg['piezas'].pop(m.name, None)
+ 
++    llevar_historia(dist, reg)
+     puestos = poner_parches(dist, reg)
+ 
+     # 3. capa unificada y datos
+--- unificada/audio.js
++++ unificada/audio.js
+@@ -79,6 +79,8 @@
+   }
+   if (R.puente) R.espacio = { ...R.puente, name: 'Espacio abierto', mood: 'Crucero entre estrellas', engine: 0.15, air: 0.05, music: 1, reverb: 0.85, texture: 'stars', events: { blip: 0.01 } };
+   if (R.espacio) R.paseo = { ...R.espacio, name: 'Paseo espacial', mood: 'Vacío, solo el traje y las estrellas', engine: 0, air: 0, music: 0.7, reverb: 0.9, events: {} };
++  // la historia trae todo su sonido, también el fondo: mientras dura, la nave se calla (y sigue viva, porque lo de ella sale por aquí)
++  if (R.espacio) R.historia = { ...R.espacio, name: 'Silencio', mood: 'La nave, callada', engine: 0, air: 0, music: 0, reverb: 0.2, texture: null, events: {} };
+   if (R.espacio) R.vuelo = { ...R.espacio, name: 'Vuelo libre', mood: 'A los mandos', engine: 0.35, music: 0.6 };
+   Object.defineProperty(R, '__malkevnia', { value: true });
+ }
+--- unificada/capa.js
++++ unificada/capa.js
+@@ -29,7 +29,7 @@
+ import { vigilarApagones } from './apagon.js';
+ import EXTENSIONES from './extensiones.js';
+ 
+-const VERSION = '1.9.9';
++const VERSION = '2.0.0';
+ const PRE = 'malkevnia:';
+ 
+ export default async function capa(N) {
+@@ -261,7 +261,7 @@
+       try { await inst?.dispose?.(); } catch (e) { console.warn(e); }
+       wrap.remove(); N.setAway?.(false);
+       M.movil?.setButtons?.([{ id: 'act', label: 'Usar', onPress: () => N.useNearest?.() }]); M.movil?.setEnabled?.(true);
+-      try { if (!muteAntes) AudioNave.setMuted(false); } catch { /* sin audio */ }
++      try { if (!muteAntes && audio.on) AudioNave.setMuted(false); } catch { /* sin audio */ }
+       ponerModo('nave', N.lastRoom?.id ?? sala);   // el modo puede haber dejado al capitán en otra sala (el paseo vuelve por la esclusa)
+       await aclarar(); if (modos.actual === 'nave') N.lock?.();   // si ya va a otro viaje, el ratón es de ese
+       resolver(); cerrado();
+--- unificada/enlaces.js
++++ unificada/enlaces.js
+@@ -15,7 +15,7 @@
+ const NOMBRES = { pasillo: 'Pasillo central', maquinas: 'Sala de máquinas', recreativa: 'Sala recreativa', proyeccion: 'Sala de proyección', bitacora: 'Bitácora', juegos: 'Sala de juegos', biblioteca: 'Biblioteca', ordenador: 'Ordenador de a bordo', camarote: 'Camarote del capitán', esclusa: 'Esclusa', puente: 'Puente de mando' };
+ 
+ // Modos que abren las extensiones: la capa solo pone el rótulo y emite `destino` { modo, id } al embarcar.
+-const EXTRA = { sistema: 'Cartografía estelar', atlas: 'Atlas de mundos exóticos', paseo: 'Paseo espacial', superficie: 'Superficies a pie', orbitas: 'Planetario', recreativas: 'Recreativas' };
++const EXTRA = { sistema: 'Cartografía estelar', atlas: 'Atlas de mundos exóticos', paseo: 'Paseo espacial', superficie: 'Superficies a pie', orbitas: 'Planetario', recreativas: 'Recreativas', historia: 'Panel 14' };
+ 
+ // Forma corta, sin «=» (la única que deja pasar el visor de Artifacts): #puente, #biblioteca, #universo,
+ // #universo-izaro, #vuelo, #museo-verdanza, #plano.
+--- unificada/extensiones.js
++++ unificada/extensiones.js
+@@ -25,5 +25,7 @@
+   { id: 'tripulacion', nombre: 'Tripulación', entrada: '../modulos/tripulacion/montaje.js' },
+   { id: 'cuerpo-fps', nombre: 'Cuerpo del capitán', entrada: '../modulos/cuerpo-fps/montaje.js' },
+   { id: 'logros', nombre: 'Logros', entrada: '../modulos/logros/montaje.js' },
++  // la historia: aquí solo su entrada, en la pared del pasillo. Lo demás se baja al ir a ella (modulos/historia/montaje.js)
++  { id: 'historia', nombre: 'Registros del pasillo', entrada: '../modulos/historia/montaje.js' },
+ ];
+ export default extensiones;
+--- unificada/paneles.js
++++ unificada/paneles.js
+@@ -52,7 +52,7 @@
+ let hoja = null, cajas = 0;
+ // Viajes a los que les sobra: sus paneles ya no piden programas, o los ensayan por su cuenta (el atlas). De ellos, aquí solo los avisos de la nave, si al embarcar no dio tiempo.
+ // Se comprueba con herramientas/costes-de-css/sobra-el-ensayo.cjs. Un panel con cristal esmerilado sí lo necesita: sin ensayo, sus programas saldrían a la vista.
+-const SOLOS = new Set(['atlas', 'paseo', 'vuelo', 'orbitas', 'museo', 'universo', 'superficie', 'sistema']);
++const SOLOS = new Set(['atlas', 'paseo', 'vuelo', 'orbitas', 'museo', 'universo', 'superficie', 'sistema', 'historia']);
+ 
+ /**
+  * Una caja con muestras, que ni se toca ni se lee, y sus testigos: textos recién puestos, uno por paso, que avisan cuando han llegado a la
