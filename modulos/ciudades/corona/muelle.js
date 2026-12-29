@@ -29,7 +29,7 @@ export async function muelle(S, K) {
   const T = taller(S, Z, { x: 0, z: 0 }), az = S.azar('muelle'), J = crearPlantas(S, { semilla: 'muelle' }), v = crearVidrio(S, { vaho: 0.10, filo: 1.9, bajo: '#5a4456' });
   hoja(S, K, T, v); await S.respiro(); pretil(S, K, T, v, J, az); await S.respiro(); suelo(S, K, T, v, az); await S.respiro(); porton(S, K, T, az); await S.respiro(); ascensor(S, K, T, J, az); ducha(S, K, T); trastos(S, K, T, J, az); await S.respiro();
   S.propio(v.malla(), { zona: 'fuera' }); J.acaba(Z); K.jardines = [...(K.jardines || []), J]; gente(S, K, T);
-  S.zona(Z, { nombre: 'Muelle de llegada', caja: [[-R - 0.6, -6, 0.12], [R + 0.6, Y0 + R + 0.6, ZC + R + 0.6]], eco: 0.30, se_ve: ['calle', 'fuera'] });
+  S.zona(Z, { nombre: 'Muelle de llegada', caja: [[-R - 0.6, -6, 0.12], [R + 0.6, Y0 + R + 0.6, ZC + R + 0.6]], eco: 0.30, se_ve: () => (K.postigo?.() ? K.desde(0, 'casco', 'abajo') : ['fuera', 'casco', 'calle-alta']) });
 }
 
 /** La bóveda: venas que salen del nervio y se curvan hacia la punta, listones, paños y las bisagras del borde. */
@@ -61,7 +61,7 @@ function pretil(S, K, T, v, J, az) {
     for (let k = 0; k < 2; k++) { const q = m.clone().addScaledVector(t, (k - 0.5) * L * 0.5 + (az() - 0.5) * 0.3).addScaledVector(n, 0.20), e = ['helecho', 'flores', 'hojaza', 'hierba', 'pompon', 'colgante'][Math.floor(az() * 6)]; if (Math.abs(q.x) < 1.1 && q.z > 15) continue; J.mata(e, q.x, alto + 0.08, q.z, { e: 0.62 + 0.35 * az(), tono: az(), ...(e === 'colgante' ? { giro: Math.PI / 2 - ry } : {}) }); } }
   pon(unir(pa), M.madera, null, { fino: 1.5, sombra: false }); mo.push(tubo(borde(0.17, 1.86), 0.024, 5)); pon(unir(mo), M.hierro, null, { fino: 1.7, sombra: false });
   // el casco, por fuera
-  { const per = [[0.36, 0.95], [0.42, 0.10], [0.30, -0.9], [-0.9, -2.2], [-3.4, -3.1], [-6.0, -3.4]], cs = per.map(([d, y]) => borde(d, y, 6, 20)), n = cs[0].length - 1; T.pon(rejilla(n, 5, (a, b) => cs[Math.round(b * 5)][Math.round(a * n)], {}), { ...M.vientre, dosCaras: true }, null, { zona: 'fuera', fino: 3.6 }); T.pon(tubo(borde(0.42, 0.02, 6, 20), 0.09, 5), M.latonViejo, null, { zona: 'fuera', fino: 3.6 }); }
+  { const per = [[0.36, 0.95], [0.42, 0.10], [0.30, -0.9], [-0.9, -2.2], [-3.4, -3.1], [-6.0, -3.4]], cs = per.map(([d, y]) => borde(d, y, 6, 20)), n = cs[0].length - 1; T.pon(rejilla(n, 5, (a, b) => cs[Math.round(b * 5)][Math.round(a * n)], {}), { ...M.vientre, dosCaras: true }, null, { zona: 'casco', fino: 3.6 }); T.pon(tubo(borde(0.42, 0.02, 6, 20), 0.09, 5), M.latonViejo, null, { zona: 'casco', fino: 3.6 }); }
 }
 
 /** Tablas en espiga, el rosetón sobre la luna, la pista de la nave y el brocal del ascensor. */
@@ -87,7 +87,7 @@ function suelo(S, K, T, v, az) {
 
 /** El portón: un árbol partido por la mitad, con ventanas en forma de hoja y las aldabas a la altura de sus dueños. Debajo de una raíz, la puerta de las visitas. */
 function porton(S, K, T, az) {
-  const { pon } = T, r = PORTON.ancho / 2, h = PORTON.alto - r, D = POSTIGO, m0 = D.x - D.ancho / 2 - 0.02, m1 = D.x + D.ancho / 2 + 0.02, top = D.alto + 0.03, dos = (L, g, z = 0.10) => { L.push(mover(g, { z }), mover(g, { z: -z })); };
+  const pon = (g, m, en, op) => T.pon(g, m, en, { zona: 'fuera', ...op }), r = PORTON.ancho / 2, h = PORTON.alto - r, D = POSTIGO, m0 = D.x - D.ancho / 2 - 0.02, m1 = D.x + D.ancho / 2 + 0.02, top = D.alto + 0.03, dos = (L, g, z = 0.10) => { L.push(mover(g, { z }), mover(g, { z: -z })); };
   // un alma oscura que no deja pasar la luz, y las tablas por las dos caras
   for (const s of [-1, 1]) { const w = r - 0.02, c = [[0.02, 0.02]]; if (s > 0) c.push([m0, 0.02], [m0, top], [m1, top], [m1, 0.02]); c.push([w, 0.02]); for (let i = 0; i <= 14; i++) { const a = i / 14 * Math.PI / 2; c.push([0.02 + Math.cos(a) * (w - 0.02), h + Math.sin(a) * (w - 0.02)]); } pon(prisma(c.map(([x, y]) => [x * s, -y]), 0.08).rotateX(Math.PI / 2), { ...M.maderaOscura, color: '#2a1820' }, { z: -0.04 }, { fino: 20 }); }
   { const L = [], C = new THREE.Color(), cima = (x) => h + Math.sqrt(Math.max(0, (r - 0.02) ** 2 - x * x)), TON = ['#6b4030', '#754736', '#613a2c', '#7c4c38'], n = 19, w = (r - 0.03) * 2 / n; for (let i = 0; i < n; i++) { const x0 = -r + 0.03 + w * i + 0.006, x1 = x0 + w - 0.012, xm = (x0 + x1) / 2, y0 = xm > m0 - 0.02 && xm < m1 + 0.02 ? top : 0.02, c = TON[(i * 7) % 4], q = Math.round((cima(xm) - y0) / 0.8); for (const s of [-1, 1]) L.push(pinta(rejilla(1, q, (u, v) => { const x = x0 + (x1 - x0) * u; return V(x, y0 + (cima(x) - y0) * v, 0.075 * s); }, { alReves: s < 0 }), () => C.set(c))); } pon(unirColor(L), { tipo: 'madera', color: '#ffffff', rugosidad: 0.6 }, null, { fino: 12 }); }

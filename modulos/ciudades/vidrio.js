@@ -16,7 +16,8 @@ void main(){ vec3 W=normalize(uCam-vP),N=normalize(vN); float c=dot(N,W),d=dista
   if(suelo>0.5){ vec2 k=costillas(vP,normalize(R+vec3(0.0,0.02,0.0)),0.0012); env=mix(env,uHierro,k.x*0.85); env=mix(env,uBajo,k.y); }
 #endif
   float sol=uGrupos.y; vec3 brillo=vec3(0.0); float s1=max(2.0*(1.0-dot(R,uSolDir)),0.0); brillo=uSolColor*sol*(exp(-s1*6500.0)*11.0+exp(-s1*420.0)*0.55+exp(-s1*46.0)*0.07)*uSoleado*uSoleado;
-  vec2 e=min(vU.xy,1.0-vU.xy)*vU.zw; float borde=min(e.x,e.y); vec4 n=texture2D(uRuido,vP.xz*0.17+vP.y*0.23+vM.x),m=texture2D(uRuido,vec2(vU.x*vU.z,vU.y*vU.w)*0.61+vM.x*7.0); vec4 g=texture2D(uRuido,vec2(vU.x*vU.z*0.83+vM.x*3.0,vU.y*vU.w*0.045+vM.x)); float polvo=exp(-borde*mix(6.0,9.0,suelo)*uFilo)*(0.25+0.9*n.r)+0.020*m.r*m.r+0.055*g.r*g.r*g.r*(1.0-suelo); polvo*=mix(1.0,0.75,suelo); float va=smoothstep(0.55,0.0,vU.y+0.30*(g.r-0.5)); polvo+=uVaho*va*va*(0.55+0.45*n.r)*(1.0-suelo);
+  // en el canto, el multimuestreo lee fuera del paño: sin acotar la uv, el polvo se dispara y sale una raya blanca
+  vec2 e=max(min(vU.xy,1.0-vU.xy),0.0)*vU.zw; float borde=min(e.x,e.y); vec4 n=texture2D(uRuido,vP.xz*0.17+vP.y*0.23+vM.x),m=texture2D(uRuido,vec2(vU.x*vU.z,vU.y*vU.w)*0.61+vM.x*7.0); vec4 g=texture2D(uRuido,vec2(vU.x*vU.z*0.83+vM.x*3.0,vU.y*vU.w*0.045+vM.x)); float polvo=exp(-borde*mix(6.0,9.0,suelo)*uFilo)*(0.25+0.9*n.r)+0.020*m.r*m.r+0.055*g.r*g.r*g.r*(1.0-suelo); polvo*=mix(1.0,0.75,suelo); float va=smoothstep(0.55,0.0,vU.y+0.30*(g.r-0.5)); polvo+=uVaho*va*va*(0.55+0.45*n.r)*(1.0-suelo);
   // huellas y roces en el vidrio que se pisa
   polvo+=suelo*0.045*smoothstep(0.60,0.85,texture2D(uRuido,vP.xz*0.9+0.3).r); float cerca=smoothstep(0.4,2.0,d);
   float atras=max(dot(-W,uSolDir),0.0); atras*=atras; vec3 luz=uSolColor*sol*uSoleado*(0.10+0.55*atras*atras)+uAmbCielo*0.5+luzViva(vP,N)*0.5+linterna(vP,N)*0.4;

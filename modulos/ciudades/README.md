@@ -5,7 +5,7 @@ Tres sitios que se recorren a pie, por fuera y por dentro, con el motor de `modu
 | Sitio | Qué es | Luz |
 |---|---|---|
 | `coro.js` | Coro de Thalassa: plaza, cinco interiores y tres cúpulas sueltas que se acercan a torno | `coro.luz.json` |
-| `corona.js` | Corona de Vidrio, sobre Verdalia (en obras) | `corona.luz.json` |
+| `corona.js` | Corona de Vidrio, sobre Verdalia: muelle, 108 m de calle bajo cristal, sala de juegos, vivero, mirador con tres visores y asamblea | `corona.luz.json` |
 | `caravana.js` | Campamento de la Caravana, en Duna Violeta (en obras) | `caravana.luz.json` |
 
 ## Verlo
@@ -23,6 +23,8 @@ Tarda unos dos minutos y medio. Hay que repetirlo si cambia la geometría, un co
 
 - `mar.js`, `cielo.js`: mar con olas y cielo con nubes, lunas y una ventana (`ventana: [x, y, z]`).
 - `planetas.js`: una luna que llena el suelo, un gigante gaseoso cerca y los brazos de un anillo que se pierden.
+- `vidrio.js`, `plantas.js`: cristal que refleja y se ve barato, y macizos de plantas de nueve especies que solo se dibujan finos de cerca.
+- `comun/pliego.js`: coloca los carteles sin desperdiciar papel, para no pasar de una textura de 2048. `comun/reparto.js`: parte un sitio largo en tramos, para no pintar lo que queda lejos.
 - `criaturas.js`: cetáceos, bancos de peces y cangrejos. `arboles.js`: vecinos de la Concordia, que andan con sus raíces, miran, se inclinan y votan con una hoja.
 - `telas.js`, `efectos.js`, `comun/cabos.js`: banderas, humo, haces, cáusticas y cuerdas que se tensan.
 
@@ -30,10 +32,23 @@ Tarda unos dos minutos y medio. Hay que repetirlo si cambia la geometría, un co
 
 **Coro.** `piezas.cabos.{norte, este, oeste}` con `k` de 0 a 1, `puesta`, `pon(k)`, `toca()` y `nombre`; `piezas.conchas`; `piezas.cantores[i].canta(fuerza)`; `piezas.vecinos`. Puntos: `sonda` (agua de la sala de ensayo) y `publico` (las gradas). Sucesos: `cabo {id, k}`, `mirada`, `oeste`.
 
+**Corona.**
+
+- Puntos: `sonda` (mirador), `hueco` (el sitio vacío de la carta), `vecinos` (seis puntos de la calle), `silla` (la del capitán en la Mesa Larga), `asamblea`, `nave`.
+- `piezas.visores` (también por nombre: `.verdanza`, `.anillo`, `.luna`): `yaw`, `pitch`, `libre`, `usando`, `dir()`, `apunta(yaw, pitch, seg)`, `hacia(punto)` y `pivote`. `piezas.visores.suelta()` aparta el ojo. Con `libre = false`, ese visor no se puede usar.
+- `piezas.trazos`: hasta cuatro rayas de luz sobre la carta del suelo. `pon(i, desde, hasta, k, ancho)` y `luz(i, k)`.
+- `piezas.asamblea`: `votos`, `abre`, `vota(i)`, `cae(i, desde)`. `piezas.tablero`: la partida de la Mesa Larga.
+- `piezas.vecinos.<nombre>`: `habla(seg)`, `mira(punto)`, `inclina(0…1)`, `pos`. `piezas.pausa(k, seg)` tapa los soles; `piezas.esperaPausa()` hace la merienda entera. `piezas.calla(1)` deja la ciudad en silencio y `calla(0)` la devuelve.
+- Sucesos: `visor {id, yaw, pitch, abre?, fin?}`, `voto`, `jugada`, `marcador`, `silla`, `pausa {empieza}`, `saludo`, `medirse`, `riego`, `brotes`, `ducha`, `ascensor`.
+
 ## Trampas
 
 - Un disco hecho con un anillo interior de radio casi cero deja rayas en el suelo: el centro tiene que ser un punto.
 - Una cuerda que se estira escalando el móvil sale plana. Para eso está `comun/cabos.js`.
 - Con la espuma blanca, la luz rebota tanto que los interiores quedan planos: paredes a 0,45 y lámparas a la mitad.
 - Las funciones de color reciben coordenadas del mundo, no de la pieza.
+- `S.asiento({ mira })` quiere un `Vector3`. Con una lista, la mirada sale NaN y la pantalla se queda negra al sentarse.
+- Lo que se usa y está metido en su propia caja de choque (un tiesto, un pedestal) necesita `atraves: true`, o no hay forma de apuntarle.
+- Dos piezas con el mismo contorno y distinto número de lados se cortan en dientes de sierra. Una, cinco centímetros mayor.
+- Una pared donde se corta el sol va en cuadros iguales (`pasadizo({ paso: 0.13 })`): con triángulos al azar, la sombra sale a escalones.
 - Lo que está lejos y no lleva luz horneada necesita `grupo: 'sol'` para apagarse de noche.
