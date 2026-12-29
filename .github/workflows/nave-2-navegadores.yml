@@ -1,0 +1,85 @@
+# La historia abierta desde la nave, en otros navegadores: el motor de Safari (ordenador e iPhone), Firefox y el Chrome de Windows con el Direct3D que no necesita tarjeta gráfica.
+# Un robot embarca, entra, juega el principio, sale a medias, vuelve y sigue, y deja fotos. Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
+name: La historia desde la nave, en otros navegadores
+on:
+  push:
+    branches: [claude/project-thread-e9eanr]
+    paths: ['.github/workflows/nave-2-navegadores.yml']
+permissions:
+  contents: read
+concurrency:
+  group: nave-2-navegadores
+  cancel-in-progress: true
+jobs:
+  viaje:
+    name: ${{ matrix.en.que }}
+    strategy:
+      fail-fast: false
+      matrix:
+        en:
+          - { que: safari, maquina: ubuntu-latest, navegador: webkit }
+          - { que: iphone, maquina: ubuntu-latest, navegador: webkit, mas: '--movil --ancho 390 --alto 760' }
+          - { que: firefox, maquina: ubuntu-latest, navegador: firefox, ventana: 1 }   # sin tarjeta gráfica, Firefox solo tiene WebGL en una ventana
+          - { que: windows, maquina: windows-latest, navegador: chrome }
+          - { que: safari-mac, maquina: macos-latest, navegador: webkit }
+    runs-on: ${{ matrix.en.maquina }}
+    timeout-minutes: 35
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            modulos/nave-2.0
+            modulos/historia
+      # la historia, en la rama del hilo que la junta
+      - uses: actions/checkout@v7
+        with:
+          ref: 15ffc06966f334a81e6bcc145153d1a288755d00
+          path: historia
+          sparse-checkout: modulos/historia
+      # la nave 1.9.9 ya construida
+      - uses: actions/checkout@v7
+        with:
+          ref: 28b1346245e46bb8aa90603708d5764640512b4e
+          path: nave
+          sparse-checkout: web/modulos/nave-unificada
+      # el robot que recorre la nave
+      - uses: actions/checkout@v7
+        with:
+          ref: 5e6d79aa8e77ad51a16d13f5385a7b6beca901ae
+          path: capa
+          sparse-checkout: malkevnia-unificada/humo
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - if: matrix.en.navegador != 'chrome'
+        run: npx playwright install --with-deps ${{ matrix.en.navegador }}
+      - run: |
+          node modulos/nave-2.0/pruebas/monta-suelta.mjs nave/web/modulos/nave-unificada modulos/nave-2.0 historia/modulos/historia modulos/historia montada
+          cp historia/modulos/historia/pruebas/robot.js modulos/historia/pruebas/robot.js
+      - run: |
+          node modulos/nave-2.0/pruebas/servidor.mjs montada 8850 & S=$!; P=modulos/nave-2.0/pruebas; mkdir -p salida; mal=0
+          pasa() { n=$1; shift; echo "——— $n"; ${VENTANA:+xvfb-run -a -s "-screen 0 1280x800x24"} node -r ./$P/otro-navegador.cjs capa/malkevnia-unificada/humo/visita.cjs http://127.0.0.1:8850/index.html --preset bajo --gpu SwiftShader --out salida/$n "$@" 2>&1 | tee salida/$n.txt || true; grep -q "TODO BIEN" salida/$n.txt || mal=1; }
+          TAM="${MAS:---ancho 960 --alto 540}"
+          pasa viaje $TAM --antes $P/antes.js --guion $P/union.cjs
+          PARTE=roto pasa roto $TAM --antes $P/antes.js --guion $P/aledanos.cjs
+          kill $S; exit $mal
+        env:
+          NAVEGADOR: ${{ matrix.en.navegador }}
+          CON_VENTANA: ${{ matrix.en.ventana }}
+          VENTANA: ${{ matrix.en.ventana }}
+          MAS: ${{ matrix.en.mas }}
+          LENTO: 4
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: viaje-${{ matrix.en.que }}
+          path: salida
+          retention-days: 2

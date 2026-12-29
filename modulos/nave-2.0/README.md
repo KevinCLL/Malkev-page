@@ -61,6 +61,8 @@ Con `humo/visita.cjs` de la nave, desde la carpeta de `malkevnia-unificada/`, y 
     … --guion $P/criba.cjs                        lo que cuesta dibujar el panel desde toda la nave, y si se nota cuando se quita
     node $P/cortina.cjs URL CARPETA && python3 $P/cortina.py CARPETA      lo que se ve al entrar y al salir, para buscar destellos
 
+En otros navegadores, con `node -r $P/otro-navegador.cjs humo/visita.cjs …` y `NAVEGADOR=webkit`, `firefox` o `chrome`. Lo hace `.github/workflows/nave-2-navegadores.yml`, en la rama `claude/project-thread-e9eanr`, con una nave de prueba que junta `monta-suelta.mjs`.
+
 Las de la propia nave valen también para la historia: `humo/destino.cjs URL historia`, `humo/esc-pronto.cjs URL historia` y `PARES='historia>modo=atlas'` con `guiones/de-viaje-a-viaje.cjs`.
 
 ## Trampas
@@ -70,3 +72,4 @@ Las de la propia nave valen también para la historia: `humo/destino.cjs URL his
 - **`M.preparada`** no existe cuando se montan las extensiones: se pone justo después del aviso `loaded`.
 - **`diario.note`** solo escribe en una anotación que ya existe. Las nuevas se crean con `importJSON({ diario: […] }, { modo: 'fusionar' })`.
 - **Los avisos de logros.** El módulo de logros los suelta con cada cambio de viaje, aunque se le haya pedido que esperen. Por eso `montaje.js` se queda con su `hold` mientras se está en la historia y se lo devuelve al volver.
+- **Rehacer la 1.9.9.** Su `construir.py` copia todas las carpetas de `modulos/`, también `historia`, `pecios`, `ciudades` y `nave-2.0`. Para volver a construirla hay que apartar esas cuatro.
