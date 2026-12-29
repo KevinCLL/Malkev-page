@@ -109,7 +109,7 @@ export function armario(S, O, T) {
   // la barra de en medio, con la única percha libre de la galaxia
   const g = V3(0, 2.2, -3.5); t.pon([[une(K.palo([-1.5, 2.36, g.z], [1.5, 2.36, g.z], .016, 8)), mat.laton('#c79a50')]], lugar()); t.pon(C.mueve(P.percha('#e0a34c', .44), 0, 2.362, g.z, 0, PI / 2), lugar()); t.pon([[une(tabla(.5, .15, 0, 0, 0, .012)), mat.madera('#8a6045')], [K.en(plano(.47, .125, 2, 1), 0, 0, .0125), T.libre]], lugar(0, 2.53, g.z + .02, .12));
   t.pon([[une(tabla(.86, .3, 0, 0, 0, .014)), mat.madera('#8a6045')], [K.en(plano(.82, .26, 3, 1), 0, 0, .0145), T.abrigos]], lugar(-W + .008, 2.42, -1.3, 0, PI / 2)); t.pon(plano(.24, .32, 1, 2), T.tintoreria, lugar(.86, 1.62, -D + .005, 0, 0, -.05), { sombra: false });
-  t.luz('luz', 0, 1.98, g.z, '#ffce94', 2.6, 7.5); t.luz('sala', 0, 1.3, -.8, '#8a78c8', .55, 5, { radio: .3 }); t.luz('sala', 0, 1.2, -6.0, '#7fa8d4', .5, 5, { radio: .3 });
+  t.luz('luz', 0, 1.98, g.z, '#ffce94', 2.9, 8); t.luz('sala', 0, 1.3, -.8, '#8a78c8', .55, 5, { radio: .3 }); t.luz('sala', 0, 1.2, -6.0, '#7fa8d4', .5, 5, { radio: .3 });
   return { gancho: g, bolsillos: [t.punto(.98, 1.15, -.95), t.punto(-.98, 1.1, -2.05), t.punto(.98, 1.1, -5.0)], sombreros: [[1.24, alto, -.35], [-1.26, alto, -4.1], [1.24, alto, -6.0], [-1.26, alto, -5.4], [-1.24, alto, -2.2]] };
 }
 const tabla = (w, h, x, y, z, g = .02, b = .006) => [caja(w, h, g, b), lugar(x, y, z + g / 2)];
