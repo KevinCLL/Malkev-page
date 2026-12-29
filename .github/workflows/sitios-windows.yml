@@ -12,16 +12,17 @@ concurrency:
   cancel-in-progress: true
 jobs:
   abrir:
-    if: contains(github.event.head_commit.message, '[sitios]')
+    if: contains(github.event.head_commit.message, '[sitios]') || contains(github.event.head_commit.message, '[caravana]')
     name: ${{ matrix.que }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { que: ciudades, lista: 'ciudades/caravana.js,ciudades/corona.js,ciudades/coro.js' }
-          - { que: pecios, lista: 'pecios/trastero.js,pecios/mecedora.js,pecios/rodeo.js,pecios/gusano.js', antes: 'pecios/trastero.js' }
-          - { que: historia-a, lista: 'historia/sitios/umbra.js,historia/sitios/gelida.js,historia/sitios/ceniza.js,historia/sitios/cometa.js,historia/sitios/lumen.js' }
-          - { que: historia-b, lista: 'historia/sitios/reves.js,historia/sitios/telmo.js,historia/sitios/cuarto.js,historia/sitios/viaje.js,historia/sitios/casa.js' }
+        include: >-
+          ${{ fromJSON(contains(github.event.head_commit.message, '[caravana]') && '[{"que":"caravana","lista":"ciudades/caravana.js,ciudades/corona.js"}]' || '[
+          {"que":"ciudades","lista":"ciudades/caravana.js,ciudades/corona.js,ciudades/coro.js"},
+          {"que":"pecios","lista":"pecios/trastero.js,pecios/mecedora.js,pecios/rodeo.js,pecios/gusano.js","antes":"pecios/trastero.js"},
+          {"que":"historia-a","lista":"historia/sitios/umbra.js,historia/sitios/gelida.js,historia/sitios/ceniza.js,historia/sitios/cometa.js,historia/sitios/lumen.js"},
+          {"que":"historia-b","lista":"historia/sitios/reves.js,historia/sitios/telmo.js,historia/sitios/cuarto.js,historia/sitios/viaje.js,historia/sitios/casa.js"}]') }}
     runs-on: windows-latest
     timeout-minutes: 30
     continue-on-error: true
@@ -74,7 +75,8 @@ jobs:
         env:
           NAVEGADOR: chrome
           RAICES: .,ciudades,motor,nave/web/modulos/nave-unificada
-          VISTAS: '{"caravana":[[0,0,4.2,0,-0.15],[3,0,9,0.2,-0.05],[-6,0,20,0.3,-0.35]]}'
+          VISTAS: '{"caravana":[[0,0,4.2,0,0],[2.6,0,2.6,0.8,0.05],[0,0,9,0,0.02],[-6,0,20,0.3,-0.1],[0,0,2.2,0,0.1]]}'
+          PREPARA: '{"caravana":"(() => { const p = sitio.motor.sitio.piezas; p.hoguera.enciende(0); p.ocaso.pon(1); })()"}'
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
