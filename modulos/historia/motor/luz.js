@@ -43,12 +43,12 @@ export class Horno {
       if (l.cono) { const a = -(dx * l.hacia[0] + dy * l.hacia[1] + dz * l.hacia[2]) / d, t = Math.min(1, Math.max(0, (a - l.cono[0]) / (l.cono[1] - l.cono[0]))); k *= t * t * (3 - 2 * t); if (k <= 0) continue; }
       const v = 1 - (d2 / (al * al)) ** 2, r = l.radio ?? 0.1, f = l.fuerza * k * c * v * v / Math.max(d2, Math.max(r * r, 0.01)); if (f < 0.0004) continue;
       let ve = 1; if (!l.sinSombra) { ve = 0; const m = Math.min(muestras, r < 0.02 ? 1 : muestras); for (let i = 0; i < m; i++) { const q = this.bola, j = (i % (q.length / 3)) * 3, tx = dx + (m > 1 ? q[j] * r : 0), ty = dy + (m > 1 ? q[j + 1] * r : 0), tz = dz + (m > 1 ? q[j + 2] * r : 0), tl = Math.hypot(tx, ty, tz) || 1e-4, s = lado < 0 ? -0.03 : 0; if (!b.tapa(x + nx * s, y + ny * s, z + nz * s, tx / tl, ty / tl, tz / tl, tl - 0.03)) ve++; } ve /= m; }
-      if (ve > 0) { const g = o + l.g * 3, w = f * ve; E[g] += l.rgb[0] * w; E[g + 1] += l.rgb[1] * w; E[g + 2] += l.rgb[2] * w; if (D) { const u = luma(l.rgb[0], l.rgb[1], l.rgb[2]) * w; D[0] += dx / d * u; D[1] += dy / d * u; D[2] += dz / d * u; D[3] += u; } }
+      if (ve > 0) { const g = o + l.g * 3, w = f * ve; E[g] += l.rgb[0] * w; E[g + 1] += l.rgb[1] * w; E[g + 2] += l.rgb[2] * w; if (D) { const u = luma(l.rgb[0], l.rgb[1], l.rgb[2]) * w; if (lado < 0) { D[0] += nx * u; D[1] += ny * u; D[2] += nz * u; } else { D[0] += dx / d * u; D[1] += dy / d * u; D[2] += dz / d * u; } D[3] += u; } }
     }
     for (const l of this.soles) {
       const [dx, dy, dz] = l.dir; let c = dx * nx + dy * ny + dz * nz, k = 1, lado = 1; if (c <= 0) { if (tras <= 0) continue; c = -c; k = tras; lado = -1; }
       const m = l.grosor > 0.05 ? muestras : 1, r = Math.tan(l.grosor * Math.PI / 180); let ve = 0; for (let i = 0; i < m; i++) { const q = this.bola, j = (i % (q.length / 3)) * 3, tx = dx + q[j] * r, ty = dy + q[j + 1] * r, tz = dz + q[j + 2] * r, tl = Math.hypot(tx, ty, tz), s = lado < 0 ? -0.03 : 0; if (!b.tapa(x + nx * s, y + ny * s, z + nz * s, tx / tl, ty / tl, tz / tl, 4000)) ve++; }
-      if (ve) { const g = o + l.g * 3, w = l.fuerza * k * c * ve / m; E[g] += l.rgb[0] * w; E[g + 1] += l.rgb[1] * w; E[g + 2] += l.rgb[2] * w; if (D) { const u = luma(l.rgb[0], l.rgb[1], l.rgb[2]) * w; D[0] += dx * u; D[1] += dy * u; D[2] += dz * u; D[3] += u; } }
+      if (ve) { const g = o + l.g * 3, w = l.fuerza * k * c * ve / m; E[g] += l.rgb[0] * w; E[g + 1] += l.rgb[1] * w; E[g + 2] += l.rgb[2] * w; if (D) { const u = luma(l.rgb[0], l.rgb[1], l.rgb[2]) * w; if (lado < 0) { D[0] += nx * u; D[1] += ny * u; D[2] += nz * u; } else { D[0] += dx * u; D[1] += dy * u; D[2] += dz * u; } D[3] += u; } }
     }
   }
   /** Lo que se ve al mirar en una dirección: la pieza que haya, con su luz de la vuelta anterior, o el cielo. Suma en S (G colores). Devuelve −1 si da a un revés muy cerca. */
@@ -84,9 +84,9 @@ export class Horno {
       R.set(S, i * G * 3); if (DR) { DR[i * 4] = dx; DR[i * 4 + 1] = dy; DR[i * 4 + 2] = dz; DR[i * 4 + 3] = dw; } if (mal) mal[i] = dentro > rayos * 0.42 ? 1 : 0;
     }
   }
-  /** Los vértices tapados toman la luz de sus vecinos sanos: si no, dejarían una mancha oscura alrededor de cada pieza que atraviesa a otra. */
-  sanear(E, mal, vueltas = 3) {
-    const { G, idx } = this, K = G * 3; for (let r = 0; r < vueltas; r++) {
+  /** Los vértices tapados toman la luz de sus vecinos sanos: si no, dejarían una mancha oscura alrededor de cada pieza que atraviesa a otra. `K` números por vértice; va borrando las marcas de `mal`. */
+  sanear(E, mal, vueltas = 3, K = this.G * 3) {
+    const { idx } = this; for (let r = 0; r < vueltas; r++) {
       const s = new Map(); for (let t = 0; t < idx.length; t += 3) for (let e = 0; e < 3; e++) { const i = idx[t + e]; if (!mal[i]) continue; for (let f = 1; f < 3; f++) { const j = idx[t + (e + f) % 3]; if (mal[j]) continue; let a = s.get(i); if (!a) s.set(i, a = new Float64Array(K + 1)); for (let k = 0; k < K; k++) a[k] += E[j * K + k]; a[K]++; } }
       if (!s.size) break; for (const [i, a] of s) { for (let k = 0; k < K; k++) E[i * K + k] = a[k] / a[K]; mal[i] = 0; }
     }
@@ -146,7 +146,7 @@ export async function hornearRapido(d, { respiro, progreso = () => {}, rayos = 1
   for (let i = 0; i < V; i += paso) { h.directo(i, Math.min(V, i + paso), E, D, 1); await respiro?.(); progreso(i / V * 0.3); }
   for (let i = 0; i < V; i += paso) { h.rebote(i, Math.min(V, i + paso), E, R, DR, mal, rayos); await respiro?.(); progreso(0.3 + i / V * 0.5); }
   h.sanear(R, Uint8Array.from(mal), 2); h.suaviza(R, G * 3, 5, 0.75); h.suaviza(DR, 4, 5, 0.75); await respiro?.();
-  for (let i = 0; i < E.length; i++) E[i] += R[i] * 1.35; for (let i = 0; i < D.length; i++) D[i] += DR[i]; h.sanear(E, mal);
+  for (let i = 0; i < E.length; i++) E[i] += R[i] * 1.35; for (let i = 0; i < D.length; i++) D[i] += DR[i]; h.sanear(D, Uint8Array.from(mal), 3, 4); h.sanear(E, mal);
   let P = null, rejas = null, mala = null; if (zonas?.length) { rejas = h.rejillas(zonas, 700); const n = cuantas(rejas); P = new Float32Array(n * G * 18); mala = new Uint8Array(n); for (let i = 0; i < n; i += 20) { h.sondas(rejas, i, Math.min(n, i + 20), E, P, mala, 24); await respiro?.(); progreso(0.8 + i / n * 0.2); } }
   return empaquetar({ E, D, V, G, P, rejas, mala, huella: null });
 }

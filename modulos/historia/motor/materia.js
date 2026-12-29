@@ -115,7 +115,7 @@ void main(){
   float r = clamp(vMat.y + (d.a + macro*.4)*T.w + T.y*.09*smoothstep(2., 16., dist), .045, 1.), metal = vMat.z, nv = max(dot(Np, V), 1e-3), a = r*r, a2 = a*a;
   vec3 F0 = mix(vec3(.04), alb, metal), dif = alb*(1. - metal), luz = max(vLuz, 0.) + uAmbMin;
   // la luz horneada llega sobre todo de un lado: con eso tienen bulto el relieve y brillo los metales
-  float fd = clamp(vDir.w, 0., 1.); vec3 D = normalize(vDir.xyz + N*1e-3); float g = max(dot(N, D), .25), k = mix(1., clamp(dot(Np, D)/g, 0., 1.9), fd*.85);
+  float fd = clamp(vDir.w, 0., 1.); vec3 D = normalize(vDir.xyz + N*1e-3); float nd = dot(N, D), g = max(nd, .25), k = mix(1., clamp(1. + (dot(Np, D) - nd)/g, 0., 1.9), fd*.85*smoothstep(-.3, .25, nd));
   vec3 col = dif*luz*k, H = normalize(V + D); float nh = max(dot(Np, H), 0.), q = nh*nh*(a2 - 1.) + 1.;
   vec3 F = F0 + (1. - F0)*(.05*exp2(-6.*nv)); col += F*luz*(fd*min(a2/(3.1416*q*q + 1e-5), 30.)*.35*step(0., dot(N, D)));
   // reflejo del sitio
@@ -171,5 +171,7 @@ export class Materia {
   }
   /** Material de un personaje entero: sus huesos van en una textura de tres casillas por hueso (giro · sitio y brillo · tamaño y tono). */
   figura(transparente, huesos) { const m = this.movil(transparente); m.userData.suyos.uMovil.value = 2; m.uniforms.uHuesos = { value: huesos }; return m; }
-  dispose() { this.solida.dispose(); this.vidrio.dispose(); for (const m of this.moviles) m.dispose(); this.cuboNegro.dispose(); for (const k of ['uDetalle', 'uPiezas', 'uLaminas', 'uHuesos']) this.propios[k].value?.dispose(); }
+  /** Suelta sus texturas (la de detalle no: es de todos los sitios). Los materiales se sueltan aparte, cuando el sitio siguiente ya tiene los suyos: así el programa no se pierde y no hay que volver a compilarlo. */
+  suelta() { this.cuboNegro.dispose(); for (const k of ['uPiezas', 'uLaminas', 'uHuesos']) this.propios[k].value?.dispose(); }
+  dispose() { this.solida.dispose(); this.vidrio.dispose(); for (const m of this.moviles) m.dispose(); }
 }
