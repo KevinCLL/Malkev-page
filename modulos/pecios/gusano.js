@@ -98,7 +98,7 @@ function vida(S, { est, az, T, H, F, puertas, D, agujero }) {
     if (lleva) { cable.cuelga(gancho[s], [], 1.05); cable.enciende(0, 1, .5); cable.enciende(1, .55, .8); } luces(s, callado ? 0 : .7); suyos(s).forEach(([p, i], k) => { letreros.brilla(i, 1.05); letreros.pon(i, real(p), callado ? 0 : 1.1 + k * .22, 2); });
     if (!callado) { S.sonido.golpe({ tipo: 'metal', en: gancho[s], fuerza: .5 }); S.sonido.campana({ hz: NOTAS[est.luces.length % NOTAS.length], fuerza: .13, dura: 3.2, en: gancho[s] }); suyos(s).forEach(([p], k) => S.espera(1.0 + k * .22).then(() => S.sonido.golpe({ tipo: 'madera', en: p.centro, fuerza: .3, hz: 1.8 }))); S.aviso(DICHO[s]); } S.emitir('bombilla', { sala: s, n: est.luces.length });
   }, entradaDe = s => LLEGA[s];
-  for (const s of Object.keys(SALAS)) if (s !== 'rellano') S.usar({ id: 'gancho-' + s, en: gancho[s], radio: s === 'carton' ? .5 : s === 'armario' || s === 'hotel' || s === 'caja' ? 1.5 : 1.35, tol: .55, atraves: true, texto: 'Colgar una bombilla', cuando: () => lleva && !con(s) && aqui() === s && !R.dentro, hacer: () => cuelga(s) });
+  for (const s of Object.keys(SALAS)) if (s !== 'rellano') S.usar({ id: 'gancho-' + s, en: gancho[s], radio: s === 'carton' ? .5 : s === 'armario' || s === 'hotel' || s === 'caja' ? 1.5 : 1.35, tol: .55, atraves: true, texto: 'Colgar una bombilla', cuando: () => lleva && !con(s) && aqui() === s && !R.dentro && piezas.bombillas.veda !== s, hacer: () => cuelga(s) });
 
   /* ---- las puertas se abren con la E; volver atrás desde el forro, también */
   for (const p of puertas) S.usar({ id: 'puerta-' + p.id, en: p.centro, radio: 1.75, tol: .5, atraves: true, texto: p.texto, cuando: () => p.sala === aqui() && !p.hoja.abre && !R.dentro && (p.a !== 'fondo' || piezas.fondo.libre) && !(lleva ? 0 : p.sala === 'rellano'), hacer() { if (p.tipo === 'corre') S.sonido.campana({ hz: 880, fuerza: .1, dura: 1.6, en: p.centro }); R.abre(p); } });
@@ -111,7 +111,7 @@ function vida(S, { est, az, T, H, F, puertas, D, agujero }) {
   if (lleva) mano.position.copy(gancho.rellano); llega('rellano'); luces('rellano', 0); est.vistas ||= { rellano: true };
   const piezas = {
     /** Las bombillas colgadas, por sala. `cuelga(sala)` lo hace la historia de golpe. */
-    bombillas: { con, get n() { return est.luces.length; }, cuelga: s => cuelga(s, true) }, carrete: { objeto: mano, get lleva() { return lleva; }, coge: () => coge(true) }, caja, fondo: { puerta: D['caja:2'], libre: false, abre() { R.abre(D['caja:2']); }, cierra() { R.cierra(D['caja:2']); }, get abierta() { return D['caja:2'].hoja.k > .5; } }, salida, puertas: D, letreros, cruces: R, cable, escalera, bailan,
+    bombillas: { con, get n() { return est.luces.length; }, veda: null, cuelga: s => cuelga(s, true) }, carrete: { objeto: mano, get lleva() { return lleva; }, coge: () => coge(true) }, caja, fondo: { puerta: D['caja:2'], libre: false, abre() { D['caja:2'].hoja.fija = true; R.abre(D['caja:2']); }, cierra(v) { D['caja:2'].hoja.fija = false; R.cierra(D['caja:2'], v); }, get abierta() { return D['caja:2'].hoja.k > .5; } }, salida, puertas: D, letreros, cruces: R, cable, escalera, bailan,
     get sala() { return aqui(); }, lleva: (id, o) => va(id, o),
   };
   /** Pone al capitán en una sala sin pasar por las puertas: al retomar. */

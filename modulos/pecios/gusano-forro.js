@@ -123,7 +123,7 @@ export function crearCruces(S, { puertas, F, destino, luces, cruza, suena }) {
     paso(dt) {
       const c = S.capitan; for (const p of puertas) { const h = p.hoja; if (p.sala === R.sala || h.k > 0) { mueveHoja(h, dt); if (h.k < 1) h.duro = false; h.m.choca = p === R.p && R.modo === 'cerrando' ? false : h.k <= 0 ? !h.abre : h.k >= 1 && (h.duro ||= !roza(h, c.pos)); } }
       if (R.modo === 'fuera') for (const p of puertas) {
-        const h = p.hoja; if (p.sala !== R.sala || !h.abre) continue; loc(p, c.pos); const hondo = abs(q.x) < .62 && q.z < 0 && q.z > -LARGO - .2 && abs(q.y) < 1.6; if (hondo && q.z < -.5 && h.k > .5) { empieza(p, destino(p)); break; }
+        const h = p.hoja; if (p.sala !== R.sala || !h.abre || h.fija) continue; loc(p, c.pos); const hondo = abs(q.x) < .62 && q.z < 0 && q.z > -LARGO - .2 && abs(q.y) < 1.6; if (hondo && q.z < -.5 && h.k > .5) { empieza(p, destino(p)); break; }
         h.t += dt; const lejos = hypot(q.x, q.z); if (!hondo && (lejos > 3.6 || (h.t > 7 && lejos > 1.75) || (h.salida && lejos > 1.62 && h.t > .7))) { h.salida = false; cierra(p, 1.5); }
       } else if (R.modo === 'cerrando') { loc(R.p, c.pos); if (q.z > -.38 && R.p.hoja.k > .25) { R.modo = 'fuera'; abre(R.p, 3); } else if (R.p.hoja.k <= 0) salta(); else if (q.z > -.42 && c.vel) { v.set(0, 0, -1).transformDirection(R.p.W); c.vel.addScaledVector(v, dt * 14); } }
       else if (R.modo === 'saliendo') { R.t += dt; loc(R.d, c.pos); if (q.z > .5 || abs(q.x) > .9) { R.modo = 'fuera'; R.d.hoja.salida = true; R.d.hoja.t = 0; R.fondo.y = -99; } }
