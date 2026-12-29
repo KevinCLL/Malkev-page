@@ -1,0 +1,281 @@
+diff -ruN a/motor/capitan.js b/motor/capitan.js
+--- a/motor/capitan.js	2026-12-29 14:31:06.333854761 +0000
++++ b/motor/capitan.js	2026-12-29 14:32:39.990957764 +0000
+@@ -84,9 +84,9 @@
+     if (this.limite) this._limita(dt);
+     const pasos = Math.max(1, Math.ceil(Math.hypot(this.vel.x, this.vel.y, this.vel.z) * dt / 0.09)), h = dt / pasos, x0 = this.pos.x, z0 = this.pos.z;
+     for (let i = 0; i < pasos; i++) {
+-      const xa = this.pos.x, za = this.pos.z; this.pos.x += this.vel.x * h; this.pos.z += this.vel.z * h; if (!this.enSuelo) this.pos.y += this.vel.y * h;
++      const xa = this.pos.x, za = this.pos.z; this.pos.x += this.vel.x * h; this.pos.z += this.vel.z * h; if (!this.enSuelo) this.pos.y += this.vel.y * h; this.sobre = false;
+       // el cuerpo: cuatro bolas por encima de la altura de un escalón
+-      for (let k = 0; k < 4; k++) { const y = lerp(ESCALON + RADIO, ALTO - RADIO, k / 3); p.set(this.pos.x, this.pos.y + y, this.pos.z); if (ch.saca(p, RADIO, n)) { if (!k && Math.hypot(n.x, n.z) > 0.08) { const l = Math.hypot(n.x, n.z); this.cx = n.x / l; this.cz = n.z / l; } const dx = p.x - this.pos.x, dy = p.y - this.pos.y - y, dz = p.z - this.pos.z; this.pos.x += dx; this.pos.z += dz; if (dy < -0.001 && this.vel.y > 0) { this.vel.y = 0; this.pos.y += dy; } else if (!this.enSuelo && dy > 0 && n.y > 0.4) { this.pos.y += dy; } const q = this.vel.x * n.x + this.vel.z * n.z; if (q < 0) { const l = n.x * n.x + n.z * n.z || 1; this.vel.x -= n.x * q / l; this.vel.z -= n.z * q / l; } } }
++      for (let k = 0; k < 4; k++) { const y = lerp(ESCALON + RADIO, ALTO - RADIO, k / 3); p.set(this.pos.x, this.pos.y + y, this.pos.z); if (ch.saca(p, RADIO, n)) { if (!k && Math.hypot(n.x, n.z) > 0.08) { const l = Math.hypot(n.x, n.z); this.cx = n.x / l; this.cz = n.z / l; } const dx = p.x - this.pos.x, dy = p.y - this.pos.y - y, dz = p.z - this.pos.z; this.pos.x += dx; this.pos.z += dz; if (dy < -0.001 && this.vel.y > 0) { this.vel.y = 0; this.pos.y += dy; } else if (!this.enSuelo && dy > 0 && n.y > 0.4) { this.pos.y += dy; if (!k) this.sobre = true; } const q = this.vel.x * n.x + this.vel.z * n.z; if (q < 0) { const l = n.x * n.x + n.z * n.z || 1; this.vel.x -= n.x * q / l; this.vel.z -= n.z * q / l; } } }
+       // un banco es más alto que un escalón y más bajo que la primera bola: por ahí se colaban los pies, y dentro no siempre hay suelo. Se queda en el canto y a lo largo de él se sigue andando; si ya estaba dentro (lo dejaron ahí), que salga por donde quiera
+       if (this._pisa(ch) && !this._debajo(ch, xa, za)) {
+         const dx = this.pos.x - xa, dz = this.pos.z - za, l = Math.hypot(dx, dz) || 1, g = ch.rayo(xa, this.canto - 0.04, za, dx / l, 0, dz / l, 0.6); let nx = this.cx, nz = this.cz; if (g && Math.hypot(g.nx, g.nz) > 0.3) { const m = Math.hypot(g.nx, g.nz) * (g.nx * dx + g.nz * dz > 0 ? -1 : 1); nx = g.nx / m; nz = g.nz / m; }
+@@ -99,10 +99,12 @@
+     this.rapidez = d / dt; if (this.enSuelo && (this.tSeguro += dt) > 0.8) { this.tSeguro = 0; const m = this.apoyo?.movil; if (!m) { this.seguro.copy(this.pos); this.seguroEn = null; } else this.seguroEn = { m, p: this.pos.clone().applyMatrix4(m.I) }; }
+   }
+   /** ¿Quedarían ahí los pies por debajo de la tapa de algo más alto que un escalón? */
+-  _debajo(ch, x, z) { const g = ch.rayo(x, this.pos.y + 0.62, z, 0, -1, 0, 0.62); return !!g && g.ny > 0.62 && g.cara > 0 && 0.62 - g.d > (this.enSuelo ? ESCALON + 0.04 : 0.12); }
++  _debajo(ch, x, z) { const g = ch.rayo(x, this.pos.y + 0.62, z, 0, -1, 0, 0.62); return !!g && g.ny > 0.62 && g.cara > 0 && 0.62 - g.d > this.subida; }
++  /** Lo que suben los pies de una vez. En el aire, si la bola de abajo ya se ha apoyado en la tapa de algo, lo que les falta para llegar a ella. Los 2 mm son para que un escalón de 40 cm justos no dependa del redondeo. */
++  get subida() { return this.enSuelo || this.sobre ? ESCALON + 0.042 : 0.12; }
+   /** Pone los pies en el suelo, si lo hay. Dice si acaban de meterse por debajo de la tapa de algo demasiado alto para subirlo de un paso. */
+   _pisa(ch) {
+-    const { x, y, z } = this.pos, subida = this.enSuelo ? ESCALON + 0.04 : 0.12, bajada = this.enSuelo ? 0.42 : 0.02; let mejor = -1e9, su = 0, mo = null, tapa = false;
++    const { x, y, z } = this.pos, subida = this.subida, bajada = this.enSuelo ? 0.42 : 0.02; let mejor = -1e9, su = 0, mo = null, tapa = false;
+     for (let i = 0; i < 5; i++) { const a = i * Math.PI / 2, r = i ? 0.17 : 0, g = ch.rayo(x + Math.cos(a) * r, y + 0.62, z + Math.sin(a) * r, 0, -1, 0, 0.62 + bajada + (this.enSuelo ? 0 : Math.max(0, -this.vel.y * 0.02))); if (g && g.ny > 0.62 && g.cara > 0) { const h = y + 0.62 - g.d; if (h > y + subida) { if (!i) { tapa = true; this.canto = h; } } else if (h > mejor) { mejor = h; su = g.suelo; mo = g.movil; } } }
+     const entra = tapa && !this.tapado; this.tapado = tapa; if (entra) return true;
+     if (mejor > -1e8 && (this.enSuelo || this.vel.y <= 0.01)) {
+diff -ruN a/motor/hud.js b/motor/hud.js
+--- a/motor/hud.js	2026-12-29 14:31:06.347994981 +0000
++++ b/motor/hud.js	2026-12-29 14:32:39.989377434 +0000
+@@ -12,10 +12,11 @@
+ .hs-accion{position:absolute;left:50%;top:calc(50% + 46px);transform:translateX(-50%);touch-action:none;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:8px 14px 8px 9px;border:1px solid var(--hs-a);border-radius:999px;background:var(--hs-panel);font:600 14px/1.25 var(--fm);letter-spacing:.02em;white-space:nowrap}
+ .hs kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border:1px solid var(--hs-linea);border-radius:6px;background:#241a42;color:var(--hs-g);font:600 12px/1 var(--fm)}
+ .hs-tactil .hs-accion{top:auto;bottom:calc(150px + env(safe-area-inset-bottom,0px));padding:12px 18px}.hs-tactil .hs-accion kbd{display:none}
+-.hs-rumbo{position:absolute;left:calc(18px + env(safe-area-inset-left,0px));top:calc(16px + env(safe-area-inset-top,0px));max-width:min(340px,calc(100vw - 110px));padding:9px 14px 10px;border:1px solid var(--hs-linea);border-left:3px solid var(--hs-c,var(--hs-a));border-radius:4px 12px 12px 4px;background:var(--hs-panel)}
++.hs-rumbo{position:absolute;left:calc(18px + env(safe-area-inset-left,0px));top:calc(16px + env(safe-area-inset-top,0px));max-width:min(340px,calc(100vw - 110px));padding:9px 14px 10px;border:1px solid var(--hs-linea);border-left:3px solid var(--hs-c,var(--hs-a));border-radius:4px 12px 12px 4px;background:var(--hs-panel);transition:opacity .25s,visibility .25s}.hs.sin-rumbo .hs-rumbo,.hs-ficha.espera{opacity:0;visibility:hidden}
+ .hs-rumbo b{display:block;font:600 11px/1.3 var(--fm);letter-spacing:.06em;color:var(--hs-c,var(--hs-a))}.hs-rumbo span{display:block;margin-top:2px;font-size:15px;line-height:1.35;text-wrap:pretty}
+ .hs-rumbo.nuevo{animation:hs-late 1.6s ease-out}@keyframes hs-late{0%{transform:translateX(-10px);opacity:0}25%{transform:none;opacity:1}}
+ .hs-lugar{position:absolute;left:0;right:0;top:22%;text-align:center;opacity:0;transition:opacity .9s;text-shadow:0 1px 14px rgba(5,3,14,.85)}.hs-lugar.on{opacity:1}
++.hs-lugar.tras{transition-delay:.35s}.hs-lugar.sigue{z-index:1}.hs-lugar.sigue b{transition:transform 1s cubic-bezier(.4,0,.15,1)}.hs-lugar.sigue span{animation:hs-sale .8s .55s both}.hs-lugar.ya,.hs-lugar.ya b{transition:none}@keyframes hs-sale{from{opacity:0}}
+ .hs-lugar b{display:block;font:500 clamp(22px,3.4vw,38px)/1.15 var(--fd);letter-spacing:.02em;text-wrap:balance;padding:0 20px}.hs-lugar span{display:block;margin-top:8px;color:#d3c8f5;font-size:16px}
+ .hs-avisos{position:absolute;right:calc(18px + env(safe-area-inset-right,0px));top:calc(70px + env(safe-area-inset-top,0px));display:grid;justify-items:end;gap:8px;max-width:min(340px,calc(100vw - 36px))}
+ .hs-aviso{padding:9px 14px;border:1px solid var(--hs-linea);border-radius:12px;background:var(--hs-panel);font-size:14.5px;line-height:1.35;opacity:0;transform:translateX(14px);transition:opacity .35s,transform .35s;text-wrap:pretty}.hs-aviso.on{opacity:1;transform:none}.hs-aviso b{display:block;font:600 11px/1.4 var(--fm);color:var(--hs-g)}
+@@ -24,7 +25,7 @@
+ .hs-dice p{margin:5px 0 0;min-height:1.5em;font-size:17px;line-height:1.5;text-wrap:pretty}.hs-dice p .f{opacity:0}
+ .hs-dice .sig{position:absolute;right:14px;top:12px;display:flex;align-items:center;gap:7px;font:500 11.5px/1 var(--fm);color:var(--hs-s)}
+ .hs-dice.radio{width:min(560px,calc(100vw - 28px));padding:10px 16px 11px;pointer-events:none;border-style:solid}.hs-dice.radio p{font-size:16px}
+-.hs.con-ficha .hs-dice{bottom:auto;top:calc(20px + env(safe-area-inset-top,0px))}
++.hs.arriba .hs-dice{bottom:auto;top:calc(20px + env(safe-area-inset-top,0px))}
+ .hs-hablando .hs-dedos{opacity:0!important;pointer-events:none!important;transition:opacity .2s}
+ .hs-con-ficha .cm-btns,.hs-con-ficha .cm-ghost,.hs-con-panel .cm-btns,.hs-con-panel .cm-ghost,.hs-vuelo .cm-btns,.hs-vuelo .cm-ghost,.hs-cargando .hs-dedos{opacity:0!important}.hs-con-ficha .cm-btn,.hs-con-panel .cm-btn,.hs-vuelo .cm-btn,.hs-cargando .cm-btn,.hs-hablando .cm-btn{pointer-events:none!important}
+ .hs-tactil .hs-dice{bottom:calc(18px + env(safe-area-inset-bottom,0px))}.hs-tactil .hs-dice.radio{bottom:auto;top:calc(92px + env(safe-area-inset-top,0px))}.hs-tactil .hs-lugar{top:33%}
+@@ -37,7 +38,7 @@
+ .hs-papel label{display:block;margin:4px 0 2px;font-size:15px;color:#6f6a7d}.hs-papel input{display:block;box-sizing:border-box;width:100%;min-height:52px;margin:0;padding:6px 2px 4px;border:0;border-bottom:2px solid #8a744e;border-radius:0;background:none;color:#4a4458;font:italic 500 23px/1.3 var(--fb);outline-offset:4px;user-select:text;-webkit-user-select:text}.hs-papel input::placeholder{color:#a99d8c;opacity:1}.hs-papel input:focus{outline:none;border-bottom-color:#5b3fa0}.hs-papel .hs-fila{margin-top:8px}.hs-papel .hs-b.otro{color:#5b3fa0;background:#efe6d2}
+ .hs-papel .hs-b{margin-top:14px;color:#f7f2ff;background:#5b3fa0;border-color:#5b3fa0}.hs-papel .hs-b kbd{background:#432c7c;border-color:#7d62c4;color:#efe6d2}
+ .hs-ficha{position:absolute;left:50%;bottom:calc(34px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(520px,calc(100vw - 28px));padding:14px 18px;border:1px solid var(--hs-linea);border-radius:14px;background:var(--hs-panel);text-align:center;pointer-events:auto}
+-.hs-ficha h3{margin:0;font:600 17px/1.3 var(--fb)}.hs-ficha p{margin:5px 0 0;font-size:16px;line-height:1.45;color:#d8cff5;text-wrap:pretty}
++.hs-ficha.corta p{display:none}.hs-ficha h3{margin:0;font:600 17px/1.3 var(--fb)}.hs-ficha p{margin:5px 0 0;font-size:16px;line-height:1.45;color:#d8cff5;text-wrap:pretty}
+ .hs-fila{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin-top:12px}
+ .hs-b{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;padding:8px 18px;border:1px solid var(--hs-linea);border-radius:999px;background:#1c1436;font:600 14px/1.2 var(--fb)}.hs-b:hover{border-color:var(--hs-a)}.hs-b.pri{background:var(--hs-a);border-color:var(--hs-a);color:#07050f}
+ .hs-pausa{width:min(720px,100%);padding:26px 28px;border:1px solid var(--hs-linea);border-radius:18px;background:#120c24}
+@@ -48,14 +49,15 @@
+ .hs-parar{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));display:grid;grid-auto-flow:column;place-content:center;gap:5px;width:46px;height:46px;border:1px solid var(--hs-linea);border-radius:50%;background:var(--hs-panel);touch-action:manipulation}.hs-parar i{width:4px;height:15px;border-radius:2px;background:#d8cff5}.hs-parar:active{border-color:var(--hs-a);background:#2c2050}
+ .hs-pistas{position:absolute;left:50%;bottom:calc(30px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;padding:9px 16px;border:1px solid var(--hs-linea);border-radius:14px;background:var(--hs-panel);font-size:14px;color:#d8cff5;transition:opacity .6s;max-width:calc(100vw - 24px)}.hs-pistas span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+ .hs-suelto{position:absolute;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));background:var(--hs-panel);color:#d8cff5}
+-.hs-carga{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:#07050f;transition:opacity .7s;pointer-events:auto}.hs-carga.fuera{opacity:0;pointer-events:none}
+-.hs-carga b{font:500 clamp(24px,4.4vw,44px)/1.15 var(--fd);text-wrap:balance}.hs-carga span{color:var(--hs-s);min-height:1.5em}.hs-carga i{display:block;width:min(320px,70vw);height:3px;border-radius:3px;background:#2a2048;overflow:hidden}.hs-carga i::after{content:'';display:block;height:100%;background:linear-gradient(90deg,var(--hs-a),var(--hs-g));transform:scaleX(var(--k,0));transform-origin:0 50%;transition:transform .3s}
++.hs-carga{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:#07050f;transition:opacity .7s;pointer-events:auto}.hs-carga.fuera{opacity:0;pointer-events:none}.hs-carga>*{transition:opacity .25s}.hs-carga.fuera>*{opacity:0}
++.hs-carga b{font:500 clamp(24px,4.4vw,44px)/1.15 var(--fd);letter-spacing:.02em;text-wrap:balance}.hs-carga span{color:var(--hs-s);min-height:1.5em}.hs-carga i{display:block;width:min(320px,70vw);height:3px;border-radius:3px;background:#2a2048;overflow:hidden}.hs-carga i::after{content:'';display:block;height:100%;background:linear-gradient(90deg,var(--hs-a),var(--hs-g));transform:scaleX(var(--k,0));transform-origin:0 50%;transition:transform .3s}
+ @media (max-width:640px) and (min-height:431px){.hs-tactil .hs-accion{bottom:calc(262px + env(safe-area-inset-bottom,0px))}}
++@media (max-width:340px){.hs-dice.radio p{font-size:15px;line-height:1.45}}
+ @media (max-width:640px){.hs-dice p{font-size:16px}.hs-papel{padding:24px 22px 20px}.hs-papel p{font-size:17px}}
+ @media (max-height:430px){.hs-dice p{font-size:15px;line-height:1.4}.hs-op{grid-template-columns:1fr 1fr}.hs-lugar,.hs-tactil .hs-lugar{top:49%}.hs-tactil .hs-avisos{right:calc(72px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px))}.hs-tactil .hs-dice.radio{width:min(560px,calc(100vw - 216px - 2*env(safe-area-inset-right,0px)))}.hs-rumbo{max-width:min(280px,42vw)}.hs-rumbo span{font-size:13.5px}.hs-tactil .hs-accion{bottom:calc(18px + env(safe-area-inset-bottom,0px))}.hs-velo{padding:10px}.hs-papel.con-dibujo{max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px)}.hs-pausa{padding:13px 18px}.hs-pausa h2{font-size:20px}.hs-pausa>p{margin:2px 0 9px;font-size:14.5px}.hs-cols h3{margin-bottom:6px}.hs-aj{gap:6px}.hs-aj button{min-height:38px;padding:5px 12px;font-size:14px}.hs-teclas{gap:5px 10px;font-size:13.5px}.hs-pausa .hs-fila{bottom:-10px;margin:4px -18px -13px;padding:8px 18px 13px}}
+ @media (max-height:620px){.hs-tactil .hs-aviso{padding:7px 12px;font-size:13.5px;line-height:1.3}.hs-tactil .hs-aviso b{display:inline;margin-right:8px}}
+ @media (max-height:330px){.hs-dedos .cm-btns{gap:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}.hs-dedos .cm-btn{min-width:52px;height:52px;padding:0 10px;border-radius:26px}}
+-@media (prefers-reduced-motion:reduce){.hs *{animation:none!important;transition-duration:.01s!important}}`;
++@media (prefers-reduced-motion:reduce){.hs *{animation:none!important;transition:none!important}}`;
+ const E = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; }, dormir = ms => new Promise(r => setTimeout(r, ms));
+ const TECLA = { KeyE: 'E', Space: 'Espacio', ShiftLeft: 'Mayús', KeyF: 'F', Escape: 'Esc' };
+ 
+@@ -66,10 +68,10 @@
+     r.innerHTML = `<div class="hs-mira"></div><svg class="hs-aro" viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="none" stroke="#2a2048" stroke-width="3"/><circle class="k" cx="22" cy="22" r="19" fill="none" stroke="#7fd6ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="119.4" stroke-dashoffset="119.4" transform="rotate(-90 22 22)"/></svg>
+ <button class="hs-accion" type="button" tabindex="-1" hidden><kbd>E</kbd><span></span></button><div class="hs-lugar" aria-live="polite"><b></b><span></span></div><div class="hs-rumbo" hidden><b></b><span></span></div><div class="hs-avisos" aria-live="polite"></div>${tactil ? '<button class="hs-parar" type="button" aria-label="Pausa"><i></i><i></i></button>' : ''}
+ <div class="hs-dice" role="log" aria-live="polite" hidden><b></b><p></p><div class="hs-op" hidden></div><div class="sig">${tactil ? '' : '<kbd>E</kbd>'}<span>${tactil ? 'Toca para seguir' : 'Seguir'}</span></div></div><div class="hs-pistas" hidden></div>`;
+-    const $ = s => r.querySelector(s); this.mira = $('.hs-mira'); this.aro = $('.hs-aro'); this.aroK = $('.hs-aro .k'); this.accion = $('.hs-accion'); this.accionT = $('.hs-accion span'); this.lugarE = $('.hs-lugar'); this.rumboE = $('.hs-rumbo'); this.avisos = $('.hs-avisos'); this.dice = $('.hs-dice'); this.pistasE = $('.hs-pistas');
++    const $ = s => r.querySelector(s); this.mira = $('.hs-mira'); this.aro = $('.hs-aro'); this.aroK = $('.hs-aro .k'); this.accion = $('.hs-accion'); this.accionT = $('.hs-accion span'); this.lugarE = $('.hs-lugar'); this.rumboE = $('.hs-rumbo'); this.avisos = $('.hs-avisos'); this.dice = $('.hs-dice'); this.pistasE = $('.hs-pistas'); this.pararE = $('.hs-parar');
+     this.dice.addEventListener('click', e => { if (!e.target.closest('.hs-op') && !(this.habla?.opciones && this.habla.fin)) this.sigue(); }); this.accion.addEventListener('pointerdown', e => { e.preventDefault(); this.alUsar?.(true); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) this.accion.addEventListener(t, () => this.alUsar?.(false));
+     $('.hs-parar')?.addEventListener('click', () => this.alParar?.());
+-    this.cola = []; this.habla = null; this.texto = ''; this.abiertos = new Set(); this._otroPulgar(r); if (tactil && typeof ResizeObserver === 'function') new ResizeObserver(() => this.coloca()).observe(r);
++    this.cola = []; this.habla = null; this.texto = ''; this.abiertos = new Set(); this._otroPulgar(r); if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.coloca()).observe(r);
+   }
+   /** Con un pulgar en el mando, los navegadores no dan clic al toque del otro: se lo damos aquí, o no habría forma de dejar algo, contestar o pausar andando. */
+   _otroPulgar(r) {
+@@ -78,18 +80,38 @@
+     for (const t of ['pointerup', 'pointercancel']) r.addEventListener(t, fin, true); r.addEventListener('click', e => { if (e.isTrusted && ult && performance.now() - ult.t < 400 && ult.b.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } }, true);
+   }
+   muestra(si) { this.raiz.style.visibility = si ? '' : 'hidden'; }
+-  /** Con los dedos, la radio va arriba: siempre por debajo de lo que toca hacer, y los avisos por debajo de ella. En una pantalla estrecha, los avisos van también por debajo de lo que toca hacer; en un móvil tumbado, entre lo que toca hacer y la pausa, que es donde queda sitio. */
++  /** Que nada de lo que se lee pise a lo demás.
++   *  Con algo en la mano, quien habla va arriba, por debajo de lo que toca hacer y de la pausa. Si no cabe todo, primero se quita de en medio lo que toca hacer y, si ni así, lo que se lleva en la mano, solo mientras se habla.
++   *  Con los dedos, la radio va siempre arriba, por debajo de lo que toca hacer, y los avisos por debajo de ella. En una pantalla estrecha, los avisos van también por debajo de lo que toca hacer; en un móvil tumbado, entre lo que toca hacer y la pausa, que es donde queda sitio. */
+   coloca() {
+-    const d = this.dice, r = this.rumboE, a = this.avisos, alto = this.raiz.clientHeight, bajoR = r.hidden ? 0 : r.offsetTop + r.offsetHeight + 8, tumbado = this.tactil && alto > 0 && alto <= 430 && !this.fichaE; let bajoA = 0;
+-    if (tumbado) { a.style.top = ''; a.style.maxWidth = `${Math.min(340, a.offsetLeft + a.offsetWidth - (r.hidden ? 18 : r.offsetLeft + r.offsetWidth + 10))}px`; if (a.firstChild) bajoA = a.offsetTop + a.offsetHeight + 8; }
+-    if (this.tactil && !d.hidden) { const t = Math.max(bajoR, bajoA > (bajoR || 92) ? bajoA : 0); d.style.top = d.classList.contains('radio') && t ? `${t}px` : ''; }
++    const R = this.raiz, W = R.clientWidth, H = R.clientHeight; if (!W) return; const d = this.dice, r = this.rumboE, a = this.avisos, f = this.fichaE, x = this.sueltoE, z = this.pararE, op = d.children[2], radio = d.classList.contains('radio');
++    const bajoR = r.hidden ? 0 : r.offsetTop + r.offsetHeight + 8, bajoZ = z ? z.offsetTop + z.offsetHeight + 8 : 0, tumbado = this.tactil && H <= 430; let sinR = false, espera = false, corta = false, alto = 0, y = H, lado = 0, cruzaR = false; R.classList.remove('arriba'); d.style.top = '';
++    if (!d.hidden) {
++      const ve = op.hidden; op.hidden = !op.firstChild; alto = d.offsetHeight; y = d.offsetTop; op.hidden = ve; lado = (W - d.offsetWidth) / 2; cruzaR = !r.hidden && lado < r.offsetLeft + r.offsetWidth + 8;   // con las respuestas ya contadas: que no salte al salir
++      if (f) {
++        const tope = f.offsetTop - 8, alta = z && W - lado > z.offsetLeft - 8 ? bajoZ : z ? z.offsetTop : 20, t = cruzaR ? Math.max(alta, bajoR) : alta;
++        if (t + alto <= tope || radio || alta + alto <= tope) { sinR = cruzaR && t + alto > tope; y = sinR ? alta : t; corta = y + alto > tope; R.classList.add('arriba'); d.style.top = `${y}px`; } else espera = true;
++      }
++      if (!f || espera) sinR = !radio && cruzaR && y < bajoR;
++    }
++    R.classList.toggle('sin-rumbo', sinR); f?.classList.toggle('espera', espera); f?.classList.toggle('corta', corta); if (x) { x.style.bottom = ''; if (!d.hidden && y + alto > x.offsetTop - 8 && W - lado > x.offsetLeft - 8) x.style.bottom = `${H - y + 8}px`; }
++    let bajoA = 0; if (tumbado) { a.style.top = ''; a.style.maxWidth = `${Math.min(340, a.offsetLeft + a.offsetWidth - (r.hidden || sinR ? 18 : r.offsetLeft + r.offsetWidth + 10))}px`; if (a.firstChild) bajoA = a.offsetTop + a.offsetHeight + 8; }
++    if (this.tactil && radio && !d.hidden && !f) { const t = Math.max(bajoR, bajoA > (bajoR || 92) ? bajoA : 0); if (t) d.style.top = `${t}px`; }
+     if (tumbado) return; a.style.maxWidth = ''; const bajoD = !d.hidden && d.offsetTop < 160 ? d.offsetTop + d.offsetHeight + 8 : 0, bajo = Math.max(bajoD, r.offsetLeft + r.offsetWidth > (a.offsetParent?.clientWidth || 1e4) - 358 ? bajoR : 0); a.style.top = bajo ? `${bajo}px` : '';
+   }
+   // ——— usar ———
+   puedeUsar(texto, tecla = 'E') { if (texto === this.texto) return; this.texto = texto; this.accion.hidden = !texto; this.mira.classList.toggle('on', !!texto); if (texto) { this.accionT.textContent = texto; this.accion.firstChild.textContent = tecla; } }
+   carga(k) { this.aro.classList.toggle('on', k > 0); this.aroK.setAttribute('stroke-dashoffset', 119.4 * (1 - k)); }
+   // ——— carteles ———
+-  lugar(nombre, sub = '', ms = 3600) { const [b, s] = this.lugarE.children; b.textContent = nombre; s.textContent = sub; this.lugarE.classList.add('on'); clearTimeout(this._l); this._l = setTimeout(() => this.lugarE.classList.remove('on'), ms); }
++/** El nombre del sitio. Si el telón que se está abriendo lleva ese mismo, no se cruzan los dos: el del telón sube hasta aquí. Si lleva otro, espera a que se vaya. */
++  lugar(nombre, sub = '', ms = 3600) {
++    const L = this.lugarE, [b, s] = L.children, t = nombre && this.cort?.isConnected ? this.cort.firstChild : null; b.textContent = nombre; s.textContent = sub; b.style.transform = ''; L.classList.remove('sigue', 'tras');
++    if (t?.textContent) {
++      const A = t.getBoundingClientRect(), B = b.getBoundingClientRect(), k = parseFloat(getComputedStyle(t).fontSize) / parseFloat(getComputedStyle(b).fontSize);
++      if (t.textContent === nombre && Math.abs(A.height - B.height * k) < 4) { t.style.visibility = 'hidden'; L.classList.add('sigue', 'ya', 'on'); b.style.transform = `translateY(${A.top + A.height / 2 - B.top - B.height / 2}px) scale(${k})`; void L.offsetWidth; L.classList.remove('ya'); b.style.transform = ''; } else L.classList.add('tras');
++    }
++    L.classList.add('on'); clearTimeout(this._l); this._l = setTimeout(() => L.classList.remove('on', 'tras'), ms);
++  }
+   rumbo(titulo, texto, color) { if (!texto) { this.rumboE.hidden = true; this.coloca(); return; } const [b, s] = this.rumboE.children; if (s.textContent === texto && !this.rumboE.hidden) return; b.textContent = titulo; s.textContent = texto; if (color) this.rumboE.style.setProperty('--hs-c', color); this.rumboE.hidden = false; this.rumboE.classList.remove('nuevo'); void this.rumboE.offsetWidth; this.rumboE.classList.add('nuevo'); this.coloca(); }
+   aviso(texto, titulo = '') { if (this.avisarFuera) return this.avisarFuera(titulo ? `${titulo}: ${texto}` : texto); const a = E('div', 'hs-aviso'); if (titulo) a.append(Object.assign(E('b'), { textContent: titulo })); a.append(texto); this.avisos.append(a); this.coloca(); requestAnimationFrame(() => a.classList.add('on')); while (this.avisos.children.length > (this.tactil && innerHeight < 460 ? 2 : 3)) this.avisos.firstChild.remove(); setTimeout(() => { a.classList.remove('on'); setTimeout(() => a.remove(), 400); }, 3200 + Math.max(0, texto.length - 48) * 66); }
+   pistas(lista, ms = 9000) { if (!lista) { this.pistasE.hidden = true; return; } this.pistasE.innerHTML = lista.map(([k, t]) => `<span>${[].concat(k).map(x => `<kbd>${x}</kbd>`).join('')} ${t}</span>`).join(''); this.pistasE.style.opacity = 1; this.pistasE.hidden = false; clearTimeout(this._p); this._p = setTimeout(() => { this.pistasE.style.opacity = 0; setTimeout(() => { this.pistasE.hidden = true; }, 600); }, ms); }
+@@ -97,12 +119,12 @@
+   /** quien: { nombre, color, voz, medio } · espera: la conversación aguarda a que se siga · opciones: [texto, …]. Promesa: undefined o el número elegido. */
+   decir(quien, texto, { espera = true, opciones = null, vistas = null, pausa = 0, alEmpezar = null } = {}) { return new Promise(ok => { this.cola.push({ quien, texto, espera, opciones, vistas, pausa, alEmpezar, ok }); if (!this.habla) this._siguiente(); }); }
+   _siguiente() {
+-    const h = this.habla = this.cola.shift(); if (!h) { this.dice.hidden = true; this.coloca(); this.alHablar?.(false); return; } const d = this.dice, [b, p, op, sig] = d.children; d.hidden = false; d.classList.toggle('radio', !h.espera && !h.opciones); d.style.setProperty('--hs-c', h.quien.color || '#b59bff'); b.textContent = h.quien.nombre; if (h.quien.medio) b.append(Object.assign(E('i'), { textContent: h.quien.medio })); op.hidden = true; op.innerHTML = ''; sig.hidden = !h.espera || !!h.opciones; sig.style.visibility = 'hidden'; this.alHablar?.(true, h);
++    const h = this.habla = this.cola.shift(); if (!h) { this.dice.hidden = true; this.coloca(); this.alHablar?.(false); return; } const d = this.dice, [b, p, op, sig] = d.children; d.hidden = false; d.classList.toggle('radio', !h.espera && !h.opciones); d.style.setProperty('--hs-c', h.quien.color || '#b59bff'); b.textContent = h.quien.nombre; if (h.quien.medio) b.append(Object.assign(E('i'), { textContent: h.quien.medio })); op.hidden = true; op.replaceChildren(...(h.opciones || []).map((t, i) => { const b = E('button'); b.type = 'button'; b.append(Object.assign(E('kbd'), { textContent: i + 1 }), t); if (h.vistas?.has(i)) b.classList.add('visto'); b.addEventListener('pointerdown', () => { b._mio = true; }); b.addEventListener('click', e => { if (b._mio || e.detail === 0) this.elige(i); }); b.addEventListener('pointerenter', () => { h.sel = i; this._pintaSel(); }); return b; })); sig.hidden = !h.espera || !!h.opciones; sig.style.visibility = 'hidden'; this.alHablar?.(true, h);
+     h.letras = [...h.texto]; h.n = 0; h.t = 0; h.fin = false; p.innerHTML = ''; h.a = document.createTextNode(''); h.b = E('span', 'f'); h.b.textContent = h.texto; p.append(h.a, h.b); this.coloca(); h.alEmpezar?.(); this.alEmpezar?.(h); if (matchMedia('(prefers-reduced-motion: reduce)').matches) this._acaba();
+   }
+   _acaba() {
+     const h = this.habla; if (!h || h.fin) return; h.fin = true; h.a.textContent = h.texto; h.b.textContent = ''; const [, , op, sig] = this.dice.children; h.t = 0;
+-    if (h.opciones) { op.hidden = false; h.sel = 0; op.replaceChildren(...h.opciones.map((t, i) => { const b = E('button'); b.type = 'button'; b.append(Object.assign(E('kbd'), { textContent: i + 1 }), t); if (h.vistas?.has(i)) b.classList.add('visto'); b.addEventListener('pointerdown', () => { b._mio = true; }); b.addEventListener('click', e => { if (b._mio || e.detail === 0) this.elige(i); }); b.addEventListener('pointerenter', () => { h.sel = i; this._pintaSel(); }); return b; })); this._pintaSel(); this.alElegir?.(true); } else sig.style.visibility = '';
++    if (h.opciones) { op.hidden = false; h.sel = 0; this._pintaSel(); this.alElegir?.(true); } else sig.style.visibility = '';
+   }
+   _pintaSel() { const h = this.habla; [...this.dice.children[2].children].forEach((b, i) => b.classList.toggle('on', i === h.sel)); }
+   elige(i) { const h = this.habla; if (!h?.opciones || !h.fin || i >= h.opciones.length) return false; this.alElegir?.(false); this.dice.children[2].hidden = true; h.ok(i); this._siguiente(); return true; }
+@@ -129,10 +151,10 @@
+     });
+   }
+   /** Lo que se tiene en la mano: título, nota y botones. */
+-  ficha({ titulo, texto, botones }) { this.quitaFicha(); const c = this.fichaE = E('div', 'hs-ficha'); c.append(Object.assign(E('h3'), { textContent: titulo })); if (texto) c.append(Object.assign(E('p'), { textContent: texto })); const f = E('div', 'hs-fila'); botones.forEach(([t, k, fn], i) => { const b = E('button', 'hs-b' + (i ? '' : ' pri')); b.type = 'button'; if (!this.tactil) b.append(Object.assign(E('kbd'), { textContent: k })); b.append(t); let mio = false; b.addEventListener('pointerdown', () => { mio = true; }); b.addEventListener('click', e => { if (mio || e.detail === 0) fn(); }); f.append(b); }); c.append(f); this.raiz.classList.add('con-ficha'); this.raiz.parentNode?.classList.add('hs-con-ficha'); this.raiz.append(c); }
+-  quitaFicha() { this.fichaE?.remove(); this.fichaE = null; this.raiz.classList.remove('con-ficha'); this.raiz.parentNode?.classList.remove('hs-con-ficha'); }
++  ficha({ titulo, texto, botones }) { this.quitaFicha(); const c = this.fichaE = E('div', 'hs-ficha'); c.append(Object.assign(E('h3'), { textContent: titulo })); if (texto) c.append(Object.assign(E('p'), { textContent: texto })); const f = E('div', 'hs-fila'); botones.forEach(([t, k, fn], i) => { const b = E('button', 'hs-b' + (i ? '' : ' pri')); b.type = 'button'; if (!this.tactil) b.append(Object.assign(E('kbd'), { textContent: k })); b.append(t); let mio = false; b.addEventListener('pointerdown', () => { mio = true; }); b.addEventListener('click', e => { if (mio || e.detail === 0) fn(); }); f.append(b); }); c.append(f); this.raiz.parentNode?.classList.add('hs-con-ficha'); this.raiz.append(c); this.coloca(); }
++  quitaFicha() { if (!this.fichaE) return; this.fichaE.remove(); this.fichaE = null; this.raiz.parentNode?.classList.remove('hs-con-ficha'); this.coloca(); }
+   /** Un botón suelto, abajo a la derecha: para saltar algo que se está viendo. */
+-  suelto(texto, tecla, fn) { this.quitaSuelto(); const b = this.sueltoE = E('button', 'hs-b hs-suelto'); b.type = 'button'; if (!this.tactil) b.append(Object.assign(E('kbd'), { textContent: tecla })); b.append(texto); b.addEventListener('click', () => fn()); this.raiz.append(b); }
++  suelto(texto, tecla, fn) { this.quitaSuelto(); const b = this.sueltoE = E('button', 'hs-b hs-suelto'); b.type = 'button'; if (!this.tactil) b.append(Object.assign(E('kbd'), { textContent: tecla })); b.append(texto); b.addEventListener('click', () => fn()); this.raiz.append(b); this.coloca(); }
+   quitaSuelto() { this.sueltoE?.remove(); this.sueltoE = null; }
+   cierraPanel() { const a = [...this.abiertos].pop(); if (!a) return false; a.cerrar(); return true; }
+   pausa({ titulo, texto, ajustes, botones, teclas }) {
+@@ -140,6 +162,6 @@
+   }
+   // ——— pantalla de carga propia, para la página suelta ———
+   /** `color` y `entra`: en vez de aparecer de golpe, se funde a ese color en tantos segundos. */
+-  cortina(nombre, { color = '', entra = 0 } = {}) { const c = this.cort = E('div', 'hs-carga', '<b></b><i></i><span></span>'); c.firstChild.textContent = nombre; if (color) c.style.background = color; if (entra) { c.style.transitionDuration = `${entra}s`; c.classList.add('fuera'); } const capa = this.raiz.parentNode; capa?.classList.add('hs-cargando'); this.raiz.append(c); if (entra) { void c.offsetWidth; c.classList.remove('fuera'); } return { cubre: dormir(entra * 1000 + (entra ? 40 : 0)), pon: (k, t) => { c.children[1].style.setProperty('--k', k); if (t) c.lastChild.textContent = t; }, async quita() { c.classList.add('fuera'); await dormir(420); if (!capa?.querySelector('.hs-carga:not(.fuera)')) capa?.classList.remove('hs-cargando'); await dormir(300); c.remove(); } }; }
++  cortina(nombre, { color = '', entra = 0 } = {}) { this.lugarE.classList.remove('sigue'); const c = this.cort = E('div', 'hs-carga', '<b></b><i></i><span></span>'); c.firstChild.textContent = nombre; if (color) c.style.background = color; if (entra) { c.style.transitionDuration = `${entra}s`; c.classList.add('fuera'); } const capa = this.raiz.parentNode; capa?.classList.add('hs-cargando'); this.raiz.append(c); if (entra) { void c.offsetWidth; c.classList.remove('fuera'); } return { cubre: dormir(entra * 1000 + (entra ? 40 : 0)), pon: (k, t) => { c.children[1].style.setProperty('--k', k); if (t) c.lastChild.textContent = t; }, async quita() { c.classList.add('fuera'); await dormir(420); if (!capa?.querySelector('.hs-carga:not(.fuera)')) capa?.classList.remove('hs-cargando'); await dormir(300); c.remove(); } }; }
+   dispose() { this.callar(); this.raiz.remove(); }
+ }
+diff -ruN a/pruebas/alcance.mjs b/pruebas/alcance.mjs
+--- a/pruebas/alcance.mjs	1970-01-01 00:00:00.000000000 +0000
++++ b/pruebas/alcance.mjs	2026-12-29 14:31:06.375959972 +0000
+@@ -0,0 +1,37 @@
++#!/usr/bin/env node
++// alcance.mjs · ¿Se llega andando a todo lo que se usa? Recorre un sitio entero, de medio metro en medio metro, con el cuerpo de verdad del capitán y sin saltar, y dice qué letreros no se alcanzan desde la entrada.
++//   node modulos/historia/pruebas/servir.mjs 8123 &   node modulos/historia/pruebas/alcance.mjs http://127.0.0.1:8123 /modulos/historia/sitios/telmo.js [otro.js …] [contra=/modulos/historia/motor/otro-capitan.js]
++// Con `contra=`, lo hace también con ese otro `capitan.js` y dice qué ha cambiado: lo que se alcanza de más o de menos, y los rincones a los que ya no se entra. Sin capítulo, todo lo que abre la historia (puertas, trampillas) está como al llegar.
++import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
++const [, , BASE = 'http://127.0.0.1:8123', ...resto] = process.argv, contra = resto.find(x => x.startsWith('contra='))?.slice(7), sitios = resto.filter(x => !x.includes('=')); let mal = 0;
++for (const s of sitios) {
++  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 160, height: 90 } }); p.on('pageerror', e => console.log('  [ERROR]', String(e.stack || e).slice(0, 300)));
++  try {
++    await p.goto(`${BASE}/modulos/historia/banco.html?prueba=1&limpio=1&calidad=bajo&sinluz=1&sitio=${s}`); await p.waitForFunction(() => window.fallo || window.listo, null, { timeout: 170000 });
++    const r = await p.evaluate(async ({ contra }) => {
++      if (window.fallo) throw new Error(window.fallo.slice(0, 200)); const M = window.motor, T = M.sitio, ch = T.choques, F = T.ficha, C0 = M.capitan, L = 0.5, OJO = 1.65; ch.refresca(); if (C0.andares) return { raro: true }; if ((F.gravedad ?? 1) <= 0.02) return { flota: true };
++      const inunda = async url => {
++        const { Capitan } = await import(url), c = new Capitan(C0.camara.clone()), t0 = performance.now(); c.gravedad(C0.g); c.andar = 3.1; c.fondo = F.fondo ?? -60; c.limite = C0.limite; let cae = 0; c.cae = () => { cae = 1; };
++        const e = F.entrada || {}, vistos = new Map(), clave = (x, y, z) => Math.round(x / L) + ',' + Math.round(y / 0.35) + ',' + Math.round(z / L), cola = [], pon = q => { const k = clave(q.x, q.y, q.z); if (!vistos.has(k)) { vistos.set(k, q); cola.push(q); } };
++        c.coloca(e.x || 0, (e.y || 0) + 0.02, e.z || 0); c.enSuelo = true; for (let i = 0; i < 10; i++) c.paso(1 / 30, { x: 0, y: 0, corre: false, salta: false, sube: 0 }, ch); pon({ x: c.pos.x, y: c.pos.y, z: c.pos.z }); let n = 0, y0 = performance.now();
++        while (cola.length && vistos.size < 60000 && performance.now() - t0 < 75000) {
++          const q = cola.shift(); for (let d = 0; d < 8; d++) {
++            const a = d * Math.PI / 4, r = d & 1 ? L * Math.SQRT2 : L, X = Math.round(q.x / L) * L + Math.round(Math.sin(a) * r / L) * L, Z = Math.round(q.z / L) * L + Math.round(Math.cos(a) * r / L) * L; let ya = false; for (let k = -1; k <= 1 && !ya; k++) ya = vistos.has(Math.round(X / L) + ',' + (Math.round(q.y / 0.35) + k) + ',' + Math.round(Z / L)); if (ya) continue;
++            cae = 0; c.coloca(q.x, q.y, q.z, 0); c.enSuelo = true; for (let k = 0; k < 14 && !cae; k++) { const dx = X - c.pos.x, dz = Z - c.pos.z; if (dx * dx + dz * dz < 0.02) break; c.yaw = Math.atan2(-dx, -dz); c.paso(1 / 30, { x: 0, y: 1, corre: false, salta: false, sube: 0 }, ch); } for (let k = 0; k < 40 && !c.enSuelo && !cae; k++) c.paso(1 / 30, { x: 0, y: 0, corre: false, salta: false, sube: 0 }, ch);
++            if (!cae && c.enSuelo && Math.hypot(c.pos.x - X, c.pos.z - Z) < 0.36) pon({ x: c.pos.x, y: c.pos.y, z: c.pos.z });
++          } if (++n % 24 === 0 && performance.now() - y0 > 40) { await new Promise(r => setTimeout(r, 0)); y0 = performance.now(); }
++        }
++        const V3 = C0.pos.constructor, en = new V3(), usos = T.R.usables.map(u => { const o = u.en; if (o.isMatrix4) en.setFromMatrixPosition(o); else if (o.isObject3D) o.getWorldPosition(en); else en.set(o.x, o.y, o.z); let mejor = 1e9, llega = false; for (const q of vistos.values()) { const dx = en.x - q.x, dy = en.y - q.y - OJO, dz = en.z - q.z, d = Math.hypot(dx, dy, dz); if (d < mejor) mejor = d; if (!llega && d <= u.radio + 0.75 && (d <= 0.5 || u.atraves || ch.libre(q.x, q.y + OJO, q.z, dx / d, dy / d, dz / d, d - Math.min(u.margen ?? 0.32, d * (u.margen ? 0.6 : 0.4))))) llega = true; } return { id: u.id || u.texto, llega, d: +mejor.toFixed(2), en: [en.x, en.y, en.z].map(v => +v.toFixed(1)), activo: !!u.activo }; });
++        return { vistos, usos, ms: Math.round(performance.now() - t0), entero: !cola.length };
++      };
++      const a = await inunda('/modulos/historia/motor/capitan.js'), o = contra ? await inunda(contra) : null, sale = { celdas: a.vistos.size, ms: a.ms, entero: a.entero, usos: a.usos.length, no: a.usos.filter(u => !u.llega) }; if (!o) return sale;
++      sale.antes = { celdas: o.vistos.size, ms: o.ms, entero: o.entero }; sale.pierde = a.usos.filter((u, i) => !u.llega && o.usos[i].llega); sale.gana = a.usos.filter((u, i) => u.llega && !o.usos[i].llega);
++      const junta = (A, B) => { const F2 = [...A.values()].filter(q => { for (let i = -1; i <= 1; i++) if (B.has(Math.round(q.x / L) + ',' + (Math.round(q.y / 0.35) + i) + ',' + Math.round(q.z / L))) return false; return true; }), G = []; for (const q of F2) { let g = G.find(g => g.some(w => Math.hypot(w.x - q.x, w.z - q.z) < 0.9 && Math.abs(w.y - q.y) < 0.6)); if (g) g.push(q); else G.push([q]); } return G.map(g => ({ n: g.length, x: +(g.reduce((a, q) => a + q.x, 0) / g.length).toFixed(1), y: +(g.reduce((a, q) => a + q.y, 0) / g.length).toFixed(2), z: +(g.reduce((a, q) => a + q.z, 0) / g.length).toFixed(1) })).sort((a, b) => b.n - a.n); };
++      sale.cerrado = junta(o.vistos, a.vistos).filter(g => g.n > 2).slice(0, 14); sale.abierto = junta(a.vistos, o.vistos).filter(g => g.n > 2).slice(0, 8); return sale;
++    }, { contra });
++    const nombre = s.split('/').pop().replace('.js', ''); if (r.raro || r.flota) { console.log(nombre.padEnd(12), r.raro ? 'anda a su manera: no se mira aquí' : 'se flota: no se mira aquí'); await b.close(); continue; }
++    console.log(nombre.padEnd(12), `${r.celdas} casillas en ${(r.ms / 1000).toFixed(0)} s${r.entero ? '' : ' (sin terminar)'} · ${r.usos} letreros${r.no.length ? ` · ${r.no.length} no se alcanzan: ${r.no.map(u => `${u.id} (${u.d} m)`).join(', ')}` : ', todos se alcanzan'}`);
++    if (contra) { if (r.pierde.length) { mal++; console.log('   ANTES SÍ Y AHORA NO:', JSON.stringify(r.pierde)); } if (r.gana.length) console.log('   ahora sí:', r.gana.map(u => u.id).join(', ')); console.log(`   antes, ${r.antes.celdas} casillas${r.antes.entero ? '' : ' (sin terminar)'}; ya no se entra en:`, r.cerrado.map(g => `${g.n} en (${g.x}, ${g.y}, ${g.z})`).join(' · ') || 'ninguna parte', r.abierto.length ? '· nuevo: ' + r.abierto.map(g => `${g.n} en (${g.x}, ${g.y}, ${g.z})`).join(' · ') : ''); }
++  } catch (e) { mal++; console.log(s, 'FALLO', String(e.message).slice(0, 300)); } await b.close();
++}
++process.exit(mal ? 1 : 0);
+diff -ruN a/pruebas/pasos.mjs b/pruebas/pasos.mjs
+--- a/pruebas/pasos.mjs	1970-01-01 00:00:00.000000000 +0000
++++ b/pruebas/pasos.mjs	2026-12-29 14:31:06.366661625 +0000
+@@ -0,0 +1,31 @@
++#!/usr/bin/env node
++// pasos.mjs · Que andando, corriendo o saltando no se atraviese nada ni se acabe dentro o flotando: bordillos, bancos y mesas de todas las alturas, quietos o en un móvil, escaleras, rampas y pasillos.
++//   node modulos/historia/pruebas/pasos.mjs [carpeta de modulos/historia]     sale con error si algo no cumple
++// Lo que no llega a 40 cm se sube de un paso; lo que pasa, para. Saltando se queda uno encima o fuera, nunca a medias. Con 30, 60 y 144 imágenes por segundo tiene que salir lo mismo.
++import path from 'node:path'; import { pathToFileURL, fileURLToPath } from 'node:url';
++const D = path.resolve(process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '..')), trae = f => import(pathToFileURL(path.join(D, f)).href); await trae('horno/tres.mjs'); const THREE = await import('three'), { Capitan, Choques } = await trae('motor/capitan.js');
++const tris = g => [...(g.index ? g.toNonIndexed() : g).attributes.position.array], caja = (x0, y0, z0, x1, y1, z1) => tris(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)), SUELO = caja(-40, -1, -40, 40, 0, 40);
++let mal = 0, van = 0; const FPS = [30, 60, 144], falla = (que, sale) => { mal++; if (mal < 25) console.log('  ✗', que, '→', sale); }, mira = (que, sale, bien) => { van++; if (!bien) falla(que, sale); };
++function mundo(t, movil = null) { const ch = new Choques(new Float32Array(t), new Uint8Array(t.length / 9)), c = new Capitan(new THREE.PerspectiveCamera()); if (movil) { const g = new THREE.Group(); g.position.set(...movil.en); g.rotation.set(movil.rx || 0, movil.ry || 0, 0); g.scale.setScalar(movil.e || 1); g.updateMatrixWorld(true); ch.movil(g, new Float32Array(movil.tris), 0); ch.refresca(); } c.andar = 3.1; c.correr = 5.4; return { ch, c }; }
++const NADA = { x: 0, y: 0, corre: false, salta: false, sube: 0 };
++
++// 1 · un cajón ancho a cuatro metros: se sube, o para
++for (const h of [0.05, 0.1, 0.2, 0.3, 0.36, 0.39, 0.40, 0.41, 0.42, 0.44, 0.46, 0.48, 0.5, 0.55, 0.6, 0.7, 0.74, 0.8, 1, 1.5]) for (const f of FPS) for (const corre of [false, true]) for (const yaw of [0, 0.5, 1]) for (const movil of [false, true]) {
++  const caj = caja(-30, 0, -9, 30, h, -4), { ch, c } = movil ? mundo(SUELO, { en: [0, 0, -6.5], ry: Math.PI, e: 0.5, tris: caja(-60, 0, -5, 60, h * 2, 5) }) : mundo([...SUELO, ...caj]); c.coloca(0, 0, -2, yaw); c.enSuelo = true; let dentro = false; for (let k = 0; k < 3 * f && c.pos.z > -7; k++) { c.paso(1 / f, { ...NADA, y: 1, corre }, ch); if (c.pos.z < -4.12 && c.pos.y < h - 0.02) dentro = true; }
++  const r = dentro ? 'dentro' : c.pos.z < -4.1 ? 'sube' : 'para'; mira(`cajón de ${h} m, ${corre ? 'corriendo' : 'andando'} a ${f} ips, de lado ${yaw}${movil ? ', móvil' : ''}`, r, r === (h < 0.405 ? 'sube' : 'para'));
++}
++// 2 · saltar contra él, con poca y mucha gravedad: encima o fuera
++for (const h of [0.2, 0.3, 0.36, 0.42, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.74, 0.78, 0.8, 0.85, 0.9, 1, 1.1, 1.2, 1.5]) for (const f of FPS) for (const g of [1, 0.6, 0.38, 0.17]) for (const corre of [false, true]) for (const en of [0.3, 0.6, 0.9, 1.2, 1.8]) {
++  const { ch, c } = mundo([...SUELO, ...caja(-12, 0, -39, 12, h, -4)]); c.coloca(0, 0, -1.2); c.gravedad(g); c.enSuelo = true; let salto = false; const N = Math.ceil((2.6 + 3.4 / Math.sqrt(g)) * f); for (let k = 0; k < N; k++) { const ya = !salto && c.pos.z < -4 + en; if (ya) salto = true; c.paso(1 / f, { ...NADA, y: k < 2 * f ? 1 : 0, corre, salta: ya }, ch); }
++  const sobre = c.pos.z < -4, r = !c.enSuelo ? 'flota' : sobre ? (Math.abs(c.pos.y - h) < 0.02 ? 'encima' : 'dentro') : Math.abs(c.pos.y) < 0.02 ? 'fuera' : 'a medias'; mira(`salto a un cajón de ${h} m, ${corre ? 'corriendo' : 'andando'} a ${f} ips, gravedad ${g}, desde ${en} m`, `${r} (${c.pos.y.toFixed(2)})`, r === 'encima' || r === 'fuera');
++}
++// 3 · escaleras: se suben y se bajan sin pararse
++for (const alto of [0.15, 0.18, 0.2, 0.22, 0.25]) for (const huella of [0.2, 0.24, 0.28, 0.34]) for (const f of FPS) for (const corre of [false, true]) {
++  const t = [...SUELO], n = 9; for (let i = 0; i < n; i++) t.push(...caja(-1, 0, -3 - n * huella - 3, 1, (i + 1) * alto, -3 - i * huella)); const { ch, c } = mundo(t); c.coloca(0, 0, -1.5); c.enSuelo = true; let k = 0; for (; k < 9 * f && c.pos.z > -3 - n * huella - 1; k++) c.paso(1 / f, { ...NADA, y: 1, corre }, ch); const sube = Math.abs(c.pos.y - n * alto) < 0.02, tarda = k / f;
++  mira(`subir escalones de ${alto} × ${huella} ${corre ? 'corriendo' : 'andando'} a ${f} ips`, `altura ${c.pos.y.toFixed(2)} de ${(n * alto).toFixed(2)} en ${tarda.toFixed(1)} s`, sube && tarda < (corre ? 3 : 4.5)); if (!sube) continue; c.yaw = Math.PI; for (k = 0; k < 6 * f && c.pos.z < -1.6; k++) c.paso(1 / f, { ...NADA, y: 1, corre }, ch); mira(`bajar escalones de ${alto} × ${huella} ${corre ? 'corriendo' : 'andando'} a ${f} ips`, `altura ${c.pos.y.toFixed(2)}, z ${c.pos.z.toFixed(2)}`, Math.abs(c.pos.y) < 0.02 && c.pos.z >= -1.6);
++}
++// 4 · rampas de hasta 45°
++for (const gra of [10, 20, 30, 38, 45]) for (const f of FPS) for (const corre of [false, true]) { const h = Math.tan(gra * Math.PI / 180) * 4, a = [-1, 0, -3], b = [1, 0, -3], d = [1, h, -7], e = [-1, h, -7], { ch, c } = mundo([...SUELO, ...a, ...b, ...d, ...a, ...d, ...e, ...caja(-1, 0, -10, 1, h, -7)]); c.coloca(0, 0, -1.5); c.enSuelo = true; for (let k = 0; k < 6 * f && c.pos.z > -8; k++) c.paso(1 / f, { ...NADA, y: 1, corre }, ch); mira(`rampa de ${gra}° ${corre ? 'corriendo' : 'andando'} a ${f} ips`, `z ${c.pos.z.toFixed(2)}, altura ${c.pos.y.toFixed(2)} de ${h.toFixed(2)}`, c.pos.z <= -8 && Math.abs(c.pos.y - h) < 0.03); }
++// 5 · un pasillo entre dos bancos bajos, y una puerta justa
++for (const ancho of [0.72, 0.8, 1]) for (const h of [0.42, 0.45, 2.2]) for (const f of FPS) for (const x of [0, 0.1, -0.15]) { const { ch, c } = mundo([...SUELO, ...caja(-6, 0, -8, -ancho / 2, h, -4), ...caja(ancho / 2, 0, -8, 6, h, -4)]); c.coloca(x, 0, -2); c.enSuelo = true; for (let k = 0; k < 6 * f && c.pos.z > -9; k++) { c.yaw = Math.atan2(c.pos.x * 0.6, 1); c.paso(1 / f, { ...NADA, y: 1 }, ch); } mira(`pasillo de ${ancho} m entre cosas de ${h} m, a ${f} ips, desde ${x}`, `z ${c.pos.z.toFixed(2)}`, c.pos.z <= -9 && Math.abs(c.pos.y) < 0.02); }
++console.log(`${van - mal} de ${van} bien`); process.exit(mal ? 1 : 0);
+diff -ruN a/pruebas/solapes.mjs b/pruebas/solapes.mjs
+--- a/pruebas/solapes.mjs	1970-01-01 00:00:00.000000000 +0000
++++ b/pruebas/solapes.mjs	2026-12-29 14:32:39.985599211 +0000
+@@ -0,0 +1,24 @@
++#!/usr/bin/env node
++// solapes.mjs · Que nada de lo que se lee encima de un sitio se pise: lo que toca hacer, quien habla y sus respuestas, lo que se lleva en la mano, los avisos, las teclas y el botón de usar. Sin 3D: solo `motor/hud.js`, en muchas ventanas.
++//   node modulos/historia/pruebas/servir.mjs 8123 &   node modulos/historia/pruebas/solapes.mjs http://127.0.0.1:8123 [carpeta para fotos]     sale con error si algo se pisa
++import { createRequire } from 'node:module'; import { mkdirSync } from 'node:fs'; const { chromium } = createRequire(import.meta.url)('playwright');
++const [, , BASE = 'http://127.0.0.1:8123', FOTOS] = process.argv; if (FOTOS) mkdirSync(FOTOS, { recursive: true });
++const RATON = [[700, 560], [800, 600], [900, 640], [960, 540], [1000, 700], [1024, 768], [1060, 600], [1100, 640], [1200, 700], [1280, 560], [1280, 720], [1366, 640], [1366, 768], [1600, 900], [1920, 1080]], DEDO = [[320, 568], [360, 640], [375, 667], [390, 844], [430, 932], [568, 320], [640, 360], [667, 375], [740, 360], [844, 390], [932, 430], [768, 1024], [1024, 768], [1180, 820]];
++const RUMBO = 'Busca en la parte de atrás algo que suene como ella.', LARGO = 'No sé si es un sitio al que se vuelve o un sitio del que se sale, pero cada vez que lo miro hay una luz nueva encendida, y ya van tres esta semana.', FRASE = 'Creo que alguien ha estado aquí antes que nosotros.', OPC = ['Pregúntale qué se oye desde donde está ella', 'Dile que todavía no', 'Quédate un rato callado, a ver qué dice'], FICHA = { titulo: 'Una llave de latón con una etiqueta', texto: 'Pesa más de lo que parece. La etiqueta está escrita a lápiz, con prisa, y solo se lee la mitad.' };
++const b = await chromium.launch(); let mal = 0, van = 0;
++const CASOS = { 'pregunta': ['rumbo', 'pregunta'], 'pregunta larga': ['rumbo', 'larga'], 'frase con algo en la mano': ['rumbo', 'ficha', 'frase'], 'pregunta con algo en la mano': ['rumbo', 'ficha', 'pregunta'], 'pregunta larga con algo en la mano': ['rumbo', 'ficha', 'larga'], 'radio con algo en la mano': ['rumbo', 'ficha', 'radio'], 'radio y avisos': ['rumbo', 'radio', 'avisos'], 'avisos con algo en la mano': ['rumbo', 'ficha', 'avisos'], 'radio y usar': ['rumbo', 'radio', 'usar'], 'radio y botón suelto': ['radio', 'suelto'] };
++await Promise.all([[false, RATON], [true, DEDO]].map(async ([tactil, vistas]) => {
++  const cx = await b.newContext({ viewport: { width: 800, height: 600 }, hasTouch: tactil, deviceScaleFactor: 1, reducedMotion: 'reduce' }), p = await cx.newPage(); p.on('pageerror', e => { mal++; console.log('  [ERROR]', String(e).slice(0, 200)); });
++  await p.goto(`${BASE}/modulos/historia/pruebas/servir.mjs`).catch(() => {}); await p.setContent(`<!doctype html><base href="${BASE}/"><link rel="stylesheet" href="/letras/letras.css"><style>html,body{margin:0;height:100%;overflow:hidden;background:#2b2145}#caja{position:fixed;inset:0}</style><div id="caja"></div>`); await p.evaluate(async t => { const { Hud } = await import('/modulos/historia/motor/hud.js'); window.hud = new Hud(document.getElementById('caja'), { tactil: t }); await document.fonts.ready; }, tactil);
++  for (const [w, h] of vistas) { await p.setViewportSize({ width: w, height: h }); for (const [caso, con] of Object.entries(CASOS)) {
++    const r = await p.evaluate(async ({ con, T }) => {
++      const H = window.hud, quien = { nombre: 'Una sonda', color: '#ffd27f', ritmo: 1e5 }, hay = x => con.includes(x); H.callar(); H.quitaFicha(); H.quitaSuelto(); H.puedeUsar(''); H.avisos.replaceChildren(); H.rumbo('Capítulo 3', '');
++      if (hay('rumbo')) H.rumbo('Capítulo 3. Un título de los largos', T.RUMBO, '#ffd27f'); if (hay('ficha')) H.ficha({ ...T.FICHA, botones: [['Dejarla donde estaba', 'E', () => {}], ['Darle la vuelta', 'F', () => {}]] }); if (hay('suelto')) H.suelto('Saltar', 'Q', () => {}); if (hay('pregunta')) H.decir(quien, T.FRASE, { opciones: T.OPC }); if (hay('larga')) H.decir(quien, T.LARGO, { opciones: T.OPC }); if (hay('frase')) H.decir(quien, T.LARGO); if (hay('radio')) H.decir({ ...quien, medio: 'por la radio' }, T.LARGO, { espera: false });
++      if (hay('avisos')) { H.aviso('Lo has apuntado en el cuaderno.', 'Cuaderno'); H.aviso('La llave ya no está en su sitio y nadie la ha cogido.'); } if (hay('usar')) H.puedeUsar('Abrir la caja de las herramientas'); H.actualiza(1); H.actualiza(1); await new Promise(r => setTimeout(r, 40));
++      const cajas = { rumbo: H.rumboE, dice: H.dice, ficha: H.fichaE, avisos: H.avisos.firstChild ? H.avisos : null, usar: H.accion, parar: H.raiz.querySelector('.hs-parar'), suelto: H.sueltoE }, R = {}; for (const [k, e] of Object.entries(cajas)) if (e && !e.hidden && getComputedStyle(e).visibility !== 'hidden') { const q = e.getBoundingClientRect(); if (q.width) R[k] = q; }
++      const sale = [], L = Object.keys(R), marco = H.raiz.getBoundingClientRect(); for (let i = 0; i < L.length; i++) { const a = R[L[i]]; if (a.top < -0.5 || a.left < -0.5 || a.right > marco.width + 0.5 || a.bottom > marco.height + 0.5) sale.push(`${L[i]} se sale (${Math.round(a.left)}, ${Math.round(a.top)}, ${Math.round(a.right)}, ${Math.round(a.bottom)})`); for (let j = i + 1; j < L.length; j++) { const c = R[L[j]], x = Math.min(a.right, c.right) - Math.max(a.left, c.left), y = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top); if (x > 1 && y > 1) sale.push(`${L[i]} y ${L[j]} (${Math.round(x)} × ${Math.round(y)})`); } } return sale;
++    }, { con, T: { RUMBO, LARGO, FRASE, OPC, FICHA } });
++    van++; if (r.length) { mal++; console.log(`  ✗ ${w} × ${h}${tactil ? ' con dedos' : ''}, ${caso}: ${r.join('; ')}`); } if (FOTOS && (r.length || caso.startsWith('pregunta larga'))) await p.screenshot({ path: `${FOTOS}/${tactil ? 'd' : 'r'}-${w}x${h}-${caso.replace(/ /g, '-')}.png` });
++  } } await cx.close();
++}));
++await b.close(); console.log(`${van - mal} de ${van} bien`); process.exit(mal ? 1 : 0);

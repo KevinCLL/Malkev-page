@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+// pasos.mjs · Que andando, corriendo o saltando no se atraviese nada ni se acabe dentro o flotando: bordillos, bancos y mesas de todas las alturas, quietos o en un móvil, escaleras, rampas y pasillos.
+//   node modulos/historia/pruebas/pasos.mjs [carpeta de modulos/historia]     sale con error si algo no cumple
+// Lo que no llega a 40 cm se sube de un paso; lo que pasa, para. Saltando se queda uno encima o fuera, nunca a medias. Con 30, 60 y 144 imágenes por segundo tiene que salir lo mismo.
+import path from 'node:path'; import { pathToFileURL, fileURLToPath } from 'node:url';
+const D = path.resolve(process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '..')), trae = f => import(pathToFileURL(path.join(D, f)).href); await trae('horno/tres.mjs'); const THREE = await import('three'), { Capitan, Choques } = await trae('motor/capitan.js');
+const tris = g => [...(g.index ? g.toNonIndexed() : g).attributes.position.array], caja = (x0, y0, z0, x1, y1, z1) => tris(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)), SUELO = caja(-40, -1, -40, 40, 0, 40);
+let mal = 0, van = 0; const FPS = [30, 60, 144], falla = (que, sale) => { mal++; if (mal < 25) console.log('  ✗', que, '→', sale); }, mira = (que, sale, bien) => { van++; if (!bien) falla(que, sale); };
+function mundo(t, movil = null) { const ch = new Choques(new Float32Array(t), new Uint8Array(t.length / 9)), c = new Capitan(new THREE.PerspectiveCamera()); if (movil) { const g = new THREE.Group(); g.position.set(...movil.en); g.rotation.set(movil.rx || 0, movil.ry || 0, 0); g.scale.setScalar(movil.e || 1); g.updateMatrixWorld(true); ch.movil(g, new Float32Array(movil.tris), 0); ch.refresca(); } c.andar = 3.1; c.correr = 5.4; return { ch, c }; }
+const NADA = { x: 0, y: 0, corre: false, salta: false, sube: 0 };
+
+// 1 · un cajón ancho a cuatro metros: se sube, o para
+for (const h of [0.05, 0.1, 0.2, 0.3, 0.36, 0.39, 0.40, 0.41, 0.42, 0.44, 0.46, 0.48, 0.5, 0.55, 0.6, 0.7, 0.74, 0.8, 1, 1.5]) for (const f of FPS) for (const corre of [false, true]) for (const yaw of [0, 0.5, 1]) for (const movil of [false, true]) {
+  const caj = caja(-30, 0, -9, 30, h, -4), { ch, c } = movil ? mundo(SUELO, { en: [0, 0, -6.5], ry: Math.PI, e: 0.5, tris: caja(-60, 0, -5, 60, h * 2, 5) }) : mundo([...SUELO, ...caj]); c.coloca(0, 0, -2, yaw); c.enSuelo = true; let dentro = false; for (let k = 0; k < 3 * f && c.pos.z > -7; k++) { c.paso(1 / f, { ...NADA, y: 1, corre }, ch); if (c.pos.z < -4.12 && c.pos.y < h - 0.02) dentro = true; }
+  const r = dentro ? 'dentro' : c.pos.z < -4.1 ? 'sube' : 'para'; mira(`cajón de ${h} m, ${corre ? 'corriendo' : 'andando'} a ${f} ips, de lado ${yaw}${movil ? ', móvil' : ''}`, r, r === (h < 0.405 ? 'sube' : 'para'));
+}
+// 2 · saltar contra él, con poca y mucha gravedad: encima o fuera
+for (const h of [0.2, 0.3, 0.36, 0.42, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.74, 0.78, 0.8, 0.85, 0.9, 1, 1.1, 1.2, 1.5]) for (const f of FPS) for (const g of [1, 0.6, 0.38, 0.17]) for (const corre of [false, true]) for (const en of [0.3, 0.6, 0.9, 1.2, 1.8]) {
+  const { ch, c } = mundo([...SUELO, ...caja(-12, 0, -39, 12, h, -4)]); c.coloca(0, 0, -1.2); c.gravedad(g); c.enSuelo = true; let salto = false; const N = Math.ceil((2.6 + 3.4 / Math.sqrt(g)) * f); for (let k = 0; k < N; k++) { const ya = !salto && c.pos.z < -4 + en; if (ya) salto = true; c.paso(1 / f, { ...NADA, y: k < 2 * f ? 1 : 0, corre, salta: ya }, ch); }
+  const sobre = c.pos.z < -4, r = !c.enSuelo ? 'flota' : sobre ? (Math.abs(c.pos.y - h) < 0.02 ? 'encima' : 'dentro') : Math.abs(c.pos.y) < 0.02 ? 'fuera' : 'a medias'; mira(`salto a un cajón de ${h} m, ${corre ? 'corriendo' : 'andando'} a ${f} ips, gravedad ${g}, desde ${en} m`, `${r} (${c.pos.y.toFixed(2)})`, r === 'encima' || r === 'fuera');
+}
+// 3 · escaleras: se suben y se bajan sin pararse
+for (const alto of [0.15, 0.18, 0.2, 0.22, 0.25]) for (const huella of [0.2, 0.24, 0.28, 0.34]) for (const f of FPS) for (const corre of [false, true]) {
+  const t = [...SUELO], n = 9; for (let i = 0; i < n; i++) t.push(...caja(-1, 0, -3 - n * huella - 3, 1, (i + 1) * alto, -3 - i * huella)); const { ch, c } = mundo(t); c.coloca(0, 0, -1.5); c.enSuelo = true; let k = 0; for (; k < 9 * f && c.pos.z > -3 - n * huella - 1; k++) c.paso(1 / f, { ...NADA, y: 1, corre }, ch); const sube = Math.abs(c.pos.y - n * alto) < 0.02, tarda = k / f;
+  mira(`subir escalones de ${alto} × ${huella} ${corre ? 'corriendo' : 'andando'} a ${f} ips`, `altura ${c.pos.y.toFixed(2)} de ${(n * alto).toFixed(2)} en ${tarda.toFixed(1)} s`, sube && tarda < (corre ? 3 : 4.5)); if (!sube) continue; c.yaw = Math.PI; for (k = 0; k < 6 * f && c.pos.z < -1.6; k++) c.paso(1 / f, { ...NADA, y: 1, corre }, ch); mira(`bajar escalones de ${alto} × ${huella} ${corre ? 'corriendo' : 'andando'} a ${f} ips`, `altura ${c.pos.y.toFixed(2)}, z ${c.pos.z.toFixed(2)}`, Math.abs(c.pos.y) < 0.02 && c.pos.z >= -1.6);
+}
+// 4 · rampas de hasta 45°
+for (const gra of [10, 20, 30, 38, 45]) for (const f of FPS) for (const corre of [false, true]) { const h = Math.tan(gra * Math.PI / 180) * 4, a = [-1, 0, -3], b = [1, 0, -3], d = [1, h, -7], e = [-1, h, -7], { ch, c } = mundo([...SUELO, ...a, ...b, ...d, ...a, ...d, ...e, ...caja(-1, 0, -10, 1, h, -7)]); c.coloca(0, 0, -1.5); c.enSuelo = true; for (let k = 0; k < 6 * f && c.pos.z > -8; k++) c.paso(1 / f, { ...NADA, y: 1, corre }, ch); mira(`rampa de ${gra}° ${corre ? 'corriendo' : 'andando'} a ${f} ips`, `z ${c.pos.z.toFixed(2)}, altura ${c.pos.y.toFixed(2)} de ${h.toFixed(2)}`, c.pos.z <= -8 && Math.abs(c.pos.y - h) < 0.03); }
+// 5 · un pasillo entre dos bancos bajos, y una puerta justa
+for (const ancho of [0.72, 0.8, 1]) for (const h of [0.42, 0.45, 2.2]) for (const f of FPS) for (const x of [0, 0.1, -0.15]) { const { ch, c } = mundo([...SUELO, ...caja(-6, 0, -8, -ancho / 2, h, -4), ...caja(ancho / 2, 0, -8, 6, h, -4)]); c.coloca(x, 0, -2); c.enSuelo = true; for (let k = 0; k < 6 * f && c.pos.z > -9; k++) { c.yaw = Math.atan2(c.pos.x * 0.6, 1); c.paso(1 / f, { ...NADA, y: 1 }, ch); } mira(`pasillo de ${ancho} m entre cosas de ${h} m, a ${f} ips, desde ${x}`, `z ${c.pos.z.toFixed(2)}`, c.pos.z <= -9 && Math.abs(c.pos.y) < 0.02); }
+console.log(`${van - mal} de ${van} bien`); process.exit(mal ? 1 : 0);
