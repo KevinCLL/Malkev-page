@@ -45,7 +45,7 @@ En `version.json` no puede haber nada en `omitidas`, y en `parches_perdidos` sol
 
 ## Para cambiar un texto
 
-Los de los trece sitios del diario, la misión y los logros están al principio de `cuaderno.js`, uno por línea. Si un capítulo cambia el nombre de su sitio o lo que se trae, se cambia ahí. Ninguno cuenta cómo acaba nada, y del capítulo que no se ha jugado no se enseña ni el nombre.
+Los de los sitios del diario, la misión y los logros están al principio de `cuaderno.js`, uno por línea. Si un capítulo cambia el nombre de su sitio o lo que se trae, se cambia ahí. Ninguno cuenta cómo acaba nada, y del capítulo que no se ha jugado no se enseña ni el nombre.
 
 ## Probarla
 
@@ -58,6 +58,8 @@ Con `humo/visita.cjs` de la nave, desde la carpeta de `malkevnia-unificada/`, y 
     PARTE=capitulo … --guion $P/aledanos.cjs      un capítulo entero y lo que deja a bordo (también adelanto, sonido, tropiezo, callados, esc, roto y tarjeta; aviso y arranque con su `--antes`)
     … --guion $P/cuaderno.cjs                     el diario, la misión y los logros, con partidas puestas a mano
     … --antes $P/antes-partida.js --guion $P/capitulos.cjs      abre cada capítulo desde a bordo (CAPS=vigia,sextante)
+    … --antes $P/antes-partida.js --guion $P/salidas.cjs      en cada capítulo, volver andando hasta lo que trae de vuelta (MAPA=1 dibuja desde dónde sale su letrero)
+    … --antes $P/antes-trece.js --guion $P/trece.cjs      con las trece hechas, lo que queda, entero (cuenta el final; DESDE=vuelta, como si se cerrara la página al acabar)
     … --guion $P/criba.cjs                        lo que cuesta dibujar el panel desde toda la nave, y si se nota cuando se quita
     CARPETAS=dist-1.9.9,dist-2.0 node $P/arranque.cjs URL_1.9.9 URL_2.0 12      lo que tarda en dejar embarcar, lo que pide y lo que pesa (MOVIL=1 CPU=4 RED=20, como en un móvil lento)
     QUE=parejas node $P/fluidez.cjs URL_2.0       lo que cuesta el panel en cada mirada de un paseo por la nave (NIVEL=bajo MOVIL=1)
@@ -65,6 +67,8 @@ Con `humo/visita.cjs` de la nave, desde la carpeta de `malkevnia-unificada/`, y 
     node $P/cortina.cjs URL CARPETA && python3 $P/cortina.py CARPETA      lo que se ve al entrar y al salir, para buscar destellos
 
 En otros navegadores, con `node -r $P/otro-navegador.cjs humo/visita.cjs …` y `NAVEGADOR=webkit`, `firefox` o `chrome`. Lo hace `.github/workflows/nave-2-navegadores.yml`, en la rama `claude/project-thread-e9eanr`, con una nave de prueba que junta `monta-suelta.mjs`. La fluidez, en un Mac de verdad: `nave-2-fluidez.yml`.
+
+`trece.cjs` pide una nave con los trece capítulos en `listo: true`. Si falta alguno, vale con ponérselo en una copia y que su `carga` traiga otro cualquiera: la partida ya lo da por hecho.
 
 Las de la propia nave valen también para la historia: `humo/destino.cjs URL historia`, `humo/esc-pronto.cjs URL historia` y `PARES='historia>modo=atlas'` con `guiones/de-viaje-a-viaje.cjs`.
 
