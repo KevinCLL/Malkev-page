@@ -89,16 +89,17 @@ export const capitulo = {
     // 2 · alguien, detrás de la sábana
     await C.paso('quien', async () => {
       C.rumbo('Busca a Vigía-3.'); C.pistas([[40, 'vega', 'Todo recto. El taller, un cuarto a medias y, al fondo, el mirador.'], [85, 'ada', 'Al fondo hay una sábana con luz detrás. Y alguien delante de la luz.']]);
+      let calla = false; const pasando = (x, z, radio, q, t) => ({ cerca: { x, y: 1, z }, radio, tras: 0.5, di: () => C.radio([() => calla ? null : C.decir(q, t, { espera: false })]) }); // quien llega corriendo no oye tres frases en cola delante de la sábana
       C.deCamino([
-        { cerca: { x: 0, y: 1, z: -1.6 }, radio: 1.7, tras: 0.6, di: [['tuerca', 'Fichas de dominó. En fila, por toda la pared. Que no estornude nadie.']] },
-        { cerca: { x: -0.4, y: 1, z: -6.4 }, radio: 2.4, tras: 0.6, di: [['ada', '«Cosas que acabar.» Es una lista muy larga. Tampoco está acabada.']] },
-        { cerca: { x: -1.2, y: 1, z: -10 }, radio: 1.3, tras: 0.4, di: [['vega', 'La habitación número cinco. De momento es una idea con plástico.']] },
+        pasando(0, -1.6, 1.7, 'tuerca', 'Fichas de dominó. En fila, por toda la pared. Que no estornude nadie.'),
+        pasando(-0.4, -6.4, 2.4, 'ada', '«Cosas que acabar.» Es una lista muy larga. Tampoco está acabada.'),
+        pasando(-1.2, -10, 1.3, 'vega', 'La habitación número cinco. De momento es una idea con plástico.'),
       ]);
-      await C.hasta(() => dentro() && Math.hypot(cap.pos.x - P.x, cap.pos.z - P.z) < 3.9); C.rumbo(null); C.pistas(null); C.deCamino(null); await C.espera(0.6);
-      await quieta([['sonda', 'Alto. ¿Quién va?'], 0.5, elige('Casilla uno: procedencia.', ['La Malkevnia.', 'De muy lejos.', '¿Quién pregunta?'], Q), segun(['«La Malkevnia.» Consta.', '«Muy lejos.» Desde aquí, todo lo está. Consta.', 'Vigía-3. Y pregunto yo.']), elige('Casilla dos: motivo.', ['Te oí por la radio.', 'Vengo a verte.', 'El relevo.'], Q), segun(['Emito cada año nuevo. No sabía que se oyera. Consta.', '«Verme.» No hay casilla. Hago una.', '«Relevo.» No hay casilla. Nunca ha hecho falta.']), ['sonda', 'Casilla tres. ¿Trae novedades?'], ['sputnik', 'Mrrp. «Un gato.»'], ['sonda', '«Un gato.» Consta. ¿Es de los que caen o de los que miran?']]);
-      await C.espera(0.4);
-      await quieta([['sputnik', 'Miau. «Según la hora.»'], 0.8, ['sonda', 'No me giro. Si me giro, no miro.'], ['sonda', 'Un capitán me abrió esta ventana. Luego colgó una tela. Dijo: «Es una sorpresa. Falta poco».'], 1, ['sonda', 'Eso consta hace once ciclos.'], ['tuerca', 'Hay un invento que la baja. Una ficha empuja a otra, y así hasta aquí. Le faltan tres piezas.'], ['sonda', 'No tengo prisa. No me la dieron.']]);
-    }, { en: { x: -0.5, y: 0, z: -12.9, yaw: 0.2 } });
+      await C.hasta(() => dentro() && Math.hypot(cap.pos.x - P.x, cap.pos.z - P.z) < 3.9); C.rumbo(null); C.pistas(null); C.deCamino(null); calla = true; await C.espera(0.4); await C.radio([]);
+      await quieta([['sonda', 'Alto. ¿Quién va?'], 0.5, elige('Casilla uno: procedencia.', ['La Malkevnia.', 'De muy lejos.', '¿Quién pregunta?'], Q), segun(['«La Malkevnia.» Consta.', '«Muy lejos.» Desde aquí, todo lo está. Consta.', 'Vigía-3. Y pregunto yo.']), elige('Casilla dos: motivo.', ['Te oí por la radio.', 'Vengo a verte.', 'El relevo.'], Q), segun(['Emito cada año nuevo. No sabía que se oyera. Consta.', '«Verme.» No hay casilla. Hago una.', '«Relevo.» No hay casilla. Nunca ha hecho falta.']), ['sonda', 'Casilla tres. ¿Trae novedades?'], ['sputnik', 'Mrrp. «Un gato.»'], ['sonda', '«Un gato.» Consta. ¿Es de los que caen o de los que miran?'], ['sputnik', 'Miau. «Según la hora.»']]);
+      await C.espera(1.4);
+      await quieta([['sonda', 'No me giro. Si me giro, no miro.'], ['sonda', 'Un capitán me abrió esta ventana. Luego colgó una tela. Dijo: «Es una sorpresa. Falta poco».'], 1, ['sonda', 'Eso consta hace once ciclos.'], ['tuerca', 'Hay un invento que la baja. Una ficha empuja a otra, y así hasta aquí. Le faltan tres piezas.'], ['sonda', 'No tengo prisa. No me la dieron.']]);
+    }, { en: { x: 0, y: 0, z: -1.3, yaw: 0 } });
 
     // 3 · el invento: se empuja una ficha y lo demás va solo, si no falta nada
     await C.paso('invento', async () => {
@@ -126,7 +127,7 @@ export const capitulo = {
 
     // 4 · el relevo: la orden la llevaba ella, en la espalda, desde el primer día
     await C.paso('relevo', async () => {
-      C.rumbo('Acércate a Vigía-3.'); C.pistas([[30, 'vega', 'Está junto al cristal, a la izquierda. Es más baja que su sombra.']]); await C.cerca('sonda', 1.75); C.rumbo(null); C.pistas(null);
+      C.rumbo('Acércate a Vigía-3.'); C.pistas([[30, 'vega', 'Está junto al cristal, a la izquierda. Es más baja que su sombra.']]); await C.cerca('sonda', 2.1); C.rumbo(null); C.pistas(null);
       await quieta([elige('Ha sonado a que ha quedado bien. ¿Ha quedado bien?', ['Muy bien.', 'Gírate y mira.', 'Tras la tela parecías más alta.'], Q), segun(['Consta. «Muy bien.»', 'No puedo. Estoy mirando.', 'La tela exagera. Consta.']), ['ada', 'No parpadea. Me lloran los ojos a mí.'], ['sonda', 'Parpadeé una vez. En el 640. Me perdí algo.'], 0.9, ['sonda', 'No se sabe qué.'], ['sonda', 'Escuecen. Consta.']]);
       await C.espera(0.5);
       await quieta([['sonda', 'Llevo un sobre en la espalda. Pone: «Abrir si te cansas».'], ['sputnik', 'Mrrp. «¿Y te has cansado?»'], ['sonda', 'No me lo han preguntado nunca.'], 1.2, ['sonda', 'Ábralo usted. Yo no llego.']]);
@@ -152,17 +153,18 @@ export const capitulo = {
       const mirando = (a, b, r = 0.06, seg = 0.8) => { let n = 0; return C.hasta(dt => { n = cat.falta(a, b) < r ? n + dt : 0; return n > seg; }); }, copia = [['pulcro', '¡Bip! ¡Copiado! ¡Por duplicado!'], ['pulcro', '¡Bip! ¡Por triplicado! ¡Me he emocionado!'], ['pulcro', '¡Bip! ¡Me he quedado sin papel! ¡Sigo en el brazo!']];
       // si alguien se entretiene por el camino, también consta
       C.aparte(async () => { for (;;) { const e = await C.evento('vista', d => APARTE[d.id] && !E.parte[d.id]); if (C.enPaso !== 'guardia') return; const [hora, texto, dice] = APARTE[e.id]; E.parte[e.id] = { hora, texto, vista: e.id }; C.guarda(); C.radio([['sonda', dice]]); } });
-      if (!E.parte.doce) {
-        await C.hasta(() => cat.mirando); await quieta([['sonda', 'En el centro nunca hay nada. No da trabajo.'], ['sonda', 'Se mira por el borde, como un reloj. Las horas las rayé yo, con un alfiler.'], ['sonda', 'Lo que está a punto de caer se queda ahí. Se empieza por las doce.']]);
+      let pedida = false; if (!E.parte.doce) {
+        if (!cat.mirando) { C.rumbo('Mira por el catalejo.'); C.pistas([[30, 'vega', 'El catalejo está junto al cristal, en su pie. Ya está enfocado.']]); await C.hasta(() => cat.mirando); C.rumbo(null); C.pistas(null); } await quieta([['sonda', 'En el centro nunca hay nada. No da trabajo.'], ['sonda', 'Se mira por el borde, como un reloj. Las horas las rayé yo, con un alfiler.'], ['sonda', 'Lo que está a punto de caer se queda ahí. Se empieza por las doce.']]);
         C.rumbo('Mira a las doce.'); C.pistas([[20, 'sonda', 'Las doce están arriba. Suba despacio.'], [50, 'vega', 'Busca el número en el borde. Arriba del todo.']]); await mirando(...cat.donde('luz'), 0.075); C.rumbo(null); C.pistas(null);
-        await quieta([elige('¿Qué hay a las doce?', ['Nada.', 'Estrellas que van despacio.', 'Un hueco muy tranquilo.'], Q), segun(['Correcto.', 'Correcto. Esas no cuentan.', 'Correcto. Y bien dicho.']), ['sonda', 'A las doce nunca hay nada. Por eso se empieza ahí.']]); E.parte.doce = { hora: 'A las doce', texto: 'Nada.' }; C.guarda();
+        await quieta([elige('¿Qué hay a las doce?', ['Nada.', 'Estrellas que van despacio.', 'Un hueco muy tranquilo.'], Q), segun(['Correcto.', 'Correcto. Esas no cuentan.', 'Correcto. Y bien dicho.']), ['sonda', 'A las doce nunca hay nada. Por eso se empieza ahí.'], ['sonda', HORAS[0].pide]]); pedida = true; E.parte.doce = { hora: 'A las doce', texto: 'Nada.' }; C.guarda();
       }
       for (const [i, h] of HORAS.entries()) {
         if (E.parte[h.id]) continue; if (!cat.mirando) { C.rumbo(`${h.rumbo.slice(0, -1)} por el catalejo.`); await C.hasta(() => cat.mirando); }
-        C.radio([['sonda', h.pide]]); C.rumbo(h.rumbo); C.pistas([[25, 'vega', 'Los números están en el borde del cristal, alrededor del agujero.'], [60, 'sonda', 'Es una cosa pequeña. Está quieta. Casi todas lo están.']]);
-        await C.hasta(() => cat.id === h.id); C.rumbo(null); C.pistas(null); await C.espera(0.7); await quieta([elige(i ? '¿Qué apunto?' : '¿Qué hay? Con sus palabras. Va al parte.', h.dice, Q), segun(h.oye)]); E.parte[h.id] = { hora: h.hora, texto: h.dice[dijo], vista: h.id }; C.guarda(); son.ruido({ hz: 2600, a: 1700, dura: 0.5, q: 1.3, fuerza: 0.05, en: puntos.cuaderno }); C.radio([copia[i], ...(i === 0 ? [['sonda', 'Voy a cerrar un ojo. Por turnos.'], () => { ojos.suyos = false; ojos.v = 1.2; ojos.a = [0, 1]; }] : i === 1 ? [['tuerca', 'A rayas. Hmpf. Ese es mío.'], ['sonda', 'Cierro el otro. Solo por probar.'], () => { ojos.suyos = false; ojos.v = 1.2; ojos.a = [0, 0]; }] : [])]);
+        if (!pedida) C.radio([() => cat.id === h.id ? null : C.decir('sonda', h.pide, { espera: false })]); pedida = false; C.rumbo(h.rumbo); C.pistas([[25, 'vega', 'Los números están en el borde del cristal, alrededor del agujero.'], [60, 'sonda', 'Es una cosa pequeña. Está quieta. Casi todas lo están.']]);
+        await C.hasta(() => cat.id === h.id); C.rumbo(null); C.pistas(null); await C.espera(0.7); const sigue = HORAS.slice(i + 1).find(x => !E.parte[x.id]), cierra = q => () => { ojos.suyos = false; ojos.v = 1.2; ojos.a = q; };
+        await quieta([elige(i ? '¿Qué apunto?' : '¿Qué hay? Con sus palabras. Va al parte.', h.dice, Q), segun(h.oye), () => { E.parte[h.id] = { hora: h.hora, texto: h.dice[dijo], vista: h.id }; C.guarda(); son.ruido({ hz: 2600, a: 1700, dura: 0.5, q: 1.3, fuerza: 0.05, en: puntos.cuaderno }); }, ...(i === 0 ? [['sonda', 'Voy a cerrar un ojo. Por turnos.'], cierra([0, 1])] : i === 1 ? [['sonda', 'Cierro el otro. Solo por probar.'], cierra([0, 0])] : []), ...(sigue ? [['sonda', sigue.pide]] : [])]); pedida = !!sigue; C.radio([copia[i], ...(i === 1 ? [['tuerca', 'A rayas. Hmpf. Ese es mío.']] : [])]);
       }
-      await C.espera(3.2); await quieta([['sonda', 'He tenido los dos ojos cerrados un rato.'], 0.8, ['sonda', 'No se ha caído nada.']]); ojos.v = 1.4; ojos.a = [1, 1]; ojos.suyos = true; llama = 3; await C.espera(0.8); cat.sale();
+      await C.radio([]); await C.espera(1.6); await quieta([['sonda', 'He tenido los dos ojos cerrados un rato.'], 0.8, ['sonda', 'No se ha caído nada.']]); ojos.v = 1.4; ojos.a = [1, 1]; ojos.suyos = true; llama = 3; await C.espera(0.8); cat.sale();
     }, { hecho: () => { cat.libre = true; cat.reloj(1); }, en: { x: 0.62, y: 0, z: -15.2, yaw: 0 } });
 
     // 7 · qué hace la gente cuando no mira
@@ -214,7 +216,7 @@ export const capitulo = {
       await C.vivo(va(V(P.x, 0, P.z), 0.6)); await C.vivo(sonda.encara(V(P.x, 0, -40), 0.9)); sonda.mirar(ventana);
       await quieta([['sonda', 'A esta hora llaman. Tres notas. No dejan motivo.'], elige('Yo contesto: «Sin novedad».', ['¿Y hoy qué vas a decir?', '¿Quién llama?', 'Llevan mucho llamando.'], Q), segun(['Hoy tendré que improvisar.', 'No consta. Pero no fallan ni un año.', 'Y yo contestando. Nos entendemos.']), 0.8, ['sonda', 'Vuelvo a mi puesto. Un rato. Luego descanso otro.'], ['sonda', 'Ahora parpadeo cada cuatro segundos. Qué despilfarro.']]);
       C.rumbo('Vuelve a la Libélula.');
-    }, { hecho: () => { recuerdo.grupo.visible = false; piezas.cuaderno.visible = false; est.sinCuaderno = true; sonda.en({ x: P.x, y: 0, z: P.z, ry: PI }); guardia = false; ojos.suyos = true; sonda.mirar(ventana); cat.libre = true; C.rumbo('Vuelve a la Libélula.'); }, en: { x: 0.2, y: 0, z: -14.2, yaw: 0.2 } });
+    }, { hecho: () => { recuerdo.grupo.visible = false; piezas.cuaderno.visible = false; est.sinCuaderno = true; sonda.en({ x: P.x, y: 0, z: P.z, ry: PI }); guardia = false; ojos.suyos = true; sonda.mirar(ventana); cat.libre = true; }, en: { x: 0.2, y: 0, z: -14.2, yaw: 0.2 } });
     cat.libre = true;
 
     // ——— Linterna, que sale de donde no sale nada ———
@@ -224,13 +226,13 @@ export const capitulo = {
       const a = V(5.4, 14.5, -58), b = V(-3.4, 5.2, -30), c = V(-0.45, 0.72, -17.75), q = V(), flota = () => { let f = 0; C.vigila(dt => { if (!linterna.visible || linterna.yendo) return; f += dt; pone(tmp.set(c.x + 0.05 * Math.sin(f * 0.7), c.y + 0.045 * Math.sin(f * 1.3), c.z), 0.35, 0.05 * Math.sin(f * 0.9)); }); }; astro.visible = linterna.visible = true; linterna.foco = 1; linterna.mirar(null);
       if (ya) { pone(c, 0.35); flota(); return; }
       M.enCharla = true; ojos.suyos = false; ojos.v = 12; ojos.a = [1.1, 1.1]; sonda.mirar(b); son.ruido({ hz: 240, a: 1300, dura: 4.4, q: 1.1, fuerza: 0.1, ataque: 2.4, en: V(0, 1.5, -17) }); for (const [i, hz] of [587.33, 739.99, 880, 1174.66].entries()) son.tono({ hz, dura: 2.6, ataque: 0.5, fuerza: 0.05, retraso: 0.9 * i, en: V(0, 2, -17) });
-      C.mira(V(0.9, 5.2, -30), 1.1); C.aparte(async () => { await C.vivo(va(V(-0.4, 0, -15.5), 1.5)); await C.vivo(va(V(P.x, 0, P.z), 1.5)); await C.vivo(sonda.encara(V(-0.6, 0, -30), 0.35)); sonda.mirar(linterna.raiz); });
+      C.mira(V(0.9, 5.2, -30), 1.1); C.aparte(async () => { await C.vivo(va(V(0.6, 0, -14.55), 1.7)); await C.vivo(va(V(-0.45, 0, -15.2), 1.7)); await C.vivo(va(V(P.x, 0, P.z), 1.5)); await C.vivo(sonda.encara(V(-0.6, 0, -30), 0.35)); sonda.mirar(linterna.raiz); });
       let girado = false; await C.anima(4.6, k => { const s = k * k * (3 - 2 * k), u = 1 - s; q.set(0, 0, 0).addScaledVector(a, u * u).addScaledVector(b, 2 * u * s).addScaledVector(c, s * s); q.y += 0.12 * Math.sin(k * 26) * (1 - k); pone(q, mezcla(1.5, 0.35, suave(0.55, 1, k)), 0.5 * (1 - s)); if (k > 0.5 && !girado) { girado = true; C.mira(V(-0.6, 1.35, -17.4), 1.6); } }, k => k);
       son.golpe({ tipo: 'vidrio', hz: 0.7, fuerza: 0.4, en: V(-0.45, 1.3, -16.9) }); await C.anima(0.7, k => { pone(tmp.set(c.x, c.y, c.z - 0.22 * Math.sin(PI * k) * (1 - k * 0.5)), 0.35); }, k => k); flota(); await C.espera(0.4); M.enCharla = false;
     }
     /** El foco recorre la habitación, y Sputnik detrás. */
     function busca() {
-      const R = [[-1.7, -13.3], [-1.9, -12.3], [0.2, -12.3], [1.2, -13.5], [1.4, -14.9], [-1.6, -14.7]]; let i = 0, t = 0, corre = 0; const d = V(-0.4, 0, -14.9); persigue = true; foco.activo = true; gato.quieto();
+      const R = [[-1.7, -13.3], [-1.9, -12.3], [0.2, -12.3], [1.2, -13.5], [1.4, -14.9], [-1.6, -14.7]]; let i = 0, t = 0, corre = 0; const d = V(cap.pos.x, 0, cap.pos.z + 0.1); persigue = true; foco.activo = true; gato.quieto();
       C.vigila(dt => {
         if (!persigue) { if (foco.activo) foco.activo = false; return; } t += dt; const [x, z] = R[i % R.length]; d.x += (x - d.x) * (1 - Math.exp(-dt * 1.7)); d.z += (z - d.z) * (1 - Math.exp(-dt * 1.7)); if (Math.hypot(x - d.x, z - d.z) < 0.25 && t > 1.3) { i++; t = 0; }
         linterna.mirar(tmp2.set(d.x, 0, d.z)); const n = linterna.raiz.position, y = n.y + 0.55; tmp.set(n.x, y, n.z + 0.3); const f = lim((-16.55 - tmp.z) / (d.z - tmp.z)); foco.desde.lerpVectors(tmp, d, f); foco.mira(d);

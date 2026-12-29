@@ -101,7 +101,7 @@ export async function construir(S) {
   const O = obra(S, { choca: false, fino: .8 }), pomo = Q.CAJ12.sitio(Q.CAJ12.raro); H.pomo = pomo; const tomos = libros(S, H, est), I = crearInvento(S, T, est, O, A, { sujeta: H.sujeta, pomo: { x: H.cajones[0] + pomo[0], y: pomo[1] - .03, z: H.cajones[2] + Q.CAJ12.d / 2 + .02 } }); I.coloca(); await S.respiro();
   S.progreso(.85, 'Poniendo una nota en la puerta'); const F = puerta(S, O, T, est), Md = medias(S, O, T, H, est), Ct = catalejo(S, A, H, est, () => est.luz >= 3), Pl = plasticos(S), Cu = cuaderno(S, T, H); letrero(S, O, T, est); piezas(S, O, T, H, I, tomos, est); const pasos = mirar(S, T, H, I, tomos, est); zonas(S, { calle: () => F.k > .01 });
   // para la historia: una luz de fuera que entra por el ventanal, apagada
-  const foco = S.horno ? null : S.rayo({ desde: V3(-.4, 1.7, -16.7), dir: V3(0, -.35, 1), radio: .09, abre: .17, largo: 14, color: '#fff2cc', fuerza: 7, rebote: .7, alcance: 5, activo: false });
+  const foco = S.horno ? null : S.rayo({ desde: V3(-.4, 1.7, -16.7), dir: V3(0, -.35, 1), radio: .3, abre: .035, largo: 14, color: '#fff2cc', fuerza: 7, rebote: .8, alcance: 5, activo: false });
   void tono; void techo; void max; void min; void hypot; void exp; void sin; void round; void abs;
   return {
     actualizar(dt, t) { atiende(); F.paso(dt); I.actualiza(dt, t); tomos.actualiza(dt); Md.paso(dt); Ct.paso(dt, t); Pl.paso(dt, t); for (const p of pasos) p(dt, t); },
