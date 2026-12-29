@@ -1,0 +1,41 @@
+// libelula.js · La Libélula posada, con las cuatro alas abiertas de sombrilla. La misma de la nave: seis metros, dos asientos, una burbuja partida en dos y siete segmentos violeta en la cola.
+//   S.libelula({ en, zona, salida = true })  →  { punto, salida }     `en`: el suelo bajo su barriga; la proa mira hacia −Z de `en`
+import * as THREE from 'three';
+import { torno, tubo, cajaRedonda, deListas, junta } from './formas.js';
+import { matriz } from './obra.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, Tr = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+export const PIEL = { perla: { tipo: 'chapa', color: '#e4def0', rugosidad: 0.34, metal: 0.12, grano: 1.6 }, lavanda: { tipo: 'chapa', color: '#a593d8', rugosidad: 0.4, metal: 0.15 }, grafito: { tipo: 'chapa', color: '#2c2740', rugosidad: 0.5, metal: 0.4 }, violeta: { tipo: 'liso', color: '#7a4fd0', rugosidad: 0.3, metal: 0.2 }, burbuja: { tipo: 'vidrio', color: '#11133a', rugosidad: 0.06, metal: 0.12 }, luz: { tipo: 'liso', color: '#8a5cff', brillo: 2.2 } };
+/** De proa a popa sobre el eje X: perfil [[x, radio], …]. */
+export const huso = (perfil, n = 36, op) => torno(perfil.map(([x, r]) => [r, x]), n, op).rotateZ(-Math.PI / 2);
+/** Un ala: nace en `raiz`, sale hacia `d` y se abre hacia `w`. uv: a lo largo y a lo ancho. */
+export function ala(raiz, d, w, largo = 3.15, ancho = 0.72) {
+  d = d.clone().normalize(); w = w.clone().addScaledVector(d, -w.dot(d)).normalize(); const n = V().crossVectors(w, d).normalize(); if (n.y < 0) n.negate(); const P = [], U = [], I = [], nu = 20, nw = 5;
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nw; j++) { const u = i / nu, t = j / nw, f = (0.2 + 0.8 * suave(0, 0.42, u)) * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (u - 0.8) / 0.2), 2.2))), q = raiz.clone().addScaledVector(d, u * largo).addScaledVector(w, t * f * ancho).addScaledVector(n, 0.06 * Math.sin(t * Math.PI) * f + 0.014 * Math.sin(t * 9 + u * 4) * f - 0.12 * u * u); P.push(q.x, q.y, q.z); U.push(u, 1 - t * f); }
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nw; j++) { const k = i * (nw + 1) + j; I.push(k, k + 1, k + nw + 2, k, k + nw + 2, k + nw + 1); } const g = deListas(P, null, I); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g;
+}
+/** El dibujo de los nervios, para S.lamina(512, 128, nervios). */
+export function nervios(g, w, h) {
+  const n = 6, azar = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); }, y = (k, u) => { const f = k / (n - 1); return 5 + (f * 0.94) * (h - 6) * (0.22 + 0.78 * suave(0, 0.5, u)) + Math.sin(u * 3 + k) * 2.2 * f; };
+  g.clearRect(-2, -2, w + 4, h + 4); g.fillStyle = 'rgba(207,232,255,.30)'; g.fillRect(-2, -2, w + 4, h + 4); g.lineCap = 'round'; g.strokeStyle = 'rgba(236,246,255,.85)'; for (let k = 0; k < n; k++) { g.lineWidth = k === 0 ? 8 : k < 3 ? 2.8 : 1.9; g.beginPath(); for (let i = 0; i <= 64; i++) g.lineTo(i * w / 64, y(k, i / 64)); g.stroke(); }
+  g.strokeStyle = 'rgba(236,246,255,.55)'; g.lineWidth = 1.4; for (let k = 0; k < n - 1; k++) for (let x = 10; x < w; x += 13 + azar(k, x) * 13) { const u = x / w, d = (azar(x, k) - 0.5) * 9; g.beginPath(); g.moveTo(x, y(k, u)); g.lineTo(x + d, y(k + 1, u)); g.stroke(); } g.fillStyle = 'rgba(122,79,208,.95)'; g.fillRect(w * 0.845, 3, 34, 11);
+}
+export function ponerLibelula(S, { en, zona = '', salida = true, alto = 1.32 } = {}) {
+  const M0 = matriz(en).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)).multiply(Tr(0, alto, 0)), pon = (g, m, M = null, op = {}) => S.pieza(g, m, { en: M ? new THREE.Matrix4().multiplyMatrices(M0, M) : M0, zona, choca: false, ...op }), a = (x, y, z) => V(x, y, z).applyMatrix4(M0), { perla, lavanda, grafito, violeta, burbuja, luz } = PIEL;
+  pon(huso([[-1.02, 0.02], [-1.0, 0.2], [-0.9, 0.36], [-0.5, 0.6], [0.05, 0.75], [0.62, 0.79], [1.2, 0.72], [1.66, 0.56], [1.9, 0.4]]), perla, null, { fino: 0.3 }); pon(huso([[0.02, 0.76], [0.06, 0.785], [0.5, 0.815], [0.66, 0.815], [0.7, 0.79]]), lavanda, null, { fino: 0.3 });
+  pon(cajaRedonda(1.9, 0.4, 0.72, 0.1), grafito, Tr(0.35, -0.62, 0)); pon(cajaRedonda(0.9, 0.28, 0.6, 0.08), grafito, Tr(1.45, -0.42, 0)); pon(huso([[1.3, 0.62], [1.36, 0.715], [1.5, 0.745], [1.58, 0.7]]), perla, Tr(0, 0.03, 0));
+  const B = Tr(1.84, 0.05, 0).multiply(new THREE.Matrix4().makeScale(1.06, 0.93, 1.08)); pon(new THREE.SphereGeometry(0.7, 40, 28), burbuja, B, { fino: 0.3 }); pon(huso([[-0.05, 0.0], [-0.05, 0.716], [0.05, 0.716], [0.05, 0]], 48).rotateY(Math.PI / 2), perla, B); for (const s of [-1, 1]) pon(huso([[-0.012, 0], [-0.012, 0.708], [0.012, 0.708], [0.012, 0]], 44).rotateY(-s * 0.71), grafito, B, { sombra: false });
+  pon(cajaRedonda(0.6, 0.24, 0.4, 0.07), perla, Tr(2.12, -0.52, 0)); for (const s of [-1, 1]) pon(tubo([[2.4, -0.38, s * 0.16], [2.62, -0.4, s * 0.24], [2.82, -0.52, s * 0.31]], 0.012, { lados: 6 }), 'acero', null, { sombra: false, fino: 2 });
+  for (let k = 0; k < 7; k++) { const x = -1.0 - k * 0.345, r0 = 0.27 - k * 0.022, r1 = r0 - 0.018; pon(huso([[x - 0.305, 0.01], [x - 0.304, r1 * 0.8], [x - 0.29, r1], [x - 0.02, r0], [x, r0 * 0.8], [x + 0.001, 0.01]], 22), violeta, Tr(0, 0.02 - k * k * 0.004, 0)); pon(huso([[x - 0.345, r1 * 0.74], [x - 0.3, r1 * 0.74]], 18), luz, Tr(0, 0.02 - k * k * 0.004, 0), { sombra: false }); } pon(huso([[-3.62, 0.03], [-3.62, 0.115], [-3.44, 0.07]], 16), grafito, Tr(0, -0.15, 0));
+  for (const s of [-1, 1]) {
+    pon(cajaRedonda(0.84, 0.34, 0.26, 0.06), grafito, Tr(-0.12, 0.12, s * 0.74)); pon(huso([[-0.84, 0.04], [-0.82, 0.15], [-0.5, 0.09]], 20), 'acero', Tr(0, 0.12, s * 0.76)); pon(tubo([[0.92, 0.3, s * 0.725], [1.13, 0.31, s * 0.7], [1.34, 0.28, s * 0.655]], 0.014, { lados: 5 }), { tipo: 'liso', color: '#b89cf0', brillo: 2.6 }, null, { sombra: false });
+    for (const [x, d] of [[1.25, 0.35], [0.4, 0], [-0.45, -0.4]]) { pon(tubo([[x, -0.52, s * 0.36], [x + d * 0.4, -0.38, s * 0.82], [x + d * 0.8, -0.62, s * 1.12], [x + d, -alto + 0.05, s * 1.22]], 0.034, { lados: 7, trozos: 16 }), 'acero', null, { fino: 1 }); pon(torno([[0.12, 0], [0.11, 0.035], [0.04, 0.06], [0, 0.06]], 16), grafito, Tr(x + d, -alto, s * 1.22)); }
+  }
+  // alas abiertas; la trasera izquierda llega siempre tarde
+  const L = S.lamina(512, 128, nervios, { tipo: 'vidrio', rugosidad: 0.32, dosCaras: true, opacidad: 0.999, brillo: 0.1 }); for (const [s, raiz, d, w, l] of [[1, V(0.5, 0.66, 0.2), V(0.3, 0.2, 1), V(-1, 0.02, 0), 1], [-1, V(0.5, 0.66, -0.2), V(0.3, 0.2, -1), V(-1, 0.02, 0), 1], [1, V(-0.1, 0.56, 0.2), V(-0.42, 0.13, 1), V(-1, 0, -0.1), 0.94], [-1, V(-0.1, 0.56, -0.2), V(-0.75, 0.05, -1), V(-1, 0, 0.1), 0.94]]) S.cristal(ala(raiz, d, w, 3.15 * l, 0.72 * l), { ...L, en: M0, zona, choca: false, fino: 0.6 });
+  // el nombre, a los dos lados, y la escalerilla
+  for (const s of [-1, 1]) S.rotulo({ texto: 'LIBÉLULA', ancho: 0.62, alto: 0.12, color: '#4a3a86', fondo: null, tam: 0.8, zona, en: new THREE.Matrix4().multiplyMatrices(M0, Tr(0.6, -0.1, s * 0.802)).multiply(new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI)), mate: { opacidad: 0.999, color: null } });
+  const esc = []; for (const s of [-1, 1]) esc.push([tubo([[1.0 + s * 0.17, -0.42, -0.86], [1.0 + s * 0.17, -0.9, -0.98], [1.0 + s * 0.17, -alto + 0.02, -1.04]], 0.016, { lados: 6 })]); for (const y of [-0.62, -0.88, -1.12]) esc.push([new THREE.CylinderGeometry(0.014, 0.014, 0.34, 6).rotateZ(Math.PI / 2), Tr(1.0, y, -0.9 - (-0.42 - y) * 0.2)]); pon(junta(esc), 'acero', null, { sombra: false, fino: 2 });
+  S.choque(new THREE.CapsuleGeometry(0.86, 1.6, 6, 14).rotateZ(Math.PI / 2), { en: new THREE.Matrix4().multiplyMatrices(M0, Tr(0.9, -0.1, 0)) }); S.choque(new THREE.CylinderGeometry(0.34, 0.34, 2.7, 10).rotateZ(Math.PI / 2), { en: new THREE.Matrix4().multiplyMatrices(M0, Tr(-2.2, -0.05, 0)) }); S.choque(new THREE.BoxGeometry(2.2, 1, 1.9), { en: new THREE.Matrix4().multiplyMatrices(M0, Tr(0.4, -0.85, 0)) });
+  const punto = a(1.0, 0.05, -0.95), r = { punto, suelo: a(1.0, -alto, -1.9), centro: a(0.6, 0, 0), salida: null }; if (salida) r.salida = S.salida({ en: punto, radio: 2.4, texto: 'Subir a la Libélula', ...(salida === true ? {} : salida) }); return r;
+}

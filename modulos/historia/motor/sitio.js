@@ -1,0 +1,119 @@
+// sitio.js · La S que recibe cada sitio (ver CONTRATO-SITIOS.md). Aquí se apunta lo que pide; motor.js lo pone en marcha.
+// Funciona también sin página, en el horno: entonces solo cuentan las piezas, las luces y las zonas, y lo demás no hace nada.
+import * as THREE from 'three';
+import { Obra, PALETA, lineal, matriz, material, tejerMovil } from './obra.js';
+import { GLSL } from './materia.js';
+import { crearHaz, crearSombra, crearDestellos } from './efectos.js';
+import { ponerLibelula } from './libelula.js';
+import { crearMusgo } from './musgo.js';
+import { crearMarNiebla } from './niebla.js';
+import { crearCielo } from './cielo.js';
+
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), suave = t => t * t * (3 - 2 * t);
+/** Azar con semilla: r() de 0 a 1, r.entre(a, b), r.entero(a, b), r.uno(lista), r.si(probabilidad). */
+export function azar(semilla) {
+  let h = 1779033703 ^ String(semilla).length; for (const c of String(semilla)) { h = Math.imul(h ^ c.codePointAt(0), 3432918353); h = h << 13 | h >>> 19; } let s = h >>> 0;
+  const r = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  r.entre = (a, b) => a + r() * (b - a); r.entero = (a, b) => Math.floor(r.entre(a, b + 1)); r.uno = l => l[Math.floor(r() * l.length)]; r.si = p => r() < p; return r;
+}
+
+/** El papel donde van todas las láminas de un sitio: una sola textura. */
+class Papel {
+  constructor(lado) { this.lado = lado; this.x = 4; this.y = 4; this.alto = 0; this.c = null; this.lleno = 0; }
+  sitio(w, h) { const L = this.lado; if (this.x + w + 4 > L) { this.x = 4; this.y += this.alto + 6; this.alto = 0; } if (this.y + h + 4 > L) throw new Error(`no caben más láminas (${w}×${h})`); const s = [this.x, this.y]; this.x += w + 6; this.alto = Math.max(this.alto, h); return s; }
+  ctx() { if (!this.c) { this.c = document.createElement('canvas'); this.c.width = this.c.height = this.lado; this.g = this.c.getContext('2d', { willReadFrequently: true }); this.g.fillStyle = '#fff'; this.g.fillRect(0, 0, this.lado, this.lado); } return this.g; }
+}
+
+export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, respiro = async () => {}, progreso = () => {} }) {
+  const vivo = !!motor, obra = new Obra({ finura: ficha.finura ?? 0.5, celda: ficha.celda ?? 30 }), papel = new Papel(ficha.papel ?? 2048);
+  const R = { obra, papel, moviles: [], vivas: [], usables: [], zonas: [], propios: [], oidos: new Map(), pantallas: [], tareas: new Set(), asientos: [], fondos: [], niebla: null, salidas: [], flotantes: [], grupos: { base: { v: 1, a: 1, s: 1 } }, haces: [], sombras: [], alAcabar: [], horneados: 0 };
+  const nada = () => {}, S = { ficha, paleta: PALETA, estado, guardar, glsl: GLSL, uniformes: motor?.uniformes ?? {}, azar, respiro, progreso, lineal, matriz, THREE, horno: !vivo };
+
+  // ——— geometría ———
+  S.pieza = (g, m, op = {}) => obra.pieza(g, m, op); S.cristal = (g, op = {}) => obra.cristal(g, op); S.choque = (g, op = {}) => obra.choque(g, op);
+  S.movil = (g, m, op = {}) => {
+    const partes = Array.isArray(g) ? g : [[g, m]]; if (Array.isArray(g) && m && !op.en && (m.en || m.choca !== undefined || m.zona || m.flota)) op = m;
+    const grupo = new THREE.Group(); matriz(op.en).decompose(grupo.position, grupo.quaternion, grupo.scale); grupo.userData.zona = op.zona || ''; grupo.choca = !!op.choca; grupo.brillo = 1; grupo.tinte = null; grupo.nombre = op.id || '';
+    const hor = op.hornea ? { n: ++R.horneados, M0: matriz(op.en), grupo } : null; if (hor) for (const [q, mt, en] of partes) { const l = matriz(en); obra.pieza(q, mt, { en: new THREE.Matrix4().multiplyMatrices(hor.M0, l), local: l, movil: hor, choca: false, fino: op.fino, sombra: op.sombra, zona: op.zona }); }
+    if (vivo) { const r = { grupo, partes, op, hor, mat: null, choque: null, sonda: 0 }; R.moviles.push(r); if (op.flota) R.flotantes.push({ g: grupo, vel: V3(), giro: V3(), radio: op.radio ?? 0.25, q0: grupo.quaternion.clone(), quieto: false, k: Math.random() * 9 }); } else if (!hor) for (const [q, mt] of partes) obra.grupo(material(mt).grupo);
+    return grupo;
+  };
+  /** Material con dibujo: `pintar(ctx, w, h)` en píxeles. La geometría lo recibe por su `uv` (0,0 abajo a la izquierda). */
+  S.lamina = (w, h, pintar, extra = {}) => {
+    const [x, y] = papel.sitio(w, h), L = papel.lado; if (vivo) { const g = papel.ctx(); g.save(); g.beginPath(); g.rect(x - 2, y - 2, w + 4, h + 4); g.clip(); g.translate(x, y); if (extra.color) { g.fillStyle = extra.color; g.fillRect(-2, -2, w + 4, h + 4); } pintar(g, w, h); g.restore(); }
+    return { rugosidad: 0.9, ...extra, color: extra.tinte ?? '#ffffff', lamina: { sitio: [(x + 0.5) / L, (y + h - 0.5) / L, (w - 1) / L, -(h - 1) / L], x, y, w, h } };
+  };
+  const plano = (a, h, doblado = 0) => { const g = new THREE.PlaneGeometry(a, h, doblado ? 6 : 1, 1); if (doblado) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, doblado * (1 - Math.pow(p.getX(i) / a * 2, 2))); g.computeVertexNormals(); } return g; };
+  /** Cartel o papel con texto. en: centro; mira a +Z. */
+  S.rotulo = ({ texto, ancho = 0.6, alto = 0.2, en, color = '#e9e2ff', fondo = '#1c1436', letra = '600 {}px "Exo 2", system-ui, sans-serif', px = 220, brillo = 0, zona, tam = 0.62, marco = 0, dobla: d = 0, alinea = 'center', mate = {} }) => {
+    const w = Math.max(24, Math.min(900, Math.round(ancho * px))), h = Math.max(16, Math.min(900, Math.round(alto * px))), lineas = String(texto).split('\n');
+    const m = S.lamina(w, h, g => { if (fondo) { g.fillStyle = fondo; g.fillRect(-2, -2, w + 4, h + 4); } if (marco) { g.strokeStyle = color; g.lineWidth = Math.max(1.5, w * 0.006); g.strokeRect(w * 0.025, w * 0.025, w * 0.95, h - w * 0.05); } let t = h * tam / lineas.length; g.textBaseline = 'middle'; g.textAlign = alinea; const pon = () => { g.font = letra.replace('{}', t.toFixed(1)); }; pon(); const mx = Math.max(...lineas.map(l => g.measureText(l).width)); if (mx > w * 0.9) { t *= w * 0.9 / mx; pon(); } g.fillStyle = color; lineas.forEach((l, i) => g.fillText(l, alinea === 'center' ? w / 2 : w * 0.05, h / 2 + (i - (lineas.length - 1) / 2) * t * 1.28)); }, { brillo, rugosidad: 0.85, ...mate });
+    S.pieza(plano(ancho, alto, d), m, { en, zona, choca: false, fino: 9, sombra: false });
+  };
+  S.pantalla = ({ ancho, alto, en, pintar, cadaMs = 250, px = 220, brillo = 1.1, zona }) => { const w = Math.round(ancho * px), h = Math.round(alto * px), m = S.lamina(w, h, (g, a, b) => pintar(g, a, b, 0), { brillo, rugosidad: 0.25 }); S.pieza(plano(ancho, alto), m, { en, zona, choca: false, fino: 9, sombra: false }); const p = { m: m.lamina, pintar, cada: cadaMs / 1000, t: 0, en: matriz(en), activa: true, repinta: false }; R.pantallas.push(p); return p; };
+  S.propio = (o, op = {}) => { if (!vivo) return o; o.userData.zona = op.zona || ''; R.propios.push(o); if (op.cubre) o.traverse(x => { x.renderOrder = -50 + (x.renderOrder % 10); x.frustumCulled = false; }); return o; };
+
+  // ——— luz ———
+  S.luz = ({ x = 0, y = 0, z = 0, color = '#fff1dc', fuerza = 1, alcance = 8, grupo = 'base', radio = 0.1, cono = null, hacia = [0, -1, 0], sinSombra = false }) => { const h = V3(...hacia).normalize(); obra.luces.push({ clase: 'luz', x, y, z, rgb: lineal(color), fuerza, alcance, g: obra.grupo(grupo), radio, sinSombra, ...(cono ? { cono: [Math.cos(cono[1]), Math.cos(cono[0])], hacia: [h.x, h.y, h.z] } : {}) }); R.grupos[grupo] ||= { v: 1, a: 1, s: 1 }; };
+  S.sol = ({ dir, color = '#fff4dc', fuerza = 2, grosor = 1, grupo = 'base' }) => { const d = V3(...(Array.isArray(dir) ? dir : [dir.x, dir.y, dir.z])).normalize(); obra.luces.push({ clase: 'sol', dir: [d.x, d.y, d.z], rgb: lineal(color), fuerza, grosor, g: obra.grupo(grupo) }); R.grupos[grupo] ||= { v: 1, a: 1, s: 1 }; if (vivo) { motor.uniformes.uSolDir.value.copy(d); motor.uniformes.uSolColor.value.set(...lineal(color)).multiplyScalar(fuerza); } };
+  S.ambiente = ({ cielo = '#8f7bff', suelo = '#2a2140', fuerza = 0.5, grupo = 'base', minimo = null }) => { obra.luces.push({ clase: 'ambiente', cielo: lineal(cielo), suelo: lineal(suelo), fuerza, g: obra.grupo(grupo) }); R.grupos[grupo] ||= { v: 1, a: 1, s: 1 }; if (vivo) { motor.uniformes.uAmbCielo.value.set(...lineal(cielo)).multiplyScalar(fuerza); motor.uniformes.uAmbSuelo.value.set(...lineal(suelo)).multiplyScalar(fuerza); if (minimo != null) motor.uniformes.uAmbMin.value.set(...lineal(cielo)).multiplyScalar(minimo); } };
+  S.luzViva = o => { const l = { x: 0, y: 0, z: 0, fuerza: 1, alcance: 6, color: '#fff1dc', ...o, k: 0 }; l.rgb = lineal(l.color); R.vivas.push(l); return l; };
+  S.luces = { poner(g, v, seg = 0.6) { const q = R.grupos[g] ||= { v: 1, a: 1, s: 1 }; q.a = v; q.s = seg; if (seg <= 0) q.v = v; }, vale: g => R.grupos[g]?.v ?? 0 };
+  S.niebla = o => { R.niebla = o; if (vivo) motor.niebla(o); }; S.exposicion = (min, max) => { R.expo = [min, max]; };
+  S.haz = (o, op = {}) => { if (!vivo) return new THREE.Group(); const h = crearHaz(o, motor.uniformes, motor.ruido); matriz(op.en).decompose(h.position, h.quaternion, h.scale); h.userData.zona = op.zona || ''; R.haces.push(h); R.propios.push(h); return h; };
+  S.sombra = (radio, fuerza) => { const s = crearSombra(radio, fuerza); if (vivo) R.propios.push(s); return s; };
+  S.faro = o => { if (vivo) motor.faro(o); };
+  /** Cosas ya hechas que sirven en más de un sitio. En el horno no pintan nada. */
+  S.libelula = op => ponerLibelula(S, op);
+  S.cielo = o => { if (!vivo) return null; const c = crearCielo(o, motor.uniformes); S.propio(c.grupo, { cubre: true }); return c; };
+  S.marNiebla = (o, op = {}) => { if (!vivo) return { luz: 0 }; return S.propio(crearMarNiebla(o, motor.uniformes, motor.ruido), op); };
+  S.musgo = (o, op = {}) => { if (!vivo) return { cargas: [], matas: o.matas, carga: 0, alumbra: nada, llena: nada, paso: nada }; const m = S.propio(crearMusgo(o, motor), op); R.tareas.add(m); return m; };
+  S.destellos = (n, color, op = {}) => { if (!vivo) return { pon: nada }; return S.propio(crearDestellos(n, color), op); };
+
+  // ——— zonas y límites ———
+  S.zona = (id, o) => { const c = o.caja, z = { id, eco: 0.25, exterior: false, ...o, a: V3(...c[0]), b: V3(...c[1]) }; z.vol = (z.b.x - z.a.x) * (z.b.y - z.a.y) * (z.b.z - z.a.z); R.zonas.push(z); return z; };
+  S.limite = o => { const l = o && { ...o, centro: V3(o.centro.x, o.centro.y, o.centro.z) }; if (vivo) motor.capitan.limite = l; return l; };
+  S.gravedad = (g, seg = 0) => { if (vivo) motor.gravedad(g, seg); };
+
+  // ——— usar cosas ———
+  S.usar = o => { const u = { radio: 1.7, mantener: 0, activo: true, cuando: null, tol: 0.34, ...o, k: 0 }; if (u.en && !u.en.isObject3D && !u.en.isVector3 && !u.en.isMatrix4) u.en = V3(u.en.x, u.en.y, u.en.z); if (vivo) R.usables.push(u); return u; };
+  S.quitar = u => { const i = R.usables.indexOf(u); if (i >= 0) R.usables.splice(i, 1); };
+  S.nota = ({ id, en, titulo, texto, firma, boton, radio = 1.6, texto_accion = 'Leer la nota', alLeer = null, zona, papel: hoja = null }) => {
+    if (hoja) S.pieza(plano(hoja.ancho ?? 0.15, hoja.alto ?? 0.2, 0.004), { tipo: 'papel', color: hoja.color ?? '#efe6d2', rugosidad: 0.95, dosCaras: true, translucido: 0.3 }, { en: hoja.en ?? en, choca: false, zona, fino: 9 });
+    const u = S.usar({ id, en: en?.isMatrix4 ? V3().setFromMatrixPosition(en) : en, radio, texto: texto_accion, async hacer() { S.emitir('nota', { id, titulo, texto }); await motor.leer({ titulo, texto, firma, boton }); alLeer?.(); } }); return u;
+  };
+  S.salida = ({ en, radio = 2, texto = 'Volver a la Libélula', cuando = null }) => { const u = S.usar({ id: 'salida', en, radio, texto, cuando, hacer() { motor.salir(); } }); R.salidas.push(u); return u; };
+  S.asiento = ({ id, en, mira = null, texto = 'Sentarse', radio = 1.7, alto = 0.78, alSentarse = null, alLevantarse = null }) => {
+    const obj = en?.isObject3D ? en : null, base = obj ? V3(0, alto, 0) : V3(en.x, en.y + alto, en.z), a = { id, objeto: obj, punto(p) { p.copy(base); if (obj) obj.localToWorld(p); return p; }, gira: obj ? q => { obj.getWorldQuaternion(q); const e = giroSolo(q); return e; } : null, alLevantarse() { S.emitir('levantarse', { id }); alLevantarse?.(); } };
+    const u = S.usar({ id, en: obj || V3(en.x, en.y + 0.25, en.z), radio, texto, cuando: () => !motor.capitan.sentado, hacer() { if (mira) { const p = a.punto(V3()), m = mira.isObject3D ? mira.getWorldPosition(V3()) : mira; motor.mirarA(Math.atan2(-(m.x - p.x), -(m.z - p.z)), Math.atan2(m.y - p.y, Math.hypot(m.x - p.x, m.z - p.z)), 0.6); } motor.capitan.sienta(a); S.emitir('sentarse', { id }); alSentarse?.(); } }); u.asiento = a; R.asientos.push(a); return u;
+  };
+  S.escala = ({ abajo, arriba, texto = 'Trepar', hacia = null, radio = 1.5, alSoltar = null, id = 'escala' }) => {
+    const A = V3(abajo.x, abajo.y, abajo.z), B = V3(arriba.x, arriba.y, arriba.z), h = hacia ? V3(hacia.x, 0, hacia.z).normalize() : V3(0, 0, -1), e = { abajo: A, arriba: B, hacia: h, k: 0, alSoltar };
+    for (const [p, t] of [[V3(A.x, A.y + 1.35, A.z).addScaledVector(h, 0.2), texto], [V3(B.x, B.y + 0.35, B.z).addScaledVector(h, 0.1), 'Bajar por la escala']]) S.usar({ id, en: p, radio, texto: t, cuando: () => motor.capitan.modo === 'andar', hacer() { motor.capitan.trepa(e); if (p.y > A.y + 2) motor.mirarA(motor.capitan.yaw, -0.9, 0.5); } }); return e;
+  };
+  S.puerta = ({ id = 'puerta', en, ancho = 1, alto = 2.1, grueso = 0.07, tipo = 'corredera', material: mt = 'casco', cerrada = null, sola = false, texto = 'Abrir la puerta', textoCerrar = 'Cerrar la puerta', zona, partes = null, sonido = 'metal', velocidad = 1.6, abierta = false, alAbrir = null }) => {
+    const M = matriz(en), base = V3().setFromMatrixPosition(M), q = new THREE.Quaternion().setFromRotationMatrix(M), dx = V3(1, 0, 0).applyQuaternion(q), hojas = [], hacer = (w, x, gozne) => { const g = new THREE.BoxGeometry(w, alto, grueso); g.translate(gozne ? w / 2 : 0, alto / 2, 0); const m = S.movil(partes ? partes(w, alto, x) : [[g, mt]], null, { en: { x: 0, y: 0, z: 0 }, choca: true, zona, id }); m.quaternion.copy(q); m.position.copy(base).addScaledVector(dx, x); hojas.push({ m, x }); };
+    if (tipo === 'doble') { hacer(ancho / 2, -ancho / 4); hacer(ancho / 2, ancho / 4); } else if (tipo === 'batiente') hacer(ancho, -ancho / 2, true); else hacer(ancho, 0);
+    const p = { id, k: abierta ? 1 : 0, a: abierta ? 1 : 0, cerrada, hojas, centro: base.clone().add(V3(0, 1.2, 0)), get abierta() { return p.a > 0.5; }, abrir() { if (p.a < 1) { p.a = 1; motor?.sonido.golpe({ tipo: sonido, en: p.centro, fuerza: 0.8 }); S.emitir('puerta', { id, abierta: true }); alAbrir?.(); } }, cerrar() { if (p.a > 0) { p.a = 0; motor?.sonido.golpe({ tipo: sonido, en: p.centro, fuerza: 0.6 }); S.emitir('puerta', { id, abierta: false }); } },
+      paso(dt) { if (sola && !p.cerrada) { const c = motor.capitan.pos, d = Math.hypot(c.x - base.x, c.z - base.z) + Math.abs(c.y - base.y) * 0.5; if (d < 2.1) p.abrir(); else if (d > 3.2) p.cerrar(); } if (p.k === p.a) return; p.k = p.a > p.k ? Math.min(p.a, p.k + dt * velocidad) : Math.max(p.a, p.k - dt * velocidad); p.pon(); },
+      pon() { const k = suave(p.k); hojas.forEach((h, i) => { if (tipo === 'batiente') { h.m.quaternion.copy(q).multiply(giro.setFromAxisAngle(ejeY, k * 1.75)); } else h.m.position.copy(base).addScaledVector(dx, h.x + (tipo === 'doble' ? (i ? 1 : -1) * ancho * 0.48 : ancho * 0.98) * k); }); } };
+    p.pon(); if (vivo) { R.tareas.add(p); if (!sola || cerrada) p.usar = S.usar({ id, en: p.centro, radio: 1.9, texto, tol: 0.5, cuando: () => !(sola && !p.cerrada), get texto_() { return ''; }, hacer() { if (p.cerrada) { motor.aviso(typeof p.cerrada === 'function' ? p.cerrada() : p.cerrada); motor.sonido.golpe({ tipo: sonido, en: p.centro, fuerza: 0.4 }); S.emitir('puerta-cerrada', { id }); } else p.abierta ? p.cerrar() : p.abrir(); } }); if (p.usar) Object.defineProperty(p.usar, 'texto', { get: () => p.abierta ? textoCerrar : texto, set() {} }); } return p;
+  };
+  S.objeto = ({ id, partes, en, texto = 'Cogerlo', titulo = '', nota = '', llevar = false, textoLlevar = 'Guardarlo', textoDejar = 'Dejarlo', radio = 1.6, zona, tam = null, alSoltar = null, alLlevar = null, alCoger = null, flota = false, cerca = 0.5 }) => {
+    const g = S.movil(partes, null, { en, zona, flota, id }), o = { id, grupo: g, titulo, nota, llevar, cerca, tam, casa: null, enMano: false, llevado: false, textoLlevar, textoDejar, alSoltar() { S.emitir('soltar', { id }); alSoltar?.(o); }, alLlevar() { S.emitir('llevar', { id }); alLlevar?.(o); } };
+    o.usar = S.usar({ id, en: g, radio, texto, cuando: () => !o.enMano && !o.llevado && g.visible, hacer() { S.emitir('coger', { id }); alCoger?.(o); motor.coger(o); } }); return o;
+  };
+
+  // ——— hablar con la historia ———
+  S.emitir = (evento, d = {}) => { if (vivo) motor.emite('sitio', { sitio: ficha.id, evento, ...d }); };
+  S.oir = (n, f) => { let l = R.oidos.get(n); if (!l) R.oidos.set(n, l = []); l.push(f); }; S.aviso = t => { if (vivo) motor.aviso(t); };
+  S.cada = f => { const t = { paso: f }; R.tareas.add(t); return () => R.tareas.delete(t); };
+  /** Mueve un número de a a b en `seg` segundos. Promesa. */
+  S.anima = (seg, f, curva = suave) => new Promise(ok => { if (!vivo) return ok(); let t = 0; const q = { paso(dt) { t += dt / Math.max(seg, 1e-3); f(curva(lim(t)), lim(t)); if (t >= 1) { R.tareas.delete(q); ok(); } } }; R.tareas.add(q); });
+  S.espera = seg => S.anima(seg, nada); S.alAcabar = f => R.alAcabar.push(f);
+  S.sonido = vivo ? { tono: o => motor.sonido.tono(o), campana: o => motor.sonido.campana(o), golpe: o => motor.sonido.golpe(o), ruido: o => motor.sonido.ruido(o), fondo: o => { const f = motor.sonido.fondo(o); R.fondos.push(f); return f; }, musica: o => motor.sonido.musica(o) } : { tono: nada, campana: nada, golpe: nada, ruido: nada, fondo: () => ({ fuerza: nada, para: nada }), musica: nada };
+  S.capitan = vivo ? motor.quien : { pos: V3(), vel: V3(), mira: V3(0, 0, -1), sentado: false }; S.camara = motor?.camara; return { S, R };
+}
+const giro = new THREE.Quaternion(), ejeY = V3(0, 1, 0), eu = new THREE.Euler(0, 0, 0, 'YXZ');
+/** De un giro cualquiera, solo lo que inclina: el capitán sigue mirando a donde quiera, y la silla lo mece. */
+function giroSolo(q) { eu.setFromQuaternion(q, 'YXZ'); const y = eu.y; eu.y = 0; const r = giro.setFromEuler(eu).clone(), a = new THREE.Quaternion().setFromAxisAngle(ejeY, y); return q.copy(a).multiply(r).multiply(a.invert()); }
