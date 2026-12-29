@@ -38,7 +38,7 @@ jobs:
       # la historia, en la rama del hilo que la junta
       - uses: actions/checkout@v7
         with:
-          ref: 91ff2c8bd09ce42f506c04a809fb0b84fd59d074
+          ref: fdde86fc88895f7bbee75e254f8cdebecebc341f
           path: historia
           sparse-checkout: modulos/historia
       # la nave 1.9.9 ya construida
@@ -72,6 +72,7 @@ jobs:
           TAM="${MAS:---ancho 960 --alto 540}"
           pasa viaje $TAM --antes $P/antes.js --guion $P/union.cjs
           PARTE=roto pasa roto $TAM --antes $P/antes.js --guion $P/aledanos.cjs
+          if [ -n "$MAS" ]; then QUE=abordo,historia pasa pulgar $TAM --antes $P/antes-partida.js --guion $P/pulgar.cjs; fi   # en el iPhone, lo que se pulsa con un pulgar mientras el otro anda
           kill $S; exit $mal
         env:
           NAVEGADOR: ${{ matrix.en.navegador }}

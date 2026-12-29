@@ -10,7 +10,7 @@
 import AudioNave from '../modulos/audio-nave/audio-nave.js';
 import { crearAudio, vigilarBoton } from './audio.js';
 import { catalogo as planetas } from './planetas.js';
-import { crearHud, crearCarga, crearBarraTactil, crearListaSalas, vigilarVolver, vigilarLogros } from './hud.js';
+import { crearHud, crearCarga, crearBarraTactil, crearListaSalas, vigilarVolver, vigilarLogros, otroPulgar } from './hud.js';
 import { crearPausa, botonPlano, ajustesSonido, listaControles } from './pausa.js';
 import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre, enlaceDe } from './enlaces.js';
 import { vigilarUniverso } from './universo-extra.js';
@@ -52,7 +52,7 @@ export default async function capa(N) {
   const derivar = (ev, d) => { if (nativos.has(ev)) return; imitando = true; try { bus.emit(ev, d); } finally { imitando = false; } };
 
   /* ---------- HUD, pausa y carga ---------- */
-  const hud = crearHud(); vigilarVolver(bus); vigilarLogros(bus);
+  const hud = crearHud(); vigilarVolver(bus); vigilarLogros(bus); otroPulgar();
   const pausa = crearPausa();
   const carga = crearCarga({ alAvanzar: f => elEmbarque()?.avance(f) });
 
