@@ -6,7 +6,7 @@ window.afina = async id => { const E = P().cabos[id], q = T()[id], V3 = E.nudo.c
 window.torno = async id => { for (let i = 0; i < 3; i++) { await R.usa('coro-torno-' + id); await R.corre(3.8); } return P().cabos[id].k; };
 /** Con &retoma=1 en la dirección, sale y vuelve a entrar al empezar cada paso, como quien lo deja para otro día. */
 window.otra = async paso => { if (!/[?&]retoma/.test(location.search)) return; const a = H.C; await R.corre(0.3); H.capitulo('marea', { viaje: false }); for (const t = Date.now(); Date.now() - t < 90000 && !(H.C && H.C !== a && (H.C.enPaso || H.P.fin('marea') && !H.M.hud.rumboE.hidden));) { await new Promise(r => setTimeout(r, 15)); if (H.M.sitio) await R.corre(1 / 30); } await R.corre(1.5); const p = R.paso(), s = H.C.sonda.raiz.position, g = H.C.gato; console.log('RETOMA', JSON.stringify({ paso: p.paso, rumbo: p.rumbo, en: p.en, sonda: s.toArray().map(v => +v.toFixed(1)), gato: [g.modo, ...g.raiz.position.toArray().map(v => +v.toFixed(1))], cupulas: Object.values(T()).map(q => q.fase), concha: P().silencio.grupo.position.toArray().map(v => +v.toFixed(1)), usables: p.usables.filter(u => u.d < 4).map(u => u.id) })); if ((p.paso || null) !== paso) throw new Error(`debía retomar en ${paso} y va por ${p.paso}`); };
-for (const t = Date.now(); !H.C?.enPaso && Date.now() - t < 120000;) { await new Promise(r => setTimeout(r, 15)); if (H.M.sitio) await R.corre(1 / 30); } await R.corre(2); return R.paso();
+for (const t = Date.now(); !(H.C?.enPaso || H.C && H.P.fin('marea') && !H.M.hud.rumboE.hidden) && Date.now() - t < 120000;) { await new Promise(r => setTimeout(r, 15)); if (H.M.sitio) await R.corre(1 / 30); } await R.corre(2); return R.paso();
 ---
 // pasarela
 await R.anda([[0, -6]]); return [R.paso(), R.dicho];

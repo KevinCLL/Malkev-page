@@ -69,8 +69,8 @@ export class Hud {
     this.cola = []; this.habla = null; this.texto = ''; this.abiertos = new Set();
   }
   muestra(si) { this.raiz.style.visibility = si ? '' : 'hidden'; }
-  /** Con los dedos, la radio va arriba: siempre por debajo de lo que toca hacer, y los avisos por debajo de ella. */
-  coloca() { const d = this.dice, r = this.rumboE; if (d.hidden) return; if (this.tactil) d.style.top = d.classList.contains('radio') && !r.hidden ? `${r.offsetTop + r.offsetHeight + 8}px` : ''; const bajo = d.offsetTop < 160 ? d.offsetTop + d.offsetHeight + 8 : 0; this.avisos.style.top = bajo ? `${bajo}px` : ''; }
+  /** Con los dedos, la radio va arriba: siempre por debajo de lo que toca hacer, y los avisos por debajo de ella. En una pantalla estrecha, los avisos van también por debajo de lo que toca hacer. */
+  coloca() { const d = this.dice, r = this.rumboE, a = this.avisos, bajoR = r.hidden ? 0 : r.offsetTop + r.offsetHeight + 8; if (this.tactil && !d.hidden) d.style.top = d.classList.contains('radio') && bajoR ? `${bajoR}px` : ''; const bajoD = !d.hidden && d.offsetTop < 160 ? d.offsetTop + d.offsetHeight + 8 : 0, bajo = Math.max(bajoD, r.offsetLeft + r.offsetWidth > (a.offsetParent?.clientWidth || 1e4) - 358 ? bajoR : 0); a.style.top = bajo ? `${bajo}px` : ''; }
   // ——— usar ———
   puedeUsar(texto, tecla = 'E') { if (texto === this.texto) return; this.texto = texto; this.accion.hidden = !texto; this.mira.classList.toggle('on', !!texto); if (texto) { this.accionT.textContent = texto; this.accion.firstChild.textContent = tecla; } }
   carga(k) { this.aro.classList.toggle('on', k > 0); this.aroK.setAttribute('stroke-dashoffset', 119.4 * (1 - k)); }
@@ -83,7 +83,7 @@ export class Hud {
   /** quien: { nombre, color, voz, medio } · espera: la conversación aguarda a que se siga · opciones: [texto, …]. Promesa: undefined o el número elegido. */
   decir(quien, texto, { espera = true, opciones = null, vistas = null, pausa = 0, alEmpezar = null } = {}) { return new Promise(ok => { this.cola.push({ quien, texto, espera, opciones, vistas, pausa, alEmpezar, ok }); if (!this.habla) this._siguiente(); }); }
   _siguiente() {
-    const h = this.habla = this.cola.shift(); if (!h) { this.dice.hidden = true; this.avisos.style.top = ''; this.alHablar?.(false); return; } const d = this.dice, [b, p, op, sig] = d.children; d.hidden = false; d.classList.toggle('radio', !h.espera && !h.opciones); d.style.setProperty('--hs-c', h.quien.color || '#b59bff'); b.textContent = h.quien.nombre; if (h.quien.medio) b.append(Object.assign(E('i'), { textContent: h.quien.medio })); op.hidden = true; op.innerHTML = ''; sig.hidden = !h.espera || !!h.opciones; sig.style.visibility = 'hidden'; this.alHablar?.(true, h);
+    const h = this.habla = this.cola.shift(); if (!h) { this.dice.hidden = true; this.coloca(); this.alHablar?.(false); return; } const d = this.dice, [b, p, op, sig] = d.children; d.hidden = false; d.classList.toggle('radio', !h.espera && !h.opciones); d.style.setProperty('--hs-c', h.quien.color || '#b59bff'); b.textContent = h.quien.nombre; if (h.quien.medio) b.append(Object.assign(E('i'), { textContent: h.quien.medio })); op.hidden = true; op.innerHTML = ''; sig.hidden = !h.espera || !!h.opciones; sig.style.visibility = 'hidden'; this.alHablar?.(true, h);
     h.letras = [...h.texto]; h.n = 0; h.t = 0; h.fin = false; p.innerHTML = ''; h.a = document.createTextNode(''); h.b = E('span', 'f'); h.b.textContent = h.texto; p.append(h.a, h.b); this.coloca(); h.alEmpezar?.(); this.alEmpezar?.(h); if (matchMedia('(prefers-reduced-motion: reduce)').matches) this._acaba();
   }
   _acaba() {
