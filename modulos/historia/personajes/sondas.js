@@ -47,7 +47,7 @@ function testa(padre, y, { r = 0.115, alto = 0.17, color = '#efeaf6', ojo = {}, 
 /** Lo que se repite en todas: raíz, vida, figura y mandos de siempre. */
 function monta(S, id, P, op, mio = {}) {
   const o = {}, quien = quienSonda(id); vida(S, o, { ...P, quien, ventana: S.ficha.ventana || op.ventana || null }); let tapa = 0, ant = 1; o.id = id;
-  Object.defineProperties(o, { tapa: { get: () => tapa, set: k => { tapa = k; if (P.tapa) P.tapa.rotation.y = -k * 2.0; } }, antenaK: { get: () => ant, set: k => { ant = k; P.antena?.pon(k); } } }); for (const [k, f] of Object.entries(mio)) { if (typeof f === 'function') o[k] = f; else { let v = f.v ?? 0; Object.defineProperty(o, k, { get: () => v, set: x => { v = x; f.pon(x); } }); f.pon(v); } }
+  Object.defineProperties(o, { tapa: { get: () => tapa, set: k => { tapa = k; if (P.tapa) P.tapa.rotation.y = -k * 2.0; } }, antena: { get: () => ant, set: k => { ant = k; P.antena?.pon(k); } } }); for (const [k, f] of Object.entries(mio)) { if (typeof f === 'function') o[k] = f; else { let v = f.v ?? 0; Object.defineProperty(o, k, { get: () => v, set: x => { v = x; f.pon(x); } }); f.pon(v); } }
   o.figura = S.figura(P.raiz, { zona: op.zona || '', radio: 1.1, sombra: P.sombra ?? 0.36, fuerzaSombra: 0.55, choca: op.choca === false ? null : P.choca || { r: 0.25, alto: 1.05 }, ojo: P.medio ?? 0.6 }); o.en(op.en || {}); const quita = S.cada(dt => o.paso(dt)); o.quita = () => { quita(); o.visible = false; o.figura.visible = false; }; if (P.antena) P.antena.pon(1); return o;
 }
 const raizDe = () => { const r = new THREE.Object3D(); r.rotation.order = 'YXZ'; return r; };
