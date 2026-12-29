@@ -1,7 +1,7 @@
 // La cáscara de La Mecedora: casco de retales con patines de balancín, paredes acolchadas, tabiques, ventanas y suelos.
 import * as THREE from 'three';
 import * as K from './kit.js';
-import { mat, obra, retales, tono } from './obra.js';
+import { mat, obra, retales, tono, corteza } from './obra.js';
 const { lugar, por, mezcla, grados } = K, { PI, sin, cos, abs, max, min } = Math;
 
 /* ---------------------------------------------------------------- medidas */
@@ -41,9 +41,10 @@ export const VENTANA = { y0: .96, y1: 2.22, a: [14, 40, 66, 114, 140, 166].map(g
 /* ------------------------------------------------------------------ casco */
 const xCasco = y => { const Y = y > .9 ? (y - .9) / 2.07 : (.9 - y) / 1.75; return 3.03 * max(0, 1 - Y ** 2.6) ** (1 / 2.6); };
 export function casco(S, azar) {
-  const O = obra(S, { zona: 'casco', choca: false, fino: .95 }), color = retales(CASCO, azar, { luz: .05, sat: .08 }), duro = () => azar() < .25 ? mat.metal(color(), { metal: .5, rugosidad: .4 }) : mat.chapa(color());
+  const O = obra(S, { zona: 'casco', choca: false, fino: .95 }), piel = corteza(S), color = retales(CASCO, azar, { luz: .05, sat: .08 }), duro = () => azar() < .25 ? mat.metal(color(), { metal: .5, rugosidad: .4 }) : mat.chapa(color());
   const filas = (sec, ys) => ys.map(y => sec.v(y)), alto = v => v.map(x => min(.988, x * 2));
-  const cubre = (F, us, vs, op = {}) => { for (let i = 0; i < us.length - 1; i++) for (let j = 0; j < vs.length - 1; j++) if (!op.salta?.(i, j)) O.pon(K.panel(F, { u0: us[i], u1: us[i + 1], v0: vs[j], v1: vs[j + 1], nu: op.nu ?? 3, nv: op.nv ?? 3, grosor: .035 + azar() * .02, junta: .008, bisel: .018, ...(op.hueco?.(i, j)) }), duro()); };
+  // las chapas se pisan 4 mm en el fondo de la ranura: con aire entre dos, de cerca se veía la casa por la rendija
+  const cubre = (F, us, vs, op = {}) => { for (let i = 0; i < us.length - 1; i++) for (let j = 0; j < vs.length - 1; j++) if (!op.salta?.(i, j)) { O.pon(K.panel(F, { u0: us[i], u1: us[i + 1], v0: vs[j], v1: vs[j + 1], nu: op.nu ?? 3, nv: op.nv ?? 3, grosor: .035 + azar() * .02, junta: -.004, bisel: .018, ...(op.hueco?.(i, j)) }), duro()); piel.pon(F, us[i], us[i + 1], vs[j], vs[j + 1], op.nu, op.nv); } };
   const lados = (F, us, vs, op) => { cubre(F, us, vs, op); cubre(F, us, vs.map(v => 1 - v).reverse(), op); };
   // cuerpo: por debajo de los camarotes no hay chapa, porque ahí dentro se vive
   const yc = [-1, -.45, .35, 1.25, 2.12], vc = filas(fCOC, yc);
@@ -54,11 +55,15 @@ export function casco(S, azar) {
   cubre(cProaF, va, [0, ...vv.slice(1)], { nu: 4 }); cubre(cProaF, va, [vt, .988], { nu: 4, nv: 4 }); cubre(cProaF, [0, VENTANA.a[0]], [vv[3], vt]); cubre(cProaF, [VENTANA.a[5], PI], [vv[3], vt]);
   // popa
   const vp = alto(filas(fCOC, [-1, -.45, .35, 1.25, 2.12, 3.2])); vp[0] = 0;
-  cubre(cPopaF, [0, .62, 1.12], vp); cubre(cPopaF, [PI - 1.12, PI - .62, PI], vp); cubre(cPopaF, [1.12, PI - 1.12], [fCOC.v(2.25) * 2, .988], { nu: 4 }); cubre(cPopaF, [1.12, PI - 1.12], [0, fCOC.v(-.3) * 2], { nu: 4 });
+  cubre(cPopaF, [0, .62, 1.12], vp); cubre(cPopaF, [PI - 1.12, PI - .62, PI], vp); { // por encima del techo del recibidor, no a través de él: su canto se veía dentro como una raja
+    const b = fCOC.v(2.25) * 2; cubre(K.conNormal((a, v) => cPopaF(a, mezcla(fCOC.v(max(2.25, REC.alto(cPopaF(a, b).p[0]) + .06)) * 2, .988, (v - b) / (.988 - b))).p, centro(0, -2.2), true), [1.12, PI - 1.12], [b, .988], { nu: 4 }); }
+  cubre(cPopaF, [1.12, PI - 1.12], [0, fCOC.v(-.3) * 2], { nu: 4 });
   // camarotes
   const yl = [-1, -.35, .4, 1.2, 1.98], vl = filas(fLAT, yl);
   for (const s of [-1, 1]) {
-    lados(cLadoF(s), [2.86, 4.05], vl); cubre(cLadoF(s), [1.75, 3, 4.05], [vl[4], .5, 1 - vl[4]]);
+    lados(cLadoF(s), [2.86, 4.05], vl); 
+    // el lomo del camarote empieza pegado al techo de la cocina: recto, sus esquinas la atravesaban y dentro se veían unos palos cruzados
+    const lomo = K.conNormal((u, v) => { const [x, y] = fLAT.punto(v); return [s * mezcla(max(1.75, .09 - COC.punto(COC.v(y))[0]), 3, (u - 1.75) / 1.25), y, Z.lado + x]; }, centro(null, Z.lado), true); cubre(lomo, [1.75, 3], [vl[4], .5, 1 - vl[4]]); cubre(cLadoF(s), [3, 4.05], [vl[4], .5, 1 - vl[4]]);
     const f = alto(filas(fLAT, [-1, -.35, .45, .98, 1.92, 3])), a = [0, .62, 1.16, PI - 1.16, PI - .62, PI]; f[0] = 0; cubre(cAbsideF(s), a, f, { hueco: (i, j) => i === 2 && j === 3 ? { hueco: { r: .36, n: 36 } } : null });
     // la junta de goma donde el camarote se mete en el cuerpo
     const j = []; for (let i = 0; i <= 40; i++) { const v = mezcla(.12, .88, i / 40), [z, y] = fLAT.punto(v); j.push(K.V3(s * (xCasco(y) + .015), y, Z.lado + z)); } O.pon(K.tubo(j, .055, { lados: 7 }), mat.goma('#3a3048'));
@@ -66,7 +71,14 @@ export function casco(S, azar) {
   // recibidor y marco de la puerta
   const vr = filas(fREC, [-1, .1, .95, 1.9]); vr[0] = 0; lados(cRecF, [.1, -.72, -1.7], vr); cubre(cRecF, [.1, -.72, -1.7], [vr[3], .5, 1 - vr[3]]);
   { const j = []; for (let i = 0; i <= 36; i++) { const v = mezcla(.1, .9, i / 36), [x, y] = fREC.punto(v), r = xCasco(y) / 3.03, q = max(0, r * r - (x / 3.03) ** 2); j.push(K.V3(x, y, -2.2 + LTf * Math.sqrt(q) + .02)); } O.pon(K.tubo(j, .055, { lados: 7 }), mat.goma('#3a3048')); }
-  const boca = []; for (let i = 0; i < 44; i++) boca.push(fREC.punto(i / 44)); O.pon(K.chapa(boca.reverse(), .1, { huecos: [K.arco(1.02, 2.12, .3, 14, .0)], b: .02 }), mat.chapa('#8f76d6'), [0, 0, .06], { zona: 'fuera', fino: .6 });
+  // por debajo, el casco de cada camarote sigue hasta meterse en el del cuerpo: desde abajo se veía la casa entera por ese hueco. Todo queda por debajo del suelo
+  const sigue = (F, u0, u1, y0, y1, c, nu = 3) => { const a = max(0, fLAT.v(y0)), b = fLAT.v(y1); for (const [v0, v1] of [[a, b], [1 - b, 1 - a]]) { O.pon(K.panel(F, { u0, u1, v0, v1, nu, nv: 3, grosor: .045, junta: -.004, bisel: .018 }), mat.chapa(CASCO[c++])); piel.pon(F, u0, u1, v0, v1, nu, 3); } };
+  for (const s of [-1, 1]) { const F = cLadoF(s), c = s < 0 ? 2 : 9; sigue(F, 1.55, 2.86, -1, -.35, c); sigue(F, 2.3, 2.86, -.35, -.04, c + 2, 2); sigue(F, 2.73, 2.86, -.04, .16, c + 4, 1); }
+  for (const [a, b, c] of [[-2.72, -3.3, 6], [-5.7, -6.28, 13]]) for (const [v0, v1] of [[vc[1], fCOC.v(-.04)], [1 - fCOC.v(-.04), 1 - vc[1]]]) { O.pon(K.panel(cascoF, { u0: a, u1: b, v0, v1, nu: 2, nv: 2, grosor: .04, junta: -.004, bisel: .018 }), mat.chapa(CASCO[c])); piel.pon(cascoF, a, b, v0, v1, 2, 2); }
+  { const v0 = fCOC.v(-.3) * 2, v1 = fCOC.v(-.04) * 2; O.pon(K.panel(cPopaF, { u0: 1.12, u1: PI - 1.12, v0, v1, nu: 4, nv: 3, grosor: .04, junta: -.004, bisel: .018 }), mat.chapa(CASCO[7])); piel.pon(cPopaF, 1.12, PI - 1.12, v0, v1, 4, 3); }   // y la popa, por debajo del recibidor
+  // y una tapa de latón donde se juntan las puntas de las chapas, en lo alto de cada redondeo
+  for (const [x, y, z] of [[0, 2.97, -2.2], [0, 2.97, Z.cabB], [-X.recto, 2.72, Z.lado], [X.recto, 2.72, Z.lado]]) O.pon(K.torno([[.13, -.03], [.13, .012], [.112, .03], [.07, .046], [0, .052]], 20), mat.laton('#c9a067'), [x, y + .03, z]);
+  const boca = []; for (let i = 0; i < 44; i++) boca.push(fREC.punto(i / 44)); const frente = K.chapa(boca.reverse(), .1, { huecos: [K.arco(1.02, 2.12, .3, 14, .0)], b: .02 }); O.pon(frente, mat.chapa('#8f76d6'), [0, 0, .06], { zona: 'fuera', fino: .6 }); piel.cierra([frente, lugar(0, 0, .06)]);
   O.pon(K.barrido(K.arco(1.09, 2.155, .335, 16).map(([x, y]) => [x, y, .17]), K.rect(.07, .05, .014), { arriba: [0, 0, 1] }), mat.metal('#d9cfe6'), null, { zona: 'fuera' });
   ventanas(S, O); patines(O, azar);
 }
@@ -86,7 +98,7 @@ function patines(O, azar) {
   const m = mat.madera('#7a5644'), c = Z.lado - 1.0, R = 9.5;
   for (const s of [-1, 1]) {
     const y = a => -1.78 + R - R * cos(a), p = []; for (let i = 0; i <= 30; i++) { const a = mezcla(-.62, .62, i / 30); p.push(K.V3(s * 1.75, y(a), c + R * sin(a))); }
-    O.pon(K.barrido(p, K.rect(.2, .16, .05, 3), { arriba: [0, 1, 0] }), m); for (const q of [0, 30]) O.pon(K.elipsoide(.13, .12, .12, 14), mat.laton(), lugar(p[q].x, p[q].y, p[q].z));
+    O.pon(K.barrido(p, K.rect(.2, .16, .05, 3), { arriba: [0, 1, 0] }), m); O.choque(K.barrido(p.filter((_, i) => i % 3 === 0), K.rect(.2, .16, .01, 1), { arriba: [0, 1, 0] })); for (const q of [0, 30]) O.pon(K.elipsoide(.13, .12, .12, 14), mat.laton(), lugar(p[q].x, p[q].y, p[q].z));
     for (const a of [-.3, -.1, .1, .3]) { const z = c + R * sin(a), top = [s * (abs(a) > .2 ? 1.6 : 1.75), abs(a) > .2 ? -.35 : -.62, z]; O.pon(K.palo([s * 1.75, y(a) + .06, z], top, .045, 10), mat.metal('#8d84a4')); O.pon(K.cilindro(.09, .05, 16), mat.metal('#6a5f85'), lugar(top[0], top[1] - .06, top[2])); }
   }
   for (const a of [-.42, 0, .42]) { const z = c + R * sin(a), y = -1.78 + R - R * cos(a); O.pon(K.palo([-1.75, y, z], [1.75, y, z], .035, 8), m); } void azar;
@@ -98,21 +110,29 @@ export function salas(S, azar) {
   const blando = (F, u0, u1, v0, v1, pads, zona, op = {}) => O.pon(K.acolchado(F, { u0, u1, v0, v1, pads, grosor: .055, ...op }), mat.tela(op.color || color()), null, { zona });
   const listo = (F, u0, u1, v0, v1, zona, op = {}) => O.pon(K.panel(F, { u0, u1, v0, v1, nu: 4, nv: 4, grosor: .022, ...op }), op.m || mat.madera(op.color || color(), { grano: 1.6 }), null, { zona });
   const fondo = (F, u0, u1, v0, v1, nu, nv, zona) => { const g = K.superficie((s, t) => { const q = F(mezcla(u0, u1, s), mezcla(v0, v1, t)); return [0, 1, 2].map(k => q.p[k] - q.n[k] * .01); }, nu, nv); const p = F(mezcla(u0, u1, .5), mezcla(v0, v1, .5)), n = g.attributes.normal; const m = (nu + 1) * (nv >> 1) + (nu >> 1); if (n.getX(m) * p.n[0] + n.getY(m) * p.n[1] + n.getZ(m) * p.n[2] < 0) { for (let i = 0; i < n.array.length; i++) n.array[i] *= -1; } O.pon(K.derecha(g), mat.mate('#5d4c74'), null, { zona, choca: true }); };
+  // el mismo fondo, con un cuadrado abierto donde hay un ojo de buey: con él entero, por el cristal se veía una tela morada y no el espacio.
+  // us y vs: principio, borde del hueco, borde del hueco y final. El tramo del hueco va tan partido como los demás: de una pieza, la curva se le quedaba detrás y la tela cortaba los cojines
+  const raya = (a, b, n) => Array.from({ length: n }, (_, i) => mezcla(a, b, i / n)), tres = ([a, b, c, d], n, h) => [...raya(a, b, n), ...raya(b, c, h), ...raya(c, d, n), d];
+  const fondoOjo = (F, us, vs, [nu, hu], [nv, hv], zona) => {
+    const M = new K.Malla(), U = tres(us, nu, hu), V = tres(vs, nv, hv), w = U.length; for (const v of V) for (const u of U) { const { p, n } = F(u, v); M.v(p[0] - n[0] * .01, p[1] - n[1] * .01, p[2] - n[2] * .01, ...n, 0, 0); }
+    for (let j = 0; j < V.length - 1; j++) for (let i = 0; i < w - 1; i++) if (i < nu || i >= nu + hu || j < nv || j >= nv + hv) { const a = j * w + i; M.quad(a, a + 1, a + 1 + w, a + w); } O.pon(K.derecha(M.geo()), mat.mate('#5d4c74'), null, { zona, choca: true });
+  };
   const cuaderna = (F, u, vs, zona, m = mat.madera('#7d5842'), ancho = .075, hondo = .07) => { const pts = []; const [a, b] = vs; const n = 22; for (let i = 0; i <= n; i++) { const q = F(u, mezcla(a, b, i / n)); pts.push(K.V3(...q.p)); } return [pts, m, ancho, hondo, zona]; };
   const pinta = ([pts, m, ancho, hondo, zona], arriba) => O.pon(K.barrido(pts, K.rect(hondo * 2, ancho, .012), { arriba, tapas: false }), m, null, { zona });
 
   // --- cocina: tres columnas; la de en medio lleva las puertas de los camarotes
   const c = [Z.cocA, -3.86, -5.14, Z.cocB], vy = y => COC.v(y), zc = 'cocina';
-  fondo(cocF, c[0], c[1], 0, 1, 3, 24, zc); fondo(cocF, c[2], c[3], 0, 1, 3, 24, zc); fondo(cocF, c[1], c[2], vy(2.06), 1 - vy(2.06), 3, 14, zc);
+  fondo(cocF, c[0], c[1], 0, 1, 3, 24, zc); fondo(cocF, c[2], c[3], 0, 1, 3, 24, zc); { const q = .44 / COC.largo; fondoOjo(cocF, [c[1], -4.06, -4.94, c[2]], [vy(2.06), .5 - q, .5 + q, 1 - vy(2.06)], [1, 1], [7, 6], zc); }
   for (const [a, b] of [[c[0], c[1]], [c[2], c[3]]]) for (const s of [0, 1]) {
     const v = q => s ? 1 - q : q, par = (x, y) => s ? [v(y), v(x)] : [x, y];
     listo(cocF, a, b, ...par(.005, vy(.8)), zc); blando(cocF, a, b, ...par(vy(.86), vy(1.62)), [5, 3], zc); blando(cocF, a, b, ...par(vy(1.66), vy(2.3)), [5, 2], zc);
   }
-  for (const [a, b, h] of [[c[0], c[1]], [c[1], c[2], true], [c[2], c[3]]]) { if (h) { listo(cocF, a, b, vy(2.3), 1 - vy(2.3), zc, { m: mat.liso(color()), hueco: { r: .42, n: 40 }, nu: 3 }); } else { listo(cocF, a, b, vy(2.34), .497, zc, { m: mat.liso(color()) }); listo(cocF, a, b, .503, 1 - vy(2.34), zc, { m: mat.liso(color()) }); } }
+  for (const [a, b, h] of [[c[0], c[1]], [c[1], c[2], true], [c[2], c[3]]]) { if (h) { listo(cocF, a, b, vy(2.275), 1 - vy(2.275), zc, { m: mat.liso(color()), hueco: { r: .42, n: 40 }, nu: 3 }); } else { listo(cocF, a, b, vy(2.34), .497, zc, { m: mat.liso(color()) }); listo(cocF, a, b, .503, 1 - vy(2.34), zc, { m: mat.liso(color()) }); } }
   for (const u of c) pinta(cuaderna(cocF, u, u === c[1] || u === c[2] ? [vy(2.0), 1 - vy(2.0)] : [0, 1], zc), [0, 0, 1]);
   const moldura = (F, u0, u1, v, zona, m = mat.madera('#a87f5e'), n = 8) => { const p = []; for (let i = 0; i <= n; i++) p.push(K.V3(...F(mezcla(u0, u1, i / n), v).p)); const N = F(mezcla(u0, u1, .5), v).n; O.pon(K.barrido(p, K.rect(.05, .052, .012), { arriba: Math.abs(N[1]) > .8 ? [1, 0, 0] : [0, 1, 0] }), m, null, { zona }); };
   for (const [a, b] of [[c[0], c[1]], [c[2], c[3]]]) for (const s of [0, 1]) for (const y of [.03, .83, 1.64, 2.32]) moldura(cocF, a, b, s ? 1 - vy(y) : vy(y), zc);
   for (const s of [0, 1]) moldura(cocF, c[1], c[2], s ? 1 - vy(2.26) : vy(2.26), zc);
+  for (const s of [0, 1]) listo(cocF, c[1], c[2], ...(s ? [1 - vy(2.245), 1 - vy(2.07)] : [vy(2.07), vy(2.245)]), zc, { m: mat.madera('#cdbbe6', { grano: 2.6 }), nu: 6, nv: 2 });   // la tabla de encima de cada arco: ahí quedaba el fondo a la vista
   // --- recibidor
   const r = [Z.recA, -1.08, Z.recB], ry = y => REC.v(y), zr = 'recibidor'; fondo(recF, r[0], r[2], 0, 1, 3, 20, zr);
   for (let i = 0; i < 2; i++) for (const s of [0, 1]) { const par = (x, y) => s ? [1 - y, 1 - x] : [x, y]; listo(recF, r[i], r[i + 1], ...par(.005, ry(.92)), zr); blando(recF, r[i], r[i + 1], ...par(ry(.97), ry(1.95)), [3, 3], zr); }
@@ -131,7 +151,7 @@ export function salas(S, azar) {
   // --- camarotes
   for (const s of [-1, 1]) {
     const F = ladoF(s), D = absideF(s), ly = y => LAT.v(y), z = s < 0 ? 'litera' : 'cuna', us = [X.puerta + .05, X.recto];
-    fondo(F, us[0], us[1], 0, 1, 2, 22, z); fondo(D, 0, PI, 0, .999, 20, 14, z);
+    fondo(F, us[0], us[1], 0, 1, 2, 22, z); { const v = ly(1.44) * 2, qu = .33 / LL, qv = .66 / LAT.largo; fondoOjo(D, [0, PI / 2 - qu, PI / 2 + qu, PI], [0, v - qv, v + qv, .999], [10, 5], [8, 4], z); }
     for (const q of [0, 1]) { const par = (x, y) => q ? [1 - y, 1 - x] : [x, y]; listo(F, us[0], us[1], ...par(.005, ly(.78)), z); blando(F, us[0], us[1], ...par(ly(.83), ly(1.6)), [4, 3], z); blando(F, us[0], us[1], ...par(ly(1.64), ly(2.12)), [4, 1], z); }
     listo(F, us[0], us[1], ly(2.16), 1 - ly(2.16), z, { m: mat.liso(color()), nv: 8 });
     const a = [0, .62, 1.16, PI - 1.16, PI - .62, PI];
@@ -167,6 +187,7 @@ function suelos(O, azar) {
   // cocina: linóleo a cuadros, cada losa de un pueblo
   const cl = retales(['#efe6da', '#e8dcea', '#f2e4d4', '#e2dae8'], azar, { luz: .025, sat: .05 }), os = retales(['#b79fdc', '#a98fce', '#c3a7cf', '#9f8fcb', '#c9a6b8'], azar, { luz: .03, sat: .06 });
   for (let i = 0; i < 12; i++) for (let j = 0; j < 9; j++) lama(-2.7 + i * .45, -2.25 + i * .45, Z.cocB + j * 4.2 / 9, Z.cocB + (j + 1) * 4.2 / 9, mat.liso((i + j) % 2 ? cl() : os(), { rugosidad: .38 }), 'cocina');
+  for (const [w, a, b, z] of [[2.7, Z.cocB, Z.cocA, 'cocina'], [1.15, Z.recB, Z.recA, 'recibidor']]) O.pon(K.losa(-w, w, a, b, -.007, .001, 0), mat.madera('#5c4233', { grano: 1.5 }), null, { zona: z });
   // recibidor: rejilla de goma y tablas cruzadas
   for (let j = 0; j < 11; j++) lama(-1.15, 1.15, Z.recB + j * 2.09 / 11, Z.recB + (j + 1) * 2.09 / 11, tinte(['#8d7f9e', '#84769a', '#978aa6']), 'recibidor');
   // umbrales y lo de debajo, que es lo que pisa el capitán

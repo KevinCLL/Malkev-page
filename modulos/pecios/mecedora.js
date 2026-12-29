@@ -8,6 +8,7 @@ import * as M from './mecedora-muebles.js';
 import { papeles } from './mecedora-papeles.js';
 import { casco, salas, REC, COC, CAB, LAT, Z, X, LP, LL, PALETA, NOGAL, cocF, ladoF, absideF } from './mecedora-casa.js';
 import { sueltos, cajaDe } from './sueltos.js';
+import { gravedadDentro } from './gravedad.js';
 import { crearCielo } from '../historia/motor/cielo.js';
 const { lugar, por, mezcla } = K, { PI, sin, cos, abs, max, min } = Math, TAU = PI * 2;
 
@@ -154,7 +155,7 @@ function puerta(S, est) {
   let k = est.puerta / 3, sola = false; const p = { hojas, get k() { return k; }, abre(ya) { est.puerta = 3; if (ya) { k = 1; p.pon(); } }, sola(si) { sola = si; },
     paso(dt) { const c = S.capitan.pos, cerca = Math.hypot(c.x, c.z) < (k > .5 ? 3 : 2.3), a = sola ? (cerca ? 1 : 0) : est.puerta / 3; if (abs(a - k) < 1e-4) return; if (sola && abs(a - k) > .98) S.sonido.golpe({ tipo: 'metal', en: hojas[0].position, fuerza: .5 }); k += K.topa(a - k, -dt * (sola ? 1.3 : .55), dt * (sola ? 1.3 : .55)); p.pon(); },
     pon() { const e = K.suave(0, 1, k); hojas[0].position.x = -.5 * e; hojas[1].position.x = .5 * e; giro.rotation.z = -k * TAU * 1.5; } }; p.pon();
-  S.usar({ id: 'manivela', en: new THREE.Vector3(p0[0], p0[1], .26), radio: 1.8, texto: 'Girar la manivela', cuando: () => est.puerta < 3 && !sola, hacer() { est.puerta++; S.guardar(); S.sonido.golpe({ tipo: 'metal', en: giro.position, fuerza: .9 }); S.sonido.ruido({ hz: 260, a: 140, dura: 1.1, q: 1.6, fuerza: .22, en: giro.position, ataque: .1 }); S.capitan.vel.x += .12; S.emitir('manivela', { vueltas: est.puerta }); if (est.puerta >= 3) S.aviso('Abierta. Con corriente se abriría sola.'); } });
+  S.usar({ id: 'manivela', en: new THREE.Vector3(p0[0], p0[1], .26), radio: 1.8, margen: .2, texto: 'Girar la manivela', cuando: () => est.puerta < 3 && !sola, hacer() { est.puerta++; S.guardar(); S.sonido.golpe({ tipo: 'metal', en: giro.position, fuerza: .9 }); S.sonido.ruido({ hz: 260, a: 140, dura: 1.1, q: 1.6, fuerza: .22, en: giro.position, ataque: .1 }); S.capitan.vel.x += .12; S.emitir('manivela', { vueltas: est.puerta }); if (est.puerta >= 3) S.aviso('Abierta. Con corriente se abriría sola.'); } });
   return p;
 }
 
@@ -181,7 +182,7 @@ export async function construir(S) {
   const luna = S.movil(M.luzLuna(1.05, 'noche'), { en: { x: cosas.luna[0], y: cosas.luna[1], z: cosas.luna[2], ry: -.9 }, zona: 'cuna' });
 
   // la corriente: cada vaivén carga un sexto de noche
-  let mece = 0, vel = 0, giro = 0, encendida = !!est.encendida, tope = 6, gravedad = 0, cruje = 6, muelle = 5.2, guia = null, suelto = true, avisa = true; const corriente = () => encendida || est.carga >= 3, motor = S.sonido.fondo({ tipo: 'maquina', fuerza: encendida ? .2 : 0, en: V3(.5, .4, -7.5), alcance: 14 });
+  let mece = 0, vel = 0, giro = 0, encendida = !!est.encendida, tope = 6, cruje = 6, muelle = 5.2, guia = null, suelto = true, avisa = true; const peso = gravedadDentro(S, (p, m) => enCasa(p, m) ? 0 : null), corriente = () => encendida || est.carga >= 3, motor = S.sonido.fondo({ tipo: 'maquina', fuerza: encendida ? .2 : 0, en: V3(.5, .4, -7.5), alcance: 14 });
   const grupos = (s = 1.6) => { S.luces.poner('casa', encendida ? 1 : 0, s); S.luces.poner('proa', encendida ? 1 : 0, s * 1.8); if (corriente()) S.luces.poner('noche', est.luna ? 1 : 0, .5); };
   const enciende = ya => { encendida = est.encendida = true; est.carga = 6; est.puerta = 3; E.sola(true); grupos(ya ? 0 : 1.8); if (ya) S.luces.poner('noche', est.luna ? 1 : 0, 0); motor.fuerza?.(.2, 3); F.posar(ya); if (!ya) { S.guardar(); S.emitir('encendido', {}); if (avisa) S.aviso('La nave se despierta. Las cosas, a su sitio.'); [220, 329.6, 440, 554.4, 659.3].forEach((hz, i) => S.sonido.campana({ hz, fuerza: .07, dura: 4, retraso: i * .35 })); } };
   const empuja = (f = 1) => {
@@ -208,19 +209,19 @@ export async function construir(S) {
       const r = mezcla(2.2, -2.2, K.topa((est.carga + .06 * sin(t * 7) * min(1, est.carga)) / 6)); pin.rotation.z += (r - pin.rotation.z) * min(1, dt * 3);
       const tumbado = quien.asiento === 'litera' ? 2.6 : 1; brilla += (tumbado - brilla) * min(1, dt * .7); cosas.estrellas.brillo = brilla;
       // despierta, la gravedad es de puertas adentro: en sus cinco salas. Por fuera del casco se sigue flotando, también detrás de la puerta
-      const g = encendida && enCasa(S.capitan.pos, gravedad ? .4 : 0) ? .8 : 0; if (g !== gravedad) { gravedad = g; S.gravedad(g, g ? 2.4 : .8); }
+      peso.paso(dt, encendida);
       if (!encendida && (cruje -= dt) < 0) { cruje = 7 + 9 * Math.random(); S.sonido.golpe({ tipo: 'madera', en: V3(-2 + 4 * Math.random(), 2, -9 + 7 * Math.random()), fuerza: .16, hz: .6 }); }
     },
     puntos: { sonda: V3(4.82, 1.42, -4.98), cuna: V3(4.86, .585, -4.72), sillon: V3(-.12, 1.1, -8.42), hueco: V3(...cosas.hueco), libelula: V3(3.4, -1.2, 13.5) },
     piezas: { movil, radio, luzNoche, sillon: { objeto: sillon, empuja, enciende, get carga() { return est.carga; }, get tope() { return tope; }, set tope(n) { tope = n; }, pon(n) { est.carga = n; grupos(0); }, get ocupado() { return quien.asiento === 'sillon'; }, get mece() { return mece; }, set compas(seg) { muelle = seg ? (TAU / seg) ** 2 : 5.2; }, set guia(f) { guia = f; }, set libre(si) { suelto = si; }, set avisa(si) { avisa = si; } }, cesta, sueltos: F, puerta: E, get encendida() { return encendida; } },
   };
 }
-/** ¿Están los pies en una de las cinco salas (x0, x1, z0, z1), con `m` metros de margen? Encima del tejado, no. */
-const SALAS = [[-1.3, 1.3, -2.28, .1], [-2.95, 2.95, -6.73, -2.28], [-2.8, 2.8, -11.3, -6.73], [-6, -2.95, -6.4, -2.6], [2.95, 6, -6.4, -2.6]], enCasa = (p, m) => p.y > -.6 && p.y < 1.6 && SALAS.some(([a, b, c, d]) => p.x > a - m && p.x < b + m && p.z > c - m && p.z < d + m);
+// el techo es curvo: volando a ras del casco se está fuera, aunque la caja de la sala llegue hasta ahí
+const bajo = (sec, r, k = 1.15) => r > k ? -9 : sec.alto(sec.W * r), lado = (p, k) => bajo(LAT, Math.hypot((p.z - Z.lado) / LAT.W, max(0, abs(p.x) - X.recto) / LL), k), TECHO = { recibidor: p => REC.alto(p.x), cocina: p => COC.alto(p.x), cabina: (p, k) => bajo(CAB, Math.hypot(p.x / CAB.W, max(0, Z.cabB - p.z) / LP), k), litera: lado, cuna: lado };
+/** ¿Está el capitán en una de las cinco salas (x0, x1, z0, z1), con `m` metros de margen? Lo que cuenta son los ojos: flotando, los pies no chocan con nada, y por encima del tejado asoman dentro. */
+const SALAS = { recibidor: [-1.3, 1.3, -2.28, .1], cocina: [-2.95, 2.95, -6.73, -2.28], cabina: [-2.8, 2.8, -11.3, -6.73], litera: [-6, -2.95, -6.4, -2.6], cuna: [2.95, 6, -6.4, -2.6] }, enCasa = (p, m) => p.y > -1.3 && Object.entries(SALAS).some(([id, [a, b, c, d]]) => p.x > a - m && p.x < b + m && p.z > c - m && p.z < d + m && p.y + 1.65 < TECHO[id](p, 1));
 function zonas(S, abierta) {
-  // el techo es curvo: volando a ras del casco se está fuera, aunque la caja de la sala llegue hasta ahí
-  const bajo = (sec, r) => r > 1.15 ? -9 : sec.alto(sec.W * r), lado = p => bajo(LAT, Math.hypot((p.z - Z.lado) / LAT.W, max(0, abs(p.x) - X.recto) / LL)), techo = { recibidor: p => REC.alto(p.x), cocina: p => COC.alto(p.x), cabina: p => bajo(CAB, Math.hypot(p.x / CAB.W, max(0, Z.cabB - p.z) / LP)), litera: lado, cuna: lado }; // las hojas de la puerta no son de ninguna sala
-  const z = (id, nombre, a, b, eco, se_ve, exterior = false) => S.zona(id, { nombre, caja: [a, b], eco, se_ve, exterior, ...(techo[id] ? { dentro: p => p.y < techo[id](p) - .15 } : {}) }), casa = ['recibidor', 'cocina', 'cabina', 'litera', 'cuna'];
+  const z = (id, nombre, a, b, eco, se_ve, exterior = false) => S.zona(id, { nombre, caja: [a, b], eco, se_ve, exterior, ...(TECHO[id] ? { dentro: p => p.y + .65 < TECHO[id](p, 1) } : {}) }), casa = Object.keys(SALAS);   // las hojas de la puerta no son de ninguna sala
   z('costado', 'Junto a La Mecedora', [-20, -20, -20], [20, 20, 20], 0, undefined, true); z('fuera', 'Junto a La Mecedora', [-3.8, -9, .1], [3.8, 10, 19], 0, ['casco', 'recibidor', 'cocina', 'cabina'], true); z('recibidor', 'El recibidor', [-1.3, -.2, -2.28], [1.3, 2.6, .1], .1, [...casa, 'fuera']); z('cocina', 'La cocina', [-2.95, -.2, -6.73], [2.95, 2.8, -2.28], .16, [...casa, 'fuera']);
   z('cabina', 'La cabina', [-2.8, -.2, -11.3], [2.8, 2.8, -6.73], .14, ['cocina', 'recibidor', 'fuera']); z('litera', 'La litera', [-6, -.2, -6.4], [-2.95, 2.6, -2.6], .06, ['cocina', 'cuna']); z('cuna', 'El cuarto de la cuna', [2.95, -.2, -6.4], [6, 2.6, -2.6], .06, ['cocina', 'litera']);
   // por dónde se ve de un sitio a otro
@@ -241,7 +242,7 @@ function dentro(S, P, F) {
 
   // la nota de la puerta, con su cinta
   S.pieza(new THREE.PlaneGeometry(.2, .27), P.nota, { en: { x: -.76, y: 1.5, z: .172, rz: .04 }, zona: 'fuera', choca: false }); S.pieza(K.caja(.06, .022, .002, 0), mat.papel('#e3d5f5'), { en: { x: -.76, y: 1.635, z: .174, rz: -.1 }, zona: 'fuera', choca: false });
-  S.nota({ id: 'nota-puerta', en: V3(-.76, 1.5, .2), titulo: 'En la puerta', texto: ['Me he cambiado de nave. Ahora somos tres y aquí cabíamos dos y medio. Coged lo que queráis.', 'La que canta es Nana: esa no es nuestra, estaba antes.'] });
+  S.nota({ id: 'nota-puerta', en: V3(-.76, 1.5, .2), titulo: 'En la puerta', texto: ['Me he cambiado de nave. Ahora somos tres y aquí cabíamos dos y medio. Coged lo que queráis.', 'La que canta es Nana: esa no es nuestra, estaba antes.'] }).margen = .06;   // pegada a la puerta: con el margen de siempre, su letrero salía también dentro
   S.nota({ id: 'buzon', en: V3(1.0, 1.2, .32), titulo: 'Un cuento en el buzón', texto_accion: 'Mirar en el buzón', texto: ['Era un faro que se quedaba dormido.', 'Las naves, por no despertarlo, aprendieron a llegar a oscuras.'], firma: 'Sin firma. En el sobre pone “Cuentos sí”.', boton: 'Dejarlo en el buzón' });
   S.nota({ id: 'marcas', en: V3(.665, .92, Z.recB + .05), radio: 1.5, titulo: 'En el marco de la puerta', texto_accion: 'Mirar las marcas', texto: ['52. 61. 70. 77, de puntillas.', '82: ya no cabemos.'], boton: 'Seguir' });
   S.nota({ id: 'lista', en: V3(-2.0, .9, -6.36), radio: 1.5, titulo: 'En la puerta de la nevera', texto_accion: 'Leer la lista', texto: ['Se viene: las tres tazas, la manta buena y el cuaderno azul.', 'Se queda: el sillón, que no pasa por la puerta (probado), y Nana, que estaba antes.'], boton: 'Dejarla en la nevera' });

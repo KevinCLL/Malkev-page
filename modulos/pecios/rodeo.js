@@ -8,6 +8,7 @@ import * as M from './rodeo-muebles.js';
 import { papeles } from './rodeo-papeles.js';
 import { sueltos, cajaDe } from './sueltos.js';
 import { crearCable, aUnLado } from './cable.js';
+import { gravedadDentro } from './gravedad.js';
 import { crearAgujero } from './agujero.js';
 import { crearCielo } from '../historia/motor/cielo.js';
 import { casco, salas, SALAS, S5, A, en, RM, W, CZ, BOCA, VENTANA, G, PASO, TONOS, dentroF, cascoF, vPatio, vFuera } from './rodeo-casa.js';
@@ -19,6 +20,11 @@ export const ficha = { id: 'rodeo', nombre: 'El Rodeo', clase: 'pecio', mundo: '
 const P = (gr, r, y) => A(G(gr), r, y), VP = (gr, r, y) => V3(...P(gr, r, y)), Me = (gr, r, y, giro = PI, rx = 0, rz = 0) => en(G(gr), r, y, giro, rx, rz), sitio = (gr, r, y, giro = PI, rx = 0, rz = 0) => [...P(gr, r, y), rx, -G(gr) + giro, rz];
 /** Grados desde la puerta, de −22 a 338, y distancia al centro del patio. */
 const gradosDe = p => { const f = atan2(-p.x, p.z - CZ) * 180 / PI; return f < -22 ? f + 360 : f; }, lejosDe = p => hypot(p.x, p.z - CZ), salaDe = gr => SALAS.find(s => G(gr) < s.b) || SALAS[4];
+/** Altura del suelo de la sala, o del fuelle, donde caen los ojos del capitán; null si están por fuera del casco. `m`: metros de más junto a la puerta. */
+const sueloDe = (p, m) => {
+  const gr = gradosDe(p), r = lejosDe(p), x = r - RM, y = p.y + 1.65, s = salaDe(gr); if (x > W - .3 && r < 9.5 && abs(gr - 316) < 12 && hypot(r * sin(G(gr - 316)), y - BOCA.y) < 1.05) return S5.proa.y;
+  return x > -W - .1 && x < W + .15 + m && y > s.y && y < s.y + s.sec.alto(x) ? s.y : null;
+};
 const AVANZA = -PI / 2, ATRAS = PI / 2, FUERA = 0, techo = (s, r) => s.y + s.sec.alto(r - RM);
 /** Por dónde va el cable: el carrete, un gancho en cada arco y, en medio, las argollas del techo. */
 const CARRETE = [23, 5.5], ARCOS = [40, 122, 186, 252], INICIO = [CARRETE[0], ...ARCOS], ENCHUFE = [324.5, RM - W + .075, 1.28 + 1.25], FIN = [...ARCOS, ENCHUFE[0]];
@@ -107,7 +113,7 @@ function fuera(S, T, F) {
   // el escalón, el cartel, el timbre y el farol
   O.pon([[K.une(...Array.from({ length: 9 }, (_, i) => [K.caja(1.5, .022, .06, .006), lugar(0, -.03, .32 + i * .088)])), mat.metal('#aeb8c4')], [K.une([K.caja(.05, .08, .82, .01), lugar(-.75, -.05, .66)], [K.caja(.05, .08, .82, .01), lugar(.75, -.05, .66)], [K.caja(1.55, .08, .05, .01), lugar(0, -.05, 1.07)]), mat.chapa('#24395e')], [K.une([K.caja(.66, .014, .4, .006), lugar(0, -.012, .56)]), mat.tela('#c4674a')]]); S.choque(K.caja(1.5, .1, .82, 0), { en: { x: 0, y: -.07, z: .68 } });
   O.pon([[K.une([K.caja(1.52, .42, .03, .012), lugar(0, 0, -.017)], ...[-.6, .6].map(x => K.palo([x, 0, -.03], [x, -.1, -.3], .014, 7))), mat.metal('#aeb8c4')], ...lisa(1.46, .36, T.nombre)], [-.02, 2.86, .43, -.1]);
-  O.pon([[K.une([K.torno([[.012, .1], [.06, .085], [.075, .03], [.09, 0], [.084, 0], [.066, .03], [.05, .075], [0, .09]], 24), lugar(1.02, 1.62, .3)], K.tubo(K.curva([[1.02, 1.72, .3], [1.02, 1.8, .24], [1.02, 1.78, .12]], 10), .01)), mat.laton()], [K.une(K.palo([1.02, 1.64, .3], [1.02, 1.3, .3], .004, 5), [K.esfera(.02, 10), lugar(1.02, 1.29, .3)]), mat.tela('#c8402f')]]);
+  O.pon([[K.une([K.torno([[.012, .1], [.06, .085], [.075, .03], [.09, 0], [.084, 0], [.066, .03], [.05, .075], [0, .09]].reverse(), 24), lugar(1.02, 1.62, .3)], K.tubo(K.curva([[1.02, 1.72, .3], [1.02, 1.8, .24], [1.02, 1.78, .12]], 10), .01)), mat.laton()], [K.une(K.palo([1.02, 1.64, .3], [1.02, 1.3, .3], .004, 5), [K.esfera(.02, 10), lugar(1.02, 1.29, .3)]), mat.tela('#c8402f')]]);
   O.pon([[K.une(K.tubo(K.curva([[-.94, 2.02, .12], [-.94, 2.12, .28], [-.94, 2.04, .38]], 10), .011), [K.torno([[.012, .1], [.08, .06], [.085, .05], [.074, .05]], 20), lugar(-.94, 1.93, .38)]), mat.metal('#aeb8c4')]]); O.pon([[K.une([K.esfera(.05, 14), lugar(-.94, 1.95, .38)]), mat.luz('#ffd9a0', 2.4)]], null, { luzPropia: 'proa' });
   // pegatinas de sitios
   { const C0 = S5.recibidor, F0 = cascoF(C0), pega = (g, y, w, h, m, q) => { const f = new THREE.PlaneGeometry(w, h, 4, 4), p = f.attributes.position, n = f.attributes.normal, c = cos(q), s = sin(q); for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), k = F0(G(g) - (a * c - b * s) / 6.5, 1 - C0.fuera.v(y + a * s + b * c)); p.setXYZ(i, ...k.p.map((v, j) => v + k.n[j] * .062)); n.setXYZ(i, ...k.n); } O.pon(m.redonda ? recorta(f) : f, m.m, null, { sombra: false }); }, recorta = f => f; [[-13, 1.3, 0, .1], [15.5, 1.62, 1, -.12], [22.6, 1.15, 2, .08], [30.5, 1.75, 3, -.05], [14, .72, 4, .05], [33, .78, 5, -.09]].forEach(([g, y, i, q]) => { const m = T.pegatinas[i]; if (!m.redonda) return pega(g, y, .42, .2, m, q); const k = F0(G(g), 1 - C0.fuera.v(y)); O.pon([[M.redonda(.15, 34), m.m]], K.contra(k.p.map((v, j) => v + k.n[j] * .066), k.n, q), { sombra: false }); }); }
@@ -201,8 +207,9 @@ export async function construir(S) {
   let encendida = !!est.encendida; const corriente = () => encendida, volante = S.movil(M.volanteBoca(), { en: H.valvula, zona: 'proa' }), boca = ojo(S, est, corriente, volante), tob = atajo(S, T, est), { pasos, cajon } = tocar(S, T, H, F, est, corriente); zonas(S, { calle: () => E.k > .01, boca: () => boca.k > .02 });
 
   /* el cable: se coge la punta, se da la vuelta entera y se enchufa en la proa */
+  const peso = gravedadDentro(S, sueloDe);
   const limita = p => { let gr = gradosDe(p), r = lejosDe(p); const s = salaDe(gr), k = SALAS.indexOf(s), bordes = [[s.a, k - 1], [s.b, k]]; r = topa(r, RM - W + .06, RM + W - .06); let y0 = s.y + .02, y1 = s.y + s.sec.alto(r - RM) - .06; for (const [b, i] of bordes) if (i >= 0 && i < 4 && abs(G(gr) - b) * r < .34) { r = topa(r, RM - .46, RM + .46); y1 = SALAS[i].y + 2.4; y0 = max(y0, SALAS[i].y + (G(gr) > b - .04 ? .34 : .18)); } const f = G(gr); p.set(-r * sin(f), topa(p.y, y0, y1), CZ + r * cos(f)); };
-  const cable = crearCable(S, { tramos: 5, nudos: 40, cada: 3, limita, largoMax: 9 }), bob = S.movil(C.compacta(M.bobina()), { en: por(Me(...CARRETE, M.EJE, AVANZA)), zona: 'recibidor' }), punta = S.movil(M.enchufe(), { en: { x: SALIDA.x, y: SALIDA.y, z: SALIDA.z }, zona: '' }), qb = bob.quaternion.clone(), giro = new THREE.Quaternion(), ejeX = V3(1, 0, 0); let lleva = false, sacado = 0, vb = 0, avisado = 0, mostrado = { ida: -1, media: -1, proa: -1 }, gravedad = -1;
+  const cable = crearCable(S, { tramos: 5, nudos: 40, cada: 3, limita, largoMax: 9 }), bob = S.movil(C.compacta(M.bobina()), { en: por(Me(...CARRETE, M.EJE, AVANZA)), zona: 'recibidor' }), punta = S.movil(M.enchufe(), { en: { x: SALIDA.x, y: SALIDA.y, z: SALIDA.z }, zona: '' }), qb = bob.quaternion.clone(), giro = new THREE.Quaternion(), ejeX = V3(1, 0, 0); let lleva = false, sacado = 0, vb = 0, avisado = 0, mostrado = { ida: -1, media: -1, proa: -1 };
   const vela = S.luzViva({ color: '#ffc98a', fuerza: 0, alcance: 5.5 }), vela2 = S.luzViva({ color: '#ffc98a', fuerza: 0, alcance: 5.5 }), fuerza = () => encendida ? 1 : .62, motor = S.sonido.fondo({ tipo: 'maquina', fuerza: encendida ? .16 : 0, en: VP(300, 4.5, 1), alcance: 14 });
   cable.empieza(SALIDA); for (let i = 0; i < min(5, est.cable); i++) { cable.pon(DESTINO[i], ARGOLLAS[i], 1.07); cable.enciende(i, fuerza(), 0); }
   const descansa = () => est.cable >= 5 ? DESTINO[4] : est.cable ? GANCHOS[est.cable - 1] : SALIDA, suelta = () => { lleva = false; cable.suelta(); cable.enciende(est.cable, 0, .8); };
@@ -226,8 +233,8 @@ export async function construir(S) {
       } else { vb *= exp(-dt * 2); const d = descansa(); if (est.cable < 5) { ve.set(d.x, d.y - .28 - .03 * sin(t * .8), d.z); punta.position.lerp(ve, 1 - exp(-dt * 6)); cable.mano(null); const L = cable.tramos[est.cable]; if (L) { L.fijos.length = 1; L.fijos.push({ i: 39, p: punta.position, k: 1, r: 1 }); } } else { V3().setFromMatrixPosition(H.toma); punta.position.setFromMatrixPosition(H.toma); m4.copy(H.toma); punta.quaternion.setFromRotationMatrix(m4).multiply(giro.setFromAxisAngle(arriba, PI)); punta.position.addScaledVector(ve.set(0, 0, 1).transformDirection(m4), .09); } }
       sacado += vb * dt; bob.quaternion.copy(qb).multiply(giro.setFromAxisAngle(ejeX, sacado)); bob.brillo = encendida ? 1.2 : est.cable || lleva ? 1 : .55 + .12 * sin(t * 1.7);
       { const on = lleva ? 1 : 0; vela.fuerza += (on * .62 - vela.fuerza) * min(1, dt * 4); vela2.fuerza += (on * .5 - vela2.fuerza) * min(1, dt * 4); vela.x = punta.position.x; vela.y = punta.position.y + .1; vela.z = punta.position.z; if (lleva) { cable.donde(est.cable, 8, ve); vela2.x = ve.x; vela2.y = ve.y; vela2.z = ve.z; } }
-      // despierta, la gravedad es de puertas adentro; el fuelle también cuenta
-      const tubo = hypot(c.pos.x - C0.x, c.pos.z - C0.z) < 7 && abs(gr - 316) < 11 && r > 6 && r < 9.5, g = encendida && ((r < (gravedad > 0 ? 6.85 : 6.4) && r > 2.1 && c.pos.y > -1) || tubo) ? .8 : 0; if (g !== gravedad) { if (gravedad >= 0 || g) S.gravedad(g, g ? 2.4 : .8); gravedad = g; } cable.paso(dt, encendida ? .8 : 0);
+      // despierta, la gravedad es de puertas adentro
+      peso.paso(dt, encendida); cable.paso(dt, encendida ? .8 : 0);
       // la bola empuja con suavidad a quien se arrima
       ve.copy(c.pos); ve.y += 1; ve.sub(C0); const dd = ve.length(), k = topa((3.95 - dd) / .8); if (k > 0) { ve.normalize(); const va = c.vel.dot(ve); if (va < 0) c.vel.addScaledVector(ve, -va * min(1, dt * 9)); c.vel.addScaledVector(ve, k * k * 7 * dt); } aviva += (topa((8 - dd) / 5) * .35 - aviva) * min(1, dt * 1.5); agujero.aviva(aviva);
     },
@@ -244,9 +251,9 @@ function dentro(S, F) {
   pon('proa', 'cojin', [[K.cojin(.38, .12, .38), mat.tela('#8d6fd6')]], [276.6, 2.76, .52, 0], [268, 3.6, 1.4], { suena: 'tela', r: .24 });
 }
 function zonas(S, abre) {
-  // cada sala, en la caja más justa que la contiene; dentro de ella, su trozo de vuelta y por debajo de su techo: volando a ras del casco se está fuera
+  // cada sala, en la caja más justa que la contiene; dentro de ella, su trozo de vuelta y con los ojos (65 cm por encima del punto que da el motor) por debajo de su techo: volando a ras del casco se está fuera
   const caja = (s, g0, g1, r0, r1) => { const p = []; for (let i = 0; i <= 12; i++) for (const r of [r0, r1]) p.push(P(mezcla(g0, g1, i / 12), r, 0)); return [[min(...p.map(q => q[0])), s.y - .15, min(...p.map(q => q[2]))], [max(...p.map(q => q[0])), s.y + s.H + .3, max(...p.map(q => q[2]))]]; };
-  const z = (id, nombre, s, g0, g1, eco, r0 = RM - W - .12, r1 = RM + W + .12) => { const m = VP((g0 + g1) / 2, (r0 + r1) / 2, 0); S.zona(id, { nombre, caja: caja(s, g0, g1, r0, r1), centro: [m.x, s.y + 1.5, m.z], eco, reflejo: id === 'fuelle' ? 'proa' : true, dentro: p => { const g = gradosDe(p), r = lejosDe(p); if (r < r0 || r > r1 || g < g0 || g >= g1) return false; return id === 'fuelle' ? hypot(r * sin(G(g - 316)), p.y - BOCA.y) < 1.5 : p.y < s.y + s.sec.alto(r - RM) - .2; } }); };
+  const z = (id, nombre, s, g0, g1, eco, r0 = RM - W - .12, r1 = RM + W + .12) => { const m = VP((g0 + g1) / 2, (r0 + r1) / 2, 0); S.zona(id, { nombre, caja: caja(s, g0, g1, r0, r1), centro: [m.x, s.y + 1.5, m.z], eco, reflejo: id === 'fuelle' ? 'proa' : true, dentro: p => { const g = gradosDe(p), r = lejosDe(p); if (r < r0 || r > r1 || g < g0 || g >= g1) return false; return id === 'fuelle' ? hypot(r * sin(G(g - 316)), p.y + .65 - BOCA.y) < 1.2 : p.y + .65 < s.y + s.sec.alto(r - RM); } }); };
   S.zona('costado', { nombre: 'Junto a El Rodeo', caja: [[-24, -24, -24], [24, 24, 24]], centro: [1.6, 1.6, 5], eco: 0, exterior: true }); z('recibidor', 'El recibidor', S5.recibidor, -23, 40, .12); z('mapas', 'La sala de mapas', S5.mapas, 40, 122, .1); z('cambusa', 'La cambusa', S5.cambusa, 122, 186, .1); z('taller', 'El taller', S5.taller, 186, 252, .16); z('proa', 'La proa', S5.proa, 252, 339, .14); z('fuelle', 'El fuelle', S5.proa, 304, 328, .3, 6, 9.6);
   // por dónde se ve de un lado a otro: arcos, ojos de buey, la escotilla, la puerta de la calle y el atajo
   const h = (a, b, en, ancho, alto, abierto = null) => S.hueco?.({ entre: [a, b], en, ancho, alto, abierto }), siempre = (a, b) => h(a, b, lugar(0, 0, CZ), 90, 90); for (const b of ['casco', 'fuera', 'fuelle']) siempre('costado', b); siempre('casco', 'patio'); siempre('fuelle', 'casco');

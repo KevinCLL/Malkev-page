@@ -1,7 +1,7 @@
 // La cáscara de El Rodeo: una caracola que da toda la vuelta para acabar al lado de la puerta. Anillo de cinco salas, cada una dos escalones por encima de la anterior.
 import * as THREE from 'three';
 import * as K from './kit.js';
-import { mat, obra, retales, tono } from './obra.js';
+import { mat, obra, retales, tono, corteza } from './obra.js';
 const { lugar, por, mezcla, grados, V3 } = K, { PI, sin, cos, abs, max, min, sqrt } = Math, TAU = PI * 2;
 
 /* ---------------------------------------------------------------- medidas */
@@ -32,29 +32,38 @@ export const cascoF = s => K.conNormal((fi, v) => { const [x, y] = s.fuera.punto
 export const TONOS = { mar: ['#2c6e7a', '#3f8f94', '#5aa9a6', '#8cc4bd', '#24566b'], sol: ['#e8a94f', '#d98a3a', '#f0c36b', '#c9743a'], papel: ['#efe3c8', '#e6d5b0', '#f3ead6', '#dcc9a2'], noche: ['#24395e', '#2d4573', '#1f2f52', '#3a4f86'], teja: ['#c4674a', '#b2563f', '#d07f5c'], lila: ['#8d6fd6', '#b89cf0'] };
 const CASCO = [...TONOS.mar, ...TONOS.sol, ...TONOS.papel, ...TONOS.noche, ...TONOS.teja, ...TONOS.lila, '#7f8ea0', '#a9b4c0'];
 
+/** Las chapas se pisan 4 mm en el fondo de la ranura: con aire entre dos, de cerca se veía la casa por la rendija. */
+const PEGA = -.004;
 export function casco(S, azar) {
-  const O = obra(S, { zona: 'casco', choca: false, fino: 1.1 }), color = retales(CASCO, azar, { luz: .05, sat: .08 }), duro = () => azar() < .22 ? mat.metal(color(), { metal: .5, rugosidad: .4 }) : mat.chapa(color());
+  const O = obra(S, { zona: 'casco', choca: false, fino: 1.1 }), piel = corteza(S), aros = [], color = retales(CASCO, azar, { luz: .05, sat: .08 }), duro = () => azar() < .22 ? mat.metal(color(), { metal: .5, rugosidad: .4 }) : mat.chapa(color());
   for (const s of SALAS) {
-    const F = cascoF(s), alto = s.fuera, vs = [0, alto.v(-.1), alto.v(.75), alto.v(s.id === 'recibidor' ? 2.0 : 1.62), alto.v(s.H - .12)], filas = [...vs, 1 - vs[4], 1 - vs[3], 1 - vs[2], 1 - vs[1], 1], n = Math.round((s.b - s.a) / G(21)), us = Array.from({ length: n + 1 }, (_, i) => mezcla(s.a + .012, s.b - .012, i / n));
-    if (s.id === 'proa') us.splice(0, us.length, s.a + .012, VENTANA.a[0], VENTANA.a[2], VENTANA.a[4], G(329.6), s.b - .012); if (s.id === 'recibidor') us.splice(0, us.length, s.a + .012, G(-7.2), G(7.2), G(24), s.b - .012);
-    for (let i = 0; i < us.length - 1; i++) for (let j = 0; j < filas.length - 1; j++) {
-      const m = (us[i] + us[i + 1]) / 2, dentro = j < 4; if (s.id === 'recibidor' && abs(m) < .06 && j >= 5) { if (j === 5) O.pon(K.panel(F, { u0: us[i], u1: us[i + 1], v0: filas[5], v1: 1 - alto.v(2.45), nu: 3, nv: 2, grosor: .04, junta: .008, bisel: .018 }), duro()); if (j === 8) O.pon(K.panel(F, { u0: us[i], u1: us[i + 1], v0: 1 - alto.v(-.12), v1: 1, nu: 3, nv: 2, grosor: .04, junta: .008, bisel: .018 }), duro()); continue; }
-      if (s.id === 'proa' && i > 0 && i < 3 && (j === 6 || j === 5)) continue;
-      if (s.id === 'proa' && i === 3 && j >= 5 && j <= 7) { if (j === 5) { const v0 = filas[5], v1 = filas[8]; O.pon(K.panel(F, { u0: us[i], u1: us[i + 1], v0, v1, nu: 4, nv: 4, grosor: .05, junta: .008, bisel: .018, hueco: { r: 1.1, n: 44, s: (G(316) - us[i]) / (us[i + 1] - us[i]), t: (1 - alto.v(1.0) - v0) / (v1 - v0) } }), duro()); } continue; }
-      const ojo = s.ojos?.find(o => o.fi > us[i] && o.fi < us[i + 1] && (o.patio ? j === 2 : j === 6)); if (dentro && j === 0 && !ojo) { if (i % 2) continue; O.pon(K.panel(F, { u0: us[i], u1: us[min(us.length - 1, i + 2)], v0: filas[0], v1: filas[1], nu: 2, nv: 2, grosor: .035, junta: .008, bisel: .016 }), duro()); continue; }
-      O.pon(K.panel(F, { u0: us[i], u1: us[i + 1], v0: filas[j], v1: filas[j + 1], nu: ojo ? 3 : dentro ? 2 : 4, nv: ojo ? 3 : 3, grosor: .035 + azar() * .02, junta: .008, bisel: .018, ...(ojo ? { hueco: { r: ojo.r + .06, n: 32, s: (ojo.fi - us[i]) / (us[i + 1] - us[i]), t: ojo.t ?? .5 } } : {}) }), duro());
+    const F = cascoF(s), alto = s.fuera, vs = [0, alto.v(-.1), alto.v(.75), alto.v(s.id === 'recibidor' ? 2.0 : 1.62), alto.v(s.H - .12)], filas = [...vs, 1 - vs[4], 1 - vs[3], 1 - vs[2], 1 - vs[1], 1], n = Math.round((s.b - s.a) / G(21)), us = Array.from({ length: n + 1 }, (_, i) => mezcla(s.a + .004, s.b - .004, i / n));
+    if (s.id === 'proa') us.splice(0, us.length, s.a + .004, VENTANA.a[0], VENTANA.a[2], VENTANA.a[4], G(329.6), s.b - .004); if (s.id === 'recibidor') us.splice(0, us.length, s.a + .004, G(-7.2), G(7.2), G(24), s.b - .004);
+    const patio = []; for (let i = 0; i < us.length - 1; i++) for (let j = 0; j < filas.length - 1; j++) {
+      const m = (us[i] + us[i + 1]) / 2, dentro = j < 4; if (s.id === 'recibidor' && abs(m) < .06 && j >= 5) { if (j === 5) O.pon(K.panel(F, { u0: us[i], u1: us[i + 1], v0: filas[5], v1: 1 - alto.v(2.45), nu: 4, nv: 2, grosor: .04, junta: PEGA, bisel: .018 }), duro()); if (j === 8) O.pon(K.panel(F, { u0: us[i], u1: us[i + 1], v0: filas[8], v1: 1, nu: 4, nv: 3, grosor: .04, junta: PEGA, bisel: .018 }), duro()); if (j === 5) piel.pon(F, us[i], us[i + 1], filas[5], 1 - alto.v(2.45), 4, 2); if (j === 8) piel.pon(F, us[i], us[i + 1], filas[8], 1, 4, 3); continue; }
+      if (s.id === 'proa' && i > 0 && i < 3 && (j === 6 || j === 5)) { if (j === 5) { const v1 = 1 - alto.v(VENTANA.y1 + .1); O.pon(K.panel(F, { u0: us[i], u1: us[i + 1], v0: filas[5], v1, nu: 4, nv: 3, grosor: .04, junta: PEGA, bisel: .018 }), mat.chapa(CASCO[i * 7 + 1])); piel.pon(F, us[i], us[i + 1], filas[5], v1, 4, 3); } continue; }   // entre el techo y el ventanal: faltaba, y por ahí se veía la proa
+      if (s.id === 'proa' && i === 3 && j >= 5 && j <= 7) { if (j === 5) { const v0 = filas[5], v1 = filas[8]; const p = K.panel(F, { u0: us[i], u1: us[i + 1], v0, v1, nu: 4, nv: 4, grosor: .05, junta: PEGA, bisel: .018, hueco: { r: 1.1, n: 44, s: (G(316) - us[i]) / (us[i + 1] - us[i]), t: (1 - alto.v(1.0) - v0) / (v1 - v0) } }); O.pon(p, duro()); aros.push(p); } continue; }
+      if (dentro && j === 0) { if (i % 2) continue; const u1 = us[min(us.length - 1, i + 2)]; O.pon(K.panel(F, { u0: us[i], u1, v0: filas[0], v1: filas[1], nu: 8, nv: 2, grosor: .035, junta: PEGA, bisel: .016 }), duro()); piel.pon(F, us[i], u1, filas[0], filas[1], 8, 2); continue; }
+      const grosor = .035 + azar() * .02; if (dentro) { patio.push([grosor, duro()]); continue; }
+      const ojo = j === 6 && s.ojos.find(o => !o.patio && o.fi > us[i] && o.fi < us[i + 1]); O.pon(K.panel(F, { u0: us[i], u1: us[i + 1], v0: filas[j], v1: filas[j + 1], nu: ojo ? 3 : 4, nv: 3, grosor, junta: PEGA, bisel: .018, ...(ojo ? { hueco: { r: ojo.r + .06, n: 32, s: (ojo.fi - us[i]) / (us[i + 1] - us[i]), t: (1 - alto.v(ojo.y) - filas[j]) / (filas[j + 1] - filas[j]) } } : {}) }), duro()); piel.pon(F, us[i], us[i + 1], filas[j], filas[j + 1], 4, 3);
+    }
+    // la cara del patio lleva sus propios paños: el del ojo de buey, a su medida. En uno más estrecho que el agujero, media chapa salía del revés y desde el patio se veía la sala
+    const ojo = s.ojos.find(o => o.patio), q = (ojo.r + .18) / (RM - alto.W), tramos = (a, b) => { const n = max(1, Math.round((b - a) / G(18))); return Array.from({ length: n + 1 }, (_, i) => mezcla(a, b, i / n)); }, up = [...tramos(s.a + .004, ojo.fi - q), ...tramos(ojo.fi + q, s.b - .004)];
+    for (let i = 0; i < up.length - 1; i++) for (let j = 1; j < 4; j++) {
+      const suyo = up[i] < ojo.fi && up[i + 1] > ojo.fi, va = suyo ? alto.v(ojo.y + ojo.r + .16) : vs[3], [v0, v1] = [[vs[1], vs[2]], [vs[2], va], [va, vs[4]]][j - 1], aqui = suyo && j === 2, [grosor, m] = patio.shift(), nv = j === 3 ? 5 : 3;
+      O.pon(K.panel(F, { u0: up[i], u1: up[i + 1], v0, v1, nu: 4, nv, grosor, junta: PEGA, bisel: .018, ...(aqui ? { hueco: { r: ojo.r + .06, n: 32, s: .5, t: (alto.v(ojo.y) - v0) / (v1 - v0) } } : {}) }), m); piel.pon(F, up[i], up[i + 1], v0, v1, 4, nv);
     }
   }
   // bridas: un aro grueso en cada junta tapa el escalón entre una sala y la siguiente
-  SALAS.forEach((s, k) => { const q = SALAS[(k + 1) % 5], y0 = min(s.y, q.y) - .56, y1 = max(s.y + s.H, q.y + q.H) + .36, w = W + .28, c = []; for (let i = 0; i < 40; i++) { const a = TAU * i / 40, cc = Math.sign(cos(a)) * abs(cos(a)) ** (2 / 3.2), ss = Math.sign(sin(a)) * abs(sin(a)) ** (2 / 3.2); c.push([w * cc, (y0 + y1) / 2 + (y1 - y0) / 2 * ss]); }
-    const yb = k === 4 ? [q.y, s.y] : [s.y, q.y], hueco = k === 4 ? K.arco(1.0, 2.02, .3, 12).map(([x, y]) => [x, y + 1.28]) : K.arco(1.16, yb[1] - yb[0] + 2.2, .34, 12).map(([x, y]) => [x, y + yb[0] - .02]); O.pon(K.chapa(c, .11, { huecos: [hueco], b: .022 }), k % 2 ? mat.metal('#c9a067', { metal: .7 }) : mat.chapa('#24395e'), por(en(s.b, RM, 0, -PI / 2), lugar(0, 0, -.055)), { fino: 1.4 }); });
+  SALAS.forEach((s, k) => { const q = SALAS[(k + 1) % 5], y0 = min(s.y, q.y) - .91, y1 = max(s.y + s.H, q.y + q.H) + .36, w = W + .28, c = []; for (let i = 0; i < 40; i++) { const a = TAU * i / 40, cc = Math.sign(cos(a)) * abs(cos(a)) ** (2 / 3.2), ss = Math.sign(sin(a)) * abs(sin(a)) ** (2 / 3.2); c.push([w * cc, (y0 + y1) / 2 + (y1 - y0) / 2 * ss]); }
+    const yb = k === 4 ? [q.y, s.y] : [s.y, q.y], hueco = k === 4 ? K.arco(1.0, 2.02, .3, 12).map(([x, y]) => [x, y + 1.28]) : K.arco(1.16, yb[1] - yb[0] + 2.2, .34, 12).map(([x, y]) => [x, y + yb[0] - .02]); const aro = K.chapa(c, .11, { huecos: [hueco], b: .022 }), M = por(en(s.b, RM, 0, -PI / 2), lugar(0, 0, -.055)); O.pon(aro, k % 2 ? mat.metal('#c9a067', { metal: .7 }) : mat.chapa('#24395e'), M, { fino: 1.4 }); aros.push([aro, M]); });
+  piel.cierra(...aros);
   // el zaguán de la calle, que atraviesa la pared curva: se ve desde los dos lados, así que no es de ninguna zona
   const z = { zona: '', fino: .6 }, placa = [[.86, -.24], [.86, 2.2], [.8, 2.42], [.62, 2.56], [-.62, 2.56], [-.8, 2.42], [-.86, 2.2], [-.86, -.24]]; O.pon(K.chapa(placa, .34, { huecos: [K.arco(1.12, 2.22, .35, 16, -.02)], b: .025 }), mat.chapa('#24566b'), [0, 0, -.2], { ...z, choca: true }); O.pon(K.barrido(K.arco(1.24, 2.3, .4, 16, -.12).map(([x, y]) => [x, y, .15]), K.rect(.13, .09, .03), { arriba: [0, 0, 1] }), mat.chapa('#f0b93a'), null, z); O.pon(K.barrido(K.arco(1.09, 2.2, .335, 16).map(([x, y]) => [x, y, .2]), K.rect(.05, .04, .012), { arriba: [0, 0, 1] }), mat.laton(), null, z);
   boca(S, O); mirador(S, O);
 }
 /** Los ojos de buey: al patio, para ver la nave entera sin moverse de una sala, y dos hacia fuera. */
 S5.recibidor.ojos = [{ fi: G(15), r: .3, patio: true, y: 1.5 }]; S5.mapas.ojos = [{ fi: G(81), r: .36, patio: true, y: 1.5 }]; S5.cambusa.ojos = [{ fi: G(154), r: .3, patio: true, y: 1.45 }, { fi: G(152), r: .3, y: 1.25 }]; S5.taller.ojos = [{ fi: G(219), r: .3, patio: true, y: 1.5 }]; S5.proa.ojos = [{ fi: G(295), r: .34, patio: true, y: 1.5 }];
-for (const s of SALAS) for (const o of s.ojos) { const a = s.fuera, v = a.v(o.y), lo = a.v(.75), hi = a.v(s.id === 'recibidor' ? 2.0 : 1.62); o.t = o.patio ? (v - lo) / (hi - lo) : 1 - (v - lo) / (hi - lo); }
 export const aroOjo = (r, h) => K.torno([[r, -h], [r + .014, -h], [r + .014, h], [r, h], [r, -h]], 30), brida = r => K.torno([[r - .015, 0], [r + .1, 0], [r + .1, .018], [r + .085, .03], [r, .03], [r - .015, .018], [r - .015, 0]], 30), bulon = K.cupula(.012, 7, 2);
 /** Dobla una pieza plana (en XY, con Z hacia la sala) para que siga la curva de la pared alrededor de un punto. */
 export function drapea(g, F, v, fi, y, lado, r) {
@@ -114,6 +123,8 @@ export function salas(S, azar) {
       if (ojoF && i === 2) { O.pon(K.panel(F, { u0: a, u1: b, v0: V(y2), v1: 1, nu: 3, nv: 6, grosor: -.012, junta: 0, bisel: .001, hueco: { r: ojoF.r + .04, n: 28, t: (V(ojoF.y) - V(y2)) / (1 - V(y2)) } }), mat.mate('#3b4a63'), null, { zona: z, choca: true }); } else fondo(F, a, b, V(y2), 1, nu, 8, z); hoja(.01, y1 - .012, q.zoc(), { nu }); if (ojoF && i === 2) hoja(y1 + .012, y2, q.par(), { hueco: { r: ojoF.r + .02, n: 34, t: (V(ojoF.y) - V(y2)) / (V(y1 + .012) - V(y2)) }, nu: 3 }); else hoja(y1 + .012, y2, q.par(), { nu, nv: 7 });
     }
     const tramos = z === 'recibidor' ? [[u0, G(-6.4)], [G(6.4), u1]] : z === 'proa' ? [[u0, G(305.4)], [G(326.6), u1]] : [[u0, u1]]; for (const [a, b] of tramos) for (const y of [.03, y1, y2 + .02]) if (!(z === 'proa' && a === u0 && y > 1)) junquillo(F, a, b, vFuera(s, y), z, q.jun);
+    // detrás de la junta entre pared y techo: los dos fondos acababan a la misma altura y, con distintos paños, quedaba una rendija por la que se veía el espacio
+    { const k = Math.ceil((u1 - u0) * RM / .3), L = (p, a, b) => fondo(F, a, b, min(p(s, y2 - .1), p(s, y2 + .1)), max(p(s, y2 - .1), p(s, y2 + .1)), Math.ceil(k * (b - a) / (u1 - u0)), 1, z); L(vPatio, u0, u1); for (const [a, b] of tramos) if (!(z === 'proa' && a === u0)) L(vFuera, a, b); }
     // techo: gajos entre meridianos
     const n = Math.round((u1 - u0) * RM / 1.05), va = vPatio(s, y2 + .05), vb = vFuera(s, y2 + .05); fondo(F, u0, u1, va - .01, vb + .01, n * 3, 10, z); for (let i = 0; i < n; i++) for (const [p, r] of [[va, .497], [.503, vb]]) listo(F, mezcla(u0, u1, i / n), mezcla(u0, u1, (i + 1) / n), p, r, z, q.tec(), { nv: 5, nu: 3, junta: .003 });
     for (let i = 1; i < n; i++) costilla(F, mezcla(u0, u1, i / n), va, vb, z, z === 'cambusa' ? mat.madera('#6b4a3a') : q.jun, .035, .028); junquillo(F, u0, u1, .5, z, q.jun, .05);

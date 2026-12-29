@@ -146,7 +146,8 @@ export function torno(perfil, seg = 24, { a0 = 0, a1 = TAU, arista = 38 } = {}) 
 }
 /** Cilindro con canto matado, de pie, base en y = 0. */
 export const cilindro = (r, h, seg = 20, b = min(0.008, r * 0.3, h * 0.3), r2 = r) => torno([[0, 0], [r - b, 0], [r, b], [r2, h - b], [r2 - b, h], [0, h]], seg);
-export const disco = (r, seg = 24) => torno([[0, 0], [r, 0], [r, 0.0004]], seg);
+/** Círculo plano en y = 0 que mira hacia arriba: el agua de un vaso, la tierra de una maceta; con `lugar(x, y, z, PI / 2)` mira a +Z, como una esfera de reloj. */
+export const disco = (r, seg = 24) => torno([[r, -0.0004], [r, 0], [0, 0]], seg);
 export function esfera(r = 0.5, seg = 16, filas = ceil(seg * 0.6)) { const p = []; for (let i = 0; i <= filas; i++) { const a = -PI / 2 + PI * i / filas; p.push([max(0, r * cos(a)), r * sin(a)]); } p[0][0] = 0; p[filas][0] = 0; return torno(p, seg, { arista: 180 }); }
 export const elipsoide = (rx, ry, rz, seg = 16) => en(esfera(1, seg), 0, 0, 0, 0, 0, 0, [rx, ry, rz]);
 /** Media esfera (cúpula) con la boca en y = 0. */
@@ -366,12 +367,12 @@ export const conNormal = (f, hacia, fuera = false, eu = 1e-3, ev = 1e-3) => (u, 
   let n = [(a[1] - b[1]) * (c[2] - d[2]) - (a[2] - b[2]) * (c[1] - d[1]), (a[2] - b[2]) * (c[0] - d[0]) - (a[0] - b[0]) * (c[2] - d[2]), (a[0] - b[0]) * (c[1] - d[1]) - (a[1] - b[1]) * (c[0] - d[0])];
   const q = [h[0] - p[0], h[1] - p[1], h[2] - p[2]]; if (hypot(...n) < 1e-13) n = q; n = unidad(n); if ((n[0] * q[0] + n[1] * q[1] + n[2] * q[2] < 0) !== fuera) n = n.map(x => -x); return { p, n };
 };
-/** Pared lisa en z = 0 mirando a +Z, con la forma de una sección y un arco de puerta. x a la derecha. */
+/** Pared lisa en z = 0 mirando a +Z, con la forma de una sección y un arco de puerta. x a la derecha. Encima de la puerta, los cortes se juntan hacia las esquinas, donde el arco dobla: repartidos por igual, una cuña de pared asomaba dentro del hueco. */
 export function tabique(sec, puertas = [], { nx = 14, ny = 5, base = 0, trozos = null } = {}) {
   const M = new Malla(), cortes = [-sec.W, ...puertas.flatMap(p => [p.x - p.ancho / 2, p.x + p.ancho / 2]), sec.W];
   for (let k = 0; k < cortes.length - 1; k++) {
-    const a = cortes[k], b = cortes[k + 1], p = k % 2 ? puertas[(k - 1) / 2] : null, n = max(2, ceil(nx * (b - a) / (2 * sec.W))), bs = M.total; if (b - a < 1e-3) continue;
-    for (let j = 0; j <= ny; j++) for (let i = 0; i <= n; i++) { const x = mezcla(a, b, i / n), q = p ? topa(abs(x - p.x) / (p.ancho / 2)) : 0, y0 = p ? p.alto - p.curva + p.curva * sqrt(max(0, 1 - q * q)) : base, y = mezcla(y0, max(y0, sec.alto(x)), j / ny); M.v(x, y, 0, 0, 0, 1, x, y); }
+    const a = cortes[k], b = cortes[k + 1], p = k % 2 ? puertas[(k - 1) / 2] : null, n = max(p ? 14 : 2, ceil(nx * (b - a) / (2 * sec.W))), bs = M.total; if (b - a < 1e-3) continue;
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= n; i++) { const x = mezcla(a, b, p ? .5 - .5 * cos(PI * i / n) : i / n), q = p ? topa(abs(x - p.x) / (p.ancho / 2)) : 0, y0 = p ? p.alto - p.curva + p.curva * sqrt(max(0, 1 - q * q)) : base, y = mezcla(y0, max(y0, sec.alto(x)), j / ny); M.v(x, y, 0, 0, 0, 1, x, y); }
     M.red(bs, n, ny);
   }
   void trozos; return M.geo();

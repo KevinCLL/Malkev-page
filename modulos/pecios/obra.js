@@ -1,6 +1,6 @@
 // Lo que comparten los tres pecios al construirse: retales de color sin repetir, lista de materiales y una forma corta de poner piezas.
 import * as THREE from 'three';
-import { lugar } from './kit.js';
+import { lugar, Malla, une } from './kit.js';
 
 const H = new THREE.Color(), HSL = {};
 const hex = c => '#' + H.set(c).getHexString();
@@ -54,6 +54,17 @@ export function obra(S, comunes = {}) {
     get cuantas() { return n; },
   };
   return O;
+}
+/**
+ * La cara de fuera del casco, para chocar con ella. Las paredes de dentro ya paran a quien vuela, pero están a un palmo de la chapa, que es solo dibujo: sin esto, empujando desde fuera
+ * los ojos la atraviesan y se ve la casa por dentro. `pon` recibe un paño de la superficie `F`, como `K.panel`; `cierra` los entrega juntos, con las piezas que se le añadan.
+ */
+export function corteza(S, grosor = .05) {
+  const M = new Malla(), mezcla = (a, b, t) => a + (b - a) * t;
+  return {
+    pon(F, u0, u1, v0, v1, nu = 3, nv = 3) { const b = M.total; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const { p, n } = F(mezcla(u0, u1, i / nu), mezcla(v0, v1, j / nv)); M.v(p[0] + n[0] * grosor, p[1] + n[1] * grosor, p[2] + n[2] * grosor, ...n, 0, 0); } M.red(b, nu, nv); },
+    cierra(...mas) { S.choque(une(M.geo(), ...mas)); },
+  };
 }
 /**
  * Parte lo que mida más de `L` para que la luz, que se guarda en cada vértice, no dé saltos. El motor parte triángulo a triángulo, y una tira larga y estrecha le sale nueve veces más cara; aquí, los dos

@@ -2,7 +2,7 @@
 
 Medido el 29-12-2026 en las máquinas Windows de GitHub (Chrome 159, Direct3D 11 sin tarjeta gráfica), con el motor de las 13:20 y las ciudades de su rama a las 13:33. El guion es `modulos/pecios/dev/medidas/windows/sitios.mjs`, en la rama `claude/project-thread-2v67t9`, y lo lanza el flujo `sitios-windows.yml`.
 
-**Enlazan todos los programas de los 17 sitios.** La arena y la hoguera de La Caravana, que el compilador de Linux no acepta, en Windows van bien y se ven igual.
+**Enlazan todos los programas de los 17 sitios.** La arena y la hoguera de La Caravana, que el compilador de Linux no acepta, en Windows van bien y se ven igual, de día, de noche y con la hoguera encendida.
 
 ## Cuánto cuesta preparar los programas de cada sitio
 
@@ -38,11 +38,20 @@ Segundos que tarda en abrirse cada capítulo viniendo del cuarto de escucha, dos
 | El cuarto de escucha | 6,1 y 5,1 | 2,1 y 2,1 |
 | Nana (9) | 2,7 y 1,9 | 1,6 y 1,8 |
 | Linterna (11) | 2,3 y 2,9 | 2,2 y 1,8 |
+| Marea Lenta (3) | 6,7 y 7,1 | 5,4 y 4,9 |
+| Lirio (6) | 6,8 y 6,3 | 5,9 y 3,7 |
+| El viaje entre medias | 2,5 y 2,7 | 2,1 y 1,6 |
+| Grulla (10) | 2,6 y 3,7 | 2,8 y 2,7 |
+| Polilla (5) | 3,6 y 3,2 | 4,6 y 3,4 |
 | Farolillo (1) | 1,8 y 1,8 | 1,6 y 2,0 |
 
 Con una tarjeta gráfica de verdad se ganará menos, porque dibujar le cuesta poco; lo que se quita en todas partes es la página parada esperando programa por programa. El telón se ve igual con los dos motores, sin destellos.
 
 **2. Los planetas de Corona se preparaban de golpe (`pinturas.diff`, en `ciudades/comun/pintar.js`).** Son sus tres programas más lentos, 0,6 s cada uno. Pintan un mapa una sola vez, así que no estaban en la escena y no se pedían con los demás: se compilaban uno detrás de otro al pintar, con la página parada. El parche los pide con el resto. Los programas son los mismos 47 y la imagen, idéntica.
+
+Medido después en Windows, dos veces cada uno y por turnos: el paso de pintar los planetas baja de 2,2 a 0,5 segundos, pero el total no cambia (8,9 y 9,3 s sin el parche; 9,4 y 9,1 con él). En una máquina sin tarjeta gráfica, los programas y el dibujo se reparten los mismos procesadores, así que el tiempo que se quita ahí aparece en los reflejos. Con una tarjeta de verdad debería notarse, porque los programas los prepara el procesador mientras ella dibuja; eso no está medido. Lo que sí se gana en todas partes es cumplir el contrato: todos los programas se piden antes de que se vea nada.
+
+**3. Los letreros probaban muchos tamaños de letra (`letras.diff`, en los tres sitios de los pecios).** En Windows, cada tamaño nuevo de una letra cuesta. Para encajar un texto, los letreros de El Trastero probaban 98 tamaños, los de El Rodeo 148 y los del agujero de gusano 189. Ahora calculan el tamaño de una vez y se quedan en 19, 39 y 46, con el mismo aspecto. Construir el sitio baja unos 0,3 segundos.
 
 ## Corona: juntar programas no compensa
 
