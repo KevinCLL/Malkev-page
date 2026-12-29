@@ -33,28 +33,32 @@ export function letras(texto) {
   return { trazos: sal, ancho: x / 10 };
 }
 
+/** Un rectángulo [x, y, ancho, alto] de una lámina de `w` celdas de ancho y `c` números por celda. */
+const trozo = (d, w, c, [x, y, a, h]) => { const s = new Uint8Array(a * h * c); for (let j = 0; j < h; j++) s.set(d.subarray(((y + j) * w + x) * c, ((y + j) * w + x + a) * c), j * a * c); return s; };
+
 /** Las dos caras de la hoja como láminas de rayas. Todo en metros de la hoja en llano. */
 export class Trazos {
   constructor(S, W = 2048) {
     this.W = W; this.H = Math.round(W * ANCHO / LARGO); this.m = LARGO / W; const n = W * this.H * 2; this.dist = new Float32Array(n).fill(99); this.dat = new Uint8Array(n * 4); this.dibujos = []; this.CW = 256; this.CH = Math.ceil(256 * ANCHO / LARGO); this.cel = new Uint8Array(this.CW * this.CH * 2); this.av = new Float32Array(256 * 4); this.r = S.azar('trazos');
-    this.dw = 1024; this.dh = Math.round(1024 * ANCHO / LARGO); this.den = [new Float32Array(this.dw * this.dh), new Float32Array(this.dw * this.dh)];
+    this.dw = 1024; this.dh = Math.round(1024 * ANCHO / LARGO); this.den = [new Float32Array(this.dw * this.dh), new Float32Array(this.dw * this.dh)]; this.base = this.dbase = 0; this.suben = [];
   }
-  /** Apunta un dibujo. `trazos`: [[[x, s], …], …]; `ancho`: grueso de la raya; `tono`: cuánto aprieta el lápiz; `k`: cuánto lleva hecho. */
-  dibuja({ id, lado = 1, trazos, ancho = 0.07, tono = 0.8, k = 1, rapidez = 9, temblor = 0.02, marco = null }) {
+  /** Apunta un dibujo. `trazos`: [[[x, s], …], …]; `ancho`: grueso de la raya; `tono`: cuánto aprieta el lápiz; `k`: cuánto lleva hecho; `aparte`: no se graba en la hoja hasta su primera raya, para no hacerle agujeros a lo que tiene debajo. */
+  dibuja({ id, lado = 1, trazos, ancho = 0.07, tono = 0.8, k = 1, rapidez = 9, temblor = 0.02, marco = null, aparte = false }) {
     const n = this.dibujos.length + 1; if (n > 255) throw new Error('demasiados dibujos'); const r = this.r, L = trazos.map(t => { let l = 0; for (let i = 1; i < t.length; i++) l += Math.hypot(t[i][0] - t[i - 1][0], t[i][1] - t[i - 1][1]); return l; }), aire = 0.6, total = L.reduce((a, b) => a + b + aire, 0) || 1; let w = 0;
     const c = [1e9, 1e9, -1e9, -1e9], D = { n, id: id || `d${n}`, lado, largo: total, ancho, tono, k, rapidez, c, trazos }; const f = 2 + r() * 2, f1 = r() * 9, f2 = r() * 9;
-    trazos.forEach((t, j) => { let a = w; const q = t.map((p, i) => { const e = i ? Math.hypot(p[0] - t[i - 1][0], p[1] - t[i - 1][1]) : 0; a += e; return [p[0] + temblor * Math.sin(a * f + f1), p[1] + temblor * Math.cos(a * f * 1.3 + f2), a]; }); for (let i = 1; i < q.length; i++) this._raya(q[i - 1], q[i], D, total); for (const p of q) { c[0] = Math.min(c[0], p[0]); c[1] = Math.min(c[1], p[1]); c[2] = Math.max(c[2], p[0]); c[3] = Math.max(c[3], p[1]); } w += L[j] + aire; });
-    if (marco) D.marco = marco; D.cx = (c[0] + c[2]) / 2; D.cs = (c[1] + c[3]) / 2; D.radio = Math.hypot(c[2] - c[0], c[3] - c[1]) / 2; this.av.set([k, this.m / total, ancho / 2 / this.m, tono], n * 4); this.dibujos.push(D); return D;
+    const Q = trazos.map((t, j) => { let a = w; const q = t.map((p, i) => { const e = i ? Math.hypot(p[0] - t[i - 1][0], p[1] - t[i - 1][1]) : 0; a += e; return [p[0] + temblor * Math.sin(a * f + f1), p[1] + temblor * Math.cos(a * f * 1.3 + f2), a]; }); for (const p of q) { c[0] = Math.min(c[0], p[0]); c[1] = Math.min(c[1], p[1]); c[2] = Math.max(c[2], p[0]); c[3] = Math.max(c[3], p[1]); } w += L[j] + aire; return q; });
+    if (aparte) { D.aparte = Q; D.k = k = 0; } else this._traza(Q, D); if (marco) D.marco = marco; D.cx = (c[0] + c[2]) / 2; D.cs = (c[1] + c[3]) / 2; D.radio = Math.hypot(c[2] - c[0], c[3] - c[1]) / 2; this.av.set([k, this.m / total, ancho / 2 / this.m, tono], n * 4); this.dibujos.push(D); return D;
   }
+  _traza(Q, D) { for (const q of Q) for (let i = 1; i < q.length; i++) this._raya(q[i - 1], q[i], D, D.largo); }
   _raya(p, q, D, total) {
-    const { W, H, m, dist, dat } = this, o = D.lado > 0 ? 0 : H, A = z => [(z[0] * SEN + z[1] * COS) / m, (-z[0] * COS + z[1] * SEN) / m], a = A(p), b = A(q), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < 1e-6) return; const ux = dx / l, uy = dy / l, hw = D.ancho / 2 / m, R = Math.max(2.1, hw + 1.1), x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - R)), x1 = Math.min(W - 1, Math.ceil(Math.max(a[0], b[0]) + R)), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - R)), y1 = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1]) + R)), ang = Math.round((Math.atan2(uy, ux) / 6.283185 + 1) * 256) & 255, ca = Math.cos(ang / 256 * 6.283185), sa = Math.sin(ang / 256 * 6.283185);
+    const { W, H, m, dist, dat, base, dbase } = this, o = D.lado > 0 ? 0 : H, A = z => [(z[0] * SEN + z[1] * COS) / m, (-z[0] * COS + z[1] * SEN) / m], a = A(p), b = A(q), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < 1e-6) return; const ux = dx / l, uy = dy / l, hw = D.ancho / 2 / m, R = Math.max(2.1, hw + 1.1), x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - R)), x1 = Math.min(W - 1, Math.ceil(Math.max(a[0], b[0]) + R)), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - R)), y1 = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1]) + R)), ang = Math.round((Math.atan2(uy, ux) / 6.283185 + 1) * 256) & 255, ca = Math.cos(ang / 256 * 6.283185), sa = Math.sin(ang / 256 * 6.283185);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const px = x + 0.5 - a[0], py = y + 0.5 - a[1], t = px * ux + py * uy, fuera = Math.max(0, -t, t - l); if (fuera > 0.75) continue; const per = -px * uy + py * ux, d = Math.hypot(per, fuera) - hw, i = (y + o) * W + x; if (d + hw > R || d >= dist[i]) continue; dist[i] = d;   // gana la que tenga el borde más cerca: una fina no se come a una gorda
+      const px = x + 0.5 - a[0], py = y + 0.5 - a[1], t = px * ux + py * uy, fuera = Math.max(0, -t, t - l); if (fuera > 0.75) continue; const per = -px * uy + py * ux, d = Math.hypot(per, fuera) - hw, i = (y + o) * W + x; if (d + hw > R || d >= dist[i - base]) continue; dist[i - base] = d;   // gana la que tenga el borde más cerca: una fina no se come a una gorda
       // lo que se guarda: la recta (rumbo y distancia desde el centro de la celda), el momento del centro y el dibujo
       const mx = a[0] + ux * l / 2 - x - 0.5, my = a[1] + uy * l / 2 - y - 0.5, off = -mx * sa + my * ca, w = (p[2] + Math.min(l, Math.max(0, t)) * m) / total; dat[i * 4] = ang; dat[i * 4 + 1] = Math.max(0, Math.min(255, Math.round((off / 3 * 0.5 + 0.5) * 255))); dat[i * 4 + 2] = Math.round(Math.min(1, w) * 255); dat[i * 4 + 3] = D.n;
     }
     const { CW, CH, cel, dw, dh } = this, de = this.den[D.lado > 0 ? 0 : 1], ck = CW / W, ey = CH / H, oc = D.lado > 0 ? 0 : CH, pasos = Math.max(1, Math.ceil(l * 1.2)); for (let i = 0; i <= pasos; i++) { const x = a[0] + dx * i / pasos, y = a[1] + dy * i / pasos; for (const [ox, oy] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) { const cx = Math.floor((x + ox) * ck), cy = Math.floor((y + oy) * ey); if (cx < 0 || cy < 0 || cx >= CW || cy >= CH) continue; cel[(cy + oc) * CW + cx] = D.n; }
-      const X = x / W * dw - 0.5, Y = y / H * dh - 0.5, ix = Math.floor(X), iy = Math.floor(Y), fx = X - ix, fy = Y - iy, k = (l / pasos) * (dw / W) * (D.ancho / (LARGO / dw)) * D.tono; for (const [i2, j2, q2] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) { const X2 = ix + i2, Y2 = iy + j2; if (X2 >= 0 && Y2 >= 0 && X2 < dw && Y2 < dh) de[Y2 * dw + X2] += k * q2; } }
+      const X = x / W * dw - 0.5, Y = y / H * dh - 0.5, ix = Math.floor(X), iy = Math.floor(Y), fx = X - ix, fy = Y - iy, k = (l / pasos) * (dw / W) * (D.ancho / (LARGO / dw)) * D.tono; for (const [i2, j2, q2] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) { const X2 = ix + i2, Y2 = iy + j2; if (X2 >= 0 && Y2 >= 0 && X2 < dw && Y2 < dh) de[Y2 * dw + X2 - dbase] += k * q2; } }
   }
   /** Escribe en la hoja. (x, s): principio del renglón; `ang`: hacia dónde va (0 = a la derecha de quien camina hacia el fondo por esa cara); `alto`: altura de la minúscula. `centro` lo centra. */
   escribe(texto, { x, s, ang = 0, alto = 1.6, lado = 1, centro = false, estira = 1, ...o }) { const { trazos, ancho } = letras(texto), c = Math.cos(ang * RAD), z = Math.sin(ang * RAD), d = centro ? -ancho / 2 : 0; return this.dibuja({ lado, temblor: 0.03, ancho: Math.max(0.05, alto * 0.075), ...o, trazos: trazos.map(t => t.map(p => { const a = (p[0] + d) * alto, b = p[1] * alto * estira; return [x + lado * (a * c - b * z), s + a * z + b * c]; })) }); }
@@ -63,7 +67,20 @@ export class Trazos {
   texturas() {
     const t = (d, w, h, f, ty) => { const q = new THREE.DataTexture(d, w, h, f, ty); q.magFilter = q.minFilter = THREE.NearestFilter; q.generateMipmaps = false; q.needsUpdate = true; return q; }; this.tRayas = t(this.dat, this.W, this.H * 2, THREE.RGBAFormat, THREE.UnsignedByteType); this.tCel = t(this.cel, this.CW, this.CH * 2, THREE.RedFormat, THREE.UnsignedByteType); this.tAv = t(this.av, 256, 1, THREE.RGBAFormat, THREE.FloatType); this.dist = null; return this;
   }
-  avanza(D, k) { if (D.k === k) return; D.k = k; this.av[D.n * 4] = k; this.tAv.needsUpdate = true; }
+  avanza(D, k) { if (D.k === k) return; if (k > 0 && D.aparte && !D.antes) this.graba(D); D.k = k; this.av[D.n * 4] = k; this.tAv.needsUpdate = true; }
+  /** Graba un dibujo de los que van aparte: solo el trozo de lámina que le toca, en las tres texturas. */
+  graba(D) {
+    const { W, H, m, dat, av, cel, CW, CH, dw, dh } = this, den = this.tDen.image.data, x = [], y = [], canal = D.lado > 0 ? 0 : 1; for (const a of [D.c[0], D.c[2]]) for (const b of [D.c[1], D.c[3]]) { x.push((a * SEN + b * COS) / m); y.push((-a * COS + b * SEN) / m); }
+    const caja = (w, h, aire) => { const e = w / W, g = h / H, x0 = Math.max(0, Math.floor(Math.min(...x) * e - aire)), y0 = Math.max(0, Math.floor(Math.min(...y) * g - aire)); return [x0, y0, Math.min(w, Math.ceil(Math.max(...x) * e + aire)) - x0, Math.min(h, Math.ceil(Math.max(...y) * g + aire)) - y0]; }, A = caja(W, H, 5), B = caja(CW, CH, 2), E = caja(dw, dh, 3); if (canal) { A[1] += H; B[1] += CH; }
+    D.antes = [[this.tRayas, W, 4, A], [this.tCel, CW, 1, B], [this.tDen, dw, 4, E]].map(([t, w, c, z]) => ({ t, w, c, z, d: trozo(t.image.data, w, c, z) }));
+    this.base = A[1] * W; this.dist = new Float32Array(A[3] * W).fill(99); for (let j = 0; j < A[3]; j++) for (let i = A[0]; i < A[0] + A[2]; i++) { const q = (A[1] + j) * W + i, n = dat[q * 4 + 3]; if (n) this.dist[j * W + i] = Math.abs((dat[q * 4 + 1] / 255 - 0.5) * 6) - av[n * 4 + 2]; }
+    this.dbase = E[1] * dw; this.den = [null, null]; const nuevo = this.den[canal] = new Float32Array(E[3] * dw); this._traza(D.aparte, D); for (let i = 0; i < nuevo.length; i++) if (nuevo[i]) { const q = (this.dbase + i) * 4 + canal; den[q] = Math.min(255, den[q] + nuevo[i] * 255); }
+    this.dist = this.den = null; this.base = this.dbase = 0; this.suben.push(...D.antes); void cel;
+  }
+  /** Lo contrario: la hoja se queda como si nunca hubiera estado. Si hay varios uno encima de otro, primero el último. */
+  borra(D) { this.avanza(D, 0); if (!D.antes) return; for (const { t, w, c, z, d } of D.antes) { const o = t.image.data; for (let j = 0; j < z[3]; j++) o.set(d.subarray(j * z[2] * c, (j + 1) * z[2] * c), ((z[1] + j) * w + z[0]) * c); } this.suben.push(...D.antes); D.antes = null; }
+  /** Lleva a la tarjeta los trozos que han cambiado. Se llama al pintar. */
+  sube(r) { for (const { t, w, c, z } of this.suben.splice(0)) { const q = new THREE.DataTexture(trozo(t.image.data, w, c, z), z[2], z[3], t.format, t.type); r.copyTextureToTexture(new THREE.Vector2(z[0], z[1]), q, t); q.dispose(); } }
   /** Dónde va la punta del lápiz: [x, s, rumbo], o null si está en el aire. */
   punta(D) {
     if (!D.va_) { let w = 0; D.va_ = D.trazos.map(t => { const l = new Float32Array(t.length); l[0] = w; for (let i = 1; i < t.length; i++) l[i] = w += Math.hypot(t[i][0] - t[i - 1][0], t[i][1] - t[i - 1][1]); w += 0.6; return l; }); } const w = D.k * D.largo;

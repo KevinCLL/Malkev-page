@@ -18,6 +18,8 @@ export function crearCompania(C) {
   let traer = 0, rueda = null, delante = 0;
 
   // ——— Grulla ———
+  /** Dónde tiene la cabeza ahora. */
+  co.cara = (z = V()) => cab.getWorldPosition(z);
   co.posa = (i, x, s) => { Object.assign(G, { i, x, s, y: 0, suelta: false }); J.punto(i, x, s, GRUESO, r.position); return co; };
   /** Hasta donde diga `fin(v)`, que puede ir cambiando. Se cumple al llegar, y ahí se queda flotando hasta que se pose. */
   co.vuela = async (fin, { v: vel = 9, alto = 2.2, mira = null } = {}) => {

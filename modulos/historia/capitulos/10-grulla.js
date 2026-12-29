@@ -38,7 +38,7 @@ export const capitulo = {
   preparar(S, { piezas }) {
     const J = piezas.juego, en = (i, x, s) => { const p = J.punto(i, x, s, GRUESO); return { x: p.x, y: p.y, z: p.z }; }, o = J.rumbo(pico, 0, -1);
     const sonda = crearSonda(S, 'grulla', { en: { ...en(pico, 1.4, 249.7), ry: Math.atan2(o.x, o.z) } }), gato = ponerGato(S, { en: { ...en(margen, -7.2, 9.2), ry: 2.6 } });
-    const recuerdo = crearRecuerdo(S, 'grulla', { en: en(margen, -3.5, 6.4), oculto: true }), lapicero = S.movil(partesDelLapiz(), null, { id: 'lapicero' });
+    const recuerdo = crearRecuerdo(S, 'grulla', { en: en(margen, -3.5, 6.4), oculto: true, texto: 'Coger la grulla' }), lapicero = S.movil(partesDelLapiz(), null, { id: 'lapicero' });
     return { sonda, gato, recuerdo, lapicero };
   },
 
@@ -119,7 +119,7 @@ export const capitulo = {
     const G = co.G, cap = S.capitan, ojo = V(THREE), centro = V(THREE), dir = V(THREE), hueco = r => J.punto(panelDe(HUECO.x, 117), HUECO.x, 117, 0, r), rotulo = r => J.punto(margen, -20, 26, 0, r), asoma = () => arriba() && J.aqui.s < 249.9;
     const mira = (p, cos) => dir.copy(p).sub(M.camara.position).normalize().dot(cap.mira) > cos, cumple = pose => { for (const d of [D.grulla[pose] || D.grulla.suya, D.firma, ...D.trece]) lapiz.pon(d); };
     await C.paso('retrato', async () => {
-      Object.assign(J.puede, { cierra: false, baja: false, vuelta: false }); await C.espera(0.4); deja({ loma: 0.5 }); for (const d of D.amano) { D.trazos.avanza(d, 0); lapiz.hechos.delete(d.id); }
+      Object.assign(J.puede, { cierra: false, baja: false, vuelta: false }); await C.espera(0.4); deja({ loma: 0.5 }); for (const d of [...D.amano].reverse()) { D.trazos.borra(d); lapiz.hechos.delete(d.id); }
       C.rumbo('Habla con Grulla.'); let raya = 0; const dibuja = C.vigila(dt => { if ((raya -= dt) < 0) { raya = 0.09 + Math.random() * 0.1; S.sonido.ruido({ hz: 1500 + Math.random() * 1200, q: 0.8, dura: 0.1, ataque: 0.015, fuerza: 0.05, en: sonda.raiz.position, alcance: 14 }); } }); sonda.mirar(centro); hueco(centro); const mueve = C.vigila(() => { hueco(centro); centro.x += Math.sin(S.tiempo() * 2.3) * 14; centro.y += Math.sin(S.tiempo() * 3.1) * 9; });
       C.deCamino([{ tras: 0.8, di: [['sonda', 'Un momento. Me falta una antena.', medio('con un lápiz en el pico')]] }]); await C.cerca(sonda, 3.1, 1.6); dibuja(); mueve(); C.rumbo(null); const p = sonda.raiz.position; sonda.mirar(null);
       await C.charla([
@@ -138,8 +138,8 @@ export const capitulo = {
         ['sonda', 'Se dibuja desde aquí. Guiñas un ojo y la hoja entera cabe en la punta.', { gesto: 'si' }],
       ]);
 
-      C.rumbo('Coge el lápiz de Grulla.'); C.pistas([[12, 'ada', 'Queda un hueco delante, en medio. Del tamaño de una grulla.'], [36, 'tuerca', 'Que le quites el lápiz. Con cuidado, que es papel.']]); const pide = V(THREE), mando = new THREE.Object3D(); const sigue = C.vigila(() => { mando.position.copy(sonda.cara); mando.updateMatrixWorld(); });
-      await C.toque({ id: 'lapiz', en: mando, texto: 'Coger el lápiz', radio: 2.4, tol: 0.6, atraves: true }); sigue(); void pide; S.sonido.golpe({ tipo: 'madera', en: sonda.cara, fuerza: 0.3, hz: 2.2 }); co.lapiz.en = 'mano'; C.rumbo(null); C.pistas(null);
+      C.rumbo('Coge el lápiz de Grulla.'); C.pistas([[12, 'ada', 'Queda un hueco delante, en medio. Del tamaño de una grulla.'], [36, 'tuerca', 'Que le quites el lápiz. Con cuidado, que es papel.']]); const mando = new THREE.Object3D(); const sigue = C.vigila(() => { co.cara(mando.position); mando.updateMatrixWorld(); });
+      await C.toque({ id: 'lapiz', en: mando, texto: 'Coger el lápiz', radio: 2.4, tol: 0.6, atraves: true }); sigue(); S.sonido.golpe({ tipo: 'madera', en: co.cara(), fuerza: 0.3, hz: 2.2 }); co.lapiz.en = 'mano'; C.rumbo(null); C.pistas(null);
       await C.charla([0.4, ['sonda', '¿El lápiz? ¿Para qué?', { gesto: 'duda' }], 1.4, ['sonda', 'Ah.', { gesto: 'susto' }]]); const pose = ['abierta', 'plegada', 'suya'][await C.elige('sonda', '¿Y cómo me pongo?', ['Con las alas abiertas.', 'Bien plegada.', 'Así, como estás.'])];
       await C.charla([['sonda', { abierta: 'Abiertas. Por los dos lados. ¿Caben?', plegada: 'Plegada. Es mi lado bueno.', suya: 'Así. Así no me he puesto nunca.' }[pose], { gesto: 'si' }]]); estado.pose = pose; C.guarda();
 
@@ -151,21 +151,21 @@ export const capitulo = {
       const u = C.usa({ id: 'dibujar', en: blanco, texto: 'Dibujar', mantener: T, radio: 3, tol: 0.42, atraves: true, cuando: () => arriba() && J.aqui.s < 251.4 && !volando, hacer() { k = 1; } }); C.pistas([[16, 'vega', 'El hueco está en la fila de abajo, en medio. Entre Linterna y Nana.'], [45, 'tuerca', 'Mantén el pulso. Y la tecla.']]);
       await C.hasta(dt => {
         const va = M._bajado && M.mirando?.id === 'dibujar'; blanco.position.copy(hueco(centro)).sub(M.camara.position).normalize().multiplyScalar(1.5).add(M.camara.position); blanco.updateMatrixWorld(); co.lupa = va ? 1 : 0;
-        if (va) { if (!cede) { cede = 1; J.acerca(pico, Math.min(6, Math.max(0.6, J.aqui.x)), 249, 0.9); C.pistas(null); } k = Math.min(1, k + dt / T); lapiz.lleva(dibujo, k, dt); const [a, b] = M.rumbo(...co.lapiz.punta(dir).sub(M.camara.position).toArray()), z = 1 - Math.exp(-dt * 1.8), c = M.capitan; c.yaw += Math.atan2(Math.sin(a - c.yaw), Math.cos(a - c.yaw)) * z; c.pitch += (b - c.pitch) * z; } else if (cede) { cede = 0; u.mantener = Math.max(0.4, T * (1 - k)); }
+        if (va) { if (!cede) { cede = 1; J.acerca(pico, Math.min(6, Math.max(0.6, J.aqui.x)), 248.7, 0.9); C.pistas(null); } k = Math.min(1, k + dt / T); lapiz.lleva(dibujo, k, dt); const [a, b] = M.rumbo(...co.lapiz.punta(dir).sub(M.camara.position).toArray()), z = 1 - Math.exp(-dt * 1.8), c = M.capitan; c.yaw += Math.atan2(Math.sin(a - c.yaw), Math.cos(a - c.yaw)) * z; c.pitch += (b - c.pitch) * z; } else if (cede) { cede = 0; u.mantener = Math.max(0.4, T * (1 - k)); }
         if (k > 0.25 && dicho < 1) { dicho = 1; C.aparte(() => C.radio([['sonda', '¿Se me nota que no me muevo?']])); } if (k > 0.62 && dicho < 2) { dicho = 2; C.aparte(() => C.radio([['ada', 'Un poco más a la izquierda. Nada, nada. Sigue.']])); } return k >= 1;
       });
       u.activo = false; lapiz.pon(dibujo); C.rumbo(null); C.pistas(null); C.guarda(); await C.espera(0.7); co.lupa = 0.55; co.lapiz.punta = z => { const q = D.trazos.punta(D.firma) || [HUECO.x + 4, HUECO.s]; return J.punto(pie, q[0], q[1], 0, z); }; await co.escribe(D.firma, 2.6); co.lapiz.punta = null; suena([880, 1046.5, 1318.5], 0.07, 0.42); await C.espera(0.9); quieta(); co.lupa = 0;
       // vuelve al borde y se mira
       const alLado = z => J.punto(pico, Math.min(6.5, (J.aqui?.x ?? 3) + 1.7), 249.05, GRUESO, z); C.aparte(() => C.anima(0.7, k => { sonda.pliega = Math.min(sonda.pliega, 1 - k); sonda.raiz.rotation.z *= 1 - k; })); await co.vuela(alLado, { v: 6, alto: 0.8, mira: z => hueco(z) }); { const a = J.aqui; co.descansa(); co.posa(pico, Math.min(6.5, (a?.x ?? 3) + 1.7), 249.05); sonda.raiz.userData.choca = false; } sonda.mirar(hueco(centro));
       await C.charla([1.8, ['sonda', 'Estoy ahí.', { mira: hueco(V(THREE)) }], 1.5, ['sonda', 'Por un lado, era un hueco.', { mira: hueco(V(THREE)) }], ['sonda', 'Por el otro, era mi sitio.'], 1, ['ada', 'Trece.'], ['sonda', 'Entonces sobra una palabra. ¿Me dejas el lápiz?', { gesto: 'si' }]], { mira: false });
-      co.lapiz.en = 'pico'; sonda.mirar(rotulo(centro)); await C.espera(0.9); await C.mira(rotulo(centro), 1.6); await co.escribe(D.trece[0], 1.7); await C.espera(0.5); await co.escribe(D.trece[1], 2.4); suena(HZ, 0.07, 0.42); await C.espera(1.5);
+      co.lapiz.en = 'pico'; sonda.mirar(rotulo(centro)); await C.espera(0.9); await C.mira(rotulo(centro), 1.6); co.lupa = 0.7; await C.espera(0.8); await co.escribe(D.trece[0], 1.7); await C.espera(0.5); await co.escribe(D.trece[1], 2.4); suena(HZ, 0.07, 0.42); await C.espera(1.5); co.lupa = 0; await C.espera(0.6);
       await C.charla([['ada', 'Esta sí la archivo. Por los dos lados.'], ['sputnik', 'Mau. «Catorce.»']]); sonda.raiz.userData.choca = undefined;
     }, { hecho: () => { deja({ loma: 0.5 }); lapiz.hecho(); cumple(estado.pose); co.posa(pico, 4.7, 249.4); }, en: llega(pico, 5.2, 256, -0.42, -0.9) });
 
     // 6 · entre dos, como las sábanas
     const cede = () => Object.assign(J.puede, { cierra: false, baja: false, vuelta: false });
     await C.paso('esquina', async () => {
-      cede(); await C.cerca(sonda, 3.2, 2); C.rumbo(null);
+      cede(); C.rumbo('Habla con Grulla.'); await C.cerca(sonda, 5, 2); C.rumbo(null);
       await C.charla([['sonda', 'Y ahora, abajo. Una hoja tan grande se dobla entre dos. Como las sábanas.'], ['ada', 'Por el doblez, supongo.'], ['sonda', 'Por el doblez. Pero hay que tirar de una esquina.', { gesto: 'si' }], ['ada', 'No miro. Avisadme cuando acabe.'], ['sonda', 'Tú, esa de ahí detrás. Yo bajo a por la de tu nave.']]);
       C.rumbo('Ve a la esquina de arriba. Grulla coge la de abajo.'); const P = { x: -2.2, s: 5.6 }; await co.vuela(z => J.punto(margen, P.x, P.s, GRUESO, z), { v: 25, alto: 9 }); co.descansa(); co.posa(margen, P.x, P.s);
       C.aparte(() => C.radio([['sonda', 'Ya la tengo. A la de tres. O a la de una.', medio('desde la otra punta')]])); J.puede.cierra = true; C.rumbo('Tira de la esquina.'); C.pistas([[25, 'tuerca', 'La punta de la hoja, detrás de ti. Se levanta sola.'], [60, 'vega', 'La esquina está en lo más alto de la hoja. Tira de ella.']]);
@@ -185,8 +185,11 @@ export const capitulo = {
 
     // 8 · la grulla de papel
     await C.paso('recuerdo', async () => {
-      await C.cerca(sonda, 3, 1.6); await C.charla([['sonda', 'Toma. La he doblado con lo que sobró.']]); const o = C.cosas.recuerdo, g = o.grupo; g.visible = true; const q = g.position.clone(), a = sonda.cara; S.sonido.golpe({ tipo: 'tela', en: a, fuerza: 0.4, hz: 2 }); await C.anima(0.9, k => { g.position.lerpVectors(a, q, k); g.position.y += Math.sin(Math.PI * k) * 0.35; g.rotation.y = k * 6.283; });
-      await C.charla([['sonda', 'Hoy es una grulla. Mañana, no sé. No le digas qué tiene que ser.']]); C.rumbo('Coge la grulla de papel.'); C.pistas([[40, 'sputnik', 'Mrrp. «A mis pies. La que no soy yo.»']]); await C.coge(o); C.recuerdo(); C.rumbo(null);
+      await C.cerca(sonda, 3, 1.6); await C.charla([['sonda', 'Toma. La he doblado con lo que sobró.']]);
+      // cruza de su pico al capitán y se queda en el aire, a la altura de la mano, hasta que alguien la coja
+      const o = C.cosas.recuerdo, g = o.grupo, a = co.cara(), z = V(THREE), l = V(THREE); let k = 0, t = 0; g.visible = true; g.scale.setScalar(1.7); S.sonido.golpe({ tipo: 'tela', en: a, fuerza: 0.4, hz: 2 });
+      const revolotea = C.vigila(dt => { if (o.enMano || o.llevado) return; t += dt; if (k < 1) { k = Math.min(1, k + dt / 1.5); if (k < 0.5) { l.copy(p).sub(cap.pos).setY(0).normalize(); z.copy(cap.pos).addScaledVector(l, 0.95); z.y += 1.12; } const e = k * k * (3 - 2 * k); g.position.lerpVectors(a, z, e); g.position.y += Math.sin(Math.PI * k) * 0.3; } else g.position.set(z.x + Math.sin(t * 0.9) * 0.05, z.y + Math.sin(t * 1.7) * 0.035, z.z + Math.cos(t * 0.7) * 0.05); g.rotation.set(Math.sin(t * 1.7 + 1) * 0.1, Math.atan2(l.x, l.z) + 2.4 + Math.sin(t * 0.6) * 0.5 + (1 - k) * 5, Math.sin(t * 2.3) * 0.22); });
+      await C.espera(1.7); await C.charla([['sonda', 'Hoy es una grulla. Mañana, no sé. No le digas qué tiene que ser.']]); C.rumbo('Coge la grulla de papel.'); C.pistas([[40, 'sputnik', 'Mrrp. «Delante de ti. La que no soy yo.»']]); await C.coge(o); revolotea(); C.recuerdo(); C.rumbo(null);
       HZ.slice().reverse().forEach((hz, i) => S.sonido.tono({ hz, dura: 0.86, ataque: 0.82, fuerza: 0.03, retraso: i * 0.9, eco: 2 })); await C.espera(3);
       await C.charla([['sonda', 'A esta hora suenan tres notas. Por este lado llegan del revés.'], ['sputnik', 'Mrrp. «¿Quién llama?»'], ['sonda', 'No sé. Yo contesto por detrás.', { gesto: 'saludo' }], ['sonda', 'Por este lado también hay dibujo.']]);
     }, { en: junto });
