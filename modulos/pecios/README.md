@@ -35,7 +35,7 @@ La puerta de la calle ni se empuja ni se tira: se corre (evento `puerta`, con `i
 
 **Piezas**
 
-- `cajon`: el segundo del taller. `abre()`, `cierra()`, `abierto`, `hueco` (dónde va la pila), `pon()` (la coloca y emite `pilas`) y `llena`.
+- `cajon`: el segundo del taller. `abre()`, `cierra()`, `abierto`, `hueco` (dónde va la pila), `pon()` (la coloca y emite `pilas`), `llena` y `espera` (con `true` sale la acción de dejar la pila en su hueco).
 - `proa`: la escotilla de nueve hojas. `abre()`, `cierra()`, `abierta` y `k` de 0 a 1. Con la nave encendida la abre el volante. `cruza = () => true` decide qué pasa al asomarse al agujero; sin ella sale una frase.
 - `carrete`: `tramo` (0 a 5), `lleva`, `coge()` y `suelta()`. `cable`, el cable entero (`cable.js` sirve para otros sitios).
 - `atajo` (`abre()`, `abierto`): la puerta alta se tumba y es un tobogán.
@@ -77,21 +77,22 @@ Las salas están a más de veinte metros unas de otras. Entre dos puertas hay un
 
 **Piezas**
 
-- `bombillas`: `con(sala)`, `n` (cuenta la del rellano) y `cuelga(sala)`, que la pone de golpe. `carrete`: `lleva` y `coge()`.
-- `caja`: `libre = false` impide abrirla con la E hasta que el capítulo quiera; `abre()`, `cierra()` y `abierta`. Dentro hay otra caja.
-- `fondo`: puerta que solo mueve el capítulo, para que alguien se vaya por ella. `abre()`, `cierra()` y `abierta`.
+- `bombillas`: `con(sala)`, `n` (cuenta la del rellano), `cuelga(sala)`, que la pone de golpe, y `veda = 'sala'`, que quita el gancho de esa sala hasta que el capítulo quiera.
+- `carrete`: `lleva`, `coge()` y `posa({ x, z })`, que lo deja en el suelo para tener las manos libres. Con `null`, o al abrir una puerta, se vuelve a coger.
+- `caja`: `libre = false` impide abrirla con la E hasta que el capítulo quiera; `abre()`, `cierra()` y `abierta`. `mueve(dx, dz, giro)` la aparta, y sin nada la devuelve a su sitio. Dentro hay otra caja.
+- `fondo`: puerta que solo mueve el capítulo, para que alguien se vaya por ella. `abre()`, `cierra(velocidad)` y `abierta`. El pasillo no se la lleva al abrir otra.
 - `sala` (en cuál se está) y `lleva(sala)`, que pone la lógica en una sala sin pasar por ninguna puerta. Se usa al retomar, junto con el `en` del paso.
 
 ## Los capítulos
 
 Los tres que pasan aquí (Nana, Vigía-3 y Linterna) se escriben en `capitulos/` de esta carpeta, y se entregan en `modulos/historia/capitulos/`. Su robot está en `pruebas/`. Lo que usan:
 
-- `mecedora-lejos.js`: la nave vista desde la cabina de la Libélula, `mundo.modelo`.
-- `tarareo.js`: voces que tararean y van de nota en nota sin cortarse. `polvo-sonoro.js`: el polvo que se enciende al pasarle una nota. `parpados.js`: los párpados de quien se está durmiendo.
+- `mecedora-lejos.js`, `rodeo-lejos.js` y `trastero-lejos.js`: cada nave vista desde la cabina de la Libélula, para `mundo.modelo`.
+- `tarareo.js`: voces que tararean y van de nota en nota sin cortarse. `polvo-sonoro.js`: el polvo que se enciende al pasarle una nota. `parpados.js`: los párpados de quien se está durmiendo. `paquete.js`: el paquete de Tuerca, cerrado y abierto, con sus pilas.
 
 ## Para tocarlas
 
-- `kit.js`: geometría. `obra.js`: materiales y piezas. `cosas.js`: cacharros. `letra.js`: letra a mano, dibujada, sin fuentes. `dibujos.js`: dibujos de cera. `sueltos.js`: lo que flota y se posa. `cable.js`: el cable de bombillas, que también cruza de una sala a otra. `gusano-forro.js`: puertas que dan a sitios lejanos sin que se note. `agujero.js`: la boca del agujero de gusano. `abismo.js`: El Abismo, visto a ojo (`crearAbismo`) y por un catalejo (`crearLente`). `despiece.js`: muchas piezas dentro de un solo móvil, caminos y filas que caen.
+- `kit.js`: geometría. `obra.js`: materiales y piezas. `cosas.js`: cacharros. `letra.js`: letra a mano, dibujada, sin fuentes. `dibujos.js`: dibujos de cera. `sueltos.js`: lo que flota y se posa. `cable.js`: el cable de bombillas, que también cruza de una sala a otra. `gusano-forro.js`: puertas que dan a sitios lejanos sin que se note. `agujero.js`: la boca del agujero de gusano, dentro de un sitio (`crearAgujero`) o suelta, de radio 1 (`agujeroSuelto`). `abismo.js`: El Abismo, visto a ojo (`crearAbismo`) y por un catalejo (`crearLente`). `despiece.js`: muchas piezas dentro de un solo móvil, caminos y filas que caen.
 - La luz se rehace con `node modulos/historia/horno/hornear.mjs modulos/pecios/mecedora.js` si cambia una pieza de sitio.
 - En la rama hay un `dev/` con lo de probar: `medir.mjs` cuenta triángulos, `reves.mjs` busca piezas vueltas del revés y `alcance.js` comprueba que todo se puede usar.
 - `trozos`, en `obra.js`, parte las piezas grandes por la mitad en vez de en tiras: el mismo detalle de luz con un tercio menos de triángulos.
