@@ -10,11 +10,11 @@ import { CAPITULOS, de } from '../capitulos/indice.js';
 const LIBELULA = { id: 'libelula', nombre: 'La Libélula', color: '#cfe8ff', voz: { hz: 880, baile: 0.2, forma: 'sine', dura: 0.05, fuerza: 0.5, cada: 5 }, ritmo: 60 };
 const modulos = new Map(), luces = new Map();
 /** El fichero de luz de un sitio, pedido una sola vez. Si falta, se hornea una rápida. */
-const pideLuz = u => { if (!u) return Promise.resolve(null); if (typeof u === 'function') return Promise.resolve(u()).then(m => m?.default ?? m); let p = luces.get(u); if (!p) luces.set(u, p = fetch(u).then(r => r.ok ? r.json() : null).catch(() => null)); return p; };
+export const pideLuz = u => { if (!u) return Promise.resolve(null); if (typeof u === 'function') return Promise.resolve(u()).then(m => m?.default ?? m); let p = luces.get(u); if (!p) luces.set(u, p = fetch(u).then(r => r.ok ? r.json() : null).catch(() => null)); return p; };
 /** El módulo de un capítulo. Si no está hecho todavía, null. */
 export async function cargaCapitulo(id) { let m = modulos.get(id); if (!m) modulos.set(id, m = de(id).carga().then(x => x.capitulo).catch(e => { modulos.delete(id); console.warn(`[historia] «${id}» no se ha podido abrir:`, e.message); return null; })); return m; }
 
-export function crearHistoria({ salir = () => {}, almacen = null, clave, ...op }) {
+export function crearHistoria({ salir = () => {}, almacen = null, clave, textoSalir = 'Salir al pasillo', ...op }) {
   const P = abrirPartida({ almacen, clave }), M = crearMotor({ ...op, salir: () => H.sal() }), H = { M, P, C: null, donde: null, cap: null, get scene() { return M.escena; }, get camera() { return M.camara; }, get renderer() { return M.renderer; } };
   let turno = 0, cortina = null;
   const { hud } = M;
@@ -51,7 +51,7 @@ export function crearHistoria({ salir = () => {}, almacen = null, clave, ...op }
     if (H.donde === 'viaje') return; if (H.donde !== 'sitio') { P.guarda(true); H.C?.muere(); return salir(); } const id = H.cap.id, C = H.C;
     if (!P.fin(id) && !sinPreguntar) { M.enCharla = true; const r = await hud.decir(LIBELULA, '¿Volver a la nave? Aquí se queda todo como está.', { opciones: ['Volver a la nave', 'Quedarse un rato más'] }); if (H.C !== C) return; M.enCharla = false; if (r) return; } H.cuarto({ de: id });
   };
-  M.alAbandonar = () => { if (H.donde === 'sitio') H.sal(true); else if (H.donde === 'cuarto') H.sal(); };
+  M.textoSalir = () => H.donde === 'cuarto' ? textoSalir : 'Volver a la nave'; M.alAbandonar = () => { if (H.donde === 'sitio') H.sal(true); else if (H.donde === 'cuarto') H.sal(); };
   H.abre = async ({ cap = null, viaje = false } = {}) => { if (cap) return H.capitulo(cap, { viaje }); return H.cuarto(); };
   H.start = M.start; H.stop = M.stop; H.capitulos = CAPITULOS; H.monta = monta; H.dispose = () => { turno++; H.C?.muere(); P.cierra(); M.dispose(); }; return H;
 }

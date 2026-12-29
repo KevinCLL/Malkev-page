@@ -90,6 +90,7 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   S.alTrasladar = f => { R.alTrasladar.push(f); };
   /** Para los pies del capitán (sigue mirando). Quien ata, desata. */
   S.atar = si => { if (vivo) motor.atado = !!si; };
+  S.manda = f => { if (vivo) motor.manda = f ? { f, dx: 0, dy: 0, v: { x: 0, y: 0, dx: 0, dy: 0 } } : null; }; S.campo = (grados, seg = 0.6) => { if (vivo) motor.campo(grados, seg); };
   /** Quita o pone el aire en marcha: sin él, todo suena sordo y se oye la respiración del casco. */
   S.vacio = si => { if (vivo) motor.sonido.vacio(!!si); };
   S.pisa = d => R.alPisar?.(d); S.tiempo = () => motor?.tiempo ?? 0;

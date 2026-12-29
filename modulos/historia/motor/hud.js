@@ -24,6 +24,7 @@ const CSS = `
 .hs-dice p{margin:5px 0 0;min-height:1.5em;font-size:17px;line-height:1.5;text-wrap:pretty}.hs-dice p .f{opacity:0}
 .hs-dice .sig{position:absolute;right:14px;top:12px;display:flex;align-items:center;gap:7px;font:500 11.5px/1 var(--fm);color:var(--hs-s)}
 .hs-dice.radio{width:min(560px,calc(100vw - 28px));padding:10px 16px 11px;pointer-events:none;border-style:solid}.hs-dice.radio p{font-size:16px}
+.hs-hablando .hs-dedos{opacity:0!important;pointer-events:none!important;transition:opacity .2s}
 .hs-tactil .hs-dice{bottom:calc(18px + env(safe-area-inset-bottom,0px))}.hs-tactil .hs-dice.radio{bottom:auto;top:calc(92px + env(safe-area-inset-top,0px))}
 .hs-op{display:grid;gap:7px;margin-top:11px}.hs-op button{display:flex;align-items:center;gap:11px;width:100%;min-height:42px;padding:8px 13px;border:1px solid var(--hs-linea);border-radius:10px;background:#1c1436;text-align:left;font-size:16px;line-height:1.3}
 .hs-op button.on,.hs-op button:hover{border-color:var(--hs-a);background:#2c2050}.hs-op button.visto{color:var(--hs-s)}
@@ -59,7 +60,7 @@ export class Hud {
     this.sonido = sonido; this.avisarFuera = avisar; const r = this.raiz = E('div', 'hs'); r.classList.toggle('hs-tactil', tactil); this.tactil = tactil; contenedor.append(r);
     r.innerHTML = `<div class="hs-mira"></div><svg class="hs-aro" viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="none" stroke="#2a2048" stroke-width="3"/><circle class="k" cx="22" cy="22" r="19" fill="none" stroke="#7fd6ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="119.4" stroke-dashoffset="119.4" transform="rotate(-90 22 22)"/></svg>
 <button class="hs-accion" type="button" tabindex="-1" hidden><kbd>E</kbd><span></span></button><div class="hs-lugar" aria-live="polite"><b></b><span></span></div><div class="hs-rumbo" hidden><b></b><span></span></div><div class="hs-avisos" aria-live="polite"></div>
-<div class="hs-dice" role="log" aria-live="polite" hidden><b></b><p></p><div class="hs-op" hidden></div><div class="sig"><kbd>E</kbd><span>Seguir</span></div></div><div class="hs-pistas" hidden></div>`;
+<div class="hs-dice" role="log" aria-live="polite" hidden><b></b><p></p><div class="hs-op" hidden></div><div class="sig">${tactil ? '' : '<kbd>E</kbd>'}<span>${tactil ? 'Toca para seguir' : 'Seguir'}</span></div></div><div class="hs-pistas" hidden></div>`;
     const $ = s => r.querySelector(s); this.mira = $('.hs-mira'); this.aro = $('.hs-aro'); this.aroK = $('.hs-aro .k'); this.accion = $('.hs-accion'); this.accionT = $('.hs-accion span'); this.lugarE = $('.hs-lugar'); this.rumboE = $('.hs-rumbo'); this.avisos = $('.hs-avisos'); this.dice = $('.hs-dice'); this.pistasE = $('.hs-pistas');
     this.dice.addEventListener('click', e => { if (!e.target.closest('.hs-op')) this.sigue(); }); this.accion.addEventListener('pointerdown', e => { e.preventDefault(); this.alUsar?.(true); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) this.accion.addEventListener(t, () => this.alUsar?.(false));
     this.cola = []; this.habla = null; this.texto = ''; this.abiertos = new Set();

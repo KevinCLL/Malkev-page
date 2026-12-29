@@ -48,7 +48,7 @@ export class Capitan {
   get sentado() { return this.modo === 'sentado'; }
   gira(dyaw, dpitch) { this.yaw += dyaw; this.pitch = lim(this.pitch + dpitch, -1.5, 1.5); }
   gravedad(g) { this.g = g; if (this.modo === 'andar' && g <= 0.02) { this.modo = 'flotar'; this.enSuelo = false; } else if (this.modo === 'flotar' && g > 0.02) { this.modo = 'andar'; this.altura = this.pos.y; } }
-  sienta(a) { this.asiento = a; this.desde.copy(this.camara.position); this.vuelta = this.pos.clone(); this.modo = 'sentado'; this.transito = 1; this.vel.set(0, 0, 0); this.yaw0 = this.yaw; this.pitch0 = this.pitch; }
+  sienta(a) { this.asiento = a; this.desde.copy(this.camara.position); this.vuelta = this.pos.clone(); this.modo = 'sentado'; this.transito = 1; this.vel.set(0, 0, 0); this.yaw0 = this.yaw; this.pitch0 = this.pitch; this.suelto = false; }
   levanta() { if (this.modo !== 'sentado') return; const a = this.asiento; this.modo = this.g > 0.02 ? 'andar' : 'flotar'; this.asiento = null; this.transito = 0; this.pos.copy(this.vuelta); this.desde.copy(this.camara.position); this.transito = 1; this.altura = this.pos.y; a?.alLevantarse?.(); }
   trepa(e) { this.escala = e; this.modo = 'escala'; this.vel.set(0, 0, 0); const l = w.subVectors(e.arriba, e.abajo).length(); e.k = lim(v.subVectors(this.pos, e.abajo).dot(w) / (l * l), 0.02, 0.98); this.desde.copy(this.camara.position); this.transito = 1; }
   suelta(k = 0) { const e = this.escala; if (!e) return; this.modo = this.g > 0.02 ? 'andar' : 'flotar'; this.escala = null; if (k > 0) this.pos.copy(e.arriba).addScaledVector(e.hacia, 0.62); else if (k < 0) this.pos.copy(e.abajo).addScaledVector(e.hacia, -0.35); this.altura = this.pos.y; this.desde.copy(this.camara.position); this.transito = 1; e.alSoltar?.(); }
@@ -67,7 +67,7 @@ export class Capitan {
   /** o: { x (derecha), y (adelante), corre, salta, sube (−1..1) } */
   paso(dt, o, ch) {
     this.transito = Math.max(0, this.transito - dt * 2.6); if (this.quieto) o = NADA;
-    if (this.andares && (this.modo === 'andar' || this.modo === 'flotar')) this.andares(dt, o, this); else if (this.modo === 'andar') this._anda(dt, o, ch); else if (this.modo === 'flotar') this._flota(dt, o, ch); else if (this.modo === 'escala') this._trepa(dt, o); else if (this.modo === 'sentado' && (Math.abs(o.x) + Math.abs(o.y) > 0.5 || o.salta) && this.transito <= 0) this.levanta();
+    if (this.andares && (this.modo === 'andar' || this.modo === 'flotar')) this.andares(dt, o, this); else if (this.modo === 'andar') this._anda(dt, o, ch); else if (this.modo === 'flotar') this._flota(dt, o, ch); else if (this.modo === 'escala') this._trepa(dt, o); else if (this.modo === 'sentado') { const m = Math.abs(o.x) + Math.abs(o.y); if (m < 0.3 && !o.salta) this.suelto = true; else if (this.suelto && this.transito <= 0 && (m > 0.5 || o.salta)) this.levanta(); }
     if (this.pos.y < this.fondo) { this.cae(); const e = this.seguroEn; if (e?.m.vale) this.seguro.copy(e.p).applyMatrix4(e.m.M); this.coloca(this.seguro.x, this.seguro.y, this.seguro.z, this.yaw, this.pitch); }
     this._camara(dt);
   }
