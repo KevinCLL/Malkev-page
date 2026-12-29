@@ -1,5 +1,5 @@
 # Todos los sitios de la historia, abiertos en un Windows: qué programas no enlazan con Direct3D, cuánto tarda en prepararse cada uno y una foto en cada dirección (modulos/pecios/dev/medidas/windows/sitios.mjs).
-# Solo corre en esta rama, y solo al tocar esa carpeta o este fichero: con [sitios] en el mensaje abre los sitios; con [aperturas], mide cuánto tarda en abrirse cada capítulo con el motor de siempre y con el parche de esa carpeta, por turnos. No publica nada.
+# Solo corre en esta rama, y solo al tocar esa carpeta o este fichero: con [sitios] en el mensaje abre los sitios; con [caravana], solo ella, de noche y con la hoguera; con [aperturas], mide cuánto tarda en abrirse cada capítulo con el motor de siempre y con los parches de esa carpeta, por turnos; con [corona], solo ella. No publica nada.
 name: Los sitios en Windows
 on:
   push:
@@ -84,15 +84,16 @@ jobs:
           path: salida
           retention-days: 2
   aperturas:
-    if: contains(github.event.head_commit.message, '[aperturas]')
+    if: contains(github.event.head_commit.message, '[aperturas]') || contains(github.event.head_commit.message, '[corona]')
     name: abrir ${{ matrix.que }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { que: a, lista: 'vigia,nana,linterna,farolillo' }
-          - { que: b, lista: 'cuarto,duermevela,sextante' }
-          - { que: c, lista: 'viaje,marea,lirio,grulla,polilla' }
+        include: >-
+          ${{ fromJSON(contains(github.event.head_commit.message, '[corona]') && '[{"que":"corona","lista":"sextante","casos":"telon pinturas"},{"que":"pecios","lista":"vigia,nana,linterna","casos":"antes telon","perfil":"1"}]' || '[
+          {"que":"a","lista":"vigia,nana,linterna,farolillo","casos":"motor telon"},
+          {"que":"b","lista":"cuarto,duermevela,sextante","casos":"motor telon"},
+          {"que":"c","lista":"viaje,marea,lirio,grulla,polilla","casos":"motor telon"}]') }}
     runs-on: windows-latest
     timeout-minutes: 30
     continue-on-error: true
@@ -131,13 +132,18 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # los casos: el motor de siempre, sin dibujar detrás del telón, y además con los planetas pedidos a la vez que lo demás
       - run: cp -r motor telon && (cd telon && patch -p1 < ../modulos/pecios/dev/medidas/windows/telon.diff)
+      - run: cp -r ciudades pinturas && (cd pinturas && patch -p1 < ../modulos/pecios/dev/medidas/windows/pinturas.diff)
+      # y los pecios como estaban antes de medir cada letrero una sola vez
+      - run: mkdir -p antes/modulos && cp -r modulos/pecios antes/modulos/ && (cd antes && patch -R -p1 < ../modulos/pecios/dev/medidas/windows/letras.diff)
       - run: npm install --no-save --no-package-lock --no-audit --no-fund --prefix repaso/modulos/historia/pruebas playwright@1.63.0
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - run: for v in 1 2; do for k in motor telon; do echo "== $k $v"; RAICES=$k,ciudades,.,nave/web/modulos/nave-unificada node repaso/modulos/historia/pruebas/aperturas.mjs salida/$k-$v alto "${{ matrix.lista }}"; done; done
+      - run: for v in 1 2; do for k in ${{ matrix.casos }}; do echo "== $k $v"; case $k in pinturas) R=telon,pinturas;; antes) R=antes,telon,ciudades;; *) R=$k,ciudades;; esac; RAICES=$R,.,nave/web/modulos/nave-unificada node repaso/modulos/historia/pruebas/aperturas.mjs salida/$k-$v alto "${{ matrix.lista }}"; done; done
         env:
           NAVEGADOR: chrome
+          PERFIL: ${{ matrix.perfil }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
