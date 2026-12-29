@@ -1,9 +1,9 @@
 // decorado.js · Dónde va cada cosa de papel y cómo se mueve: el bosque que se levanta al pasar, los mundos en abanico, los paraguas que caen y los pájaros que dan la vuelta por el canto.
 import * as THREE from 'three';
-import { TROZOS, PANEL, GRUESO, dentro } from './hoja.js';
-import { Cosas, planta, vallas, tira, bola, TINTE } from './cosas.js';
+import { TROZOS, PANEL, GRUESO, dentro, alcance } from './hoja.js';
+import { Cosas, planta, vallas, tira, bola, solapa, TINTE } from './cosas.js';
 
-const TAU = Math.PI * 2, lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const suave2 = t => t * t * (3 - 2 * t), TAU = Math.PI * 2, lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 /** Por donde se anda: ahí no se planta nada. [x0, s0, x1, s1, radio] */
 const SENDAS = [[-14, 4, 2, 27, 7], [2, 27, 3, 52, 6], [3, 52, -5, 68, 5.4], [-5, 68, -4, 84, 4.6], [-4, 84, 7, 95, 6], [7, 95, 46, 104, 5], [46, 104, 48, 107, 5]];
 const enSenda = (x, s, m = 0) => SENDAS.some(([a, b, c, d, r]) => { const ux = c - a, us = d - b, k = lim(((x - a) * ux + (s - b) * us) / (ux * ux + us * us)); return Math.hypot(x - a - ux * k, s - b - us * k) < r + m; });
@@ -19,7 +19,7 @@ export function planear(S) {
 }
 
 export function decorar(S, { hoja, mundo, vista, J, D, plan, pasos }) {
-  const { C, arboles } = plan, r = S.azar('decorado'), cap = S.capitan, U = { nivel: 1 }; C.vista = vista; vallas(C, pasos); const tiras = {}; for (const id in J.tiras) tiras[id] = tira(C, J.tiras[id]);
+  const { C, arboles } = plan, r = S.azar('decorado'), cap = S.capitan, U = { nivel: 1 }; C.vista = vista; const [vR, vD] = vallas(C, pasos, [[PANEL.pico, [alcance(248.9)[0], 248.9], [alcance(248.9)[1], 248.9], [1]]]), solapas = Object.values(J.pasos).filter(P => P.solapa).map(P => { const [x, s] = P.en(); return { P, cosa: solapa(C, { panel: P.trozo, x: x - P.hacia[0] * 0.12, s: s - P.hacia[1] * 0.12, hacia: P.hacia, ancho: 4.4 }) }; }), tiras = {}; for (const id in J.tiras) tiras[id] = tira(C, J.tiras[id]);
   // ——— el derecho: mundos de papel sobre sus dibujos ———
   const T = TINTE, tint = { '#d9a441': [T.ocre, T.hueso], '#7a5fd0': [T.malva, T.tinta], '#5f9ea0': [T.mar, T.hueso], '#c46a5a': [T.teja, T.ocre], '#8f7ad6': [T.malva, T.hueso], '#d98c4a': [T.ocre, T.teja], '#6fa8b8': [T.mar, T.malva] }, bolas = [];
   for (const [n, k] of [['Brolio', 0.5], ['Sotol', 0.42], ['Miori', 0.5], ['Dambe', 0.6], ['Lanulo', 0.5]]) { const m = D.mundos.find(q => q.n === n), [a, b] = tint[m.c] || [T.malva, T.hueso]; bolas.push(bola(C, { panel: m.s > 116 ? PANEL.pie : m.s < 97.9 ? PANEL.mesa : PANEL.espalda, x: m.x, s: m.s, y: m.R * k + 0.25, R: m.R * k, tinte: a, tinte2: b })); }
@@ -43,7 +43,7 @@ export function decorar(S, { hoja, mundo, vista, J, D, plan, pasos }) {
       const w = quiere ? 7.5 - a.h * 0.42 : 4.2, z = quiere ? 0.42 : 1, n = Math.max(1, Math.ceil(dt / 0.014)), h = dt / n; if (Math.abs(quiere - a.k) > 1e-4 || Math.abs(a.v) > 1e-4) for (let i = 0; i < n; i++) { a.v += ((quiere - a.k) * w * w - 2 * z * w * a.v) * h; a.k += a.v * h; if (a.k < 0) { a.k = 0; a.v *= -0.2; } }
       if (a.k > 0 || a.ult !== 0) { a.ult = a.k; const k = Math.max(0, a.k); C.pon(a.cosa, { a: k * a.tope + k * viento * 0.022 * Math.sin(t * 1.15 + a.fase + a.x * 0.05), comba: k * (a.comba + a.v * -0.02) }); }
     }
-    for (const id in tiras) tiras[id].pon(J.tiras[id].k);
+    for (const id in tiras) tiras[id].pon(J.tiras[id].k); const plano = lim((J.cierre - 0.02) / 0.10), alza = lim((J.cierre - 0.5) / 0.3); if (J.cierre > 0 !== U.cerrando) { U.cerrando = J.cierre > 0; U.tumba(U.cerrando); } C.pon(vR, { e: 1 - plano * 0.985 }); void alza; void vD; for (const o of solapas) { const k = lim((Math.abs(hoja.e.loma) - 6) / 22); C.pon(o.cosa, { a: (1.62 - 1.72 * suave2(k)), e: 1 - plano * 0.985 }); }
     const dia = J.cara < 0; for (const b of bolas) { const d = q.set(b.x, -b.R, -b.s).applyMatrix4(hoja.M[b.panel]).distanceTo(p); if (!b.arriba && dia && d < 34) b.arriba = true; const quiere = b.arriba && !U.tumbados ? 1 : 0.035; b.k += (quiere - b.k) * (1 - Math.exp(-dt * 1.6)); C.pon(b.cosa, { a: TAU * b.k }); }
     for (const o of sombrillas) { o.k += dt; const suelo = p.set(o.x, 0, -o.s); const pan = o.s < 107 ? PANEL.falda : o.s < 116 ? PANEL.espalda : o.s < 130 ? PANEL.pie : PANEL.oreja; suelo.applyMatrix4(hoja.M[pan]); const abajo = -(o.y) + suelo.y; if (o.y > o.pie + 0.06) o.y -= o.v * dt * (1 + 0.3 * Math.sin(t * 0.9 + o.f)); else { o.posa = (o.posa || 0) + dt; } const pl = lim((o.posa || 0) / 1.6 - 1.2, 0, 1), e = 1 - lim((o.posa || 0) - 4.5, 0, 1); if (o.posa > 6) { o.posa = 0; o.y = 58 + (o.f * 7 % 14); } const n = lim((72 - o.y) / 8); C.pon(o.cosa, { a: -1.05 * pl, e: e * n, x: suelo.x + Math.sin(t * 0.35 + o.f) * 1.6 * lim(o.y / 8), y: abajo, z: suelo.z + Math.cos(t * 0.28 + o.f) * 1.3 * lim(o.y / 8), yaw: t * 0.22 + o.f }); p.copy(cap.pos).applyMatrix4(IW); }
     for (const b of pajaros) { const g = b.g, u = (((t * (g ? 6.4 : 7.6) - b.a) / largo[g]) % 1 + 1) % 1; lazo[g].getPointAt(u, q); lazo[g].getTangentAt(u, dir); const l = Math.hypot(dir.x, dir.z) || 1, planea = 0.5 + 0.5 * Math.sin(t * 0.7 + b.f * 0.3); C.pon(b.cosa, { x: q.x + dir.z / l * b.d, y: q.y + b.h + Math.abs(b.d) * -0.05 + Math.sin(t * 0.8 + b.f) * 0.4, z: q.z - dir.x / l * b.d, yaw: Math.atan2(-dir.x, -dir.z), a: 0.12 + (0.25 + 0.5 * planea) * Math.sin(t * (5.4 + (b.f % 1)) + b.f) }); }

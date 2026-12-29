@@ -16,7 +16,7 @@ ${sombra ? '' : 'varying vec3 vR, vW, vP; varying float vCorte; flat varying vec
 vec3 gira(vec3 p, vec3 k, float a){ float c = cos(a), s = sin(a); return p*c + cross(k, p)*s + k*dot(k, p)*(1. - c); }
 void main(){
   int n = int(aDat.y + aDat.z*256. + .5), i = int(aDat.x + .5); vec4 o = texelFetch(uCosas, ivec2(n, 0), 0), q = texelFetch(uCosas, ivec2(n, 1), 0); vec3 k = normalize(aEje), p = position, d = p - aBis.xyz; float lejos = length(d - k*dot(d, k));
-  p = aBis.xyz + gira(d, k, (o.x + o.y*lejos)*aBis.w); vec3 r; if (i < ${NP}) r = (uPanel[i]*vec4(p + q.xyz, 1.)).xyz; else r = gira(p*max(o.z, 0.), vec3(0., 1., 0.), q.w) + q.xyz;
+  p = aBis.xyz + gira(d, k, (o.x + o.y*lejos)*aBis.w); vec3 r; if (i < ${NP}) p.y *= o.z; if (i < ${NP}) r = (uPanel[i]*vec4(p + q.xyz, 1.)).xyz; else r = gira(p*max(o.z, 0.), vec3(0., 1., 0.), q.w) + q.xyz;
 ${sombra ? '  gl_Position = projectionMatrix*viewMatrix*vec4(r, 1.);' : `  vR = r; vP = position; vec4 h = texelFetch(uCosas, ivec2(n, 2), 0); vCorte = dot(p.xz + q.xz, h.xy) + h.z + 1. - h.w; vDat = aDat; vExtra = vec2(o.z, p.y + q.y); vec4 w = modelMatrix*vec4(r, 1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w;`}
 }`;
 const FRAG = g => /* glsl */`
@@ -80,13 +80,18 @@ export function planta(C, agujeros, ventanas, { panel, x, s, tipo, h, rumbo = 0,
   const cosa = C.cosa(); C.recorte(pol, ag, (u, v, w) => { const p = pl([u, v]); return [p[0], GRUESO - 0.02 + w, -p[1]]; }, { panel, cosa, tinte: 0, bis: [x, GRUESO, -s], eje: [c, 0, z], fr: 1, grueso: 0.04 }); return { cosa, x, s, h, tipo, panel, ancho: Math.max(...pol.map(p => Math.abs(p[0]))), rumbo, k: 0, v: 0 };
 }
 
-/** La valla: una tira en acordeón que recorre los bordes de la hoja por las dos caras, con huecos por donde se pasa. */
-export function vallas(C, huecos = []) {
-  const paso = 0.62, am = 0.17; for (let i = 0; i < NP; i++) for (const [a, b] of BORDES[i]) {
-    const dx = b[0] - a[0], ds = b[1] - a[1], L = Math.hypot(dx, ds); if (L < 2.4) continue; const ux = dx / L, us = ds / L, nx = -us, ns = ux, n = Math.max(2, Math.round((L - 0.5) / paso)), pt = j => { const d = 0.25 + (L - 0.5) * j / n, q = 0.24 + (j % 2 ? am : -am * 0.4); return [a[0] + ux * d + nx * q, a[1] + us * d + ns * q]; };
-    for (const lado of [1, -1]) for (let j = 0; j < n; j++) { const p = pt(j), q = pt(j + 1), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (huecos.some(h => h.panel === i && Math.hypot(h.x - m[0], h.s - m[1]) < h.r)) continue; const y0 = lado * GRUESO, y1 = lado * (1.0 + (j % 2 ? 0.05 : 0)), z1 = lado * (1.0 + (j % 2 ? 0 : 0.05)), A = [p[0], y0, -p[1]], B = [q[0], y0, -q[1]], Cc = [q[0], z1, -q[1]], D = [p[0], y1, -p[1]]; C.tri([A, B, Cc, A, Cc, D], { panel: i, tinte: 6, sombra: lado < 0 }); }
-  }
+/** La valla: una tira en acordeón que recorre los bordes de la hoja por las dos caras, con huecos por donde se pasa. Devuelve sus dos cosas (reverso y derecho): con `e` se aplasta. */
+export function vallas(C, huecos = [], sueltas = []) {
+  const paso = 0.62, am = 0.17, cosas = [C.cosa(), C.cosa()];
+  const una = (i, a, b, lados, m0 = 0.25) => {
+    const dx = b[0] - a[0], ds = b[1] - a[1], L = Math.hypot(dx, ds); if (L < 2.4) return; const ux = dx / L, us = ds / L, nx = -us, ns = ux, n = Math.max(2, Math.round((L - m0 * 2) / paso)), pt = j => { const d = m0 + (L - m0 * 2) * j / n, q = 0.24 + (j % 2 ? am : -am * 0.4); return [a[0] + ux * d + nx * q, a[1] + us * d + ns * q]; };
+    for (const lado of lados) for (let j = 0; j < n; j++) { const p = pt(j), q = pt(j + 1), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (huecos.some(h => h.panel === i && Math.hypot(h.x - m[0], h.s - m[1]) < h.r)) continue; const y0 = lado * GRUESO, y1 = lado * (1.0 + (j % 2 ? 0.05 : 0)), z1 = lado * (1.0 + (j % 2 ? 0 : 0.05)), A = [p[0], y0, -p[1]], B = [q[0], y0, -q[1]], Cc = [q[0], z1, -q[1]], D = [p[0], y1, -p[1]]; C.tri([A, B, Cc, A, Cc, D], { panel: i, cosa: cosas[lado > 0 ? 0 : 1], tinte: 6, sombra: lado < 0 }); }
+  };
+  for (let i = 0; i < NP; i++) for (const [a, b] of BORDES[i]) una(i, a, b, [1, -1]); for (const [i, a, b, l] of sueltas) una(i, a, b, l, 0.1); return cosas;
 }
+/** La solapa que cierra un hueco de la valla. Con a = 0 está tumbada hacia fuera, como un puente; con 90°, de pie. */
+export function solapa(C, { panel, x, s, hacia, ancho = 4 }) { const cosa = C.cosa(), t = [-hacia[1], hacia[0]], w = ancho / 2, h = 1.02, pt = (u, v, g) => [x + t[0] * u + hacia[0] * v, GRUESO * 0.4 + g, -(s + t[1] * u + hacia[1] * v)]; C.recorte([[-w, 0], [w, 0], [w - 0.25, h], [-w + 0.25, h]], [], pt, { panel, cosa, tinte: 6, bis: pt(0, 0, 0), eje: [-t[0], 0, t[1]], fr: 1, grueso: 0.03, sombra: false }); const f = [[-0.5, 0.3], [0.16, 0.3], [0.16, 0.12], [0.62, 0.5], [0.16, 0.88], [0.16, 0.7], [-0.5, 0.7]]; void f; return cosa; }
+
 /** Una tira de la que se tira, con sus flechas y la punta levantada. `t`: la de juego.js. */
 export function tira(C, t, c = 1) {
   const W = 0.62, L = t.largo + 3.4, cosa = C.cosa(), d = t.dir, n = [d[1], -d[0]], pt = (u, v, w) => [t.ra[0] + n[0] * u + d[0] * v, c * (GRUESO + 0.022) + w, -(t.ra[1] + n[1] * u + d[1] * v)], base = 1.25, o = { panel: t.trozo, cosa, eje: [n[0], 0, -n[1]], grueso: 0.02, fr: 0, sombra: false };

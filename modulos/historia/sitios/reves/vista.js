@@ -94,6 +94,15 @@ void main(){
   float k = smoothstep(-.035, .03, y + (w - .5)*.13); gl_FragColor = vec4(min(max(mix(di, no, k), 0.), 48.), 1.);
 }`;
 
+// ——— la hoja que cruza la vista al pasar página ———
+const G_VERT = 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = vec4(position.xy, 0., 1.); }';
+const G_FRAG = /* glsl */`varying vec2 vP; uniform float uPagina; uniform sampler2D uPapel; uniform vec3 uTras; uniform vec2 uLienzo;
+void main(){
+  float a = uLienzo.x/uLienzo.y; vec2 p = vec2(vP.x*a, vP.y); float o = .10*sin(p.y*1.7 + 1.) + p.y*.16, e1 = mix(a + .5, -a - .5, clamp(uPagina, 0., 1.)) + o, e2 = mix(a + .5, -a - .5, clamp(uPagina - 1., 0., 1.)) + o + (uPagina > 1. ? 0. : 9.);
+  float d1 = p.x - e1, d2 = e2 - p.x, d = min(d1, d2), px = fwidth(p.x)*1.2, tapa = smoothstep(-px, px, d); vec4 t = texture2D(uPapel, p*.42), t2 = texture2D(uPapel, p*2.1); float comba = exp(-max(d, 0.)*3.2); vec3 c = uTras*(.62 + .5*t.a + .18*t2.a)*(.66 + .55*comba)*vec3(1., .97, .93); c *= 1. - .3*smoothstep(.10, 0., abs(d - .05));
+  gl_FragColor = vec4(mix(vec3(.004, .003, .010), c, tapa), max(tapa, .55*exp(min(d, 0.)*5.)));
+}`;
+
 /** Una textura de papel que se repite: grano (r), relieve de las fibras (g, b) y nube de la pulpa (a). */
 export function texturaPapel(S, L = 512) {
   const r = S.azar('papel'), h = new Float32Array(L * L), nube = new Float32Array(L * L), mk = n => { const a = new Float32Array(n * n); for (let i = 0; i < a.length; i++) a[i] = r(); return a; }, su = t => t * t * (3 - 2 * t);
@@ -119,6 +128,8 @@ export class Vista {
   /** Apunta una geometría para la sombra. `vert` ha de poner cada vértice en las medidas de la hoja doblada. */
   sombrea(geo, vert = SOMBRA_VERT, uniforms = {}) { const m = new THREE.Mesh(geo, this.material(vert, SOMBRA_FRAG, { colorWrite: false, side: THREE.DoubleSide }, uniforms)); m.frustumCulled = false; this.escSol.add(m); return m; }
   cielo() { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), this.material(C_VERT, C_FRAG, { side: THREE.BackSide, depthWrite: false, depthTest: false })); m.onBeforeRender = r => this.antes(r); return m; }
+  /** La hoja que cruza la vista. `pon(k)`: 0 fuera, 1 lo tapa todo, 2 fuera por el otro lado. */
+  pagina() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const u = { uPagina: { value: 0 }, uLienzo: { value: new THREE.Vector2(16, 9) } }, m = new THREE.Mesh(g, this.material(G_VERT, G_FRAG, { transparent: true, depthTest: false, depthWrite: false, blending: THREE.NormalBlending }, u)); m.frustumCulled = false; m.renderOrder = 900; m.onBeforeRender = r => r.getDrawingBufferSize(u.uLienzo.value); m.visible = false; return { m, pon: k => { u.uPagina.value = k; m.visible = k > 0 && k < 2; } }; }
   /** Justo antes de pintar: si algo se ha movido, se vuelve a echar la sombra. */
   antes(r) { if (!this.sucia) return; this.sucia = false; const de = r.getRenderTarget(), ac = r.autoClear; r.setRenderTarget(this.rt); r.autoClear = true; r.render(this.escSol, this.camSol); r.autoClear = ac; r.setRenderTarget(de); }
   /** Al día con los dobleces y con la vuelta que tenga el mundo. */

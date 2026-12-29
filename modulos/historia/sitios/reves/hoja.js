@@ -33,6 +33,10 @@ export const dentro = (pol, x, s, m = 0) => { for (let i = 0; i < pol.length; i+
 export const trozoDe = (x, s, m = 0) => { for (let i = 0; i < NP; i++) if (dentro(TROZOS[i], x, s, m)) return i; return -1; };
 /** Los pliegues que tocan a un trozo y cuánto dista de ellos un punto suyo, en metros. */
 export const aPliegue = (k, x, s) => lado(PLIEGUES[k], [x, s]) / Math.hypot(1, PLIEGUES[k].t);
+/** De qué x a qué x llega la hoja a la altura `s`, dejando `m` metros hasta el borde. */
+export const alcance = (s, m = 0) => { const [, D, P, I] = ESQUINAS, q = (a, b, z) => a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]), k = Math.min(DIAG - 0.01, Math.max(0.01, s)), iz = k < I[1] ? q([0, 0], I, k) : q(I, P, k), de = k < D[1] ? q([0, 0], D, k) : q(D, P, k), a = iz + m * 1.4, b = de - m * 1.4; return a < b ? [a, b] : [(iz + de) / 2, (iz + de) / 2]; };
+/** En qué trozo cae un punto, contando pliegues: vale también en el canto. */
+export const panelDe = (x, s) => { let i = 0; while (i < PLIEGUES.length && s > PLIEGUES[i].s + PLIEGUES[i].t * x) i++; return i; };
 /** Lados libres de cada trozo (los que dan al vacío): [[ax, as], [bx, bs]]. */
 export const BORDES = TROZOS.map((p, i) => { const en = q => [i - 1, i].find(k => k >= 0 && k < PLIEGUES.length && Math.abs(lado(PLIEGUES[k], q)) < 1e-5); return p.map((a, j) => [a, p[(j + 1) % p.length]]).filter(([a, b]) => en(a) === undefined || en(a) !== en(b)); });
 
@@ -51,5 +55,5 @@ export class Hoja {
   /** Un punto de la hoja, a `y` metros de su papel, en la hoja doblada. */
   punto(i, x, s, y = 0, r = new THREE.Vector3()) { return r.set(x, y, -s).applyMatrix4(this.M[i]); }
   /** Dónde está sobre el papel un punto de la hoja doblada: { i, x, s, y } del trozo que tenga más cerca, a menos de `alto` metros. */
-  donde(p, alto = 2.2) { let mejor = null; const v = this._v ||= new THREE.Vector3(); for (let i = 0; i < NP; i++) { v.copy(p).applyMatrix4(this.I[i]); if (Math.abs(v.y) < alto && (!mejor || Math.abs(v.y) < Math.abs(mejor.y)) && dentro(TROZOS[i], v.x, -v.z, -0.4)) mejor = { i, x: v.x, s: -v.z, y: v.y }; } return mejor; }
+  donde(p, alto = 2.2, cara = 0) { let mejor = null; const v = this._v ||= new THREE.Vector3(); for (let i = 0; i < NP; i++) { v.copy(p).applyMatrix4(this.I[i]); if (Math.abs(v.y) < alto && (!cara || v.y * cara > -0.6) && (!mejor || Math.abs(v.y) < Math.abs(mejor.y)) && dentro(TROZOS[i], v.x, -v.z, -0.4)) mejor = { i, x: v.x, s: -v.z, y: v.y }; } return mejor; }
 }

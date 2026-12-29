@@ -28,12 +28,13 @@ export function tejerSuelo({ agujeros = [], ventanas = [] } = {}) {
   return T;
 }
 /** Triángulos de choque de un trozo: la plancha entera, sin agujeros, y una pared baja en sus bordes libres para no salirse. */
-export function chocaTrozo(i, { pared = 1.15, troncos = [] } = {}) {
+export function chocaTrozo(i, { pared = 1.15, troncos = [], suelo = true, vallas = [] } = {}) {
   const P = [], p = TROZOS[i], y = GRUESO, tri = THREE.ShapeUtils.triangulateShape(p.map(v2), []), q = (a, h) => P.push(a[0], h, -a[1]);
-  for (const [a, b, c] of tri) { q(p[a], y); q(p[b], y); q(p[c], y); q(p[a], -y); q(p[c], -y); q(p[b], -y); }
-  for (let j = 0; j < p.length; j++) { const a = p[j], b = p[(j + 1) % p.length]; q(a, -y); q(b, -y); q(b, y); q(a, -y); q(b, y); q(a, y); }
+  if (suelo) for (const [a, b, c] of tri) { q(p[a], y); q(p[b], y); q(p[c], y); q(p[a], -y); q(p[c], -y); q(p[b], -y); }
+  if (suelo) for (let j = 0; j < p.length; j++) { const a = p[j], b = p[(j + 1) % p.length]; q(a, -y); q(b, -y); q(b, y); q(a, -y); q(b, y); q(a, y); }
   for (const { x, s, a = 0.28, h = 2.2, rumbo = 0 } of troncos) { const c = Math.cos(rumbo * Math.PI / 180), z = Math.sin(rumbo * Math.PI / 180), e = 0.09, K = [[-a, -e], [a, -e], [a, e], [-a, e]].map(([u, v]) => [x + u * c + v * z, s - u * z + v * c]); for (let j = 0; j < 4; j++) { const A = K[j], B = K[(j + 1) % 4]; q(A, 0); q(B, 0); q(B, h); q(A, 0); q(B, h); q(A, h); } }
   if (pared) for (const [a, b] of BORDES[i]) for (const h of [pared, -pared]) { const m = 0.12, dx = b[0] - a[0], ds = b[1] - a[1], l = Math.hypot(dx, ds), n = [ds / l * m, -dx / l * m], A = [a[0] - n[0], a[1] - n[1]], B = [b[0] - n[0], b[1] - n[1]]; q(A, 0); q(B, 0); q(B, h); q(A, 0); q(B, h); q(A, h); q(A, 0); q(B, h); q(B, 0); q(A, 0); q(A, h); q(B, h); }
+  for (const [a, b, h] of vallas) { q(a, 0); q(b, 0); q(b, h); q(a, 0); q(b, h); q(a, h); q(a, 0); q(b, h); q(b, 0); q(a, 0); q(a, h); q(b, h); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g;
 }
 /** Lo que cada pliegue le hace a la luz de sus dos trozos vecinos. */
