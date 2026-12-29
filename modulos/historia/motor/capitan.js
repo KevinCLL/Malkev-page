@@ -42,6 +42,7 @@ export class Capitan {
   constructor(camara) {
     this.camara = camara; this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.g = 1; this.modo = 'andar'; this.enSuelo = false; this.suelo = 0; this.andar = 3.1; this.correr = 5.4; this.quieto = false;
     this.ojo = OJO; this.balanceo = 0; this.fase = 0; this.hundido = 0; this.vhund = 0; this.altura = 0; this.seguro = new THREE.Vector3(); this.tSeguro = 0; this.apoyo = null; this.limite = null; this.mira = new THREE.Vector3(0, 0, -1); this.calma = false; this.avance = 0; this.asiento = null; this.escala = null; this.transito = 0; this.desde = new THREE.Vector3(); this.pisa = () => {}; this.cae = () => {}; this.fondo = -1e9; this.cabeza = new THREE.Vector3();
+    this.base = new THREE.Quaternion(); this.girada = false; this.andares = null;   // `base`: hacia dónde cae «arriba» (S.andares); quieta, no cambia nada
   }
   coloca(x, y, z, yaw = this.yaw, pitch = 0) { this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = pitch; this.altura = y; this.seguro.copy(this.pos); this.apoyo = null; if (this.modo === 'sentado' || this.modo === 'escala') this.modo = this.g > 0.02 ? 'andar' : 'flotar'; this.asiento = null; this.escala = null; this.transito = 0; this.camaraYa(); }
   get sentado() { return this.modo === 'sentado'; }
@@ -61,7 +62,7 @@ export class Capitan {
   /** o: { x (derecha), y (adelante), corre, salta, sube (−1..1) } */
   paso(dt, o, ch) {
     this.transito = Math.max(0, this.transito - dt * 2.6); if (this.quieto) o = NADA;
-    if (this.modo === 'andar') this._anda(dt, o, ch); else if (this.modo === 'flotar') this._flota(dt, o, ch); else if (this.modo === 'escala') this._trepa(dt, o); else if (this.modo === 'sentado' && (Math.abs(o.x) + Math.abs(o.y) > 0.5 || o.salta) && this.transito <= 0) this.levanta();
+    if (this.andares && (this.modo === 'andar' || this.modo === 'flotar')) this.andares(dt, o, this); else if (this.modo === 'andar') this._anda(dt, o, ch); else if (this.modo === 'flotar') this._flota(dt, o, ch); else if (this.modo === 'escala') this._trepa(dt, o); else if (this.modo === 'sentado' && (Math.abs(o.x) + Math.abs(o.y) > 0.5 || o.salta) && this.transito <= 0) this.levanta();
     if (this.pos.y < this.fondo) { this.cae(); this.coloca(this.seguro.x, this.seguro.y, this.seguro.z, this.yaw, this.pitch); }
     this._camara(dt);
   }
@@ -103,10 +104,10 @@ export class Capitan {
   _camara(dt) {
     const cam = this.camara; let y; this.altura += (this.pos.y - this.altura) * (dt ? 1 - Math.exp(-dt * 16) : 1); if (Math.abs(this.pos.y - this.altura) > 0.6) this.altura = this.pos.y + Math.sign(this.altura - this.pos.y) * 0.6;
     this.vhund += (-this.hundido * 170 - this.vhund * 17) * Math.min(dt, 0.033); this.hundido += this.vhund * Math.min(dt, 0.033);
-    if (this.modo === 'sentado') { const a = this.asiento; a.punto(cam.position); cam.quaternion.setFromEuler(eu.set(this.pitch, this.yaw, 0)); if (a.gira) cam.quaternion.premultiply(a.gira(q)); }
+    if (this.modo === 'sentado') { const a = this.asiento; a.punto(cam.position); cam.quaternion.setFromEuler(eu.set(this.pitch, this.yaw, 0)); if (a.gira) cam.quaternion.premultiply(a.gira(q)); if (this.girada) cam.quaternion.premultiply(this.base); }
     else {
       const an = this.modo === 'andar' && this.enSuelo && !this.calma ? Math.min(1, (this.rapidez || 0) / 5) : 0; this.balanceo += (an - this.balanceo) * (1 - Math.exp(-dt * 8)); this.fase += (this.rapidez || 0) * dt * 3.6; const b = this.balanceo; y = this.altura + this.ojo + this.hundido + Math.sin(this.fase * 2) * 0.026 * b;
-      const lado = Math.cos(this.fase) * 0.018 * b; cam.position.set(this.pos.x + Math.cos(this.yaw) * lado, y, this.pos.z - Math.sin(this.yaw) * lado); cam.quaternion.setFromEuler(eu.set(this.pitch, this.yaw, 0));
+      const lado = Math.cos(this.fase) * 0.018 * b; if (this.girada) cam.position.set(Math.cos(this.yaw) * lado, y - this.altura, -Math.sin(this.yaw) * lado).applyQuaternion(this.base).add(this.pos); else cam.position.set(this.pos.x + Math.cos(this.yaw) * lado, y, this.pos.z - Math.sin(this.yaw) * lado); cam.quaternion.setFromEuler(eu.set(this.pitch, this.yaw, 0)); if (this.girada) cam.quaternion.premultiply(this.base);
     }
     if (this.transito > 0) { const t = this.transito, k = t * t * (3 - 2 * t); cam.position.lerp(this.desde, k); }
     this.mira.set(0, 0, -1).applyQuaternion(cam.quaternion); this.cabeza.copy(cam.position);

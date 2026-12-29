@@ -2,7 +2,7 @@
 // Funciona también sin página, en el horno: entonces solo cuentan las piezas, las luces y las zonas, y lo demás no hace nada.
 import * as THREE from 'three';
 import { Obra, PALETA, lineal, matriz, material, tejerMovil } from './obra.js';
-import { GLSL } from './materia.js';
+import { GLSL, glslRayos, RAYOS_MAX } from './materia.js';
 import { crearHaz, crearSombra, crearDestellos } from './efectos.js';
 import { ponerLibelula } from './libelula.js';
 import { crearMusgo } from './musgo.js';
@@ -26,8 +26,8 @@ class Papel {
 
 export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, respiro = async () => {}, progreso = () => {} }) {
   const vivo = !!motor, obra = new Obra({ finura: ficha.finura ?? 0.5, celda: ficha.celda ?? 30 }), papel = new Papel(ficha.papel ?? 2048);
-  const R = { obra, papel, moviles: [], vivas: [], usables: [], zonas: [], propios: [], oidos: new Map(), pantallas: [], tareas: new Set(), asientos: [], fondos: [], niebla: null, salidas: [], flotantes: [], grupos: { base: { v: 1, a: 1, s: 1 } }, haces: [], sombras: [], alAcabar: [], horneados: 0 };
-  const nada = () => {}, S = { ficha, paleta: PALETA, estado, guardar, glsl: GLSL, uniformes: motor?.uniformes ?? {}, azar, respiro, progreso, lineal, matriz, THREE, horno: !vivo };
+  const R = { obra, papel, moviles: [], vivas: [], usables: [], zonas: [], propios: [], oidos: new Map(), pantallas: [], tareas: new Set(), asientos: [], fondos: [], niebla: null, salidas: [], flotantes: [], grupos: { base: { v: 1, a: 1, s: 1 } }, haces: [], sombras: [], alAcabar: [], rayos: [], huecos: [], figuras: [], alumbra: null, alPisar: null, horneados: 0 };
+  const nada = () => {}, S = { ficha, paleta: PALETA, estado, guardar, glsl: ficha.rayos ? GLSL + glslRayos(Math.min(ficha.rayos, RAYOS_MAX)) : GLSL, uniformes: motor?.uniformes ?? {}, calidad: motor?.calidad ?? 'alto', azar, respiro, progreso, lineal, matriz, THREE, horno: !vivo };
 
   // ——— geometría ———
   S.pieza = (g, m, op = {}) => obra.pieza(g, m, op); S.cristal = (g, op = {}) => obra.cristal(g, op); S.choque = (g, op = {}) => obra.choque(g, op);
@@ -37,6 +37,12 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
     const hor = op.hornea ? { n: ++R.horneados, M0: matriz(op.en), grupo } : null; if (hor) for (const [q, mt, en] of partes) { const l = matriz(en); obra.pieza(q, mt, { en: new THREE.Matrix4().multiplyMatrices(hor.M0, l), local: l, movil: hor, choca: false, fino: op.fino, sombra: op.sombra, zona: op.zona }); }
     if (vivo) { const r = { grupo, partes, op, hor, mat: null, choque: null, sonda: 0 }; R.moviles.push(r); if (op.flota) R.flotantes.push({ g: grupo, vel: V3(), giro: V3(), radio: op.radio ?? 0.25, q0: grupo.quaternion.clone(), quieto: false, k: Math.random() * 9 }); } else if (!hor) for (const [q, mt] of partes) obra.grupo(material(mt).grupo);
     return grupo;
+  };
+  /** Un personaje articulado, en una o dos llamadas de dibujo. `raiz`: Object3D con sus huesos colgando; lo que se ve va en `hueso.userData.partes = [[geometría, material, en], …]` (o en mallas con `userData.m`, su material).
+   *  Mueve los huesos como quieras: se leen en cada fotograma. `hueso.userData.brillo` y `.tono` valen 1 si no se tocan; un hueso con `visible = false` no se ve. `sombra`: radio de la mancha del suelo; `choca`: { r, alto }. */
+  S.figura = (raiz, { zona = '', radio = 1, sombra = 0, fuerzaSombra = 0.5, choca = null, ojo = 0.5 } = {}) => {
+    const f = { raiz, zona, radio, ojo, visible: true, huesos: [], sombra: null, tope: null }; raiz.traverse(o => { let p = o.userData.partes; if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && !o.userData.queda) { if (!p && o.isMesh && o.userData.m) p = [[o.geometry, o.userData.m, null]]; o.isMesh = o.isLine = o.isPoints = o.isSprite = false; } if (p?.length) f.huesos.push({ o, partes: p }); });
+    if (vivo) { R.figuras.push(f); if (sombra) { f.sombra = S.sombra(sombra, fuerzaSombra); f.sombra.fuerza0 = fuerzaSombra; } if (choca) f.tope = S.movil([[new THREE.CylinderGeometry(choca.r, choca.r, choca.alto, 12).translate(0, choca.alto / 2 + (choca.y || 0), 0), 'goma']], null, { choca: true, invisible: true }); } else for (const h of f.huesos) for (const [, m] of h.partes) obra.grupo(material(m).grupo); return f;
   };
   /** Material con dibujo: `pintar(ctx, w, h)` en píxeles. La geometría lo recibe por su `uv` (0,0 abajo a la izquierda). */
   S.lamina = (w, h, pintar, extra = {}) => {
@@ -63,6 +69,22 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   S.haz = (o, op = {}) => { if (!vivo) return new THREE.Group(); const h = crearHaz(o, motor.uniformes, motor.ruido); matriz(op.en).decompose(h.position, h.quaternion, h.scale); h.userData.zona = op.zona || ''; R.haces.push(h); R.propios.push(h); return h; };
   S.sombra = (radio, fuerza) => { const s = crearSombra(radio, fuerza); if (vivo) R.propios.push(s); return s; };
   S.faro = o => { if (vivo) motor.faro(o); };
+  /** Un rayo de sol suelto: alumbra de lleno lo que toca y se corta donde choca. Pide `rayos: n` (hasta 6) en la ficha.
+   *  `desde` y `dir` son tuyos: muévelos cuando quieras. `corta(r)`: distancia a la que choca, si no lo puede saber el motor. `rebote`: luz que devuelve lo que toca. Cada fotograma deja en `toca` dónde da: { d, punto, normal, movil, cuerpo }. */
+  S.rayo = ({ desde, dir, hacia = null, radio = 0.3, abre = 0.0113, largo = 80, color = '#fff0dd', fuerza = 4, activo = true, corta = null, cuerpo = true, rebote = 0, alcance = 7 }) => {
+    const r = { desde: V3(desde.x, desde.y, desde.z), dir: V3(0, 0, -1), radio, abre, largo, fuerza, activo, corta, cuerpo, rebote, luz: null, toca: { d: 0, punto: V3(), normal: V3(0, 1, 0), movil: null, cuerpo: false }, get color() { return r._c; }, set color(c) { r._c = c; r.rgb = [...lineal(c)]; }, mira(p) { r.dir.set(p.x - r.desde.x, p.y - r.desde.y, p.z - r.desde.z).normalize(); return r; } };
+    r.color = color; if (dir) r.dir.set(dir.x, dir.y, dir.z).normalize(); else if (hacia) r.mira(hacia); if (!ficha.rayos) throw new Error(`«${ficha.id}» usa S.rayo: ponle rayos: n en la ficha`); if (R.rayos.length >= Math.min(ficha.rayos, RAYOS_MAX)) throw new Error(`no caben más de ${Math.min(ficha.rayos, RAYOS_MAX)} rayos`);
+    R.rayos.push(r); if (rebote) r.luz = S.luzViva({ fuerza: 0, alcance, color }); return r;
+  };
+  /** Luz tuya para lo que se mueve y para el ojo: `f(p, amb, dir)` llena los seis colores (+x −x +y −y +z −z) y la dirección, y devuelve true. */
+  S.alumbra = f => { R.alumbra = f; };
+  /** Luz horneada en un punto, para lo que pintes con tu propio material: llena seis colores (Vector3: +x −x +y −y +z −z) y la dirección (Vector4). */
+  S.luzEn = (p, amb, d) => { if (vivo) return motor.luzEn(p, amb, d); for (const a of amb) a.set(0.4, 0.4, 0.45); d?.set(0, 1, 0, 0.2); return amb; };
+  /** Andar tuyo: `f(dt, o, c)` mueve `c.pos` y `c.vel`, gira `c.base` si el suelo se curva y dice si pisa (`c.enSuelo`, `c.rapidez`). null: el de siempre. */
+  S.andares = f => { if (vivo) { motor.capitan.andares = f; motor.capitan.girada = !!f; if (!f) motor.capitan.base.identity(); } };
+  /** Aviso de cada pisada: `f({ quien: 'capitan' | 'gato', en, yaw, pie: −1 | 1, fuerza, suelo })`. Para dejar huellas propias. */
+  S.alPisar = f => { R.alPisar = f; };
+  S.pisa = d => R.alPisar?.(d); S.tiempo = () => motor?.tiempo ?? 0;
   /** Cosas ya hechas que sirven en más de un sitio. En el horno no pintan nada. */
   S.libelula = op => ponerLibelula(S, op);
   S.cielo = o => { if (!vivo) return null; const c = crearCielo(o, motor.uniformes); S.propio(c.grupo, { cubre: true }); return c; };
@@ -72,6 +94,8 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
 
   // ——— zonas y límites ———
   S.zona = (id, o) => { const c = o.caja, z = { id, eco: 0.25, exterior: false, ...o, a: V3(...c[0]), b: V3(...c[1]) }; z.vol = (z.b.x - z.a.x) * (z.b.y - z.a.y) * (z.b.z - z.a.z); R.zonas.push(z); return z; };
+  /** Un hueco entre dos zonas (puerta, ventana, escotilla). Con ellos, cada fotograma solo se dibujan las zonas que se ven de verdad. `en`: su centro, mirando a ±Z; `abierto()`: false si algo lo tapa del todo. */
+  S.hueco = ({ entre: [a, b], en, ancho = 1, alto = 2.2, abierto = null }) => { const M = matriz(en), x = ancho / 2 + 0.06, y = alto / 2 + 0.06, h = { a, b, abierto, centro: V3().setFromMatrixPosition(M), cerca: (Math.hypot(ancho, alto) / 2 + 0.45) ** 2, esquinas: [[-x, -y], [x, -y], [x, y], [-x, y]].map(([i, j]) => V3(i, j, 0).applyMatrix4(M)) }; R.huecos.push(h); return h; };
   S.limite = o => { const l = o && { ...o, centro: V3(o.centro.x, o.centro.y, o.centro.z) }; if (vivo) motor.capitan.limite = l; return l; };
   S.gravedad = (g, seg = 0) => { if (vivo) motor.gravedad(g, seg); };
 
@@ -85,7 +109,7 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   S.salida = ({ en, radio = 2, texto = 'Volver a la Libélula', cuando = null }) => { const u = S.usar({ id: 'salida', en, radio, texto, cuando, hacer() { motor.salir(); } }); R.salidas.push(u); return u; };
   S.asiento = ({ id, en, mira = null, texto = 'Sentarse', radio = 1.7, alto = 0.78, alSentarse = null, alLevantarse = null }) => {
     const obj = en?.isObject3D ? en : null, base = obj ? V3(0, alto, 0) : V3(en.x, en.y + alto, en.z), a = { id, objeto: obj, punto(p) { p.copy(base); if (obj) obj.localToWorld(p); return p; }, gira: obj ? q => { obj.getWorldQuaternion(q); const e = giroSolo(q); return e; } : null, alLevantarse() { S.emitir('levantarse', { id }); alLevantarse?.(); } };
-    const u = S.usar({ id, en: obj || V3(en.x, en.y + 0.25, en.z), radio, texto, cuando: () => !motor.capitan.sentado, hacer() { if (mira) { const p = a.punto(V3()), m = mira.isObject3D ? mira.getWorldPosition(V3()) : mira; motor.mirarA(Math.atan2(-(m.x - p.x), -(m.z - p.z)), Math.atan2(m.y - p.y, Math.hypot(m.x - p.x, m.z - p.z)), 0.6); } motor.capitan.sienta(a); S.emitir('sentarse', { id }); alSentarse?.(); } }); u.asiento = a; R.asientos.push(a); return u;
+    const u = S.usar({ id, en: obj || V3(en.x, en.y + 0.25, en.z), radio, texto, cuando: () => !motor.capitan.sentado, hacer() { if (mira) { const p = a.punto(V3()), m = mira.isObject3D ? mira.getWorldPosition(V3()) : mira; motor.mirarA(...motor.rumbo(m.x - p.x, m.y - p.y, m.z - p.z), 0.6); } motor.capitan.sienta(a); S.emitir('sentarse', { id }); alSentarse?.(); } }); u.asiento = a; R.asientos.push(a); return u;
   };
   S.escala = ({ abajo, arriba, texto = 'Trepar', hacia = null, radio = 1.5, alSoltar = null, id = 'escala' }) => {
     const A = V3(abajo.x, abajo.y, abajo.z), B = V3(arriba.x, arriba.y, arriba.z), h = hacia ? V3(hacia.x, 0, hacia.z).normalize() : V3(0, 0, -1), e = { abajo: A, arriba: B, hacia: h, k: 0, alSoltar };
@@ -111,7 +135,9 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   /** Mueve un número de a a b en `seg` segundos. Promesa. */
   S.anima = (seg, f, curva = suave) => new Promise(ok => { if (!vivo) return ok(); let t = 0; const q = { paso(dt) { t += dt / Math.max(seg, 1e-3); f(curva(lim(t)), lim(t)); if (t >= 1) { R.tareas.delete(q); ok(); } } }; R.tareas.add(q); });
   S.espera = seg => S.anima(seg, nada); S.alAcabar = f => R.alAcabar.push(f);
-  S.sonido = vivo ? { tono: o => motor.sonido.tono(o), campana: o => motor.sonido.campana(o), golpe: o => motor.sonido.golpe(o), ruido: o => motor.sonido.ruido(o), fondo: o => { const f = motor.sonido.fondo(o); R.fondos.push(f); return f; }, musica: o => motor.sonido.musica(o) } : { tono: nada, campana: nada, golpe: nada, ruido: nada, fondo: () => ({ fuerza: nada, para: nada }), musica: nada };
+  S.sonido = vivo ? { tono: o => motor.sonido.tono(o), campana: o => motor.sonido.campana(o), golpe: o => motor.sonido.golpe(o), ruido: o => motor.sonido.ruido(o), fondo: o => { const f = motor.sonido.fondo(o); R.fondos.push(f); return f; }, musica: o => motor.sonido.musica(o), maullido: o => motor.sonido.maullido(o), ronroneo: o => motor.sonido.ronroneo(o) } : { tono: nada, campana: nada, golpe: nada, ruido: nada, fondo: () => ({ fuerza: nada, para: nada }), musica: nada, maullido: nada, ronroneo: nada };
+  /** Quién está hablando ahora mismo (el `quien` que se le pasó a la conversación), o null. */
+  S.quienHabla = () => { const h = motor?.hud.habla; return h && !h.fin ? h.quien : null; }; S.sueloEn = (x, y, z, baja = 3) => { if (!vivo || !motor.sitio) return y; const g = motor.sitio.choques.rayo(x, y, z, 0, -1, 0, baja); return g ? g : null; };
   S.capitan = vivo ? motor.quien : { pos: V3(), vel: V3(), mira: V3(0, 0, -1), sentado: false }; S.camara = motor?.camara; return { S, R };
 }
 const giro = new THREE.Quaternion(), ejeY = V3(0, 1, 0), eu = new THREE.Euler(0, 0, 0, 'YXZ');

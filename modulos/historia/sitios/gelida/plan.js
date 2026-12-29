@@ -5,7 +5,7 @@ export const ATRIL = [0, 1.66, CZ], OJO = [12.25, 2.98, CZ];
 /** `en`: el centro de la lente. `pozo`: de qué altura le cae la luz. `mira`: hacia dónde nace apuntando. */
 export const LENTES = [
   { id: 'violeta', en: [-8.4, 1.5, -38.7], suelo: 0, pozo: 17, mira: [-3.0, 0.4, -44.5], tinta: '#c481ff', nota: 440 },
-  { id: 'turquesa', en: [8.4, 1.5, -38.7], suelo: 0, pozo: 17, mira: [9.6, 2.2, -45.5], tinta: '#3fedff', nota: 523.25 },
+  { id: 'turquesa', en: [7.95, 1.5, -39.5], suelo: 0, pozo: 17, mira: [9.6, 2.2, -45.5], tinta: '#3fedff', nota: 523.25 },
   { id: 'verde', en: [-14.7, 5.95, -50], suelo: 4.5, pozo: 19, mira: [-6, 7.6, -47], tinta: '#59ffa6', nota: 659.25 },
   { id: 'rosa', en: [-8.5, 1.5, -61.1], suelo: 0, pozo: 17, mira: [-10.6, 1.9, -55.6], tinta: '#ff89d3', nota: 783.99 },
   { id: 'ambar', en: [16.3, 1.5, -50], suelo: 0, pozo: 17, mira: [15.6, 2.2, -52.4], tinta: '#ffb347', nota: 329.63 },

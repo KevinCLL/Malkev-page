@@ -1,6 +1,7 @@
 // formas.js · Geometrías que hacen falta en casi todos los sitios y que Three no trae: planchas con huecos que se curvan, escaleras de caracol, piedras, terrenos.
 // Todas devuelven THREE.BufferGeometry con normales, listas para S.pieza. Sin azar propio: reciben el suyo.
 import * as THREE from 'three';
+import { Bvh } from './bvh.js';
 
 const TAU = Math.PI * 2;
 /** Junta listas en una geometría. P y N, números sueltos; I, índices. */
@@ -99,3 +100,11 @@ export function valla(f, [[x0, z0], [x1, z1]], { paso = 0.8, y0 = -5, y1 = 5 } =
     const q = (a, b) => [x0 + (i + a) * paso, z0 + (j + b) * paso, v[(j + b) * W + i + a]]; for (const T of [[q(0, 0), q(1, 0), q(1, 1)], [q(0, 0), q(1, 1), q(0, 1)]]) { const c = []; for (let e = 0; e < 3; e++) { const a = T[e], b = T[(e + 1) % 3]; if (a[2] < 0 !== b[2] < 0) { const k = a[2] / (a[2] - b[2]); c.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); } } if (c.length === 2) tramo(c[0], c[1]); }
   } return deListas(P, null, I);
 }
+
+/** Un risco que se levanta solo: ancho abajo, con repisas y tajos, y roto por arriba. El pie, en y = 0. */
+export function risco(azar, { radio = 10, alto = 30, lados = 22, pisos = 16 } = {}) {
+  const s = Math.floor(azar() * 1e6), P = [], I = [], ex = azar() * 0.5, gi = azar() * TAU; for (let j = 0; j <= pisos; j++) { const h = j / pisos; for (let i = 0; i < lados; i++) { const a = i / lados * TAU, c = Math.cos(a), n = Math.sin(a), g = lomas(c * 1.4 + 9, h * 3.2 * alto / radio * 0.35, n * 1.4 + 9, { octavas: 4, s, cresta: 0.7 }), pi = lomas(3, h * 9, 5, { octavas: 2, s: s + 7 }), top = 0.72 + 0.5 * lomas(c * 1.1 + 5, 2, n * 1.1 + 5, { octavas: 3, s: s + 3, cresta: 0.5 }), k = Math.min(1, h / top), r = radio * Math.pow(Math.max(0, 1 - k), 0.62) * (0.42 + 1.05 * g) * (0.8 + 0.4 * pi) * (1 + ex * Math.cos(a - gi)) + (j < pisos ? 0.01 : 0); P.push(c * r, Math.min(h, top) * alto, n * r); } if (j) for (let i = 0; i < lados; i++) { const a = (j - 1) * lados + i, b = (j - 1) * lados + (i + 1) % lados; I.push(a, a + lados, b, b, a + lados, b + lados); } }
+  return deListas(P, null, I);
+}
+/** Para posar cosas en una geometría ya hecha: f(x, z) → { x, y, z, n } en el triángulo que hay debajo. */
+export function sobre(geo) { const p = geo.attributes.position, I = geo.index.array, t = new Float32Array(I.length * 3); for (let i = 0; i < I.length; i++) { t[i * 3] = p.getX(I[i]); t[i * 3 + 1] = p.getY(I[i]); t[i * 3 + 2] = p.getZ(I[i]); } const b = new Bvh(t); return (x, z) => { const d = b.rayo(x, 500, z, 0, -1, 0, 1000); if (d < 0) return { x, y: -500, z, n: [0, 1, 0] }; const j = b.i * 9, ax = t[j + 3] - t[j], ay = t[j + 4] - t[j + 1], az = t[j + 5] - t[j + 2], bx = t[j + 6] - t[j], by = t[j + 7] - t[j + 1], bz = t[j + 8] - t[j + 2]; let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.hypot(nx, ny, nz) * (ny < 0 ? -1 : 1) || 1; return { x, y: 500 - d, z, n: [nx / l, ny / l, nz / l] }; }; }

@@ -5,7 +5,7 @@ import { suave, mezcla, maxS, ruido, nubes, conchas, piel, sabana } from './form
 const COS = 0.8660254037844386;
 export const CZ = -50, AP = 12.1, MAR = -9;
 /** Los seis rincones de la sala: [x, suelo, z]. Cada uno tiene un pozo por el que baja la luz de una aurora, menos «k», que es el mostrador. */
-export const NICHOS = { a: [-8.4, 0, -38.7], f: [8.4, 0, -38.7], b: [-14.7, 4.5, -50], c: [-8.5, 0, -61.1], k: [8.5, 0, -61.1], e: [16.3, 0, -50] };
+export const NICHOS = { a: [-8.4, 0, -38.7], f: [7.95, 0, -39.5], b: [-14.7, 4.5, -50], c: [-8.5, 0, -61.1], k: [8.5, 0, -61.1], e: [16.3, 0, -50] };
 export const SUBIDA = [[-9.6, 0, -39.3], [-13.2, 0.9, -40.0], [-16.4, 2.4, -42.8], [-17.0, 3.8, -46.0], [-15.6, 4.5, -48.4]];
 /** Las hornacinas de los libros: [x de la pared, z del centro, ancho]. */
 export const HORNACINAS = [[-1, -13.2, 2.5], [1, -13.2, 2.5], [-1, -18.6, 2.5], [1, -18.6, 2.5], [-1, -24.0, 2.5], [1, -24.0, 2.5], [-1, -29.4, 2.5], [1, -29.4, 2.5]];
@@ -53,15 +53,18 @@ export function tinteHielo(x, y, z, nx, ny, nz) {
 }
 const malla = (P, I, U = null) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (U) g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; };
 
-/** La nieve del pie del glaciar: llana donde se posa la nave, con lomos alrededor y cuesta hacia el mar. */
+const SENDA = [[-5.3, 11.6], [-2.2, 8.0], [-0.4, 4.6], [0, 0.6]];
+/** Lo pisado: de donde se posa la nave a la puerta. 1 en el centro. */
+export const pisada = (x, z) => { let d = seg2(x, z, [0.4, 15.4], SENDA[1]) + 0.25; for (let i = 0; i < 3; i++) d = min(d, seg2(x, z, SENDA[i], SENDA[i + 1])); return suave(1.05, 0.25, d + ruido(x * 0.9, 6, z * 0.9) * 0.25); };
+/** La nieve del pie del glaciar: llana donde se posa la nave, con lomos alrededor, dos ventisqueros contra la pared y cuesta hacia el mar. */
 export function nevada(x, z) {
   const d = Math.sqrt(x * x + (z - 9) * (z - 9)), k = suave(9, 26, d), lomos = nubes(x * 0.05, 1.5, z * 0.05, 3), fina = nubes(x * 0.35, 4.2, z * 0.22, 2);
   let h = fina * 0.09 * suave(1.5, 5, z) + lomos * 2.4 * k + suave(18, 40, abs(x + 1)) * 6 * suave(60, 10, z) - suave(24, 62, z) * 11.5;
-  h += suave(3.2, 7, abs(x)) * suave(6, -0.5, z) * 1.5; return h - 0.03 - 0.12 * suave(1.6, 0.4, z) * suave(3, 1.4, abs(x));
+  h += suave(3.2, 7, abs(x)) * suave(6, -0.5, z) * 1.5 + (13.5 + 2.5 * lomos) * suave(14.5, 28, abs(x + 0.5) + nubes(z * 0.12, 8.8, x * 0.05, 2) * 3) * suave(19, 0, z) - 0.06 * pisada(x, z); return h - 0.03 - 0.12 * suave(1.6, 0.4, z) * suave(3, 1.4, abs(x));
 }
 
 export async function glaciar(S, solido) {
-  const HIELO = { base: 'hielo', color: tinteHielo, rugosidad: 0.26, translucido: 0.35, grano: 0.45 }, NIEVE = { base: 'nieve', color: '#dfe9fb' };
+  const HIELO = { base: 'hielo', color: tinteHielo, rugosidad: 0.26, translucido: 0.35, grano: 0.45 }, NIEVE = { base: 'nieve', color: (x, y, z) => { const k = pisada(x, z), n = nubes(x * 0.23, 2.2, z * 0.16, 2) * 0.5 + 0.5; return { r: mezcla(mezcla(0.62, 0.78, n), 0.40, k), g: mezcla(mezcla(0.76, 0.86, n), 0.56, k), b: mezcla(0.96, 0.78, k) }; } };
   const FUERA = { ...HIELO, translucido: 0 };   // por fuera no deja pasar la luz del otro lado: hay cincuenta metros de hielo detrás
   S.progreso(0.05, 'Cavando el glaciar');
   const paso = 0.46, base = [-19.8, -0.72, -67.2], corte = base[2] + paso * 143, dentro = await piel({ campo, basto: hueco, margen: 1.0, min: base, max: [19.5, 16.5, corte + paso], paso, respiro: S.respiro, trozo: (x, y, z) => z > corte ? null : z > -7.6 ? 'boca' : z > -37.6 ? (z > -22 ? 'galeria1' : 'galeria2') : `sala${x < 0 ? 0 : 1}${z > CZ ? 0 : 1}${y > 8 ? 'a' : ''}` });
@@ -88,14 +91,14 @@ export async function glaciar(S, solido) {
   await S.respiro();
 
   // ——— lejos: agujas de hielo en el mar helado y las montañas ———
-  const aguja = (x, z, radio, alto, sem) => {   // un haz de cristales: uno grande y los que le han crecido al lado, con las caras planas
-    const r = S.azar(`aguja${sem}`), P = [], cara = (a, b, c) => P.push(...a, ...b, ...c); const cristal = (cx, cz, R, H, tx, tz) => { const n = r.entero(5, 7), g = r() * 6.28, A = [], B = [], C = []; for (let i = 0; i < n; i++) { const a = g + (i + (r() - 0.5) * 0.55) / n * 6.283185307179586, c = Math.cos(a), s = Math.sin(a), q = r.entre(0.78, 1.18), k = r.entre(0.5, 0.74), h = r.entre(0.52, 0.78); A.push([cx + c * R * q * 1.12, MAR - 0.6, cz + s * R * q * 1.12]); B.push([cx + tx * h * H + c * R * q * k, MAR + H * h, cz + tz * h * H + s * R * q * k]); C.push(h); } const pico = [cx + tx * H + R * 0.12, MAR + H, cz + tz * H]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; cara(A[i], B[i], A[j]); cara(A[j], B[i], B[j]); cara(B[i], pico, B[j]); } };
-    cristal(x, z, radio * 0.62, alto, r.entre(-0.05, 0.05), r.entre(-0.05, 0.05)); const m = r.entero(4, 7); for (let i = 0; i < m; i++) { const a = r() * 6.28, d = radio * r.entre(0.45, 0.95), h = alto * r.entre(0.16, 0.56); cristal(x + Math.cos(a) * d, z + Math.sin(a) * d, radio * r.entre(0.18, 0.4), h, Math.cos(a) * r.entre(0.05, 0.32), Math.sin(a) * r.entre(0.05, 0.32)); }
+  const aguja = (x, z, radio, alto, sem, nido = false) => {   // un haz de cristales: uno grande y los que le han crecido al lado, con las caras planas
+    const r = S.azar(`aguja${sem}`), P = []; let punta = null; const cara = (a, b, c) => P.push(...a, ...b, ...c); const cristal = (cx, cz, R, H, tx, tz, nido) => { const n = r.entero(5, 7), g = r() * 6.28, A = [], B = [], C = []; for (let i = 0; i < n; i++) { const a = g + (i + (r() - 0.5) * 0.55) / n * 6.283185307179586, c = Math.cos(a), s = Math.sin(a), q = r.entre(0.78, 1.18), k = r.entre(0.5, 0.74), h = r.entre(0.52, 0.78); A.push([cx + c * R * q * 1.12, MAR - 0.6, cz + s * R * q * 1.12]); B.push([cx + tx * h * H + c * R * q * k, MAR + H * h, cz + tz * h * H + s * R * q * k]); C.push(h); } const pico = [cx + tx * H + R * 0.12, MAR + H, cz + tz * H]; if (nido) { punta = [pico[0], pico[1] - 0.12, pico[2]]; const D = B.map((b, i) => { const a = g + i / n * 6.283185307179586, q = 0.5 + 0.12 * (i % 2); return [pico[0] + Math.cos(a) * q, pico[1] + 0.16 * (i % 2), pico[2] + Math.sin(a) * q]; }); for (let i = 0; i < n; i++) { const j = (i + 1) % n; cara(A[i], B[i], A[j]); cara(A[j], B[i], B[j]); cara(B[i], D[i], B[j]); cara(B[j], D[i], D[j]); cara(D[i], punta, D[j]); } return; } for (let i = 0; i < n; i++) { const j = (i + 1) % n; cara(A[i], B[i], A[j]); cara(A[j], B[i], B[j]); cara(B[i], pico, B[j]); } };
+    cristal(x, z, radio * 0.62, alto, r.entre(-0.05, 0.05), r.entre(-0.05, 0.05), nido); const m = r.entero(4, 7); for (let i = 0; i < m; i++) { const a = r() * 6.28, d = radio * r.entre(0.45, 0.95), h = alto * r.entre(0.16, 0.56); cristal(x + Math.cos(a) * d, z + Math.sin(a) * d, radio * r.entre(0.18, 0.4), h, Math.cos(a) * r.entre(0.05, 0.32), Math.sin(a) * r.entre(0.05, 0.32)); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
-    S.pieza(g, { ...HIELO, grano: 0.12, rugosidad: 0.2, color: (px, py, pz, nx, ny) => { const k = min(1, suave(MAR, MAR + alto, py) * 0.55 + suave(0.1, 0.6, ny) * 0.4); return { r: mezcla(0.13, 0.72, k), g: mezcla(0.42, 0.88, k), b: mezcla(0.68, 0.98, k) }; } }, { fino: 0, choca: false, zona: z < 0 ? 'lejos' : 'fuera' }); };
-  aguja(10.2, -138, 11, 30.6, 1.3); for (const [x, z, a, b, c] of [[-26, -118, 9, 17, 2.1], [34, -152, 13, 21, 0.4], [-8, -176, 8, 12, 4.4], [-54, -160, 16, 27, 5.2], [62, -186, 15, 19, 3.1], [24, -108, 5, 7, 2.6], [-15, -101, 3.4, 5, 0.9], [-96, -210, 20, 30, 1.9], [104, -230, 24, 34, 5.9], [2, -240, 14, 15, 3.7], [-64, 120, 15, 24, 2.2], [40, 150, 17, 22, 4.9], [-12, 190, 14, 17, 1.1], [92, 118, 20, 30, 0.2]]) aguja(x, z, a, b, c);
+    S.pieza(g, { ...HIELO, grano: 0.12, rugosidad: 0.2, color: (px, py, pz, nx, ny) => { const k = min(1, suave(MAR, MAR + alto, py) * 0.55 + suave(0.1, 0.6, ny) * 0.4); return { r: mezcla(0.13, 0.72, k), g: mezcla(0.42, 0.88, k), b: mezcla(0.68, 0.98, k) }; } }, { fino: 0, choca: false, zona: z < 0 ? 'lejos' : 'fuera' }); return punta; };
+  const punta = aguja(10.2, -138, 11, 30.6, 1.3, true); for (const [x, z, a, b, c] of [[-26, -118, 9, 17, 2.1], [34, -152, 13, 21, 0.4], [-8, -176, 8, 12, 4.4], [-54, -160, 16, 27, 5.2], [62, -186, 15, 19, 3.1], [24, -108, 5, 7, 2.6], [-15, -101, 3.4, 5, 0.9], [-96, -210, 20, 30, 1.9], [104, -230, 24, 34, 5.9], [2, -240, 14, 15, 3.7], [-64, 120, 15, 24, 2.2], [40, 150, 17, 22, 4.9], [-12, 190, 14, 17, 1.1], [92, 118, 20, 30, 0.2]]) aguja(x, z, a, b, c);
   for (const [Rm, alto, sem, n] of [[760, 120, 3, 96], [1350, 260, 11, 84]]) { const g = sabana(n, 4, (u, v) => { const a = u * 6.283185307179586, cx = Math.cos(a), cz = Math.sin(a), h = nubes(cx * 3.1 + sem, sem, cz * 3.1, 4) * 0.5 + 0.5, pico = max(0, h - 0.25) * 1.5, hueco = 0.25 + 0.75 * suave(0.10, 0.55, abs(cx - 0.13) + (cz > 0 ? 0.4 : 0)), R = Rm + v * Rm * 0.12 + nubes(cx * 9, v * 3 + sem, cz * 9, 2) * 26; return [cx * R, MAR - 2 + alto * pico * hueco * (v < 0.99 ? v * (1 + nubes(cx * 14, v * 5, cz * 14, 2) * 0.35) : 0.8), cz * R]; }, { vuelta: false }); S.pieza(g, { base: 'nieve', color: (x, y, z, nx, ny) => { const k = suave(0.25, 0.8, ny); return { r: mezcla(0.28, 0.86, k), g: mezcla(0.38, 0.91, k), b: mezcla(0.60, 1, k) }; }, grano: 0.02 }, { fino: 0, choca: false, sombra: false }); }
-  return { suelo: todo, dentro, plaza };
+  return { suelo: todo, dentro, plaza, punta };
 }
 
 /** Por dónde pasa la pared del glaciar vista desde fuera, buscándola a lo largo de z. */

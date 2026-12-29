@@ -174,3 +174,13 @@ export function tejerMovil(partes, tabla, grupo, fino = 0) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(T.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('aColor', new THREE.BufferAttribute(T.col, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(T.mat, 4, true)); g.setAttribute('aPieza', new THREE.BufferAttribute(T.pie, 2)); g.setAttribute('aUv', new THREE.BufferAttribute(T.uv, 2, true)); g.setIndex(new THREE.BufferAttribute(n > 65535 ? T.idx : new Uint16Array(T.idx), 1)); g.computeBoundingSphere(); g.computeBoundingBox();
   return { geometria: g, vidrio, tejido: T };
 }
+
+/** Un personaje: muchos huesos, dos mallas como mucho (lo sólido y el vidrio). `huesos`: [{ o, partes: [[geometría, material, en], …] }, …]. */
+export function tejerFigura(huesos, tabla, grupo) {
+  const sal = []; for (const vidrio of [false, true]) {
+    const T = new Tejido(), H = []; huesos.forEach(({ o, partes }, h) => { o.updateWorldMatrix(true, false); const zurdo = o.matrixWorld.determinant() < 0, d0 = T.idx.n;   // un hueso reflejado da la vuelta a sus triángulos: se le dan ya vueltos
+      for (const [geo, m, en] of partes) { const mt = material(m); if (mt.opacidad < 1 !== vidrio) continue; const M = matriz(en); mt.g = grupo(mt.grupo); const i = tabla.pon(geo, M, mt), v0 = T.vertices; T.echa(geo, M, mt, i, 0); if (mt.dosCaras) T.echa(geo, M, mt, i, 0, true); for (let v = v0; v < T.vertices; v++) H.push(h); } if (zurdo) for (let i = d0; i < T.idx.n; i += 3) { const t = T.idx.a[i]; T.idx.a[i] = T.idx.a[i + 1]; T.idx.a[i + 1] = t; } }); if (!H.length) continue;
+    T.cierra(); const n = T.pos.length / 3, nor = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let e = 0; e < 3; e++) nor[i * 4 + e] = Math.round(T.nor[i * 3 + e] * 127);
+    const g = new THREE.BufferGeometry(); for (const [k, a, t, x] of [['position', T.pos, 3, false], ['normal', nor, 4, true], ['aColor', T.col, 4, true], ['aMat', T.mat, 4, true], ['aPieza', T.pie, 2, false], ['aUv', T.uv, 2, true], ['aDir', new Uint16Array(H), 1, false]]) g.setAttribute(k, new THREE.BufferAttribute(a, t, x)); g.setIndex(new THREE.BufferAttribute(n > 65535 ? T.idx : new Uint16Array(T.idx), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2); sal.push({ geometria: g, vidrio });
+  } return sal;
+}

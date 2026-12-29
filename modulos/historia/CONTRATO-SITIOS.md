@@ -1,7 +1,7 @@
 # Contrato de los sitios que se exploran por dentro (historia de las trece sondas)
 
-Versión 0.3 · 29 de diciembre de 2026 · la mantiene el hilo «Crear la historia de las trece sondas».
-**Ya hay motor y banco**: sección 10. La 0.3 añade `S.lamina`, `S.limite`, `S.haz`, `S.capitan`, `flota`, asientos que mecen, animaciones, música, el horno de luz y cuánto hay que iluminar.
+Versión 0.4 · 29 de diciembre de 2026 · la mantiene el hilo «Crear la historia de las trece sondas».
+**La 0.4 está en la sección 11**: personajes y sondas ya hechos, huecos, rayos de sol, suelos que se curvan, sin aire, luz por zonas. Lo de la 0.3 sigue valiendo tal cual; solo conviene volver a hornear.
 Lo marcado con ✔ no va a cambiar. Lo marcado con ~ puede ganar opciones, pero lo que pone aquí seguirá valiendo.
 
 Un **sitio** es un faro, una ciudad, un pecio o cualquier lugar en el que se entra andando. Lo construye un módulo pequeño y lo
@@ -221,3 +221,81 @@ node modulos/historia/pruebas/foto.cjs "http://localhost:8123/modulos/historia/b
 Con `?prueba=1` el bucle no corre solo y queda en `window.sitio`: `poner(x, y, z, yaw, pitch)`, `tecla('KeyE', 'pulsar' | 'bajar' | 'subir')`, `await avanzar(segundos)` (adelanta el tiempo a pasos de 1/60 s sin
 esperar), `usables()` (qué hay a mano y con qué texto), `usar(id)`, `estado()`, `pintar()` y `medidas()` (triángulos, llamadas, programas…). Sin tarjeta gráfica el navegador pinta despacio: las pruebas van con `avanzar`, no con esperas.
 `foto.cjs` entra, hace lo que diga el guion (trozos de JS separados por `---`; el primer comentario da nombre a la foto) y saca una foto de cada paso: es la forma rápida de ver cómo va quedando.
+
+## 11. Lo que trae la 0.4 ✔
+
+### Luz: vuelve a pasar el horno
+Cada zona lleva ahora su propia rejilla de sondas: apretada en los interiores (cada 0,75–1 m) y suelta en las zonas con `exterior: true`. Antes había una sola para todo, y lo que se movía dentro de un sitio con mucho exterior salía a oscuras o con luz de fuera. `sondas: false` en una zona se la quita. El `.luz.json` pesa un tercio menos. Los ficheros viejos se siguen leyendo.
+
+- `S.luzEn(p, amb, dir)`: la luz horneada en un punto, para lo que pintes con tu propio material. Llena seis `Vector3` (+x −x +y −y +z −z) y un `Vector4` (dirección y fuerza).
+- `S.alumbra((p, amb, dir) => true)`: al revés, pones tú la luz de lo que se mueve y la del ojo.
+- `S.movil(partes, null, { hornea: true })`: un móvil grande con la luz horneada en sus vértices, en la postura en que nace.
+- Con paredes muy claras la luz rebota tanto que todo queda igual. Baja el color de la pared a 0,45–0,6 y las lámparas a la mitad: aparecen los charcos de luz.
+
+### Dibujar solo lo que se ve
+- `S.hueco({ entre: ['cocina', 'pasillo'], en, ancho = 1, alto = 2.2, abierto = null })`: una puerta o ventana entre dos zonas; `en` es su centro, mirando a ±Z. Si el sitio tiene huecos, en cada fotograma se dibujan solo las zonas que se ven a través de ellos, y `se_ve` deja de contar. `abierto()` puede decir que no mientras la puerta lo tape del todo. Pon todos los huecos o ninguno.
+- `se_ve` puede ser una función, y se mira en cada fotograma.
+- `S.zona(id, { …, reflejo: 'otra-zona', dentro: p => true | false })`: usar los reflejos de otra zona, y afinar la caja cuando la zona no es una caja.
+- `S.movil(partes, null, { choca: true, invisible: true })`: solo choca.
+
+### Personajes ✔ (`modulos/historia/personajes/`)
+Las sondas y el gato **los pone la historia, no el sitio**: se crean en `preparar` de cada capítulo (ver `CONTRATO-CAPITULOS.md`), así que en el sitio deja libre el hueco y un punto con nombre.
+
+```js
+import { crearSonda } from '../historia/personajes/sondas.js';
+const s = crearSonda(S, 'nana', { en: { x, y, z, ry }, zona: '', choca: true });
+s.mirar(x, y, z) · s.mirar(null) · s.gesto('si' | 'no' | 'salto' | 'susto' | 'saludo' | 'duda') · await s.encara(punto) · await s.ve(punto) · s.en({ x, y, z, ry })
+s.abierto = 0..1 (párpado) · s.luz = 0..1 (todas sus luces) · s.tapa = 0..1 (la portezuela de la espalda) · s.antena = 0..1 · s.visible · s.quien (para hablar) · s.cara (punto)
+```
+Mira despacio, parpadea, y las luces y la boca laten con lo que dice. Sin nada que mirar, mira hacia `ficha.ventana`: `[x, y, z]`, la dirección de la estrella que no titila (la misma que le das a `S.cielo({ ventana })`). Con el origen en el suelo y mirando a +Z.
+
+| Sonda | Alto | Lo suyo |
+|---|---|---|
+| `lirio` | 1,1 m | `petalos` 0 cerrada … 1 abierta |
+| `paciencia` | 1,4 | `pata` 0…1 (se estira) · `termometro` 0…1 (baja) · `grados` |
+| `farolillo` | 0,9 | `bombilla` 0…1 · `nueva` 0…1 |
+| `vigia` | 1,4 | `parpado` 0…1; dos ojos muy juntos |
+| `marea` | 1,4 | y = 0 es la línea del agua · `helice` · `burbujas` · `luces((i, t, n) => 0…1)` |
+| `cometa` | 1,4 | `gancho` 0…1 · `tobera` 0…1 |
+| `grulla` | 1,2 | `pliega` 0 abierta … 1 plegada · `vuela` 0…1 |
+| `errante` | 1,4 | `aguja` · `apunta(rumbo o null)` · `avanzar(metros)`, sin patinar |
+| `duermevela` | 0,9 | posada baja, con manta · `antifaz` 0 puesto … 1 levantado · `tumba` 0…1 |
+| `linterna` | 1,3 | `foco` 0…1: alumbra de verdad hacia donde mira la cabeza |
+| `nana` | 0,6 y antena hasta 1,4 | `membrana` 0…1 · `mece` 0…1 |
+| `polilla` | 1,0 | `alas` 0 plegadas … 1 abiertas · `vuela` 0…1 |
+| `sextante` | 1,4 | `regla` 0…1 · `visor` 0…1 |
+
+```js
+import { ponerGato } from '../historia/personajes/gato.js';
+const g = ponerGato(S, { en: { x, y, z, ry }, sigue: true });
+g.sigue(true | false) · await g.ve(punto | [puntos], { corre }) · await g.salta(punto, { alto }) · g.sienta() · g.lava() · g.tumba() · g.enPie() · g.mira(punto | null) · g.gesto('saludo' | 'susto' | 'alegria' | 'duda')
+g.maulla('saludo' | 'pregunta' | 'queja' | 'aviso' | 'prr') · g.interes = punto   // cuando no hace otra cosa mira hacia ahí: la pista que nadie más ve
+```
+Sigue tus pasos por donde has pasado, sube escaleras, flota sin gravedad, se aparta si le pasas por encima y, si te paras, se sienta, se lava y acaba dormido.
+
+Para un personaje tuyo: `S.figura(raiz, { zona, radio, sombra, choca: { r, alto }, ojo })`. `raiz` es un `Object3D` con sus huesos colgando; lo que se ve va en `hueso.userData.partes = [[geometría, material, en], …]`. Se dibuja entero en una o dos llamadas y se mueve moviendo los huesos; `hueso.userData.brillo` y `.tono` valen 1.
+`S.quienHabla()` dice quién habla ahora mismo, y `S.sueloEn(x, y, z, baja)`, qué suelo hay debajo (`{ d, nx, ny, nz }` o null).
+
+### Rayos de sol sueltos
+En la ficha, `rayos: n` (hasta 6). Sin eso, el programa es el de siempre.
+
+```js
+const r = S.rayo({ desde, dir | hacia, radio = 0.3, abre = 0.0113, largo = 80, color = '#fff0dd', fuerza = 4, corta = null, cuerpo = true, rebote = 0, alcance = 7 });
+r.desde.set(…); r.dir.set(…); r.mira(punto); r.fuerza = 2; r.color = '#ffb070'; r.activo = false;   // tuyos: muévelos cuando quieras
+r.toca                                   // { d, punto, normal, movil, cuerpo }: dónde da, en cada fotograma
+```
+Alumbra de lleno lo que toca y se corta donde choca: con las piezas, los móviles con `choca` y el capitán (`cuerpo: false` lo evita). `abre` es lo que se ensancha por metro; `rebote`, la luz viva que deja donde da. Los dibujos propios lo reciben con `rayos(pos, normal)`, que viene en `S.glsl`.
+
+### Suelos que se curvan, sin aire y pisadas
+- `S.andares((dt, o, c) => { … })` sustituye el paso del capitán: mueve `c.pos` y `c.vel`, gira `c.base` (un `Quaternion`: hacia dónde queda arriba) y dice si pisa (`c.enSuelo`, `c.rapidez`). `o` es `{ x, y, corre, salta, sube }`. `S.andares(null)` vuelve al de siempre.
+- `vacio: true` en la ficha, con `polvo: 0`: pasos y golpes sordos, sin eco, y se oye respirar. La radio, la música y los avisos salen igual.
+- `S.alPisar(({ quien: 'capitan' | 'gato', en, yaw, pie, fuerza, suelo }) => …)`, para dejar huellas propias.
+- `S.calidad`: `'bajo' | 'medio' | 'alto' | 'ultra'`.
+
+### Geometrías y cosas hechas
+`motor/formas.js`: `plancha` (paredes con huecos que se curvan), `torno`, `tubo`, `caracol`, `terreno`, `piedra`, `risco`, `cajaRedonda`, `valla` (choque invisible por contorno), `sobre(geometría)` (altura y normal en un punto), `junta`, `lomas`.
+En S: `S.libelula({ en, zona, salida })`, `S.cielo({ … })`, `S.marNiebla({ … })`, `S.musgo({ matas })`, `S.destellos(n, color)`. Los ejemplos vivos están en `sitios/telmo.js`.
+
+### Banco
+`&luz=otro.luz.json` usa la luz de otro fichero: sirve para probar un sitio con personajes puestos (`pruebas/telmo-gato.js`) sin volver a hornear.
+

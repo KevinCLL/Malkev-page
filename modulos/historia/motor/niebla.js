@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { lineal } from './obra.js';
 import { GLSL } from './materia.js';
 
-const V = /* glsl */`attribute float aCapa; uniform vec3 uCam; uniform vec2 uSitio; varying vec3 vW; varying float vC; void main(){ vec4 w = modelMatrix*vec4(position, 1.); w.xz += uCam.xz; w.y += aCapa*uSitio.y; vW = w.xyz; vC = aCapa; gl_Position = projectionMatrix*viewMatrix*w; }`;
+const V = /* glsl */`attribute float aCapa; uniform sampler2D uRuido; uniform float uTiempo; uniform vec4 uSitio; varying vec3 vW; varying float vC; void main(){ vec4 w = modelMatrix*vec4(position, 1.); w.y += aCapa*uSitio.y; float lo = textureLod(uRuido, w.xz*uSitio.z + uTiempo*vec2(.0005, .0002), 2.).r - .5; w.y += lo*uSitio.w*(.35 + .65*aCapa)*smoothstep(12., 70., length(position.xz)); vW = w.xyz; vC = aCapa; gl_Position = projectionMatrix*viewMatrix*w; }`;
 const F = /* glsl */`varying vec3 vW; varying float vC; uniform sampler2D uRuido; uniform vec3 uAlta, uHonda, uLejos, uLampC; uniform vec4 uLamp, uForma;
 ${GLSL}
 void main(){
@@ -18,10 +18,10 @@ void main(){
   float le = 1. - exp(-d*uForma.w); col = mix(col, uLejos + uLampC*(uLamp.w*.012), le); al = mix(al, 1., max(le*le, 1. - smoothstep(0., .02, vC))); al *= smoothstep(.15, 1.6, d);
   gl_FragColor = vec4(min(max(col, 0.), 48.), al);
 }`;
-export function crearMarNiebla({ y = -6, alto = 2.6, capas = 5, radio = 1600, color = '#5b4a96', hondo = '#1c1440', horizonte = '#1d1244', escala = 0.0062, umbral = 0.6, lejos = 0.0045, lampara = null, alcance = 0.0016 } = {}, uniformes, ruido) {
-  const P = [], C = [], I = [], R = [0, 3, 7, 12, 19, 29, 44, 66, 100, 160, 260, 420, 700, radio], n = 48; for (let k = 0; k < capas; k++) { const o0 = P.length / 3; R.forEach((r, i) => { for (let j = 0; j < n; j++) { const a = (j + (i % 2) / 2) / n * Math.PI * 2; P.push(Math.sin(a) * r, 0, Math.cos(a) * r); C.push(capas > 1 ? k / (capas - 1) : 0); } if (i) for (let j = 0; j < n; j++) { const a = o0 + (i - 1) * n + j, b = o0 + (i - 1) * n + (j + 1) % n, c = a + n, d = b + n; I.push(a, c, b, b, c, d); } }); }
+export function crearMarNiebla({ y = -6, alto = 2.6, capas = 5, radio = 1600, color = '#5b4a96', hondo = '#1c1440', horizonte = '#1d1244', escala = 0.0062, umbral = 0.6, lejos = 0.0045, relieve = [9, 0.0021], x = 0, z = 0, lampara = null, alcance = 0.0016 } = {}, uniformes, ruido) {
+  const P = [], C = [], I = [], R = [0, 8, 16, 25, 35, 46, 58, 71, 86, 104, 126, 152, 184, 224, 274, 336, 414, 512, 640, 820, 1100, radio], n = 72; for (let k = 0; k < capas; k++) { const o0 = P.length / 3; R.forEach((r, i) => { for (let j = 0; j < n; j++) { const a = (j + (i % 2) / 2) / n * Math.PI * 2; P.push(Math.sin(a) * r, 0, Math.cos(a) * r); C.push(capas > 1 ? k / (capas - 1) : 0); } if (i) for (let j = 0; j < n; j++) { const a = o0 + (i - 1) * n + j, b = o0 + (i - 1) * n + (j + 1) % n, c = a + n, d = b + n; I.push(a, c, b, b, c, d); } }); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aCapa', new THREE.Float32BufferAttribute(C, 1)); g.setIndex(I); const c3 = (c, k = 1) => ({ value: new THREE.Vector3(...lineal(c)).multiplyScalar(k) }), l = lampara || { x: 0, y: 0, z: 0 };
-  const u = { ...uniformes, uRuido: { value: ruido }, uAlta: c3(color), uHonda: c3(hondo), uLejos: c3(horizonte), uLampC: { value: new THREE.Vector3(...(l.rgb || lineal('#fff1c8'))) }, uLamp: { value: new THREE.Vector4(l.x, l.y, l.z, 0) }, uSitio: { value: new THREE.Vector2(0, alto) }, uForma: { value: new THREE.Vector4(escala, umbral, alcance, lejos) } };
+  const u = { ...uniformes, uRuido: { value: ruido }, uAlta: c3(color), uHonda: c3(hondo), uLejos: c3(horizonte), uLampC: { value: new THREE.Vector3(...(l.rgb || lineal('#fff1c8'))) }, uLamp: { value: new THREE.Vector4(l.x, l.y, l.z, 0) }, uSitio: { value: new THREE.Vector4(0, alto, relieve[1], relieve[0]) }, uForma: { value: new THREE.Vector4(escala, umbral, alcance, lejos) } };
   const m = new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: F, uniforms: u, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide, forceSinglePass: true });
-  const o = new THREE.Mesh(g, m); o.position.y = y; o.frustumCulled = false; o.renderOrder = 6; Object.defineProperty(o, 'luz', { get: () => u.uLamp.value.w, set: v => { u.uLamp.value.w = v; } }); return o;
+  const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.frustumCulled = false; o.renderOrder = 6; Object.defineProperty(o, 'luz', { get: () => u.uLamp.value.w, set: v => { u.uLamp.value.w = v; } }); return o;
 }
