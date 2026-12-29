@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { crearCielo } from './cielo.js';
 import { crearLunaCerca, crearGigante, crearAnilloLejos } from './planetas.js';
 import { crearVidrio } from './vidrio.js';
-import { ruidoComun, alSalir } from './comun/texturas.js';
+import { ruidoComun, alSalir, adelantaTexturas, traeTexturas } from './comun/texturas.js';
 import { V } from './comun/formas.js';
 import { pliego } from './comun/pliego.js';
 import { repartir } from './comun/reparto.js';
@@ -27,12 +27,14 @@ import { crearBrillos } from './efectos.js';
 export const ficha = { id: 'corona', nombre: 'La Corona de Vidrio', clase: 'ciudad', mundo: 'verdalia', gravedad: 0.37, entorno: 'propio', entrada: { x: 0, y: 0, z: 9.3, yaw: 0, pitch: 0.16 }, finura: 0.9, celda: 27, fondo: -14, ventana: VENTANA };
 const NEGRO = { cenit: '#05040f', medio: '#07061a', horSol: '#0a0820', horFuera: '#07061a', bajo: '#04030c' };
 
+/** Lo que es solo números, en otro hilo mientras dura el viaje. */
+export const adelanta = () => adelantaTexturas({ agua: true });
 export const construir = (S) => ciudad(S);
 /** La ciudad entera, o solo unas partes (`solo: ['calle', …]`) para probarlas con su luz en unos segundos. */
 export async function ciudad(S, solo = null) {
   const si = (p) => !solo || solo.includes(p), sol = new THREE.Vector3(...SOL), giga = new THREE.Vector3(...GIGANTE), bajo = S.calidad === 'bajo';
   // --- el cielo: negro, con dos soles, la luna debajo, el gigante a un lado y el anillo que se pierde
-  S.progreso(0.02, 'Encendiendo los soles'); const cielo = await crearCielo(S, { entero: true, semilla: 'corona', dia: NEGRO, nocheC: NEGRO, soles: [{ dir: SOL, color: '#ffd98a', fuerza: 0.5, grados: 0.45 }, { dir: SOL2, color: '#ffd98a', fuerza: 0.5, grados: 0.45 }], estrellas: { cuantas: 4200, fuerza: 1, dia: 0.9 }, nebulosa: { colores: ['#5a3ab8', '#c2569a'], fuerza: 0.30, dia: 1, eje: [0.3, 0.8, 0.5] }, ventana: VENTANA, planetas: [{ dir: BRIZNA, grados: 0.95, colores: ['#8f8a96', '#b9b4c0', '#6d6877'], fuerza: 1.6, luz: SOL }] }); S.propio(cielo.objeto, { cubre: true }); await S.respiro();
+  S.progreso(0.02, 'Encendiendo los soles'); if (!S.horno) adelanta(); await traeTexturas({ agua: true, respiro: S.respiro }); const cielo = await crearCielo(S, { entero: true, semilla: 'corona', dia: NEGRO, nocheC: NEGRO, soles: [{ dir: SOL, color: '#ffd98a', fuerza: 0.5, grados: 0.45 }, { dir: SOL2, color: '#ffd98a', fuerza: 0.5, grados: 0.45 }], estrellas: { cuantas: 4200, fuerza: 1, dia: 0.9 }, nebulosa: { colores: ['#5a3ab8', '#c2569a'], fuerza: 0.30, dia: 1, eje: [0.3, 0.8, 0.5] }, ventana: VENTANA, planetas: [{ dir: BRIZNA, grados: 0.95, colores: ['#8f8a96', '#b9b4c0', '#6d6877'], fuerza: 1.6, luz: SOL }] }); S.propio(cielo.objeto, { cubre: true }); await S.respiro();
   const luna = crearLunaCerca(S, { sol, detalle: bajo ? 1024 : 2048 }), gigante = crearGigante(S, { dir: GIGANTE, sol, detalle: bajo ? 1024 : 2048 }), anillo = crearAnilloLejos(S, { luna }); for (const o of [luna.objeto, gigante.objeto, anillo.objeto]) S.propio(o, { cubre: true }); await S.respiro();
   // --- la luz: el verde de Verdanza, el rosa que sube de la luna y los soles, que entran de lado
   S.ambiente({ cielo: '#4a4576', suelo: '#a56d92', fuerza: 0.85, grupo: 'sol' }); S.ambiente({ cielo: '#2a2748', suelo: '#3a2a4a', fuerza: 0.14 }); S.sol({ dir: GIGANTE, color: '#9fe6c6', fuerza: 0.42, grosor: 25, grupo: 'sol' }); S.sol({ dir: SOL, color: '#ffdca6', fuerza: 4.6, grosor: 2.4, grupo: 'sol' });

@@ -2,19 +2,17 @@
 // Aquí llegan juntas la luz de Violante (que alarga las sombras mientras se pone), la de la luna, la que se horneó en el campamento, la hoguera con las sombras de quien se sienta y los faroles.
 import * as THREE from 'three';
 import { GLSL_CIELO } from '../cielo.js';
-import { ruidoComun, azarDe } from '../comun/texturas.js';
+import { ruidoComun } from '../comun/texturas.js';
 import { LADO, MITAD as MITAD_, VIENTO } from './plano.js';
 import { N } from './dunas.js';
 
 export const FAROLES = 15, CUERPOS = 18, BULTOS = 6, CELDA = 3, LH = LADO * CELDA, ZONA = 33.3;
 let rizos = null;
-/** Rizos de arena, sin costura: 18 olas por lado que se juntan y se bifurcan como las de verdad. RG: pendiente a favor y a través del viento; B: altura; A: grano. */
-export function texturaArena(M = 512) {
-  if (rizos) return rizos; const r = azarDe('rizos de arena'), on = [], h = new Float32Array(M * M); for (let k = 0; k < 13; k++) { const g = () => (r() + r() + r() - 1.5) * 0.9; on.push([Math.round(19 + g() * 3.1), Math.round(g() * 4.6), r() * 6.283, 0.55 + 0.6 * r()]); }
-  for (const [kx, ky, f, a] of on) for (let j = 0; j < M; j++) { const w = 6.2831853 / M, d = Math.cos(w * kx), e = Math.sin(w * kx); let c = Math.cos(w * ky * j + f), s = Math.sin(w * ky * j + f); for (let i = 0, o = j * M; i < M; i++, o++) { h[o] += a * c; const t = c * d - s * e; s = s * d + c * e; c = t; } }
-  let m = 0; for (const v of h) m += v * v; m = Math.sqrt(m / h.length) * 1.5; for (let i = 0; i < h.length; i++) { const v = Math.max(-1.25, Math.min(1.25, h[i] / m)); h[i] = 0.5 + 0.5 * Math.sin(v * 1.256); h[i] = h[i] ** 1.25; }   // crestas algo más agudas que los valles
-  const d = new Uint8Array(M * M * 4), ru = ruidoComun().datos; for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const o = j * M + i, x = h[j * M + ((i + 1) % M)] - h[j * M + ((i + M - 1) % M)], y = h[((j + 1) % M) * M + i] - h[((j + M - 1) % M) * M + i]; d[o * 4] = Math.max(0, Math.min(255, 127.5 + x * 420)); d[o * 4 + 1] = Math.max(0, Math.min(255, 127.5 + y * 420)); d[o * 4 + 2] = h[o] * 255; d[o * 4 + 3] = (ru[((j & 255) * 256 + (i & 255)) * 4 + 3] * 0.6 + r() * 102) | 0; }
-  const t = new THREE.DataTexture(d, M, M, THREE.RGBAFormat, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return (rizos = t);
+/** ¿Hacen falta los rizos? Se calculan una vez y valen para todas las visitas. */
+export const faltanRizos = () => !rizos;
+/** Los rizos de la arena, con lo que da `rizos(M)` de rizos.js. */
+export function texturaArena(d) {
+  if (rizos) return rizos; const M = Math.sqrt(d.length / 4), t = new THREE.DataTexture(d, M, M, THREE.RGBAFormat, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return (rizos = t);
 }
 
 /** Sombras de quien está de pie o sentado, hechas con cápsulas: valen para el sol, la luna y la hoguera. Lo usan la arena y las lonas. */
@@ -85,9 +83,9 @@ void main(){
   float br=1.0-exp(-pow(max(D-uBruma.y,0.0)/uBruma.x,1.18)); vec3 hz=normalize(vec3(I.x,max(I.y,0.0)+D*0.012,I.z)),lejos=cieloBase(hz); { float g=max(dot(hz,uS1Dir),0.0); g*=g; g*=g; g*=g; lejos-=uS1Col*(0.75*pow(g,60.0)+0.15*pow(g,6.0)); } lejos*=uBruma.z; c=mix(c,lejos,br*uBruma.w); gl_FragColor=vec4(clamp(c,0.0,48.0),1.0);
 }`;
 
-export function crearArena(S, cielo, { A, B, sol, luna, manta }) {
+export function crearArena(S, cielo, { A, B, rizo, sol, luna, manta }) {
   const vec = (n) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)), v3 = (a) => new THREE.Vector3(...(a || [0, 0, 0])), nada = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); nada.needsUpdate = true; const vacio = new THREE.DataTexture(new Uint8Array(4), 1, 1); vacio.needsUpdate = true; const huecos = new Uint8Array(LH * LH * 4), pisa = new THREE.DataTexture(huecos, LH, LH, THREE.RGBAFormat, THREE.UnsignedByteType); pisa.wrapS = pisa.wrapT = THREE.RepeatWrapping; pisa.magFilter = pisa.minFilter = THREE.NearestFilter; pisa.needsUpdate = true;
-  const u = { ...cielo.uniformes, ...S.uniformes, uA: { value: A }, uB: { value: B }, uRizo: { value: texturaArena(S.calidad === 'bajo' ? 256 : 512) }, uRuido: { value: ruidoComun() }, uPisa: { value: pisa }, uMapa: { value: nada }, uTapaSol: { value: nada }, uTapaLuna: { value: nada }, uMSol: { value: new THREE.Matrix4() }, uMLuna: { value: new THREE.Matrix4() }, uMesas: { value: new THREE.Vector2(1024, 1024) }, uHayMapa: { value: 0 }, uAo: { value: nada }, uBruma: { value: new THREE.Vector4(430, 26, 1, 0.985) },
+  const u = { ...cielo.uniformes, ...S.uniformes, uA: { value: A }, uB: { value: B }, uRizo: { value: rizo }, uRuido: { value: ruidoComun() }, uPisa: { value: pisa }, uMapa: { value: nada }, uTapaSol: { value: nada }, uTapaLuna: { value: nada }, uMSol: { value: new THREE.Matrix4() }, uMLuna: { value: new THREE.Matrix4() }, uMesas: { value: new THREE.Vector2(1024, 1024) }, uHayMapa: { value: 0 }, uAo: { value: nada }, uBruma: { value: new THREE.Vector4(430, 26, 1, 0.985) },
     uSolN: { value: v3(sol) }, uSolC: { value: v3() }, uSolTan: { value: sol[1] / Math.hypot(sol[0], sol[2]) }, uLunaN: { value: v3(luna) }, uLunaC: { value: v3() }, uLunaTan: { value: luna[1] / Math.hypot(luna[0], luna[2]) }, uCieloA: { value: v3() }, uSueloA: { value: v3() }, uFuegoP: { value: v3([0, 0.75, 0]) }, uFarol: { value: vec(FAROLES) }, uFarolC1: { value: new THREE.Color('#ffa24a') }, uFarolC2: { value: new THREE.Color('#ffd27a') }, uCuerA: { value: vec(CUERPOS) }, uCuerB: { value: vec(CUERPOS) }, uCuerCaja: { value: new THREE.Vector4(0, 0, 0, 0) }, uBulto: { value: vec(BULTOS) }, uBultos: { value: 0 }, uRastro: { value: vacio } };
   const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG(S.glsl, S.calidad === 'bajo'), uniforms: u, side: THREE.DoubleSide }), g0 = manta.junta(0, 30), m = new THREE.Mesh(g0, mat); m.name = 'la arena'; m.frustumCulled = false; const ult = new THREE.Vector2(0, 30), cola = [], una = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType), en = new THREE.Vector2();
   // las pisadas se mandan de una en una: la hoja entera pesa tres megas

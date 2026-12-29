@@ -60,6 +60,14 @@ Tarda unos dos minutos y medio. Hay que repetirlo si cambia la geometría, un co
 - `piezas.pifia.pasa(seg)`: la luna pequeña cruza el cielo. `piezas.cuerpos.push(() => ({ x, y, z, r, x2, y2, z2, r2 }))`: para que alguien más eche sombra.
 - Lo que esté en las dunas y se tenga que ver desde el campamento va en la zona `''`; en la zona `dunas` solo se dibuja desde ellas.
 
+## Cuentas en otro hilo
+
+Lo que son solo números se hace mientras dura el viaje, sin parar la página: cada sitio exporta `adelanta({ calidad })` y las recoge al levantarse, con `motor/aparte.js`. Si no hay otro hilo, o falla, las hace la página y sale lo mismo.
+
+- `comun/ruidos.js`: el ruido común, los rizos del agua y el panorama de nubes. `comun/texturas.js` hace las texturas con ellos: `adelantaTexturas({ agua, nubes })` los pide y `await traeTexturas({ agua, respiro })` los deja puestos. Después, `ruidoComun()` y `texturaRizos()` se usan como siempre.
+- `caravana/cuentas.js`: las dunas (`dunas.js`), sus trozos, lo que va en las texturas del relieve (`relieve.js`) y los rizos de la arena (`rizos.js`).
+- Esos ficheros no pueden importar three, ni nada que lo importe, ni tocar la página.
+
 ## Trampas
 
 - En un mundo que se repite, todo lo que ondula o se sortea por el suelo tiene que tener un periodo que quepa justo en el lado, o se nota la costura. Lo suelto se dibuja en su copia más cercana: `x − 288·round((x − cámara.x) / 288)`.
