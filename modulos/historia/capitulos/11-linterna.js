@@ -51,7 +51,7 @@ export const capitulo = {
     await C.charla([
       ['ada', 'Linterna. Ciclo 208. La mandaron a mirar dentro de las cosas: cuevas, pozos, cajas.'],
       ['ada', 'Entró en un agujero de gusano. Salió tres veces a por pilas. De la cuarta no hay apunte.'],
-      ['pulcro', '¡Bip! ¡«Un momento»! ¡Van mil ochocientos dieciocho ciclos de momento!'],
+      ['pulcro', '¡Bip! ¡«Un momento»! ¡Van ochocientos dieciocho ciclos de momento!'],
       ['tuerca', 'Hmpf. Pilas. Voy a hacer un paquete.'],
       ['vega', 'A la puerta del agujero hay una nave amarrada. No hay nadie y hay una luz encendida.'],
       ['sputnik', 'Mau. «Una luz encendida es que hay alguien, o que lo va a haber.»'],
@@ -280,7 +280,7 @@ async function dentro(C, pasa) {
   await C.paso('dentro', async () => {
     sonda.en({ x: SU.x, z: SU.z, ry: PI }); fija = B; C.rumbo('Abre su portezuela.'); C.pistas([[25, 'sonda', 'Ahí detrás. Donde yo no llego.']]); await C.toque({ id: 'tapa', en: espalda, texto: 'Abrir la portezuela', radio: 2, tol: 0.5 }); C.rumbo(null); C.pistas(null);
     son.golpe({ tipo: 'metal', hz: 3.2, fuerza: 0.8, en: sonda.raiz.position }); await C.anima(1, k => { sonda.tapa = suave(0, 1, k); }); await C.espera(0.4); await C.pliegue(); await C.espera(0.5);
-    await habla([['sonda', '¿Eso lo llevaba yo?'], ['sputnik', 'Mau. «Detrás. Todo el rato.»'], 0.8, ['sonda', 'Mil ochocientos ciclos mirando dentro de todo.'], 1.3, ['sonda', 'Y me faltaba yo.']], Q);
+    await habla([['sonda', '¿Eso lo llevaba yo?'], ['sputnik', 'Mau. «Detrás. Todo el rato.»'], 0.8, ['sonda', 'Ochocientos ciclos mirando dentro de todo.'], 1.3, ['sonda', 'Y me faltaba yo.']], Q);
     C.aviso('Donde estaba el papel cabe una pila. Justo.'); await C.espera(0.9); C.rumbo('Guarda ahí la pila que sobra.'); C.pistas([[25, 'sputnik', 'Mau. «La cuarta. La que no está en la etiqueta.»']]); await C.toque({ id: 'guardar', en: espalda, texto: 'Guardar la pila que sobra', radio: 2, tol: 0.5, mantener: 0.9 }); C.rumbo(null); C.pistas(null);
     const m = nuevas[3], hondo = V().copy(espalda.position).setZ(-0.08).setY(0.36); await vuela(m, sonda.raiz.localToWorld(V(0, 0.36, -0.36)), 0.8, 0.12); await vuela(m, sonda.raiz.localToWorld(hondo), 0.45, 0); m.visible = false; son.golpe({ tipo: 'metal', hz: 1.5, fuerza: 0.8, en: sonda.raiz.position }); await C.anima(0.5, k => { sonda.tapa = 1 - suave(0, 1, k); }); son.golpe({ tipo: 'metal', hz: 4.2, fuerza: 1.1, en: sonda.raiz.position }); await C.espera(0.6);
     await habla([mira(V(SU.x + 2, 0.7, SU.z + 1.1)), ['sonda', 'He oído un clic.'], elige('¿Qué has puesto?', ['Algo para luego.', 'No te lo digo.', 'Una cosa. Está mejor dentro.'], Q), segun(['¿Cuándo es luego? No. No me lo digas.', 'No. No me lo digas. Yo tampoco me lo voy a preguntar.', 'Mejor dentro. Nunca lo había pensado.']), mira(B), 1.1, ['sonda', 'Tengo algo dentro y no sé qué es.'], 1, ['sonda', 'Precioso. Ahora la caja soy yo.']], Q);

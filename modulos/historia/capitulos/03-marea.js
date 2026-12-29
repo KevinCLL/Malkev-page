@@ -234,7 +234,7 @@ export const capitulo = {
         { cerca: junto('norte'), radio: 5, cuando: () => T.norte.fase === 'torno', di: () => suelta('norte', ['vega', 'La vigía. Esperan ahí a la cuarta isla, por si vuelve.'], ['ada', 'Aquí, lo que hace cuatro tiende a irse.']) },
         { cerca: { x: 0, z: -28 }, radio: 8.2, tras: 3, cuando: () => !hud.habla && !coge, di: () => suelta('cria', ['sputnik', 'Mrrau. «Ahí dentro hay un pez de siete metros. Lo estoy pensando.»']) },
       ]);
-      await C.todo(lista.map(q => C.parte(q.E.id, async () => { await C.hasta(() => q.fase === 'puesta'); if (q.solo) suelta('solo', ['sputnik', 'Prrr. «No hacer nada. Por fin una tarea a mi altura.»']); }, { hecho: () => amarra(q) })));
+      await C.todo(lista.map(q => C.parte(q.E.id, async () => { await C.hasta(() => q.fase === 'puesta'); if (q.solo) suelta('solo', ['sputnik', 'Prrr. «¿No hacer nada? Dejádmelo a mí.»']); }, { hecho: () => amarra(q) })));
       fin(); C.rumbo(null); C.pistas(null); await C.espera(3.2);
     }, { en: { x: 0, y: 0, z: -20.6, yaw: 0 }, hecho: () => lista.forEach(amarra) });
 

@@ -67,7 +67,7 @@ export async function sigue(C, ctx) {
     await C.toque({ id: 'vuelta', en: V(M0.x, M0.y, M0.z), texto: 'Darle la vuelta a la hoja', radio: 1.7, tol: 0.6 }); C.rumbo(null); C.pistas(null); C.alDecir = null; 
     await C.charla([async () => {
       // la hoja de la mesa pasa a ser esta, en el mismo sitio
-      casita.vuelta(0).dobla(0).luz(0); casita.visible = true; const c = MESA.casilla, pon = (y, z) => casita.en({ x: M0.x, y: M0.y + y, z: M0.z + z }); pon(0, c); piezas.hoja.pon([]); C.mira(V(M0.x, M0.y + 0.1, M0.z), 0.7); S.campo(48, 1.6); papel(0.09, 1500, 0.3); S.sonido.golpe({ tipo: 'tela', en: mesa, fuerza: 0.4 });
+      casita.vuelta(0).dobla(0).luz(0); casita.visible = true; const c = MESA.casilla, pon = (y, z) => casita.en({ x: M0.x, y: M0.y + y, z: M0.z + z }); pon(0, c); piezas.hoja.pon([]); C.mira(V(M0.x, M0.y + 0.1, M0.z), 0.7); S.campo(M.camara.aspect < 1 ? 66 : 48, 1.6); papel(0.09, 1500, 0.3); S.sonido.golpe({ tipo: 'tela', en: mesa, fuerza: 0.4 });
       await C.anima(1.7, k => { casita.vuelta(k); pon(0.34 * Math.sin(k * PI) + 0.001 * k, c * (1 - 2 * k)); }); papel(0.07, 900, 0.2); await C.espera(0.8);
     }, ['ada', 'Por aquí está en blanco.'], 1.1, async () => {
       luz('lampara', 0.34, 2.4); luz('estante', 0.3, 2.4); nana.fuerza(1.25, 2); await C.espera(0.9); gato.enPie(); gato.mira(mesa);
