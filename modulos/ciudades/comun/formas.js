@@ -1,0 +1,200 @@
+// Formas para levantar las ciudades: todo devuelve THREE.BufferGeometry con `position`, `normal` e índice, en metros.
+// Sin materiales, sin luces y sin nada al azar que no venga de fuera.
+import * as THREE from 'three';
+
+export const TAU = Math.PI * 2;
+export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+export const mezcla = (a, b, t) => a + (b - a) * t;
+export const tope = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
+export const suave = (a, b, x) => { const t = tope((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+/** Montón de vértices y triángulos que acaba en una geometría. */
+export class Bloque {
+  constructor() { this.p = []; this.n = []; this.i = []; }
+  get nv() { return this.p.length / 3; }
+  v(x, y, z, a, b, c) { this.p.push(x, y, z); this.n.push(a, b, c); return this.p.length / 3 - 1; }
+  t(a, b, c) { this.i.push(a, b, c); }
+  q(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
+  geo() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.setIndex(this.nv > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); return g;
+  }
+}
+
+const limpia = (g) => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); if (!g.index) { const n = g.attributes.position.count, a = new Uint32Array(n); for (let i = 0; i < n; i++) a[i] = i; g.setIndex(new THREE.BufferAttribute(a, 1)); } return g; };
+
+/** Matriz a partir de `{x,y,z,rx,ry,rz,e}` (e = escala, número o [x,y,z]). */
+export function matriz(en) {
+  if (!en) return new THREE.Matrix4(); if (en.isMatrix4) return en; if (en.isVector3) return new THREE.Matrix4().makeTranslation(en.x, en.y, en.z);
+  const e = en.e ?? 1, s = Array.isArray(e) ? V(...e) : V(e, e, e);
+  return new THREE.Matrix4().compose(V(en.x || 0, en.y || 0, en.z || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(en.rx || 0, en.ry || 0, en.rz || 0, 'YXZ')), s);
+}
+/** Copia colocada. Si la matriz da la vuelta a la pieza (escala negativa), también se la da a los triángulos. */
+export function mover(g, en) { const m = matriz(en), c = g.clone().applyMatrix4(m); if (m.determinant() < 0) { const a = c.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i]; a[i] = a[i + 1]; a[i + 1] = t; } } return c; }
+
+/** Junta varias piezas en una. Acepta geometrías, pares [geometría, dónde] y listas de cualquiera de las dos cosas. */
+export function unir(...lista) {
+  const pares = [], mete = (x) => { if (!x) return; if (x.isBufferGeometry) pares.push(x); else if (Array.isArray(x)) { if (x.length === 2 && x[0]?.isBufferGeometry && x[1] && !x[1].isBufferGeometry && !Array.isArray(x[1])) pares.push(mover(x[0], x[1])); else x.forEach(mete); } }; mete(lista);
+  let nv = 0, ni = 0; for (const g of pares) { nv += g.attributes.position.count; ni += g.index.count; }
+  const p = new Float32Array(nv * 3), n = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let a = 0, b = 0;
+  for (const g of pares) { p.set(g.attributes.position.array, a * 3); n.set(g.attributes.normal.array, a * 3); const s = g.index.array; for (let k = 0; k < s.length; k++) idx[b + k] = s[k] + a; a += g.attributes.position.count; b += s.length; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
+}
+
+/** Reparte los triángulos en dos geometrías según `cual(centro, normal)`. */
+export function partir(g, cual) {
+  const p = g.attributes.position, n = g.attributes.normal, I = g.index.array, c = V(), m = V(), sal = [[], []];
+  for (let k = 0; k < I.length; k += 3) { c.set(0, 0, 0); m.set(0, 0, 0); for (let j = 0; j < 3; j++) { const i = I[k + j]; c.x += p.getX(i) / 3; c.y += p.getY(i) / 3; c.z += p.getZ(i) / 3; m.x += n.getX(i) / 3; m.y += n.getY(i) / 3; m.z += n.getZ(i) / 3; } sal[cual(c, m) ? 0 : 1].push(I[k], I[k + 1], I[k + 2]); }
+  return sal.map((lista) => { const mapa = new Map(), b = new Bloque(); for (const i of lista) { let j = mapa.get(i); if (j === undefined) { j = b.v(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)); mapa.set(i, j); } b.i.push(j); } return b.geo(); });
+}
+
+/** Normales de una línea [[a, b], …] con aristas vivas donde dobla más de `pliegue`. Devuelve puntos repetidos en las aristas. */
+function perfilado(pts, pliegue, cerrado) {
+  const n = pts.length, seg = [], m = cerrado ? n : n - 1; for (let i = 0; i < m; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; seg.push([dy / l, -dx / l]); }
+  const cos = Math.cos(pliegue), fila = [], tramo = [];
+  for (let i = 0; i < m; i++) {
+    const ant = cerrado || i > 0 ? seg[(i - 1 + m) % m] : null, sig = cerrado || i < m - 1 ? seg[(i + 1) % m] : null, s = seg[i];
+    const med = (o) => { if (!o || o[0] * s[0] + o[1] * s[1] < cos) return s; const x = o[0] + s[0], y = o[1] + s[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+    const a = pts[i], b = pts[(i + 1) % n]; tramo.push([fila.length, fila.length + 1]); fila.push([a[0], a[1], ...med(ant)], [b[0], b[1], ...med(sig)]);
+  }
+  return { fila, tramo };
+}
+
+/** Pieza de torno: perfil [[radio, y], …] de abajo arriba (la cara buena queda fuera). */
+export function torno(perfil, n = 24, { pliegue = 0.6, desde = 0, hasta = TAU, tapas = false } = {}) {
+  const { fila, tramo } = perfilado(perfil, pliegue, false), b = new Bloque(), entero = hasta - desde > TAU - 1e-4, m = entero ? n : n + 1;
+  for (const [r, y, nx, ny] of fila) for (let k = 0; k < m; k++) { const a = desde + (hasta - desde) * k / n, c = Math.cos(a), s = Math.sin(a); b.v(r * c, y, r * s, nx * c, ny, nx * s); }
+  for (const [i, j] of tramo) for (let k = 0; k < n; k++) { const k1 = entero ? (k + 1) % n : k + 1, A = i * m + k, B = j * m + k, C = j * m + k1, D = i * m + k1; if (fila[j][0] > 1e-5) b.t(A, B, C); if (fila[i][0] > 1e-5) b.t(A, C, D); }
+  if (tapas && !entero) for (const [a, s] of [[desde, 1], [hasta, -1]]) { const c = Math.cos(a), z = Math.sin(a), nx = z * s, nz = -c * s, forma = perfil.map((q) => new THREE.Vector2(q[0], q[1])), tri = THREE.ShapeUtils.triangulateShape(forma, []), o = b.nv; for (const q of perfil) b.v(q[0] * c, q[1], q[0] * z, nx, 0, nz); const dir = THREE.ShapeUtils.area(forma) > 0 ? 1 : -1; for (const [x, y, w] of tri) (dir * s > 0 ? b.t(o + x, o + y, o + w) : b.t(o + x, o + w, o + y)); }
+  return tapas ? derecha(b.geo()) : b.geo();
+}
+
+/** Disco o corona plana mirando hacia arriba (o hacia abajo con `abajo`). */
+export const disco = (r, n = 32, { dentro = 0, y = 0, abajo = false, desde = 0, hasta = TAU } = {}) => torno(abajo ? [[dentro, y], [r, y]] : [[r, y], [dentro, y]], n, { desde, hasta });
+
+/** Curva suave por unos puntos: n tramos. */
+export const curva = (pts, n = 24, cerrada = false, tension = 0.5) => new THREE.CatmullRomCurve3(pts, cerrada, 'catmullrom', tension).getPoints(n);
+/** Cuerda colgada entre dos puntos, con `cae` metros de panza. */
+export const colgada = (a, b, cae, n = 14) => { const s = []; for (let i = 0; i <= n; i++) { const t = i / n, p = a.clone().lerp(b, t); p.y -= cae * 4 * t * (1 - t); s.push(p); } return s; };
+
+/** Tubo por una lista de puntos. `r` puede ser función (t, i). `aplana` achata el alto de la sección. */
+export function tubo(pts, r, lados = 6, { tapas = true, cerrado = false, aplana = 1, arriba = null } = {}) {
+  const b = new Bloque(), n = pts.length, T = V(), U = V(), W = V(), rad = typeof r === 'function' ? r : () => r;
+  const tan = (i) => { const a = pts[cerrado ? (i - 1 + n) % n : Math.max(0, i - 1)], c = pts[cerrado ? (i + 1) % n : Math.min(n - 1, i + 1)]; return T.subVectors(c, a).normalize(); };
+  tan(0); if (arriba) U.copy(arriba); else U.set(Math.abs(T.y) > 0.9 ? 1 : 0, Math.abs(T.y) > 0.9 ? 0 : 1, 0); const P = V();
+  for (let i = 0; i < n; i++) {
+    tan(i); U.addScaledVector(T, -U.dot(T)).normalize(); W.crossVectors(T, U); const R = rad(n > 1 ? i / (n - 1) : 0, i), r1 = rad(Math.min(1, (i + 0.5) / (n - 1)), i + 0.5), r0 = rad(Math.max(0, (i - 0.5) / (n - 1)), i - 0.5), largo = pts[Math.min(n - 1, i + 1)].distanceTo(pts[Math.max(0, i - 1)]) / 2 || 1, inc = -(r1 - r0) / largo;
+    for (let k = 0; k < lados; k++) { const a = k / lados * TAU, c = Math.cos(a), s = Math.sin(a); P.copy(W).multiplyScalar(c).addScaledVector(U, s / aplana).addScaledVector(T, inc).normalize(); b.v(pts[i].x + W.x * c * R + U.x * s * R * aplana, pts[i].y + W.y * c * R + U.y * s * R * aplana, pts[i].z + W.z * c * R + U.z * s * R * aplana, P.x, P.y, P.z); }
+  }
+  const m = cerrado ? n : n - 1; for (let i = 0; i < m; i++) for (let k = 0; k < lados; k++) { const k1 = (k + 1) % lados, j = (i + 1) % n; b.q(i * lados + k, i * lados + k1, j * lados + k1, j * lados + k); }
+  if (tapas && !cerrado) for (const [i, s] of [[0, -1], [n - 1, 1]]) { if (rad(i / (n - 1), i) < 1e-4) continue; tan(i).multiplyScalar(s); const o = b.nv; for (let k = 0; k < lados; k++) b.v(b.p[(i * lados + k) * 3], b.p[(i * lados + k) * 3 + 1], b.p[(i * lados + k) * 3 + 2], T.x, T.y, T.z); for (let k = 1; k < lados - 1; k++) s > 0 ? b.t(o, o + k, o + k + 1) : b.t(o, o + k + 1, o + k); }
+  return derecha(b.geo());
+}
+
+/** Barrido de una sección cerrada [[ancho, alto], …] (contraria a las agujas vista desde donde se viene) por un camino, siempre con el suelo a nivel. */
+export function barrido(seccion, pts, { pliegue = 0.6, tapas = true, gira = null, escala = null } = {}) {
+  if (THREE.ShapeUtils.area(seccion.map((q) => new THREE.Vector2(q[0], q[1]))) < 0) seccion = seccion.slice().reverse();
+  const { fila, tramo } = perfilado(seccion, pliegue, true), b = new Bloque(), n = pts.length, m = fila.length, T = V(), W = V(), U = V(0, 1, 0), N = V();
+  for (let i = 0; i < n; i++) {
+    T.subVectors(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)]); const plano = V(T.x, 0, T.z).normalize(); W.set(-plano.z, 0, plano.x); const arr = V().crossVectors(W, T.normalize()).normalize(); if (arr.y < 0) arr.negate(); const g = gira ? gira(i / (n - 1)) : 0, w = W.clone().multiplyScalar(Math.cos(g)).addScaledVector(arr, Math.sin(g)), u = arr.clone().multiplyScalar(Math.cos(g)).addScaledVector(W, -Math.sin(g)), e = escala ? escala(i / (n - 1)) : 1;
+    for (const [x, y, nx, ny] of fila) { N.copy(w).multiplyScalar(nx).addScaledVector(u, ny); b.v(pts[i].x + (w.x * x + u.x * y) * e, pts[i].y + (w.y * x + u.y * y) * e, pts[i].z + (w.z * x + u.z * y) * e, N.x, N.y, N.z); }
+  }
+  for (let i = 0; i < n - 1; i++) for (const [j, k] of tramo) b.q(i * m + j, (i + 1) * m + j, (i + 1) * m + k, i * m + k);
+  if (tapas) { const forma = seccion.map((q) => new THREE.Vector2(q[0], q[1])), tri = THREE.ShapeUtils.triangulateShape(forma, []); for (const [i, s] of [[0, -1], [n - 1, 1]]) { T.subVectors(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)]).normalize().multiplyScalar(s); const o = b.nv; for (let k = 0; k < seccion.length; k++) { const q = tramo[k][0]; b.v(b.p[(i * m + q) * 3], b.p[(i * m + q) * 3 + 1], b.p[(i * m + q) * 3 + 2], T.x, T.y, T.z); } for (const [x, y, w] of tri) s < 0 ? b.t(o + x, o + y, o + w) : b.t(o + x, o + w, o + y); } }
+  return derecha(b.geo());
+}
+
+/** Endereza los triángulos que miren al revés de sus normales. */
+export function derecha(g) {
+  const p = g.attributes.position, n = g.attributes.normal, I = g.index.array, a = V(), b = V(), c = V(), m = V();
+  for (let k = 0; k < I.length; k += 3) { const [i, j, l] = [I[k], I[k + 1], I[k + 2]]; a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, j).sub(a); c.fromBufferAttribute(p, l).sub(a); b.cross(c); m.set(n.getX(i) + n.getX(j) + n.getX(l), n.getY(i) + n.getY(j) + n.getY(l), n.getZ(i) + n.getZ(j) + n.getZ(l)); if (b.dot(m) < 0) { I[k + 1] = l; I[k + 2] = j; } }
+  return g;
+}
+
+/** Caja con las aristas matadas (b metros de chaflán). El origen, en el centro de la base si `apoyada`. */
+export function caja(w, h, d, bisel = 0, apoyada = false) {
+  const B = new Bloque(), X = w / 2, Y = h / 2, Z = d / 2, oy = apoyada ? Y : 0, c = Math.min(bisel, X * 0.98, Y * 0.98, Z * 0.98), ejes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], M = [X, Y, Z], id = {};
+  const esquina = (e, sx, sy, sz) => { const s = [sx, sy, sz], p = s.map((q, k) => q * (k === e ? M[k] : M[k] - c)), n = ejes[e].map((q, k) => q * s[k]); return (id[`${e}${sx}${sy}${sz}`] = B.v(p[0], p[1] + oy, p[2], ...n)); };
+  for (let e = 0; e < 3; e++) for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) esquina(e, sx, sy, sz);
+  const I = (e, s) => id[`${e}${s[0]}${s[1]}${s[2]}`];
+  for (let e = 0; e < 3; e++) for (const s of [-1, 1]) { const u = (e + 1) % 3, v = (e + 2) % 3, q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const r = [0, 0, 0]; r[e] = s; r[u] = a; r[v] = b; return I(e, r); }); B.q(...q); }
+  if (c > 0) { for (let e = 0; e < 3; e++) { const u = (e + 1) % 3, v = (e + 2) % 3; for (const a of [-1, 1]) for (const b of [-1, 1]) { const s = (k) => { const r = [0, 0, 0]; r[e] = k; r[u] = a; r[v] = b; return r; }; B.q(I(u, s(-1)), I(u, s(1)), I(v, s(1)), I(v, s(-1))); } } for (const a of [-1, 1]) for (const b of [-1, 1]) for (const s of [-1, 1]) B.t(I(0, [a, b, s]), I(1, [a, b, s]), I(2, [a, b, s])); }
+  return derecha(B.geo());
+}
+
+/** Prisma: contorno en planta [[x, z], …] levantado `alto`, con el canto de arriba matado. */
+export function prisma(contorno, alto, { y = 0, bisel = 0, huecos = [], fondo = true, pliegue = 0.6 } = {}) {
+  const B = new Bloque(), vuelta = (c, dir) => { const a = THREE.ShapeUtils.area(c.map((q) => new THREE.Vector2(q[0], q[1]))); return a * dir < 0 ? c.slice().reverse() : c; };
+  const ext = vuelta(contorno, 1), hh = huecos.map((h) => vuelta(h, -1));
+  const mete = (c, d) => c.map((q, i) => { const a = c[(i - 1 + c.length) % c.length], b = c[(i + 1) % c.length], n1 = [q[1] - a[1], a[0] - q[0]], n2 = [b[1] - q[1], q[0] - b[0]], l1 = Math.hypot(...n1) || 1, l2 = Math.hypot(...n2) || 1, m = [n1[0] / l1 + n2[0] / l2, n1[1] / l1 + n2[1] / l2], l = Math.hypot(...m) || 1, co = Math.max(0.35, (m[0] * n1[0] / l1 + m[1] * n1[1] / l1) / l); return [q[0] - m[0] / l * d / co, q[1] - m[1] / l * d / co]; });
+  for (const c of [ext, ...hh]) { const { fila, tramo } = perfilado(c, pliegue, true), arr = mete(c, bisel), base = B.nv; for (const [x, z, nx, nz] of fila) { B.v(x, y, z, nx, 0, nz); B.v(x, y + alto - bisel, z, nx, 0, nz); } for (const [i, j] of tramo) B.q(base + i * 2, base + i * 2 + 1, base + j * 2 + 1, base + j * 2); if (bisel > 0) { const o = B.nv; tramo.forEach(([i, j], k) => { const a = arr[k], b = arr[(k + 1) % c.length], f = fila[i], g = fila[j]; const s = Math.SQRT1_2; B.v(f[0], y + alto - bisel, f[1], f[2] * s, s, f[3] * s); B.v(a[0], y + alto, a[1], f[2] * 0.2, 0.98, f[3] * 0.2); B.v(b[0], y + alto, b[1], g[2] * 0.2, 0.98, g[3] * 0.2); B.v(g[0], y + alto - bisel, g[1], g[2] * s, s, g[3] * s); }); for (let k = 0; k < tramo.length; k++) B.q(o + k * 4, o + k * 4 + 1, o + k * 4 + 2, o + k * 4 + 3); } }
+  const tapa = (yy, ny, d) => { const e = d ? mete(ext, d) : ext, h = hh.map((c) => (d ? mete(c, d) : c)), aV = (c) => c.map((q) => new THREE.Vector2(q[0], q[1])), tri = THREE.ShapeUtils.triangulateShape(aV(e), h.map(aV)), todos = [...e, ...h.flat()], o = B.nv; for (const q of todos) B.v(q[0], yy, q[1], 0, ny, 0); for (const [a, b, c] of tri) B.t(o + a, o + b, o + c); };
+  tapa(y + alto, 1, bisel); if (fondo) tapa(y, -1, 0); return derecha(B.geo());
+}
+
+/** Superficie de rejilla: f(u, v) con u y v de 0 a 1. Las normales salen de la propia superficie. */
+export function rejilla(nu, nv, f, { cierraU = false, cierraV = false, alReves = false } = {}) {
+  const mu = cierraU ? nu : nu + 1, mv = cierraV ? nv : nv + 1, P = []; for (let j = 0; j < mv; j++) for (let i = 0; i < mu; i++) P.push(f(i / nu, j / nv));
+  const at = (i, j) => P[(cierraV ? (j + mv) % mv : tope(j, 0, mv - 1)) * mu + (cierraU ? (i + mu) % mu : tope(i, 0, mu - 1))], b = new Bloque(), A = V(), C = V();
+  for (let j = 0; j < mv; j++) for (let i = 0; i < mu; i++) { A.subVectors(at(i + 1, j), at(i - 1, j)); C.subVectors(at(i, j + 1), at(i, j - 1)); if (A.lengthSq() < 1e-12) A.subVectors(at(i + 1, j + (j < mv / 2 ? 1 : -1)), at(i - 1, j + (j < mv / 2 ? 1 : -1))); if (C.lengthSq() < 1e-12) C.set(0, 1, 0); A.cross(C).normalize(); if (!Number.isFinite(A.x) || A.lengthSq() < 0.5) A.set(0, 1, 0); if (alReves) A.negate(); const p = at(i, j); b.v(p.x, p.y, p.z, A.x, A.y, A.z); }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const i1 = (i + 1) % mu, j1 = (j + 1) % mv, q = [j * mu + i, j * mu + i1, j1 * mu + i1, j1 * mu + i]; alReves ? b.q(q[0], q[3], q[2], q[1]) : b.q(...q); }
+  return b.geo();
+}
+
+/** Elipsoide completo. */
+export function bola(rx, ry = rx, rz = rx, n = 14, m = 8) { const g = limpia(new THREE.SphereGeometry(1, n, m)), p = g.attributes.position.array, q = g.attributes.normal.array; for (let i = 0; i < p.length; i += 3) { const x = q[i] / rx, y = q[i + 1] / ry, z = q[i + 2] / rz, l = Math.hypot(x, y, z) || 1; p[i] *= rx; p[i + 1] *= ry; p[i + 2] *= rz; q[i] = x / l; q[i + 1] = y / l; q[i + 2] = z / l; } return g; }
+/** Casquete de esfera con el polo arriba, abierto `alfa` radianes. */
+export const casquete = (r, alfa = 1.2, n = 14, m = 4) => torno(Array.from({ length: m + 1 }, (_, i) => { const a = alfa * (1 - i / m); return [r * Math.sin(a), r * Math.cos(a)]; }), n, { pliegue: 3 });
+/** Cápsula vertical, con la base en y = 0. */
+export const capsula = (r, alto, n = 12, m = 4) => { const p = []; for (let i = 0; i <= m; i++) { const a = -Math.PI / 2 + i / m * Math.PI / 2; p.push([r * Math.cos(a), r + r * Math.sin(a)]); } for (let i = 0; i <= m; i++) { const a = i / m * Math.PI / 2; p.push([r * Math.cos(a), alto - r + r * Math.sin(a)]); } return torno(p, n, { pliegue: 3 }); };
+/** Aro. */
+export const aro = (R, r, n = 32, m = 8, { aplana = 1, desde = 0, hasta = TAU } = {}) => { const c = hasta - desde > TAU - 1e-4, pts = []; for (let i = 0; i < (c ? n : n + 1); i++) { const a = desde + (hasta - desde) * i / n; pts.push(V(Math.cos(a) * R, 0, Math.sin(a) * R)); } return tubo(pts, r, m, { cerrado: c, aplana, arriba: V(0, 1, 0) }); };
+
+/** Pone la pieza mirando con su eje Y hacia `dir`, en `p`. */
+export const hacia = (g, p, dir, e = 1) => { const m = new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir.clone().normalize()), V(e, e, e)); return g.clone().applyMatrix4(m); };
+
+/* ------------------------------------------------------------------ moldes de espuma: superficies a partir de una distancia */
+
+export const sm = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+export const sM = (a, b, k) => -sm(-a, -b, k);
+
+/**
+ * Malla la superficie sdf(x,y,z) = 0 dentro de una caja, con cuadros de `paso` metros. Las normales salen de la propia distancia.
+ * Primero mira bloques de 4×4×4 y se salta los que quedan lejos de la superficie.
+ */
+export function moldear(sdf, [x0, y0, z0], [x1, y1, z1], paso, { afina = 2, ciego = 0.62 } = {}) {
+  const nx = Math.ceil((x1 - x0) / paso) + 1, ny = Math.ceil((y1 - y0) / paso) + 1, nz = Math.ceil((z1 - z0) / paso) + 1, val = new Float32Array(nx * ny * nz), at = (i, j, k) => i + nx * (j + ny * k), B = 4, lejos = paso * B * 0.5 * Math.sqrt(3);
+  for (let K = 0; K < nz; K += B) for (let J = 0; J < ny; J += B) for (let I = 0; I < nx; I += B) {
+    const c = sdf(x0 + (I + 1.5) * paso, y0 + (J + 1.5) * paso, z0 + (K + 1.5) * paso), k1 = Math.min(nz, K + B), j1 = Math.min(ny, J + B), i1 = Math.min(nx, I + B), salta = Math.abs(c) * ciego > lejos;
+    for (let k = K; k < k1; k++) for (let j = J; j < j1; j++) for (let i = I; i < i1; i++) val[at(i, j, k)] = salta ? c : sdf(x0 + i * paso, y0 + j * paso, z0 + k * paso);
+  }
+  const cel = new Int32Array(nx * ny * nz).fill(-1), b = new Bloque(), e = paso * 0.06, ar = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], w = new Float32Array(8);
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    let sg = 0; for (let c = 0; c < 8; c++) { w[c] = val[at(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2))]; if (w[c] < 0) sg |= 1 << c; } if (sg === 0 || sg === 255) continue;
+    let X = 0, Y = 0, Z = 0, m = 0; for (const [a, c] of ar) if ((w[a] < 0) !== (w[c] < 0)) { const t = w[a] / (w[a] - w[c]); X += (a & 1) + ((c & 1) - (a & 1)) * t; Y += ((a >> 1) & 1) + (((c >> 1) & 1) - ((a >> 1) & 1)) * t; Z += (a >> 2) + ((c >> 2) - (a >> 2)) * t; m++; }
+    let x = x0 + (i + X / m) * paso, y = y0 + (j + Y / m) * paso, z = z0 + (k + Z / m) * paso, gx = 0, gy = 1, gz = 0;
+    for (let v = 0; v < afina; v++) { const p = sdf(x + e, y - e, z - e), q = sdf(x - e, y - e, z + e), r = sdf(x - e, y + e, z - e), s = sdf(x + e, y + e, z + e); gx = p - q - r + s; gy = -p - q + r + s; gz = -p + q - r + s; const l = Math.hypot(gx, gy, gz) || 1; gx /= l; gy /= l; gz /= l; if (v < afina - 1) { const d = tope((p + q + r + s) / 4, -paso * 0.4, paso * 0.4); x -= gx * d; y -= gy * d; z -= gz * d; } }
+    cel[at(i, j, k)] = b.v(x, y, z, gx, gy, gz);
+  }
+  const cara = (a, c, d, f, s) => { if (a < 0 || c < 0 || d < 0 || f < 0) return; s ? b.q(a, c, d, f) : b.q(f, d, c, a); };
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const v = val[at(i, j, k)] < 0;
+    if (v !== val[at(i + 1, j, k)] < 0) cara(cel[at(i, j - 1, k - 1)], cel[at(i, j, k - 1)], cel[at(i, j, k)], cel[at(i, j - 1, k)], v);
+    if (v !== val[at(i, j + 1, k)] < 0) cara(cel[at(i - 1, j, k - 1)], cel[at(i - 1, j, k)], cel[at(i, j, k)], cel[at(i, j, k - 1)], v);
+    if (v !== val[at(i, j, k + 1)] < 0) cara(cel[at(i - 1, j - 1, k)], cel[at(i, j - 1, k)], cel[at(i, j, k)], cel[at(i - 1, j, k)], v);
+  }
+  return b.geo();
+}
+
+/** Racimo de bolas [[x, y, z, r], …] fundidas con `k`: devuelve su distancia, con las bolas repartidas por casillas para no mirarlas todas. */
+export function racimo(bolas, k = 0.2, casilla = 2) {
+  const mapa = new Map(), cl = (i, j, l) => (i + 512) * 1048576 + (j + 512) * 1024 + (l + 512), R = Math.max(0, ...bolas.map((b) => b[3])), al = R + casilla; bolas.forEach((b) => { const n = Math.ceil((b[3] + casilla * 0.75 + k) / casilla), c = [0, 1, 2].map((e) => Math.floor(b[e] / casilla)); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (let l = -n; l <= n; l++) { const q = cl(c[0] + i, c[1] + j, c[2] + l); let s = mapa.get(q); if (!s) mapa.set(q, (s = [])); s.push(b); } });
+  return (x, y, z) => { const s = mapa.get(cl(Math.floor(x / casilla), Math.floor(y / casilla), Math.floor(z / casilla))); if (!s) return al; let d = 1e3; for (const b of s) { const q = Math.hypot(x - b[0], y - b[1], z - b[2]) - b[3]; d = d > 999 ? q : sm(d, q, k); } return Math.min(d, al); };
+}
+
+/** Distancia (aproximada) a una bóveda: cilindro de radio R hasta y0 y, encima, media elipse de alto H. */
+export const boveda = (R, H, y0) => (x, y, z) => { const p = Math.hypot(x, z), v = Math.max(y - y0, 0); if (v <= 0) return p - R; const a = p / R, c = v / H, k0 = Math.hypot(a, c), k1 = Math.hypot(a / R, c / H) || 1e-6; return k0 * (k0 - 1) / k1; };
+
+/** Hueco de puerta con arco de medio punto. Se mide en su propio sistema: x a los lados, y arriba, z a través. Devuelve la distancia en el plano. */
+export const vano = (ancho, alto) => (x, y) => { const r = ancho / 2, h = alto - r; return y > h ? Math.hypot(x, y - h) - r : Math.max(Math.abs(x) - r, -y - 4); };

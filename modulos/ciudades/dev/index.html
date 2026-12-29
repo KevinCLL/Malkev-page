@@ -1,0 +1,13 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Banco de las ciudades</title>
+<style>html,body{margin:0;height:100%;background:#08060f;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<canvas id="c"></canvas>
+<script type="module">
+import { arrancar } from './motor.js';
+const q = new URLSearchParams(location.search), sitio = q.get('sitio') || '../coro.js';
+try {
+  const m = await import(sitio + (sitio.includes('?') ? '' : ''));
+  window.M = await arrancar({ modulo: m, lienzo: document.getElementById('c'), ancho: +(q.get('w') || innerWidth), alto: +(q.get('h') || innerHeight), rayos: +(q.get('rayos') || 20), luz: q.get('luz') !== '0', dpr: +(q.get('dpr') || 1) });
+  M.poner(m.ficha.entrada.x, m.ficha.entrada.y + 1.65, m.ficha.entrada.z, m.ficha.entrada.yaw); window.listo = true;
+} catch (e) { window.fallo = String(e && e.stack || e); console.error(e); }
+</script></html>
