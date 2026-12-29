@@ -371,3 +371,4 @@ Nada de lo de antes cambia y **no hay que volver a hornear**. Para usarla basta 
 - **`S.objeto({ …, inclina: 0 })`**: cuánto se tumba al cogerlo, en radianes (0,15 si no se dice). Con 0, una hoja se ve de frente.
 - **Las láminas mate conservan el grano del papel; las que brillan (esferas, pantallas, chapas pintadas) son lisas**, para que con una luz fuerte no parezcan de piedra.
 - **Pruebas nuevas**: `pasos.mjs` (bordillos, bancos, escaleras y saltos en cuatro gravedades), `solapes.mjs` (que los letreros no se pisen en 290 ventanas) y `alcance.mjs` (recorre un sitio andando y dice a qué no se llega).
+- **`relieve` en un material** (1 si no se dice): cuánto bulto lleva el dibujo fino, sin cambiar el dibujo. Una madera con `grano` por debajo de 1, estirada para un mueble muy grande, ya lo baja sola: con el relieve entero, los poros parecían surcos y la pintura, derretida. No hay que hornear nada.

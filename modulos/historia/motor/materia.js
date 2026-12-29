@@ -102,7 +102,7 @@ vec4 suma(vec4 a, vec4 b){ return vec4(a.w*b.xyz + b.w*a.xyz + cross(a.xyz, b.xy
 vec3 abre(vec4 l){ return l.rgb*(l.a*l.a*${LUZ_MAX}.); }
 void main(){
   int i = int(aPieza.x + .5); ivec2 t = ivec2((i & 127)*2, i >> 7);
-  vec4 q = texelFetch(uPiezas, t, 0), o = texelFetch(uPiezas, t + ivec2(1, 0), 0);
+  vec4 q = texelFetch(uPiezas, t, 0), o = texelFetch(uPiezas, t + ivec2(1, 0), 0); float bulto = sqrt(dot(q, q)); q /= bulto;   // el largo del giro lleva cuánto relieve tiene la pieza
   vP = gira(vec4(-q.xyz, q.w), position - o.xyz)*o.w + fract(vec3(aPieza.x*.3719, aPieza.x*.7193, aPieza.x*.1327))*7.;
   vec3 P = position, m = normal; vec4 Q = uGiro; vColor = aColor; vMat = aMat; vUvL = vec2(aUv.x, aUv.y*uPapelK);
   if (uMovil > 1.5) { int b = int(aDir.x + .5)*3; vec4 hp = texelFetch(uHuesos, ivec2(b + 1, 0), 0), hs = texelFetch(uHuesos, ivec2(b + 2, 0), 0); Q = texelFetch(uHuesos, ivec2(b, 0), 0); P = gira(Q, position*hs.xyz) + hp.xyz; m = normal*sign(hs.xyz)/max(abs(hs.xyz), vec3(1e-4)); vMat.w *= hp.w; vColor.rgb *= hs.w; }   // personajes: cada vértice cuelga de un hueso
@@ -111,6 +111,7 @@ void main(){
     vN = gira(Q, m); vQ = suma(Q, q); vec3 n = normalize(vN), k = n*n;
     vLuz = (n.x > 0. ? uAmb[0] : uAmb[1])*k.x + (n.y > 0. ? uAmb[2] : uAmb[3])*k.y + (n.z > 0. ? uAmb[4] : uAmb[5])*k.z; vDir = uAmbDir;
   } else { vN = normal; vQ = q; vec4 G = uGrupos*(1. - uBarrido); vLuz = abre(aLuz0)*G.x + abre(aLuz1)*G.y + abre(aLuz2)*G.z + abre(aLuz3)*G.w; vDir = aDir; if (uMovil > .1) { vN = gira(uGiro, normal); vQ = suma(uGiro, q); vDir.xyz = gira(uGiro, aDir.xyz); } }
+  vQ *= bulto;
 #ifdef FARO
   // La lámpara que gira se hornea quieta y alumbrando a todos los lados: aquí queda, de 0 a 1, cuánto se la ve desde cada punto. El haz lo pone cada píxel.
   if (uMovil > .3) vFaro = -1.; else { vec4 b = vec4(abre(aLuz0).g, abre(aLuz1).g, abre(aLuz2).g, abre(aLuz3).g)*uBarrido; vec3 l = uFaroPos.xyz - w.xyz; float d2 = dot(l, l); vFaro = pow(clamp((b.x + b.y + b.z + b.w)*d2*uFaroCorte.w, 0., 1.), .6)*dot(uGrupos, uBarrido)/(1. + d2*.0009); }
@@ -133,7 +134,8 @@ void main(){
   int marca = int(vMat.x*255. + .5), tipo = marca & 31, grupo = marca >> 5;
   vec4 T = uTipo[tipo], lam = texture2D(uLaminas, vUvL); if (tipo == ${TIPOS.indexOf('lamina')}) T.yzw *= smoothstep(.3, .85, vMat.y);   // el grano de papel, solo en lo mate: en una pantalla parecía una roca
   // el dibujo fino, por las tres caras de la pieza
-  vec3 nl = gira(vec4(-vQ.xyz, vQ.w), N), p = vP*T.x, w = nl*nl; w *= w; w /= w.x + w.y + w.z;
+  float bulto = dot(vQ, vQ); vec4 giro = vQ*inversesqrt(bulto); T.y *= bulto;
+  vec3 nl = gira(vec4(-giro.xyz, giro.w), N), p = vP*T.x, w = nl*nl; w *= w; w /= w.x + w.y + w.z;
   float c = float(tipo); vec4 dx = texture(uDetalle, vec3(p.zy, c)), dy = texture(uDetalle, vec3(p.xz, c)), dz = texture(uDetalle, vec3(p.xy, c)), d = dx*w.x + dy*w.y + dz*w.z - .5;
 #ifdef FINO
   float macro = texture(uDetalle, vec3(p.xz*.171 + p.yy*vec2(.093, .137), c)).b - .5;
@@ -148,7 +150,7 @@ void main(){
 #ifdef FINO
   rel += w.x >= dom ? vec3(0., mi.y, mi.x) : w.y >= dom ? vec3(mi.x, 0., mi.y) : vec3(mi.x, mi.y, 0.);
 #endif
-  vec3 Np = normalize(N - gira(vQ, rel)*(T.y*exp(-dist*.05)));
+  vec3 Np = normalize(N - gira(giro, rel)*(T.y*exp(-dist*.05)));
   vec3 base = vColor.rgb*vColor.rgb*lam.rgb*uTono.rgb, alb = base*max(1. + (d.b + macro*.8)*T.z*2., .05);
   float r = clamp(vMat.y + (d.a + macro*.4)*T.w + T.y*.09*smoothstep(2., 16., dist), .045, 1.), metal = vMat.z, nv = max(dot(Np, V), 1e-3), a = r*r, a2 = a*a;
   vec3 F0 = mix(vec3(.04), alb, metal), dif = alb*(1. - metal), luz = max(vLuz, 0.) + uAmbMin;

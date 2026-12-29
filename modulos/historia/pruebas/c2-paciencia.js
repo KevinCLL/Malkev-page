@@ -28,7 +28,7 @@ await R.hasta(() => H.M.usables().some(u => u.id === 'coger'), 60); await R.usa(
 const B = window.B = H.C.piezas.bandejas; window.alza = async () => { R.tecla('keyup', 'KeyW'); await R.corre(0.3); R.tecla('keydown', 'KeyW'); await R.hasta(() => !H.M.sitio.S.capitan.sentado, 5); R.tecla('keyup', 'KeyW'); await R.corre(0.6); };
 window.pinta = () => B.lista.filter(b => b.puesta).map(b => [b.id, b.da, +b.L.toFixed(1), +b.rayo.fuerza.toFixed(2), b.E.toArray().map(v => +v.toFixed(1))]);
 /** Mira al suelo, planta una y la gira hacia `meta`. */
-window.planta = async (suelo, meta, seg = 2.2) => { R.mira(...suelo); await R.corre(0.35); if (!B.cand) return ['sin hueco', H.M.capitan.pos.toArray(), pinta()]; await R.usa('plantar', 6); await R.corre(0.8); for (let t = 0; t < seg; t += 1 / 30) { R.mira(...meta); await R.corre(1 / 40); } return pinta(); };
+window.planta = async (suelo, meta, seg = 2.2) => { R.mira(...suelo); await R.corre(0.35); for (let i = 0; i < 6 && !B.cand; i++) await R.corre(0.1); if (!B.cand) return ['sin hueco', H.M.capitan.pos.toArray(), pinta()]; await R.usa('plantar', 6); await R.corre(0.8); for (let t = 0; t < seg; t += 1 / 30) { R.mira(...meta); await R.corre(1 / 40); } return pinta(); };
 return R.paso();
 ---
 // rellano

@@ -107,7 +107,8 @@ export class TablaPiezas {
     const p = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Vector3(); M.decompose(p, q, e); if (e.x < 0) { e.x = -e.x; }
     let veta = mt.veta; if (!veta && (mt.tipo === 'madera' || mt.tipo === 'chapa')) { geo.boundingBox || geo.computeBoundingBox(); geo.boundingBox.getSize(v); const x = v.x * e.x, y = v.y * Math.abs(e.y), z = v.z * Math.abs(e.z); veta = x >= y && x >= z ? 'x' : y >= z ? 'y' : 'z'; }
     if (veta === 'y') q.multiply(qa.setFromAxisAngle(EJE_Z, Math.PI / 2)); else if (veta === 'z') q.multiply(qa.setFromAxisAngle(EJE_Y, -Math.PI / 2));
-    const t = this.t; t.hazSitio(8); t.a.set([q.x, q.y, q.z, q.w, p.x, p.y, p.z, mt.grano ?? 1], t.n); t.n += 8; return this.n - 1;
+    const n = mt.grano ?? 1, b = Math.sqrt(mt.relieve ?? (mt.tipo === 'madera' && n < 1 ? Math.pow(n, 0.6) : 1)), t = this.t;   // una madera estirada para un mueble de gigante no tiene los surcos más hondos: sin esto parece derretida
+    t.hazSitio(8); t.a.set([q.x * b, q.y * b, q.z * b, q.w * b, p.x, p.y, p.z, n], t.n); t.n += 8; return this.n - 1;
   }
   textura() { const h = Math.max(1, Math.ceil(this.n / 128)), a = new Float32Array(256 * h * 4); a.set(this.t.a.subarray(0, this.t.n)); const x = new THREE.DataTexture(a, 256, h, THREE.RGBAFormat, THREE.FloatType); x.needsUpdate = true; return x; }
 }
@@ -167,7 +168,8 @@ export class Obra {
 /** Lo que se horneó en la postura en la que nace un móvil, pasado a las medidas de su grupo: así gira y viaja con él. */
 function aLocal(arr, M0) {
   const I = new THREE.Matrix4().copy(M0).invert(), q = new THREE.Quaternion(), e = new THREE.Vector3(); I.decompose(v, q, e); const P = arr.position; for (let i = 0; i < P.length; i += 3) { v.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(I); P[i] = v.x; P[i + 1] = v.y; P[i + 2] = v.z; }
-  for (const k of ['normal', 'aDir']) { const N = arr[k]; if (N) for (let i = 0; i < N.length; i += 4) { v.set(N[i], N[i + 1], N[i + 2]).applyQuaternion(q); N[i] = Math.round(v.x); N[i + 1] = Math.round(v.y); N[i + 2] = Math.round(v.z); } }
+  for (const k of ['normal', 'aDir']) { const N = arr[k]; if (N) for (let i = 0; i < N.length; i += 4) { v.set(N[i], N[i + 1], N[i + 2]).applyQuaternion(q); const l = v.length(); if (l > 127) v.multiplyScalar(127 / l);   // sin este tope, un −131 se guarda en 8 bits como 125 y la luz viene de detrás
+    N[i] = Math.round(v.x); N[i + 1] = Math.round(v.y); N[i + 2] = Math.round(v.z); } }
 }
 
 /** Geometría para algo que se mueve, con sus partes ya pintadas. `partes`: [[geometría, material, en], …]. */

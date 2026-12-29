@@ -3,9 +3,7 @@
 //   Mira que del cuarto se vaya sin pasar por el pasillo, que se vuelva al cuarto y luego a la nave, qué se apunta a bordo y cuándo, que nada de la nave lo cuente antes, y volver otro día.
 //   DESDE=vuelta: se cerró la página allí, nada más acabar, y se vuelve a la nave otro día
 //   PRE=prefijo de las fotos · FOTOS=0 sin una foto de cada paso · MEDIAS=0 sin dejarlo a medias · DIA=0 sin volver otro día
-const fs = require('fs'), path = require('path'), HIST = ['../../historia/pruebas', '../comun/pruebas'].map(d => path.join(__dirname, d)).find(d => fs.existsSync(d + '/robot.js')), ROBOT = fs.readFileSync(HIST + '/robot.js', 'utf8');
-/** Los pasos de un robot de la historia: [nombre, lo que hace]. */
-const trozos = f => fs.readFileSync(`${HIST}/${f}.js`, 'utf8').split(/^---$/m).map(t => [(t.match(/^\s*\/\/ (\S+)$/m) || [])[1], t.replace("await import('/modulos/historia/pruebas/robot.js')", 'window.__robot').replace(/import\('\/(modulos\/[^']+)'\)/g, "import(new URL('$1', document.baseURI).href)")]);
+const { trozos, pon } = require('./robots.cjs');
 module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   const PRE = process.env.PRE || '', si = k => process.env[k] !== '0', fallos = []; let n = 0;
   const di = (...a) => console.log(seg(), ...a), bien = (ok, que, mas = '') => { console.log(ok ? '   ✓' : '   ✗ FALLA', que, mas); if (!ok) fallos.push(que); };
@@ -34,7 +32,7 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   const entra = async letra => {
     const l = await alPanel(); bien(letra.test(l), 'el letrero del panel', l); if (movil) await page.locator('.cm-root .cm-btn[data-id=act]').first().tap(); else await tecla('KeyE');
     await hasta(() => !!window.Malkevnia.modos.instancia?.historia, 150, 'se abre'); await hasta(() => !!document.querySelector('.mk-modo') && +getComputedStyle(document.getElementById('fade')).opacity < 0.02, 60, 'se aclara'); await espera(1800); await pasos(3);
-    await page.evaluate(async src => { window.H = window.Malkevnia.modos.instancia.historia; window.__robot = window.__robot || await import(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); window.R = window.__robot.crearRobot(window.H); }, ROBOT);
+    await pon(page);
   };
   const pausa = async () => { await page.evaluate(() => { document.exitPointerLock?.(); }); await espera(150); for (let i = 0; i < 3 && !await page.evaluate(() => window.H.M.enPausa); i++) { await tecla('Escape'); await espera(260); await pasos(1); } return page.evaluate(() => (window.H.M.enPausa ? document.querySelector('.mk-modo').innerText.replace(/\s+/g, ' ').slice(0, 260) : null)); };
   const boton = async t => { const b = page.locator('.mk-modo button', { hasText: t }).first(); if (movil) await b.tap(); else await b.click(); await espera(120); };
