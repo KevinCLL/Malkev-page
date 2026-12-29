@@ -34,6 +34,7 @@ export function crearBallena(S, { arena, alto, polvo }) {
     toca() { c.nota(1.8, 0.30); S.espera(0.5).then(() => canta(1.0)); u.uParpado.value = 1; },
     /** Se hunde donde está. */
     /** Por dónde no se puede pasar rodando: círculos con su margen. */ estorbos: () => (fase !== 'quieta' ? [] : topes.map(({ m, r }) => ({ x: m.position.x, z: m.position.z, r: r + 0.45 }))),
+    /** Lo que se dibuja, y hasta dónde llega: para no pintarla cuando no se ve. */ piezas: () => [c.objeto], asoma: () => [0, 2, 4, 6, 8].map((i) => ({ x: c.eje[i].x, y: c.eje[i].y + 3.4, z: c.eje[i].z })),
     vete() { if (fase === 'no') return; fase = 'baja'; t = 0; for (const { m } of topes) m.visible = false; canta(0.8); },
     mueve(dx, dz) { base.x += dx; base.z += dz; for (const p of c.eje) { p.x += dx; p.z += dz; } for (const b of B) { b.x += dx; b.y += dz; } pontopes(); },
     quita() { fase = 'no'; c.objeto.visible = false; bultos([]); luz.fuerza = 0; for (const { m } of topes) { m.visible = false; m.position.y = -60; } },

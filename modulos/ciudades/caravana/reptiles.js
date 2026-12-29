@@ -123,6 +123,8 @@ export function crearReptil(S, K, o) {
     get pos() { return grupo.position; }, get andando() { return !!st.ruta; }, get sentada() { return st.meta > 0.5; }, get habla2() { return st.hab > 0; },
     sienta(alto = 0.19, ya = false) { st.meta = alto === null ? 0 : 1; if (alto !== null) st.asiento = alto; if (ya) st.sent = st.meta; return g; },
     ve(ruta, { v = 0.85, alPasar = null } = {}) { const pts = [].concat(ruta).map((p) => V(p.x, 0, p.z)); st.ruta?.ok?.(false); return new Promise((ok) => { st.ruta = { pts, i: 0, v, ok, alPasar }; if (st.meta) st.meta = 0; }); },
+    /** Los dos pies en el suelo, debajo de él. Hace falta si se le ha movido sin que ande: si no, las piernas se estiran hasta donde pisó la última vez. */
+    planta() { planta(); return g; },
     /** Lo lleva otro: ponle aquí adónde ir en cada fotograma ({ x, z, ry }), o null. */
     guia(d) { st.guia = d; return g; },
     /** Lo mismo, a tantos metros: para saltar el borde de las dunas sin que se note. */

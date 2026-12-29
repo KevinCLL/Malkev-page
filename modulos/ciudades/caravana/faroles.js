@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { V, suave, tope } from '../comun/formas.js';
 import { crearReptil } from './reptiles.js';
-import { anillo } from './dunas.js';
+import { anillo, tapadaPor } from './dunas.js';
 import { FAROLES } from './arena.js';
 import { G, LADO } from './plano.js';
 
@@ -31,12 +31,13 @@ export async function faroles(S, K) {
     g.objetos.forEach((o) => S.propio(o, { zona: '' })); g.manta = S.sombra?.(0.5, 0.45); if (g.manta) S.propio(g.manta, { zona: '' }); g.grupo.visible = true; g.reposo = null; g.guia({ x: 0, z: 0, ry: 0 }); F.push({ i, figura: g, pos: g.st, get yaw() { return g.st.ry; }, luz: 1, anda: true, farol: g.farol, d: 0, resta: i % 3, dt: 0, k: 0, m: null }); if (i % 3 === 2) await S.respiro();
   }
   const bri = S.destellos(FAROLES * 2, C1, { zona: '' }), uF = K.arena.uniformes.uFarol.value, a = { x: 0, z: 0 }, b = { x: 0, z: 0 }; let t = 0;
-  const cerca = (x, c) => x - LADO * Math.round((x - c) / LADO);
+  const cerca = (x, c) => x - LADO * Math.round((x - c) / LADO), tapado = tapadaPor(S, alto); let vez = 0;
   const coloca = (dt, ya = false) => {
     const cx = cap.pos.x, cz = cap.pos.z, noche = suave(0.25, 0.9, K.ocaso?.hora ?? 0);
-    for (const f of F) {
+    vez++; for (const f of F) {
       const s = S0 - f.i * HUECO - 0.25 * Math.sin(f.i * 2.7), g = f.figura; en(s, a); en(s - 0.5, b); const ry = Math.atan2(a.x - b.x, a.z - b.z), lado = 0.16 * Math.sin(f.i * 4.1), X = a.x + Math.cos(ry) * lado, Z = a.z - Math.sin(ry) * lado; const x = cerca(X, cx), z = cerca(Z, cz), d = f.d = Math.hypot(x - cx, z - cz); g.st.guia.x = x; g.st.guia.z = z; if (Math.hypot(a.x - b.x, a.z - b.z) > 0.01) { let r2 = ry; const m = F.encara; f.k += ((m ? 1 : 0) - f.k) * (ya ? 1 : Math.min(1, dt * 1.8)); if (m) f.m = m; if (f.k > 0.004 && f.m) { const q = Math.atan2(cerca(f.m.x, x) - x, cerca(f.m.z, z) - z) - ry; r2 += Math.atan2(Math.sin(q), Math.cos(q)) * f.k; } g.st.guia.ry = r2; } f.dt += dt; f.anda = marcha > 0.05;
-      const cada = d < 22 ? 1 : d < 55 ? 2 : 4; if (ya || ++f.resta % cada === 0) { const lejos = d > 150; g.grupo.visible = !lejos; if (!lejos || ya) g.actualizar(Math.max(0.001, Math.min(0.1, f.dt))); else { g.st.x = x; g.st.z = z; g.st.y = alto(x, z); g.farol.set(x + Math.sin(ry) * 0.6, g.st.y + 1.45, z + Math.cos(ry) * 0.6); } f.dt = 0; }
+      if (ya) f.tapado = false; else if (f.i === vez % FAROLES) f.tapado = tapado(x, g.st.y + 3.2, z);
+      const cada = d < 22 ? 1 : d < 55 ? 2 : 4; if (ya || ++f.resta % cada === 0) { const lejos = d > 150 || f.tapado; if (!lejos && !g.grupo.visible) { g.st.x = x; g.st.z = z; g.st.y = alto(x, z); g.st.ry = g.st.guia.ry; g.planta(); } g.grupo.visible = !lejos; if (!lejos || ya) g.actualizar(Math.max(0.001, Math.min(0.1, f.dt))); else { g.st.x = x; g.st.z = z; g.st.y = alto(x, z); g.farol.set(x + Math.sin(ry) * 0.6, g.st.y + 1.45, z + Math.cos(ry) * 0.6); } f.dt = 0; }
       const L = g.farol, k = f.luz * (0.94 + 0.06 * Math.sin(t * 7.3 + f.i * 2.1)); g.uniformes.uFarolK.value = 1.7 * k; uF[f.i].set(L.x, L.y - 0.08, L.z, k * (0.35 + 1.25 * noche)); const m = 0.55 + 0.012 * d; bri.pon(f.i, { x: L.x, y: L.y - 0.07, z: L.z, tam: m * (0.75 + 0.35 * noche), color: f.i % 2 ? C2 : C1, k: k * (0.22 + 0.42 * noche) * suave(1.0, 5, d) });
       bri.pon(FAROLES + f.i, { x: L.x, y: L.y - 0.07, z: L.z, tam: 0.10 + 0.0045 * d, color: '#ffe2ad', k: k * 1.3 * suave(24, 60, d) });
     }
