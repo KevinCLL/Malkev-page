@@ -48,12 +48,42 @@ export function obra(S, comunes = {}) {
     },
     uno(g, m, M, op) {
       const o = { ...comunes, ...op }; if (typeof m === 'object' && m.brillo) { if (o.luzPropia) m = { ...m, grupo: o.luzPropia }; o.sombra ??= false; }
-      delete o.luzPropia; if (M) o.en = M; S.pieza(g, m, o); n++;
+      delete o.luzPropia; if (M) o.en = M; g = trozos(g, M, o.fino ?? .5); o.fino = 0; S.pieza(g, m, o); n++;
     },
     choque(g, en) { S.choque(g, { en: aLugar(en) }); return O; },
     get cuantas() { return n; },
   };
   return O;
+}
+/**
+ * Parte lo que mida más de `L` para que la luz, que se guarda en cada vértice, no dé saltos. El motor parte triángulo a triángulo, y una tira larga y estrecha le sale nueve veces más cara; aquí, los dos
+ * triángulos de cada cuadrado se parten juntos, a lo largo, y sale a la mitad. Cada arista decide por su cuenta, así que dos caras vecinas nunca se abren.
+ */
+export function trozos(geo, M, L) {
+  if (!(L > 0)) return geo; if (!geo.attributes.normal) geo.computeVertexNormals();
+  const { position: p, normal: q, uv, color } = geo.attributes, n = p.count, I = geo.index ? geo.index.array : null, m = I ? I.length : n, A = [], v = new THREE.Vector3(), D = [[p, 3], [q, 3], ...(uv ? [[uv, 2]] : []), ...(color ? [[color, color.itemSize]] : [])].map(([a, k]) => ({ k, a: Array.from({ length: n * k }, (_, i) => a.getComponent(i / k | 0, i % k)) }));
+  const L2 = L * L * 1.0004, W = A, mete = () => { const k = W.length / 3, P = D[0].a; v.set(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]); if (M) v.applyMatrix4(M); W.push(v.x, v.y, v.z); }; for (let i = 0; i < n; i++) mete();
+  const l2 = (a, b) => (W[a * 3] - W[b * 3]) ** 2 + (W[a * 3 + 1] - W[b * 3 + 1]) ** 2 + (W[a * 3 + 2] - W[b * 3 + 2]) ** 2, clave = (a, b) => a < b ? a * 67108864 + b : b * 67108864 + a;
+  let largo = false, T = [], Q = []; for (let i = 0; i < m; i += 3) { const [a, b, c] = I ? [I[i], I[i + 1], I[i + 2]] : [i, i + 1, i + 2]; T.push([a, b, c]); largo ||= l2(a, b) > L2 || l2(b, c) > L2 || l2(c, a) > L2; } if (!largo) return geo;
+  // cuadrados: dos triángulos que comparten su arista más larga
+  { const libres = new Map(), sueltos = []; for (const t of T) { let [a, b, c] = t; const x = l2(a, b), y = l2(b, c), z = l2(c, a); if (x >= y && x >= z) [a, b, c] = [b, c, a]; else if (y >= z) [a, b, c] = [c, a, b]; const k = clave(c, a), o = libres.get(k); if (o && o[0] === c && o[2] === a) { libres.delete(k); Q.push([a, b, c, o[1]]); } else if (o) sueltos.push([a, b, c]); else libres.set(k, [a, b, c]); } T = [...sueltos, ...libres.values()]; }
+  const media = l => { const k = W.length / 3; D.forEach(({ k: e, a }, d) => { const o = Array.from({ length: e }, (_, i) => l.reduce((s, j) => s + a[j * e + i], 0) / l.length); if (d === 1) { const h = Math.hypot(...o) || 1; for (let i = 0; i < 3; i++) o[i] /= h; } a.push(...o); }); mete(); return k; };
+  for (let ronda = 0; ronda < 12; ronda++) {
+    const medios = new Map(), medio = (a, b) => { const k = clave(a, b); let r = medios.get(k); if (r === undefined) medios.set(k, r = media([a, b])); return r; }, T2 = [], Q2 = []; let parte = false;
+    const tri = (a, b, c, z = l2(c, a) > L2) => {
+      const x = l2(a, b) > L2, y = l2(b, c) > L2, k = x + y + z; if (!k) return T2.push([a, b, c]); parte = true;
+      if (k === 3) { const p = medio(a, b), q = medio(b, c), r = medio(c, a); return T2.push([a, p, r], [p, b, q], [r, q, c], [p, q, r]); } if (k === 1) { if (x) { const p = medio(a, b); return T2.push([a, p, c], [p, b, c]); } if (y) { const p = medio(b, c); return T2.push([a, b, p], [a, p, c]); } const p = medio(c, a); return T2.push([a, b, p], [p, b, c]); }
+      if (z) [a, b, c] = x ? [c, a, b] : [b, c, a]; const p = medio(a, b), q = medio(b, c); T2.push([p, b, q]); if (l2(a, q) < l2(p, c)) T2.push([a, p, q], [a, q, c]); else T2.push([a, p, c], [p, q, c]);
+    };
+    for (const t of T) tri(...t);
+    for (const [a, b, c, d] of Q) {
+      const x = l2(a, b) > L2, y = l2(b, c) > L2, z = l2(c, d) > L2, w = l2(d, a) > L2; if (!(x || y || z || w)) { Q2.push([a, b, c, d]); continue; } parte = true;
+      if (x === z && y === w) { if (x && y) { const e = medio(a, b), f = medio(b, c), g = medio(c, d), h = medio(d, a), o = media([a, b, c, d]); Q2.push([a, e, o, h], [e, b, f, o], [o, f, c, g], [h, o, g, d]); } else if (x) { const e = medio(a, b), g = medio(c, d); Q2.push([a, e, g, d], [e, b, c, g]); } else { const f = medio(b, c), h = medio(d, a); Q2.push([a, b, f, h], [h, f, c, d]); } }
+      else { tri(a, b, c, false); tri(c, d, a, false); }
+    }
+    T = T2; Q = Q2; if (!parte) break;
+  }
+  const g = new THREE.BufferGeometry(); D.forEach(({ k, a }, i) => g.setAttribute(['position', 'normal', uv ? 'uv' : 'color', 'color'][i], new THREE.Float32BufferAttribute(a, k))); g.setIndex([...T.flat(), ...Q.flatMap(([a, b, c, d]) => [a, b, c, c, d, a])]); return g;
 }
 const aLugar = m => !m ? undefined : m.isMatrix4 ? m : Array.isArray(m) ? lugar(...m) : aMatriz(m);
 const aMatriz = e => lugar(e.x || 0, e.y || 0, e.z || 0, e.rx || 0, e.ry || 0, e.rz || 0, e.e ?? 1);

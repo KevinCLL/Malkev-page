@@ -63,7 +63,9 @@ export function crearCable(S, { tramos = 5, nudos = 37, cada = 3, radio = .0085,
     /** Recoge del tramo k en adelante: desaparecen, y el siguiente que se tienda será el k. */
     corta(k = 0) { mano = null; for (let i = k; i < tramos; i++) { const t = L[i]; t.vivo = t.puesto = false; t.fijos = []; t.meta = null; t.v = t.a = 0; t.quieto = 0; pos.fill(0, i * VT * 3, (i + 1) * VT * 3); } n = min(n, k); aP.needsUpdate = true; },
     /** Cómo está ahora el tramo i, y volver a dejarlo así como el siguiente: para cambiar de sala sin que el cable caiga otra vez. */
-    copia(i) { const t = L[i]; return { p: t.p.slice(), fijos: t.fijos, largo: t.largo, meta: t.meta }; },
+    copia(i) { const t = L[i]; return { p: t.p.slice(), q: t.q.slice(), fijos: t.fijos, largo: t.largo, meta: t.meta }; },
+    /** Sigue tirando de un tramo copiado, movido por la matriz T: el que se lleva en la mano, al cruzar de una sala a otra. */
+    sigue(o, T, v = .55) { const t = L[n]; if (!t || !o.fijos.length) return; for (const k of ['p', 'q']) for (let i = 0; i < N * 3; i += 3) { A.set(o[k][i], o[k][i + 1], o[k][i + 2]).applyMatrix4(T); t[k][i] = A.x; t[k][i + 1] = A.y; t[k][i + 2] = A.z; } t.fijos = [{ i: 0, p: o.fijos[0].p.clone().applyMatrix4(T), k: 1, r: 1 }]; t.largo = o.largo; t.meta = o.meta; t.vivo = true; t.puesto = false; t.quieto = 0; t.v = t.a = v; t.pinta = 2; },
     pega(o, v = 1) { const t = L[n]; if (!t) return -1; t.p.set(o.p); t.q.set(o.p); t.fijos = o.fijos.map(f => ({ ...f, k: 1 })); t.largo = o.largo; t.meta = o.meta; t.vivo = t.puesto = true; t.quieto = 0; t.v = t.a = v; t.pinta = 2; mano = null; n++; return n - 1; },
     enciende(i, v, s = .5) { const t = L[i]; if (t) { t.a = v; t.s = s; if (s <= 0) t.v = v, t.pinta = 2; } },
     /** Dónde está ahora la bombilla j del tramo i. */

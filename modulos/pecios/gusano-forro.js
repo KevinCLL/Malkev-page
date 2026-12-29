@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import * as K from './kit.js';
 import * as C from './cosas.js';
-import { mat } from './obra.js';
+import { mat, trozos } from './obra.js';
 const { lugar, por, mezcla, topa } = K, { PI, abs, min, max, exp, hypot, sin } = Math, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export const LARGO = 2.3, ANCHO = 1.06, ALTO = 2.12, ABRE = 1.86, RASO = '#2c7c86', HILO = '#e8b45c';
@@ -29,10 +29,33 @@ export function forro(T) {
   for (const s of [-1, 1]) p.push([K.en(new THREE.PlaneGeometry(.36, .25, 2, 2), K.contra([s * (X - .054), Y / 2 + .1, -LARGO / 2], [-s, 0, 0])), T.etiqueta]);
   p.push([K.en(K.rosquilla(.115, .012, 20, 6), 0, Y - .05, -LARGO / 2), mat.laton()], [K.en(K.cupula(.108, 18, 4), 0, Y - .05, -LARGO / 2, PI), mat.luz('#ffe3bd', 1.7)]); return p;
 }
-export function ponerForro(S, O, W, zona, T) {
-  O.pon(forro(T), W, { zona, choca: false, sombra: true }); const c = (w, h, d, x, y, z) => S.choque(K.caja(w, h, d, 0), { en: por(W, lugar(x, y, z)) });
+/** Por dónde no se puede pasar dentro de un forro. */
+export function ponerTope(S, W) {
+  const c = (w, h, d, x, y, z) => S.choque(K.caja(w, h, d, 0), { en: por(W, lugar(x, y, z)) });
   c(.2, 2.6, LARGO, -(X + .05), 1.2, -LARGO / 2); c(.2, 2.6, LARGO, X + .05, 1.2, -LARGO / 2); c(1.6, .2, LARGO + .1, 0, Y + .06, -LARGO / 2); c(1.6, .2, LARGO + .2, 0, -.1, -LARGO / 2); c(1.5, 2.6, .2, 0, 1.2, -LARGO);
-  const l = V3(0, 1.98, -LARGO / 2).applyMatrix4(W); S.luz({ x: l.x, y: l.y, z: l.z, color: '#ffdcb0', fuerza: .6, alcance: 3.4, grupo: 'base', radio: .09 });
+}
+/** Donde nace el forro, lejos de todo, y donde se le calcula la luz, cerrado por las dos puntas. */
+const NIDO = lugar(-60, 0, 0);
+/**
+ * El forro. Solo hay uno: se pone detrás de la puerta que se abre, y por eso ninguno se distingue de otro.
+ *   pon(p), quita(), paso(k) → lo lleva a la puerta p y mueve el revés de su hoja con ella
+ */
+export function crearForro(S, T) {
+  const parte = l => l.map(([g, m, en]) => [trozos(en ? g.clone().applyMatrix4(en) : g, null, .5), m]), tubo = S.movil(parte(forro(T)), { en: NIDO, hornea: true, fino: 0, id: 'forro' }), dorso = S.movil(parte(reves()), { en: NIDO, hornea: true, fino: 0, id: 'dorso' }), n = V3(0, 1.98, -LARGO / 2).applyMatrix4(NIDO);
+  S.luz({ x: n.x, y: n.y, z: n.z, color: '#ffdcb0', fuerza: .5, alcance: 3.4, grupo: 'base', radio: .09 }); S.zona('forro', { nombre: 'Un pasillo', caja: [[-60.7, -.2, -LARGO - .05], [-59.3, 2.5, .1]], centro: [-60, 1.3, -LARGO / 2], eco: .2, se_ve: [], reflejo: false });
+  // la del pasillo se asoma a la sala cuando se abre la puerta
+  const umbral = S.luzViva({ color: '#ffdcb0', fuerza: 0, alcance: 2.7 }), q = V3(), I = new THREE.Matrix4(), giro = new THREE.Quaternion(), des = V3(), cubo = Array.from({ length: 6 }, () => V3()); let p = null, c = 1, s = 0;
+  S.alumbra((w, amb, dir) => {
+    if (!p) return false; q.copy(w).applyMatrix4(I); if (abs(q.x) > X || q.z > -.03 || q.z < -LARGO || q.y < -.3 || q.y > Y + .2) return false;
+    S.luzEn(q.applyMatrix4(NIDO), cubo, dir); amb[2].copy(cubo[2]); amb[3].copy(cubo[3]); const mete = (k, x, z) => amb[k].copy(cubo[x >= 0 ? 0 : 1]).multiplyScalar(x * x).addScaledVector(cubo[z >= 0 ? 4 : 5], z * z); mete(0, c, s); mete(1, -c, -s); mete(4, -s, c); mete(5, s, -c); const { x, z } = dir; dir.x = x * c + z * s; dir.z = -x * s + z * c; return true;
+  });
+  const F = {
+    tubo, dorso, umbral, get puerta() { return p; },
+    pon(d) { p = d; d.W.decompose(tubo.position, tubo.quaternion, des); I.copy(d.I); c = d.W.elements[0]; s = d.W.elements[8]; const u = V3(0, 1.75, .45).applyMatrix4(d.W); umbral.x = u.x; umbral.y = u.y; umbral.z = u.z; tubo.visible = dorso.visible = true; F.paso(); },
+    quita() { p = null; tubo.visible = dorso.visible = false; umbral.fuerza = 0; },
+    paso() { if (!p) return; const h = p.hoja, m = h.m; dorso.quaternion.copy(m.quaternion); dorso.position.copy(m.position).add(des.set(h.tipo === 'gira' ? -h.lado * .53 : 0, 0, h.tipo === 'corre' ? -.014 : 0).applyQuaternion(giro.copy(m.quaternion))); umbral.fuerza = .42 * h.k * h.k * (3 - 2 * h.k); },
+  };
+  if (!S.horno) F.quita(); return F;
 }
 
 /* ------------------------------------------------- letreros de cortinilla */
@@ -64,12 +87,12 @@ export function crearLetreros(S, { filas, pintar, puestos, ancho = .52, alto = .
   };
 }
 /** La caja del letrero, con su ventanilla. Centrada; mira a +Z. */
-export const cajetin = (c = '#4a3b63', w = .52, h = .15) => [[K.chapa(K.rect(w + .1, h + .09, .035, 4), .05, { b: .008, huecos: [K.rect(w, h, .012, 2)], atras: false }), mat.chapa(c)], [K.en(K.caja(w + .06, h + .06, .012, .003), 0, 0, .004), mat.mate('#17131f')], [K.une(...[-1, 1].map(s => [K.cilindro(.012, .012, 8), lugar(s * (w / 2 + .027), 0, .046, PI / 2)])), mat.laton()]];
+export const cajetin = (c = '#4a3b63', w = .52, h = .15) => [[K.chapa(K.rect(w + .1, h + .09, .035, 2), .05, { b: .007, huecos: [K.rect(w, h, .006, 1)], atras: false }), mat.chapa(c)], [K.en(new THREE.PlaneGeometry(w + .06, h + .06), 0, 0, .008), mat.mate('#17131f')], [K.une(...[-1, 1].map(s => [K.cilindro(.012, .012, 6), lugar(s * (w / 2 + .027), 0, .046, PI / 2)])), mat.laton()]];
 
 /* ------------------------------------------------------------ puertas */
 /** Una hoja: `cara` son las piezas que se ven desde la sala (z ≥ 0, x de −.52 a .52, y de 0 a 2.1). lado: dónde está el gozne (−1 o 1). tipo: 'gira' o 'corre'. */
 export function ponerHoja(S, { id, zona, W, cara, lado = -1, tipo = 'gira', canto = mat.madera('#4a3b63') }) {
-  const g = lado * .53, h = tipo === 'corre' ? -.014 : 0, partes = C.compacta(C.mueve([...cara, [K.en(K.caja(1.04, 2.1, .045, .005), 0, 1.06, -.0225), canto], ...reves()], lugar(tipo === 'gira' ? -g : 0, 0, h))), M = por(W, lugar(tipo === 'gira' ? g : 0, 0, 0)), m = S.movil(partes, { en: M, zona, choca: true, id });
+  const g = lado * .53, h = tipo === 'corre' ? -.014 : 0, partes = C.compacta(C.mueve([...cara, [K.en(K.caja(1.04, 2.1, .045, .005), 0, 1.06, -.0225), canto]], lugar(tipo === 'gira' ? -g : 0, 0, h))), M = por(W, lugar(tipo === 'gira' ? g : 0, 0, 0)), m = S.movil(partes, { en: M, zona, choca: true, id });
   return { id, m, lado, tipo, q0: m.quaternion.clone(), p0: m.position.clone(), dx: V3(1, 0, 0).transformDirection(W), k: 0, abre: false, vel: 1.8, t: 0 };
 }
 const EJE = V3(0, 1, 0), giro = new THREE.Quaternion();
@@ -83,21 +106,26 @@ export function mueveHoja(h, dt) {
  *   puertas: [{ id, sala, W, hoja, clavo }]; destino(p) → la puerta por la que se sale; luces(sala, seg) las pone como estén allí (null: a oscuras);
  *   cruza(p, d, T): justo en el cambio, con la matriz T que lleva de un forro al otro.
  */
-export function crearCruces(S, { puertas, destino, luces, cruza, suena }) {
-  const q = V3(), T = new THREE.Matrix4(), v = V3(); for (const p of puertas) p.I = p.W.clone().invert();
-  const R = { modo: 'fuera', p: null, d: null, sala: puertas[0].sala, fondo: V3(0, -99, 0) }, loc = (p, x) => q.copy(x).applyMatrix4(p.I), cierra = (p, vel = 1.8) => { if (!p.hoja.abre) return; p.hoja.abre = false; p.hoja.vel = vel; suena('cierra', p); }, abre = (p, vel = 1.7) => { p.hoja.abre = true; p.hoja.vel = vel; p.hoja.t = 0; suena('abre', p); };
-  const empieza = (p, d) => { R.modo = 'cerrando'; R.p = p; R.d = d; cierra(p, 4.2); luces(null, .2); };
-  const salta = () => { const { p, d } = R; T.copy(d.W).multiply(MEDIA).multiply(p.I); S.traslada({ de: p.W, a: por(d.W, MEDIA) }); R.sala = d.sala; R.modo = 'saliendo'; R.t = 0; R.fondo.set(0, 1.05, -LARGO + .1).applyMatrix4(d.W); cruza(p, d, T); abre(d, 1.9); luces(d.sala, .42); };
+export function crearCruces(S, { puertas, F, destino, luces, cruza, suena }) {
+  const q = V3(), T = new THREE.Matrix4(), v = V3(); let activa = null, espera = null; for (const p of puertas) p.I = p.W.clone().invert();
+  const R = { modo: 'fuera', p: null, d: null, sala: puertas[0].sala, fondo: V3(0, -99, 0), t: 0 }, loc = (p, x) => q.copy(x).applyMatrix4(p.I), cierra = (p, vel = 1.8) => { const h = p.hoja; if (!h.abre) { if (h.k > 0) h.vel = max(h.vel, vel); return; } h.abre = false; h.vel = vel; suena('cierra', p); };
+  // forro no hay más que uno: si queda otra puerta abierta, se cierra antes
+  const abre = (p, vel = 1.7) => { if (activa && activa !== p && activa.hoja.k > 0) { espera = p; cierra(activa, 5); return; } espera = null; activa = p; F.pon(p); p.hoja.abre = true; p.hoja.vel = vel; p.hoja.t = 0; suena('abre', p); };
+  const empieza = (p, d) => { R.modo = 'cerrando'; R.p = p; R.d = d; espera = null; cierra(p, 4.2); };
+  const salta = () => { const { p, d } = R; T.copy(d.W).multiply(MEDIA).multiply(p.I); S.traslada({ de: p.W, a: por(d.W, MEDIA) }); R.sala = d.sala; R.modo = 'saliendo'; R.t = 0; R.fondo.set(0, 1.05, -LARGO + .1).applyMatrix4(d.W); luces(d.sala, 0); cruza(p, d, T); abre(d, 1.9); };
   Object.assign(R, {
-    abre, cierra, vuelve() { if (R.modo !== 'saliendo') return; empieza(R.d, R.p); }, get dentro() { return R.modo !== 'fuera'; },
+    abre, cierra, vuelve() { if (R.modo !== 'saliendo') return; empieza(R.d, R.p); }, get dentro() { return R.modo !== 'fuera'; }, get activa() { return activa; },
+    /** Todo cerrado y el capitán fuera, sin más ceremonia. */
+    limpia(sala) { for (const p of puertas) { const h = p.hoja; h.abre = false; h.k = 0; h.puesta = null; mueveHoja(h, 0); h.m.choca = true; } activa = espera = R.p = R.d = null; R.modo = 'fuera'; R.sala = sala; R.fondo.y = -99; F.quita(); },
     paso(dt) {
       const c = S.capitan; for (const p of puertas) { const h = p.hoja; if (p.sala === R.sala || h.k > 0) { mueveHoja(h, dt); h.m.choca = p === R.d && R.modo !== 'fuera' ? h.k >= 1 || (h.k <= 0 && !h.abre) : !(p === R.p && R.modo === 'cerrando'); } }
       if (R.modo === 'fuera') for (const p of puertas) {
         const h = p.hoja; if (p.sala !== R.sala || !h.abre) continue; loc(p, c.pos); const hondo = abs(q.x) < .62 && q.z < 0 && q.z > -LARGO - .2 && abs(q.y) < 1.6; if (hondo && q.z < -.5 && h.k > .5) { empieza(p, destino(p)); break; }
         h.t += dt; const lejos = hypot(q.x, q.z); if (!hondo && (lejos > 3.6 || (h.t > 7 && lejos > 1.75) || (h.salida && lejos > 1.62 && h.t > .7))) { h.salida = false; cierra(p, 1.5); }
-      } else if (R.modo === 'cerrando') { loc(R.p, c.pos); if (q.z > -.38 && R.p.hoja.k > .25) { R.modo = 'fuera'; abre(R.p, 3); luces(R.sala, .25); } else if (R.p.hoja.k <= 0) salta(); else if (q.z > -.42 && c.vel) { v.set(0, 0, -1).transformDirection(R.p.W); c.vel.addScaledVector(v, dt * 14); } }
+      } else if (R.modo === 'cerrando') { loc(R.p, c.pos); if (q.z > -.38 && R.p.hoja.k > .25) { R.modo = 'fuera'; abre(R.p, 3); } else if (R.p.hoja.k <= 0) salta(); else if (q.z > -.42 && c.vel) { v.set(0, 0, -1).transformDirection(R.p.W); c.vel.addScaledVector(v, dt * 14); } }
       else if (R.modo === 'saliendo') { R.t += dt; loc(R.d, c.pos); if (q.z > .5 || abs(q.x) > .9) { R.modo = 'fuera'; R.d.hoja.salida = true; R.d.hoja.t = 0; R.fondo.y = -99; } }
       if (R.modo !== 'fuera') { const r = hypot(c.vel.x, c.vel.y, c.vel.z); if (r > 3.1) c.vel.multiplyScalar(mezcla(1, 3.1 / r, min(1, dt * 18))); }
+      if (activa) { if (R.modo === 'fuera' && activa.hoja.k <= 0 && !activa.hoja.abre) { activa = null; F.quita(); if (espera) abre(espera); } else F.paso(); }
     },
   }); return R;
 }

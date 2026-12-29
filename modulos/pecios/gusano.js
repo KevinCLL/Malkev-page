@@ -5,7 +5,7 @@ import * as K from './kit.js';
 import { mat, obra } from './obra.js';
 import * as C from './cosas.js';
 import * as P from './gusano-piezas.js';
-import { ponerForro, crearLetreros, cajetin, ponerHoja, crearCruces, LARGO } from './gusano-forro.js';
+import { ponerTope, crearForro, crearLetreros, cajetin, ponerHoja, crearCruces, LARGO } from './gusano-forro.js';
 import { SALAS, PUERTAS, base, rellano, armario, hotel, carton } from './gusano-salas.js';
 import { fichero, nevera, calcetines, honda, remolino, cajaCerrada, CAJA, GALERIA, BOLA } from './gusano-hondo.js';
 import { papeles, FILAS, CASI, cortinilla } from './gusano-papeles.js';
@@ -40,17 +40,17 @@ export async function construir(S) {
   const est = S.estado, az = S.azar('gusano'); est.luces ||= ['rellano']; est.hilos ||= {}; S.progreso(.04, 'Cosiendo unas salas con otras'); const T = papeles(S), O = obra(S, { choca: false }); await S.respiro();
   const H = {}; H.rellano = rellano(S, O, T); H.armario = armario(S, O, T); await S.respiro(); S.progreso(.2, 'Colgando abrigos ajenos'); H.hotel = hotel(S, O, T); H.carton = carton(S, O, T); await S.respiro(); S.progreso(.35, 'Archivando el resto'); H.fichero = fichero(S, O, T); H.nevera = nevera(S, O, T); await S.respiro(); S.progreso(.5, 'Buscando el otro calcetín'); H.calcetines = calcetines(S, O, T); H.caja = honda(S, O, T); await S.respiro();
   // las puertas: por un lado, cada una de su casa; por el otro, todas el mismo forro
-  S.progreso(.62, 'Forrando los pasillos'); const caras = CARA(T), puertas = PUERTAS.map(p => ({ ...p })), D = Object.fromEntries(puertas.map(p => [p.id, p])), bola = s => s === 'calcetines';
+  S.progreso(.62, 'Forrando los pasillos'); const F = crearForro(S, T), caras = CARA(T), puertas = PUERTAS.map(p => ({ ...p })), D = Object.fromEntries(puertas.map(p => [p.id, p])), bola = s => s === 'calcetines';
   for (const p of puertas) {
-    ponerForro(S, O, p.W, p.sala, T); O.pon(P.marco(MARCO[p.sala], { m: p.sala === 'nevera' ? c => mat.liso(c, { rugosidad: .25 }) : bola(p.sala) ? mat.tela : p.sala === 'carton' ? mat.papel : mat.madera }), p.W, { zona: p.sala }); p.cartel = por(p.W, lugar(0, bola(p.sala) ? 2.74 : 2.44, bola(p.sala) ? .5 : 0)); O.pon(cajetin(MARCO[p.sala] === '#c9d6de' ? '#8fa6b8' : '#4a3b63'), p.cartel, { zona: p.sala });
+    ponerTope(S, p.W); O.pon(P.marco(MARCO[p.sala], { m: p.sala === 'nevera' ? c => mat.liso(c, { rugosidad: .25 }) : bola(p.sala) ? mat.tela : p.sala === 'carton' ? mat.papel : mat.madera }), p.W, { zona: p.sala }); p.cartel = por(p.W, lugar(0, bola(p.sala) ? 2.74 : 2.44, bola(p.sala) ? .5 : 0)); O.pon(cajetin(MARCO[p.sala] === '#c9d6de' ? '#8fa6b8' : '#4a3b63'), p.cartel, { zona: p.sala });
     if (bola(p.sala)) O.pon([[K.une(...[-1, 1].map(s => K.palo([s * .24, .12, .03], [s * .2, .6, -.1], .006, 5))), mat.tela('#f0e6d2')]], p.cartel, { zona: p.sala }); p.clavoM = por(p.W, bola(p.sala) ? lugar(-.62, 2.5, .3) : lugar(-.69, 2.16, .0)); O.pon(P.clavo(), p.clavoM, { zona: p.sala }); p.clavo = V3(0, .01, .075).applyMatrix4(p.clavoM); p.hoja = ponerHoja(S, { id: 'hoja-' + p.id, zona: p.sala, W: p.W, cara: caras[p.id], lado: p.lado, tipo: p.tipo }); p.centro = V3(0, 1.1, .1).applyMatrix4(p.W);
   }
   await S.respiro(); for (const [s, q] of Object.entries(SALAS)) { const [x0, x1, y1, z0, z1] = LIM[s], m = 2.7; S.zona(s, { nombre: q.nombre, caja: [[q.x + x0 - m, -3.4, z0 - m], [q.x + x1 + m, max(y1 + 1.6, 4.2), z1 + m]], centro: [q.x + (s === 'carton' ? .8 : 0), s === 'calcetines' ? 1.35 : 1.6, mezcla(z0, z1, .5)], eco: q.eco, se_ve: [], reflejo: true }); }
   S.ambiente({ cielo: '#5a5078', suelo: '#241f33', fuerza: .12 }); S.exposicion(.62, 2.7); const agujero = crearAgujero(S, { centro: [0, 1.14, 2.35], radio: 1.55, zona: 'rellano' });
-  S.progreso(.75, 'Descolgando el teléfono de otro'); return vida(S, { est, az, T, H, puertas, D, agujero });
+  S.progreso(.75, 'Descolgando el teléfono de otro'); return vida(S, { est, az, T, H, F, puertas, D, agujero });
 }
 
-function vida(S, { est, az, T, H, puertas, D, agujero }) {
+function vida(S, { est, az, T, H, F, puertas, D, agujero }) {
   const con = s => est.luces.includes(s), aqui = () => R.sala, ve = V3(), de = V3(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), arriba = V3(0, 1, 0);
   /** Si el capitán puede estar viendo este punto. */
   const seVe = (p, r = .5) => { const c = S.capitan; ve.copy(p).sub(c.cabeza); const d = ve.length(); return d < 1.2 || ve.dot(c.mira) / d > .34 - r / max(d, .5) * .7; };
@@ -69,18 +69,18 @@ function vida(S, { est, az, T, H, puertas, D, agujero }) {
   /* ---- cruzar */
   const fondos = Object.fromEntries(['viento', 'maquina', 'voces'].map(k => [k, S.sonido.fondo({ tipo: k, fuerza: 0 })])), aire = s => { for (const k in fondos) fondos[k]?.fuerza?.(AIRE[s][k] || 0, 1.2); };
   const suena = (q, p) => { const en = p.centro; if (q === 'abre') { S.sonido.golpe({ tipo: { nevera: 'vidrio', carton: 'tela', calcetines: 'tela' }[p.sala] || 'madera', en, fuerza: .4 }); S.sonido.ruido({ hz: 700, a: 300, dura: .45, q: .8, fuerza: .1, en, ataque: .08 }); } else S.sonido.golpe({ tipo: 'tela', en, fuerza: .6 }); };
-  const R = crearCruces(S, { puertas, destino, luces, suena, cruza(p, d, M) { entrada = p; guardaHilo(p.sala); if (p.sala !== d.sala) { S.emitir('sala', { id: d.sala, de: p.sala, nueva: !(est.vistas ||= {})[d.sala] }); est.vistas[d.sala] = true; S.guardar(); } llega(d.sala, d, M); } });
+  const R = crearCruces(S, { puertas, F, destino, luces, suena, cruza(p, d, M) { entrada = p; enCurso = lleva && cable.tramos[cable.n]?.fijos.length ? cable.copia(cable.n) : null; guardaHilo(p.sala); if (p.sala !== d.sala) { S.emitir('sala', { id: d.sala, de: p.sala, nueva: !(est.vistas ||= {})[d.sala] }); est.vistas[d.sala] = true; S.guardar(); } llega(d.sala, d, M); } });
   function llega(s, d = null, M = null) {
-    S.gravedad(s === 'calcetines' ? 0 : ficha.gravedad, d ? .5 : 0); S.limite(s === 'caja' ? { centro: H.caja.centro, radio: H.caja.radio, blando: 2.2 } : null); aire(s); ponBomb(); letra(s, true); if (M && lleva) { mano.position.applyMatrix4(M); mano.quaternion.premultiply(q4.setFromRotationMatrix(M)); } ponHilo(s, d); reparte(s);
+    S.gravedad(s === 'calcetines' ? 0 : ficha.gravedad, d ? .5 : 0); S.limite(s === 'caja' ? { centro: H.caja.centro, radio: H.caja.radio, blando: 2.2 } : null); aire(s); ponBomb(); letra(s, true); if (M && lleva) { mano.position.applyMatrix4(M); mano.quaternion.premultiply(q4.setFromRotationMatrix(M)); } ponHilo(s, d, M); reparte(s);
   }
 
   /* ---- el cable: se clava donde se entra, pasa por la bombilla y sale por donde se sigue */
   const limita = p => { const s = aqui(), x0 = SALAS[s].x, [a, b, y1, z0, z1] = LIM[s]; if (bola(s)) { ve.set(x0 + BOLA.c[0], BOLA.c[1], BOLA.c[2]); de.subVectors(p, ve); const r = de.length(); if (r > 2.86) p.copy(ve).addScaledVector(de, 2.86 / r); return; } p.y = topa(p.y, .02, y1); for (const [q] of suyos(s)) { ve.copy(p).applyMatrix4(q.I); if (abs(ve.x) < .8 && ve.z < .2 && ve.z > -LARGO) { p.y = min(p.y, 2.2); return; } } p.x = topa(p.x, x0 + a, x0 + b); p.z = topa(p.z, z0 + .03, z1 - .03); }, bola = s => s === 'calcetines';
-  const cable = crearCable(S, { tramos: 3, nudos: 40, cada: 3, limita, largoMax: 15, zona: '' }), hilos = {}, inicio = V3(), g0 = () => bola(aqui()) ? 0 : .85; let desdeFondo = 0, sale = null;
+  let enCurso = null; const cable = crearCable(S, { tramos: 3, nudos: 40, cada: 3, limita, largoMax: 15, zona: '' }), hilos = {}, inicio = V3(), g0 = () => bola(aqui()) ? 0 : .85; let desdeFondo = 0, cierre = null;
   const guardaHilo = s => { const l = []; for (let i = 0; i < min(cable.n, 2); i++) l.push(cable.copia(i)); if (l.length) hilos[s] = l; }, asienta = () => { for (let i = 0; i < 100; i++) cable.paso(1 / 60, g0()); };
-  function ponHilo(s, d) {
-    cable.corta(0); sale = null; const h = est.hilos[s] || {}; if (hilos[s]) for (const c of hilos[s]) cable.pega(c); else { const a = s === 'rellano' ? gancho.rellano : h.entra && D[h.entra].clavo; if (a) { cable.empieza(a); if (s !== 'rellano') cable.pon(gancho[s], [], 1.05); if (h.sale) cable.pon(D[h.sale].clavo, [], 1.05); if (cable.n) { asienta(); for (let i = 0; i < cable.n; i++) cable.enciende(i, 1, 0); } } }
-    if (!lleva) { if (s === 'rellano' && !cable.n) cable.corta(0); return; } if (d) { inicio.set(-.4, 2.0, -LARGO + .14).applyMatrix4(d.W); desdeFondo = 1; } else inicio.copy(s === 'rellano' ? gancho.rellano : h.entra ? D[h.entra].clavo : gancho[s]); cable.corta(cable.n); cable.empieza(inicio); cable.enciende(cable.n, .55, 0);
+  function ponHilo(s, d, M) {
+    cable.corta(0); const h = est.hilos[s] || {}; if (hilos[s]) for (const c of hilos[s]) cable.pega(c); else { const a = s === 'rellano' ? gancho.rellano : h.entra && D[h.entra].clavo; if (a) { cable.empieza(a); if (s !== 'rellano') cable.pon(gancho[s], [], 1.05); if (h.sale) cable.pon(D[h.sale].clavo, [], 1.05); if (cable.n) { asienta(); for (let i = 0; i < cable.n; i++) cable.enciende(i, 1, 0); } } }
+    if (!lleva) { if (s === 'rellano' && !cable.n) cable.corta(0); return; } if (d) { inicio.set(-.4, 2.0, -LARGO + .14).applyMatrix4(d.W); desdeFondo = 1; if (M && enCurso) { cable.corta(cable.n); cable.sigue(enCurso, M); return; } } else inicio.copy(s === 'rellano' ? gancho.rellano : h.entra ? D[h.entra].clavo : gancho[s]); cable.corta(cable.n); cable.empieza(inicio); cable.enciende(cable.n, .55, 0);
   }
 
   /* ---- el carrete */
@@ -109,7 +109,7 @@ function vida(S, { est, az, T, H, puertas, D, agujero }) {
     get sala() { return aqui(); }, lleva: (id, o) => va(id, o),
   };
   /** Pone al capitán en una sala sin pasar por las puertas: al retomar. */
-  function va(s) { if (s !== R.sala || R.modo !== 'fuera') { guardaHilo(R.sala); R.sala = s; R.modo = 'fuera'; R.p = R.d = null; entrada = null; for (const p of puertas) { p.hoja.abre = false; p.hoja.k = 0; p.hoja.puesta = null; } llega(s); luces(s, 0); } }
+  function va(s) { if (s !== R.sala || R.modo !== 'fuera') { guardaHilo(R.sala); entrada = null; R.limpia(s); llega(s); luces(s, 0); } }
   const salaEn = p => { let m = null, d = 1e9; for (const [s, q] of Object.entries(SALAS)) { const k = abs(p.x - q.x); if (k < d) { d = k; m = s; } } return m; };
   let tarde = 0, puesto = false;
   return {
@@ -121,7 +121,10 @@ function vida(S, { est, az, T, H, puertas, D, agujero }) {
       if (lleva) {
         const cam = S.camara; de.crossVectors(c.mira, arriba).normalize(); ve.copy(cam.position).addScaledVector(c.mira, .5).addScaledVector(de, .26); ve.y -= .3; mano.position.lerp(ve, 1 - exp(-dt * 18)); m4.lookAt(c.mira, de.set(0, 0, 0), arriba); mano.quaternion.slerp(q4.setFromRotationMatrix(m4), 1 - exp(-dt * 12)); const v = hypot(c.vel.x, c.vel.y, c.vel.z); gira += v * dt;
         if (desdeFondo && R.modo === 'fuera' && R.d) { desdeFondo = max(0, desdeFondo - dt * 2.2); de.set(-.4, 2.0, -LARGO + .14).applyMatrix4(R.d.W); inicio.lerpVectors(R.d.clavo, de, suave(0, 1, desdeFondo)); const L = cable.tramos[cable.n]; if (L?.fijos[0]) L.fijos[0].p.copy(inicio), L.quieto = 0; }
-        if (R.modo === 'cerrando' && !sale && luz && !con(R.d.sala) && cable.n < 2 && !est.hilos[s]?.sale) { sale = R.p; (est.hilos[s] ||= {}).sale = R.p.id; const n = cable.n; if (cable.tramos[n]?.fijos.length) { cable.cuelga(R.p.clavo, [], 1.05); cable.enciende(n, 1, .3); } }
+        if (R.modo === 'cerrando') {   // lo que se lleva tendido entra con el capitán: la punta de atrás se va colando por la rendija
+          if (!cierre) { const n = cable.n, h = est.hilos[s] ||= {}; if (luz && !con(R.d.sala) && n < 2 && !h.sale && cable.tramos[n]?.fijos.length) { h.sale = R.p.id; cable.cuelga(R.p.clavo, [], 1.05); cable.enciende(n, 1, .3); cable.enciende(n + 1, .55, .3); } else if (R.fondo.y < -50 && cable.tramos[n]) { cable.corta(n); cable.empieza(R.p.clavo); cable.enciende(n, .55, 0); } cierre = (cable.tramos[cable.n]?.fijos[0]?.p || R.p.clavo).clone(); }
+          const L = cable.tramos[cable.n]; if (L?.fijos[0]) { L.fijos[0].p.lerpVectors(cierre, de.set(.4, 2.0, -.14).applyMatrix4(R.p.W), suave(0, 1, 1 - R.p.hoja.k)); L.quieto = 0; }
+        } else cierre = null;
         cable.mano(de.copy(mano.position).addScaledVector(c.mira, .06)); if (cable.tira > .97 && t - avisado > 9) { avisado = t; S.aviso('El carrete no se acaba. La paciencia del cable, sí.'); } vela.fuerza += ((luz ? .16 : .62) - vela.fuerza) * min(1, dt * 4); vela.x = mano.position.x; vela.y = mano.position.y + .12; vela.z = mano.position.z;
       } else mano.brillo = 1; cable.paso(dt, g0()); bomb.rotation.z = .05 * sin(t * 1.1) * exp(-topa(t - tarde, 0, 4)); if (s === 'calcetines') { giro.rotation.y += dt * (luz ? .03 : .09); giro.position.y = H.calcetines.giro.y + .05 * sin(t * .4); }
     },
@@ -136,7 +139,7 @@ const GATOS = () => Object.fromEntries([['rellano', .95, -5.7], ['armario', .72,
 /** Lo que cambia de sitio cuando no se mira: sombreros, un carro de maletas, un peón, una aceituna. */
 function inquietos(S, { az, H, con, aqui, seVe }) {
   const L = [], pon = (s, id, partes, sitios, o = {}) => { const i = az() * sitios.length | 0, m = S.movil(C.compacta(partes), { en: por(base(s), lugar(...sitios[i].slice(0, 3), 0, sitios[i][3] || 0)), zona: s, id, choca: !!o.choca }); L.push({ s, m, i, r: o.r || .4, sitios: sitios.map(q => ({ p: V3(q[0] + SALAS[s].x, q[1], q[2]), ry: q[3] || 0 })), t: 1 + az() * 2, gira: o.gira }); return m; };
-  pon('armario', 'chistera', P.chistera('#2e2c38'), H.armario.sombreros, { r: .2 }); pon('armario', 'gorro', P.gorro('#2c7c86', '#e8b45c'), H.armario.sombreros.slice().reverse(), { r: .2 }); pon('armario', 'botas', [...C.mueve(C.bota('#e0a34c', 1.3), -.085), ...C.mueve(C.bota('#e0a34c', 1.3), .085, 0, .03)], [[.3, 0, -6.35, .2], [-.45, 0, -4.2, 2.6], [.5, 0, -3.9, -1.2], [-.35, 0, -1.6, .5]], { r: .3 });
+  pon('armario', 'chistera', P.chistera('#2e2c38'), H.armario.sombreros, { r: .2 }); pon('armario', 'gorro', P.gorro('#2c7c86', '#e8b45c'), H.armario.sombreros.slice().reverse(), { r: .2 }); pon('armario', 'botas', [...C.mueve(P.botin('#e0a34c', 1.3), -.085), ...C.mueve(P.botin('#e0a34c', 1.3), .085, 0, .03)], [[.3, 0, -6.35, .2], [-.45, 0, -4.2, 2.6], [.5, 0, -3.9, -1.2], [-.35, 0, -1.6, .5]], { r: .3 });
   pon('hotel', 'maletas', P.carro(az), [[.62, 0, -8.55, PI / 2], [-.62, 0, -10.0, PI / 2 + .1], [.6, 0, -3.0, PI / 2 - .06], [-.6, 0, -5.45, PI / 2]], { r: .8, choca: true }); pon('carton', 'peon', peon(), [[1.2, 0, -5.9, 0], [-2.7, 0, -2.4, 0], [2.6, 0, -3.8, 0], [-1.3, 0, -5.9, 0], [1.2, 0, -.8, 0]], { r: .5, choca: true });
   pon('fichero', 'carrito', carritoLibros(az), H.fichero.carrito, { r: .5, choca: true }); pon('nevera', 'aceituna', P.aceituna(), H.nevera.sitios, { r: .5 }); pon('nevera', 'huevo', P.huevo(.19, '#eac9a4'), H.nevera.huevo, { r: .4 });
   const cabe = (l, j) => { const q = l.sitios[j].p, c = S.capitan.pos; if (hypot(q.x - c.x, q.z - c.z) < 1.25 + l.r * .5) return false; return !L.some(o => o !== l && o.s === l.s && hypot(o.m.position.x - q.x, o.m.position.z - q.z) < (o.r + l.r) * .8 && abs(o.m.position.y - q.y) < .5); };
