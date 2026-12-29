@@ -255,7 +255,7 @@ function zonas(S, abre) {
   const ojo = S.camara?.position || V3(), dentro = () => abs(Math.hypot(ojo.x, ojo.z - CZ) - RM) < W + .05 && ojo.y > -.6 && ojo.y < 5, mira = (fi, r, patio) => { const [x, , z] = A(fi, r, 0), nx = -sin(fi), nz = cos(fi), s = patio ? -1 : 1; return () => dentro() || (((ojo.x - x) * nx + (ojo.z - z) * nz) * s > 0 && (!patio || ojo.y > 2.8 || ojo.y < 0 || Math.hypot(ojo.x, ojo.z - CZ) < RM)); };
   for (const s of SALAS) for (const o of s.ojos) { const r = o.patio ? RM - W - .1 : RM + W + .1; h(s.id, o.patio ? 'patio' : 'costado', en(o.fi, r, s.y + o.y, 0), o.r * 2 + .1, o.r * 2 + .1, mira(o.fi, r, o.patio)); }
   for (const g of [267, 277, 287, 297]) h('proa', 'costado', Me(g, RM + W + .06, 1.28 + 1.45, FUERA), 1.18, 1.5, mira(G(g), RM + W + .06)); h('recibidor', 'costado', lugar(0, 1.1, -.1), 1.2, 2.3, abre.calle); h('recibidor', 'proa', Me(338, RM, 1.28 + 1.0, AVANZA), 1.1, 2.1); h('proa', 'fuelle', Me(-44, 6.1, BOCA.y, FUERA), 2.1, 2.1, () => abre.boca() || hypot(ojo.x, ojo.z - CZ) > 6.1); h('fuelle', 'costado', Me(-44, 9.3, BOCA.y, FUERA), 2.6, 2.6);
-  S.limite({ centro: { x: .5, y: .8, z: 1.5 }, radio: 15, blando: 5 }); S.libelula?.({ en: { x: 3.6, y: -1.3, z: 13.6, ry: .5 }, zona: 'fuera', salida: false }); S.salida({ en: V3(3.1, .3, 12.5), radio: 2.6, texto: 'Volver a la Libélula' });
+  S.limite({ centro: { x: .5, y: .8, z: 1.5 }, radio: 15, blando: 5 }); S.libelula?.({ en: { x: 3.6, y: -1.3, z: 13.6, ry: .5 }, zona: 'fuera', salida: false }); S.salida({ en: V3(3.1, .3, 12.5), radio: 2.6, texto: 'Volver a la Libélula' }).atraves = true;
 }
 function luces(S, C0) {
   // dormida: el sol, la claridad del agujero, un quinqué que nadie ha apagado y poco más

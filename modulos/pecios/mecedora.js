@@ -224,7 +224,7 @@ function zonas(S, abierta) {
   // por dónde se ve de un sitio a otro
   const h = (a, b, en, ancho, alto, abierto = null) => S.hueco?.({ entre: [a, b], en, ancho, alto, abierto }), siempre = (a, b) => h(a, b, lugar(0, 0, 0), 90, 90); siempre('costado', 'fuera'); siempre('costado', 'casco'); h('costado', 'recibidor', lugar(0, 1.1, -.03), 1.3, 2.3, abierta); h('recibidor', 'cocina', lugar(0, 1.15, -2.28), 1.3, 2.4); h('cocina', 'cabina', lugar(0, 1.15, -6.73), 2.2, 2.4); h('cocina', 'litera', lugar(-2.95, 1.15, -4.5, 0, PI / 2), 1.3, 2.4); h('cocina', 'cuna', lugar(2.95, 1.15, -4.5, 0, PI / 2), 1.3, 2.4);
   for (const [q, s] of [['litera', -1], ['cuna', 1]]) h(q, 'costado', lugar(s * 5.85, 1.44, -4.5, 0, PI / 2), .75, .75); h('cocina', 'costado', lugar(0, 2.85, -4.5, PI / 2), 1, 1); for (const [a, w] of [[27, 1.35], [53, 1.35], [90, 2.3], [127, 1.35], [153, 1.35]]) { const f = a * PI / 180; h('cabina', 'costado', lugar(-2.68 * cos(f), 1.6, -8.4 - 2.6 * sin(f), 0, Math.atan2(-cos(f), -sin(f))), w, 1.45); }
-  S.limite({ centro: { x: 0, y: .8, z: 1 }, radio: 15, blando: 5 }); S.libelula?.({ en: { x: 3.4, y: -1.2, z: 13.5, ry: .5 }, zona: 'fuera', salida: false }); S.salida({ en: V3(3.0, .3, 12.4), radio: 2.6, texto: 'Volver a la Libélula' });
+  S.limite({ centro: { x: 0, y: .8, z: 1 }, radio: 15, blando: 5 }); S.libelula?.({ en: { x: 3.4, y: -1.2, z: 13.5, ry: .5 }, zona: 'fuera', salida: false }); S.salida({ en: V3(3.0, .3, 12.4), radio: 2.6, texto: 'Volver a la Libélula' }).atraves = true;
 }
 /** Lo suelto de dentro y todo lo que se lee o se mira. */
 function dentro(S, P, F) {

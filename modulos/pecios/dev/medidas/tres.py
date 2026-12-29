@@ -6,7 +6,7 @@ for a in sys.argv[5:]:
     g=f'/tmp/tres-{os.getpid()}.js'
     open(g,'w').write("""// p
 const m = window.motor || sitio.motor; m.capitan.calma = true; const cv = document.querySelector('canvas'), W = cv.width, H = cv.height, c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const x = c2.getContext('2d', { willReadFrequently: true });
-const q = [], ci = []; m.sitio.raiz.traverse(o => { if (o.material === m.sitio.materia.previa) q.push(o); else if (o.userData.cubre && o.material && !o.material.transparent && o.renderOrder > 20) ci.push(o); });
+const q = [], ci = []; m.sitio.raiz.traverse(o => { if (o.material && o.material === m.sitio.materia.previa) q.push(o); else if (o.userData.cubre && o.material && !o.material.transparent && o.renderOrder > 20) ci.push(o); });
 const pon = (p, c) => { for (const o of q) o.visible = p; for (const o of ci) { if (c !== o.renderOrder > 20) o.renderOrder += c ? 100 : -100; } };
 const foto = () => { sitio.pintar(); x.drawImage(cv, 0, 0); return x.getImageData(0, 0, W, H).data; };
 const mide = () => { const t = []; for (let i = 0; i < 5; i++) { const a = performance.now(); sitio.pintar(); x.drawImage(cv, 0, 0, 2, 2); x.getImageData(0, 0, 1, 1); t.push(performance.now() - a); } t.sort((a, b) => a - b); return t[2]; };
