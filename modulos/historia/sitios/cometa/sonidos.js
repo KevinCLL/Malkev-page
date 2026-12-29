@@ -9,9 +9,9 @@ export function crearSonidos(S, { andares: A, geiseres, vistas }) {
   A.alCaer = d => { const f = Math.min(1, 0.3 + d.fuerza * 0.3); so.tono({ hz: 76, a: 34, dura: 0.34, fuerza: 0.16 * f, eco: 0.3 }); so.ruido({ hz: 380, q: 0.8, dura: 0.3, fuerza: 0.09 * f, eco: 0.2 }); so.ruido({ hz: 3400, a: 1200, q: 1.2, dura: 0.7, fuerza: 0.022 * f, retraso: 0.08, eco: 0.2 }); S.emitir('caida', { segundos: d.segundos, metros: d.metros, motivo: d.motivo }); };
   A.alRozar = (q, f) => { const hz = 3000 / (0.7 + q.H * 0.36); so.golpe({ tipo: 'vidrio', tono: 1.5 - q.H * 0.12, fuerza: Math.min(1, 0.4 + f * 0.4) }); so.campana({ hz, dura: 3.2, fuerza: 0.03 + 0.03 * Math.min(1, f), eco: 1.5 }); so.campana({ hz: hz * 1.498, dura: 2.2, fuerza: 0.014, retraso: 0.05, eco: 1.5 }); S.emitir('cuchilla', { alto: q.H }); };
   return { paso(dt) {
-    const d = geiseres.dentro; dentro.fuerza(d * 0.85, 0.35); hondo.fuerza(d * 0.5, 0.6); if ((grano -= dt * (1 + d * 16)) < 0 && d > 0.05) { grano = azar(0.3, 1.6); so.ruido({ hz: azar(2600, 7200), q: 6, dura: 0.025, fuerza: 0.05 * d, eco: 0.1 }); }
+    const d = geiseres.dentro; dentro.fuerza(d * 0.55, 0.35); hondo.fuerza(d * 0.3, 0.6); if ((grano -= dt * (1 + d * 16)) < 0 && d > 0.05) { grano = azar(0.3, 1.6); so.ruido({ hz: azar(2600, 7200), q: 6, dura: 0.025, fuerza: 0.05 * d, eco: 0.1 }); }
     if (A.carga > 0.02) { if ((carga -= dt) <= 0) { carga = 0.2; so.tono({ hz: 96 + 150 * A.carga, a: 104 + 160 * A.carga, dura: 0.24, fuerza: 0.022, ataque: 0.05, eco: 0.2 }); } if (A.carga >= 1 && !lleno) { lleno = true; so.tono({ hz: 1760, dura: 0.05, fuerza: 0.018, eco: 0.2 }); } } else { carga = 0; lleno = false; }
-    if (A.sopla) { A.sopla = 0; if ((sopla -= dt) <= 0) { sopla = 0.17; so.ruido({ hz: 2300 * azar(0.9, 1.1), q: 0.8, dura: 0.26, fuerza: 0.035, ataque: 0.04, eco: 0.2 }); } }
+    if (A.sopla) { A.sopla = 0; if ((sopla -= dt) <= 0) { sopla = 0.17; so.ruido({ hz: 2300 * azar(0.9, 1.1), q: 0.8, dura: 0.26, fuerza: 0.065, ataque: 0.04, eco: 0.2 }); } }
     const v = vistas.actual; if (v?.id === 'charca' && !v.hecha && Math.random() < dt * 9) so.ruido({ hz: azar(1800, 6400), q: 9, dura: azar(0.02, 0.06), fuerza: azar(0.015, 0.05), eco: 0.5 });
   } };
 }
