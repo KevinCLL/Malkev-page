@@ -19,15 +19,19 @@ export function coser(partes, S) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aColor', new THREE.BufferAttribute(C, 4)); g.setAttribute('aTipo', new THREE.BufferAttribute(T, 2)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); return g;
 }
+/** Lo que hace `tapar`, ya hecho para las cosas de Umbra: umbra/tapa.json, que se rehace con pruebas/umbra-tapa.cjs. Si una cosa cambia de forma y no casa, se calcula aquí, como siempre. */
+const hechas = fetch(new URL('./tapa.json', import.meta.url)).then(r => r.ok ? r.json() : null).catch(() => null);
 /** Cuánto cielo ve cada vértice, mirando unos cuantos rayos cortos: lo que oscurece rincones y bajos. Lo deja en aTipo.x. `suelo`: altura del suelo, que también tapa. */
 export async function tapar(g, respiro = async () => {}, { rayos = 12, lejos = 0.7, suelo = -1e3 } = {}) {
-  const P = g.attributes.position.array, N = g.attributes.normal.array, T = g.attributes.aTipo.array, I = g.index.array, t = new Float32Array(I.length * 3), r = dado(9), D = Array.from({ length: rayos }, (_, i) => { const z = (i + 0.5) / rayos, a = i * 2.39996, q = Math.sqrt(1 - z); return [Math.cos(a) * q, Math.sqrt(z), Math.sin(a) * q]; }), cache = new Map(); void r;
+  const P = g.attributes.position.array, N = g.attributes.normal.array, T = g.attributes.aTipo.array, I = g.index.array, clave = `${P.length / 3}-${I.length}`, hecha = (await hechas)?.[clave];
+  if (hecha) { const b = atob(hecha); for (let i = 0; i < b.length; i++) T[i * 2] = b.charCodeAt(i) / 255; return g; }
+  const t = new Float32Array(I.length * 3), r = dado(9), D = Array.from({ length: rayos }, (_, i) => { const z = (i + 0.5) / rayos, a = i * 2.39996, q = Math.sqrt(1 - z); return [Math.cos(a) * q, Math.sqrt(z), Math.sin(a) * q]; }), cache = new Map(); void r;
   for (let i = 0; i < I.length; i++) for (let e = 0; e < 3; e++) t[i * 3 + e] = P[I[i] * 3 + e]; const b = new Bvh(t); await respiro();
   for (let i = 0; i < P.length / 3; i++) {
     const nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2], x = P[i * 3] + nx * 0.006, y = P[i * 3 + 1] + ny * 0.006, z = P[i * 3 + 2] + nz * 0.006, k = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`; let w = cache.get(k);
-    if (w === undefined) { const s = nz >= 0 ? 1 : -1, a = -1 / (s + nz), c = nx * ny * a, ux = 1 + s * nx * nx * a, uy = s * c, uz = -s * nx, vx = c, vy = s + ny * ny * a, vz = -ny; let l = 0; for (const [p, q, h] of D) { const dx = ux * p + vx * h + nx * q, dy = uy * p + vy * h + ny * q, dz = uz * p + vz * h + nz * q; if (dy < 0 && y + dy * lejos < suelo) { l += 0.35 * Math.min(1, (y - suelo) / (-dy * lejos)); continue; } l += b.tapa(x, y, z, dx, dy, dz, lejos) ? 0 : 1; } w = l / D.length; cache.set(k, w); }
+    if (w === undefined) { const s = nz >= 0 ? 1 : -1, a = -1 / (s + nz), c = nx * ny * a, ux = 1 + s * nx * nx * a, uy = s * c, uz = -s * nx, vx = c, vy = s + ny * ny * a, vz = -ny; let l = 0; for (const [p, q, h] of D) { const dx = ux * p + vx * h + nx * q, dy = uy * p + vy * h + ny * q, dz = uz * p + vz * h + nz * q; if (dy < 0 && y + dy * lejos < suelo) { l += 0.35 * Math.min(1, (y - suelo) / (-dy * lejos)); continue; } l += b.tapa(x, y, z, dx, dy, dz, lejos) ? 0 : 1; } w = Math.max(0, l / D.length); cache.set(k, w); }   // lo que queda enterrado, a cero: sin tope salía negativo, y al guardarlo en un byte daba la vuelta y se encendía
     T[i * 2] = w; if (!(i & 511)) await respiro();
-  } return g;
+  } globalThis.alTapar?.(clave, T); return g;
 }
 /** Las rayas de los bordes: por cada arista viva, una cinta que mira siempre a la cámara. Devuelve null si no hay ninguna. */
 export function rayas(partes, { angulo = 34, corta = 0.02 } = {}) {

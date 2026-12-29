@@ -1,0 +1,9 @@
+// umbra-tapa.cjs [URL] · Rehace sitios/umbra/tapa.json: cuánto cielo ve cada vértice de las cosas de Umbra. Hay que pasarlo si cambia la forma de alguna.
+//   node modulos/historia/pruebas/servir.mjs 8123 &   node modulos/historia/pruebas/umbra-tapa.cjs http://127.0.0.1:8123
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), URL_ = process.argv[2] || 'http://127.0.0.1:8123', SALE = path.join(__dirname, '../sitios/umbra/tapa.json');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), todo = {}; for (const calidad of ['bajo', 'alto']) {
+    const p = await (await b.newContext({ viewport: { width: 320, height: 180 } })).newPage(); p.on('pageerror', e => console.log('[ERROR]', String(e).slice(0, 300))); await p.route('**/umbra/tapa.json', r => r.fulfill({ status: 404, body: '' })); await p.addInitScript(() => { window._t = {}; window.alTapar = (k, T) => { const u = new Uint8Array(T.length / 2); for (let i = 0; i < u.length; i++) u[i] = Math.round(T[i * 2] * 255); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); const t = btoa(s); if (window._t[k] && window._t[k] !== t) console.error('dos cosas distintas con la misma clave', k); window._t[k] = t; }; }); p.on('console', m => m.type() === 'error' && /misma clave/.test(m.text()) && (console.log(m.text()), process.exitCode = 1));
+    await p.goto(`${URL_}/modulos/historia/capitulo.html?limpio=1&prueba=1&calidad=${calidad}&cap=duermevela`); await p.waitForFunction(() => window.fallo || window.H?.M?.sitio, null, { timeout: 120000 }); Object.assign(todo, await p.evaluate(() => window._t)); await p.close(); }
+  await b.close(); fs.writeFileSync(SALE, JSON.stringify(todo)); console.log(Object.keys(todo).length, 'cosas,', Math.round(fs.statSync(SALE).size / 1024), 'KB en', SALE);
+})();

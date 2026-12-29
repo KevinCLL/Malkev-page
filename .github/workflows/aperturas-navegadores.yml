@@ -17,9 +17,9 @@ jobs:
       fail-fast: false
       matrix:
         en:
-          - { que: windows-a, maquina: windows-latest, navegador: chrome, lista: 'cuarto,farolillo,marea' }
-          - { que: windows-b, maquina: windows-latest, navegador: chrome, lista: 'duermevela,paciencia,lirio' }
-          - { que: windows-c, maquina: windows-latest, navegador: chrome, lista: 'sextante,cometa,vigia' }
+          - { que: windows-a, maquina: windows-latest, navegador: chrome, lista: 'cuarto,farolillo,marea,polilla' }
+          - { que: windows-b, maquina: windows-latest, navegador: chrome, lista: 'duermevela,paciencia,lirio,nana' }
+          - { que: windows-c, maquina: windows-latest, navegador: chrome, lista: 'sextante,cometa,vigia,linterna,grulla' }
           - { que: firefox, maquina: ubuntu-latest, navegador: firefox, lista: 'farolillo,duermevela' }
           - { que: safari, maquina: macos-latest, navegador: webkit, lista: 'farolillo,duermevela,sextante' }
     runs-on: ${{ matrix.en.maquina }}
@@ -37,18 +37,18 @@ jobs:
             entregas/repaso
       - uses: actions/checkout@v7
         with:
-          ref: 6c0e2bcea65db17cf5b8a6af2173b1eb9216c98c
+          ref: 7afcb62bfdb13e7e7e5319bcfc2ec16badefc66d
           path: principal
           sparse-checkout: modulos/historia
       # las ciudades y los pecios, de las ramas de sus hilos
       - uses: actions/checkout@v7
         with:
-          ref: a62530bf1fa3fe56cbb78d39ee5d34c160318014
+          ref: 56dfb61549f8f3f10fe9c37d02a2b0f5aea762f3
           path: ciudades
           sparse-checkout: modulos/ciudades
       - uses: actions/checkout@v7
         with:
-          ref: ebd0a11aa308e77ec449315c272a2ae64aed397e
+          ref: e6cbc31c2755f22657e45e8155f28581984a8948
           path: pecios
           sparse-checkout: modulos/pecios
       # three, las letras y los mandos del móvil, de la nave 1.9.9 construida

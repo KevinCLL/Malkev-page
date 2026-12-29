@@ -4,7 +4,7 @@
 //   dibujo, mano · cómo se ve todo en sueños    sueno · dormirse, la puerta, la escalera y la tinta    dosel · un mundo que solo se ve de lado    polvo · huellas, polvo y sombras de quien pasa
 import * as THREE from 'three';
 import * as RE from './umbra/relieve.js';
-import { tejerGrano, tejerHuellas, texturasCerca, texturasLejos } from './umbra/texturas.js';
+import { tejerHuellas, texturaGrano, texturasCerca, texturasLejos } from './umbra/texturas.js';
 import { espiar, siluetas, contactos } from './umbra/sombra.js';
 import { crearSuelo, LH } from './umbra/suelo.js';
 import { crearSol, pintarAtlas, crearCieloSueno } from './umbra/cielo.js';
@@ -16,6 +16,7 @@ import { crearDosel } from './umbra/dosel.js';
 import { crearResplandor } from './umbra/resplandor.js';
 import { crearPolvo, crearHuellas, crearSombras } from './umbra/polvo.js';
 import { piedra } from '../motor/formas.js';
+import { aparte } from '../motor/aparte.js';
 
 export const ficha = {
   id: 'umbra', nombre: 'La cara oculta de Umbra', clase: 'sitio', mundo: 'umbra', gravedad: 0.171, entorno: 'propio', vacio: true, polvo: 0, huellas: true, ventana: [0.56, 0.24, -0.79],
@@ -24,13 +25,17 @@ export const ficha = {
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lim = RE.lim, suave = RE.suave;
 const deListas = (P, I, extra = {}) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); for (const k in extra) g.setAttribute(k, extra[k]); return g; };
 
+/** Lo que es solo números se hace en otro hilo mientras dura el viaje. */
+const cuentas = aparte(new URL('./umbra/cuentas.js', import.meta.url), () => import('./umbra/cuentas.js')), tamanos = calidad => calidad === 'bajo' ? { nl: 512, ng: 256 } : { nl: RE.NL, ng: 512 };
+export const adelanta = ({ calidad }) => { const { nl, ng } = tamanos(calidad); cuentas.pide('cerca').pide('lejos', nl).pide('grano', ng); };
+
 export async function construir(S) {
   const pausa = S.respiro, vivo = !S.horno, tiempos = {}, med = async (n, f) => { const t = performance.now(), r = await f(); tiempos[n] = Math.round(performance.now() - t); return r; };
   S.zona('umbra', { nombre: 'La cara oculta de Umbra', caja: [[-70, -20, -100], [70, 60, 40]], eco: 0, exterior: true, centro: [0, 1.6, -20], se_ve: () => [] }); S.zona('debajo', { caja: [[-60, -60, -60], [-59, -59, -59]], sondas: false, reflejo: false });
   S.sol({ dir: RE.SOL, color: '#fff1e2', fuerza: 5.2, grosor: 0.6 }); S.ambiente({ cielo: '#7a68b8', suelo: '#2c2147', fuerza: 0.05, minimo: 0.02 }); S.exposicion(0.62, 2.0);
 
-  const { malla, fino } = await med('levantar', () => RE.levantar(pausa)); S.progreso(0.25, 'Alisando la ceniza'); const alto = (x, z) => RE.altura(malla, x, z), E = espiar(S);
-  const m = await med('mallar', () => RE.mallar(malla, (x, z) => { const d = Math.hypot(x, z); return d < 42 ? 0.016 : 0.016 + (d - 42) * 0.004; }, pausa)), gSuelo = deListas(m.P, m.I); S.choque(gSuelo, { suelo: 8 });
+  cuentas.respiro = pausa; if (vivo) adelanta(S); const m = await med('cerca', () => cuentas.da('cerca')), { malla, sombra } = m; S.progreso(0.25, 'Alisando la ceniza'); const alto = (x, z) => RE.altura(malla, x, z), E = espiar(S);
+  const gSuelo = deListas(m.P, Array.from(m.I)); S.choque(gSuelo, { suelo: 8 });
   const puntos = {}; for (const [k, c] of Object.entries(RE.COSAS)) puntos[k] = V3(c.x, alto(c.x, c.z), c.z);
   { // un suelo tosco que nadie ve: es el que devuelve a las cosas la luz de la ceniza
     const P = [], I = [], n = 40, L = 84; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = RE.CX + (i / n - 0.5) * L, z = RE.CZ + (j / n - 0.5) * L; P.push(x, alto(x, z) - 0.05, z); if (i && j) { const o = j * (n + 1) + i; I.push(o - n - 2, o - 1, o - n - 1, o - n - 1, o - 1, o); } } const g = deListas(P, I); g.computeVertexNormals(); S.pieza(g, { tipo: 'liso', color: '#4d455c', rugosidad: 1 }, { zona: 'debajo', choca: false, fino: 9 }); }
@@ -41,16 +46,16 @@ export async function construir(S) {
 
   // ——— lo que se ve ———
   for (const q of rocas) E.lista.push([formas[q.f][q.R > 0.3 ? 1 : 0], q.M, 1]);
-  const M = RE.N + 1, bajo = S.calidad === 'bajo', kS = bajo ? 0.5 : 1; const sombra = await med('sombras', async () => RE.sombras(fino, M, RE.PASO)); await pausa(); const cielo = await med('cielos', () => RE.cielos(malla, pausa)); S.progreso(0.4, 'Buscando el sol');
-  const contacto = await med('contactos', () => contactos(E.lista, alto, pausa)), aX = (a, b) => [RE.EA[0] * a + RE.EB[0] * b, RE.EA[1] * a + RE.EB[1] * b];
-  const cerca = await med('texturas', () => texturasCerca({ fino, sombra, cielo, contacto, aX, tono: (i, j) => 0.5 + 0.16 * RE.ruido(i * 0.021 + 7, j * 0.021) + 0.12 * RE.ruido(i * 0.006, j * 0.0085 + 40) }, pausa)); S.progreso(0.5, 'Barriendo el horizonte');
-  const nl = bajo ? 512 : RE.NL, H = await med('lejania', () => RE.lejania(pausa, nl)), lejos = await med('lejos', async () => texturasLejos(H, RE.sombras(H, nl, RE.LADO_L / nl), nl, RE.LADO_L / nl, aX, pausa));
-  const grano = await med('grano', () => tejerGrano(bajo ? 256 : 512, pausa)), huella = tejerHuellas(), silueta = await med('siluetas', () => siluetas(E.lista, kS, pausa)), casillas = new Uint8Array(LH * LH * 4), pisa = new THREE.DataTexture(casillas, LH, LH); pisa.magFilter = pisa.minFilter = THREE.NearestFilter; pisa.needsUpdate = true;
+  const M = RE.N + 1, bajo = S.calidad === 'bajo', kS = bajo ? 0.5 : 1, { nl, ng } = tamanos(S.calidad); S.progreso(0.4, 'Buscando el sol');
+  const contacto = await med('contactos', () => contactos(E.lista, alto, pausa));
+  const cerca = await med('texturas', () => texturasCerca({ R: m.R, A: m.A, cielo: m.cielo, contacto, tono: (i, j) => 0.5 + 0.16 * RE.ruido(i * 0.021 + 7, j * 0.021) + 0.12 * RE.ruido(i * 0.006, j * 0.0085 + 40) }, pausa)); S.progreso(0.5, 'Barriendo el horizonte');
+  const L = await med('lejos', () => cuentas.da('lejos', nl)), { H } = L, lejos = texturasLejos(L, nl);
+  const grano = texturaGrano(await med('grano', () => cuentas.da('grano', ng)), ng), huella = tejerHuellas(), silueta = await med('siluetas', () => siluetas(E.lista, kS, pausa)), casillas = new Uint8Array(LH * LH * 4), pisa = new THREE.DataTexture(casillas, LH, LH); pisa.magFilter = pisa.minFilter = THREE.NearestFilter; pisa.needsUpdate = true;
   const suelo = crearSuelo(S, { cerca, lejos, grano, huella, pisa, sombra: silueta, kSombra: kS }), C = suelo.comun; S.alAcabar(() => { for (const t of [cerca.relieve, cerca.alto, cerca.mate, lejos.relieve, lejos.alto, grano, huella, silueta, pisa]) t.dispose(); });
   { const T = Array.from({ length: 16 }, () => []), P = m.P, I = m.I; for (let i = 0; i < I.length; i += 3) { const x = (P[I[i] * 3] + P[I[i + 1] * 3] + P[I[i + 2] * 3]) / 3, z = (P[I[i] * 3 + 2] + P[I[i + 1] * 3 + 2] + P[I[i + 2] * 3 + 2]) / 3, [u, v] = RE.aRejilla(x, z); T[Math.min(3, Math.floor((u / RE.LADO + 0.5) * 4)) + 4 * Math.min(3, Math.floor((v / RE.LADO + 0.5) * 4))].push(I[i], I[i + 1], I[i + 2]); }
     for (const t of T) { const de = new Map(), Q = [], J = t.map(i => { let j = de.get(i); if (j === undefined) { de.set(i, j = Q.length / 3); Q.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); } return j; }), g = deListas(Q, J); g.computeBoundingSphere(); S.propio(new THREE.Mesh(g, suelo.suelo)); } gSuelo.dispose();
     for (const { P: Q, I: J } of RE.mallarLejos(H, nl, malla, bajo ? { porGajo: 40, anillos: 40 } : undefined)) { const g = deListas(Q, J); g.computeBoundingSphere(); S.propio(new THREE.Mesh(g, suelo.fuera)); } }
-  S.progreso(0.62, 'Afilando el lápiz'); const D = crearDibujo(S, suelo);
+  cuentas.respiro = null; S.progreso(0.62, 'Afilando el lápiz'); const D = crearDibujo(S, suelo);
   { // las piedras, en cuatro montones para no dibujar los que quedan detrás
     const T = [0, 1, 2, 3].map(() => ({ P: [], N: [], C: [], T: [], I: [] })), v = V3(), nm = new THREE.Matrix3(); for (const q of rocas) { const t = T[(q.x > 0 ? 1 : 0) + (q.z > -26 ? 2 : 0)], g = formas[q.f][bajo ? 0 : q.R > 0.5 ? 2 : q.R > 0.16 ? 1 : 0], p = g.attributes.position, n = g.attributes.normal, b = t.P.length / 3, y0 = alto(q.x, q.z); nm.getNormalMatrix(q.M); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(q.M); t.P.push(v.x, v.y, v.z); const h = (v.y - y0) / q.R; v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); t.N.push(v.x, v.y, v.z); t.C.push(1, 1, 1, q.tono); t.T.push(lim(0.40 + 0.25 * v.y + 0.75 * h), 0); } const I = g.index ? g.index.array : Array.from({ length: p.count }, (_, i) => i); for (const i of I) t.I.push(i + b); }
     for (const t of T) { const g = deListas(t.P, t.I, { normal: new THREE.Float32BufferAttribute(t.N, 3), aColor: new THREE.Float32BufferAttribute(t.C, 4), aTipo: new THREE.Float32BufferAttribute(t.T, 2) }); g.computeBoundingSphere(); S.propio(new THREE.Mesh(g, D.roca)); } }
