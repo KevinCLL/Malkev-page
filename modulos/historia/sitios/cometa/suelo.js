@@ -14,7 +14,7 @@ vec3 solDe(vec4 D){ float h = atan(D.x*uFase.y - D.y*uFase.x, dot(D.xy, uFase)),
 float capsulas(vec3 p, vec3 L){
   float libre = 1.; for (int i = uCero; i < ${CUERPOS}; i++) {
     vec4 A = uCuerA[i], Q = uCuerB[i]; if (A.w <= 0.) continue; vec3 ab = Q.xyz - A.xyz, w = p - A.xyz; float b = dot(L, ab), c = dot(ab, ab), q = dot(L, w), e = dot(ab, w), s = clamp((e - b*q)/max(c - b*b, 1e-4), 0., 1.), t = b*s - q;
-    if (t > 0.) { float r = mix(A.w, Q.w, s), k = t*.0218 + .004; libre *= 1. - (1. - smoothstep(r - k, r + k, length(w + L*t - ab*s)))*min(1., r*1.2/k); }
+    if (t > 0.) { float r = mix(A.w, Q.w, s), k = min(t*.0218 + .004, .05 + t*.004); libre *= 1. - (1. - smoothstep(r - k, r + k, length(w + L*t - ab*s)))*min(1., r*1.2/k); }
   } return libre;
 }
 float cuerpos(vec3 p){ vec3 v = p - uCuerCaja.xyz; float t = dot(v, uSolDir); vec3 q = v - uSolDir*t; return t > uCuerCaja.w || dot(q, q) > uCuerCaja.w*uCuerCaja.w ? 1. : capsulas(p, uSolDir); }

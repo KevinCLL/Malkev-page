@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CENTRO, G, radio, vertical } from './forma.js';
 import { alturaRoca } from './rocas.js';
+import { OJO } from '../../motor/capitan.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), suave = (a, b, x) => { const t = lim((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const V_MIN = 0.85, V_MAX = 3.35;
@@ -10,7 +11,7 @@ export const V_MIN = 0.85, V_MAX = 3.35;
 /** `rocas` y `hojas`: las de rocas.js, medidas desde el centro del cometa. `topes`: bolas en el mundo, { x, y, z, r }. */
 export function crearAndares(S, { R, rocas = [], hojas = [], topes = [] }) {
   const [CX, CY, CZ] = CENTRO, u3 = [0, 1, 0], casillas = new Map(), clave = (x, y, z) => ((x + 512) >> 3) * 16384 + ((y + 512) >> 3) * 128 + ((z + 512) >> 3), guarda = (p, r, q) => { const v = new Set(), n = Math.ceil(r / 8); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (let k = -n; k <= n; k++) v.add(clave(p[0] + lim(i * 8, -r, r), p[1] + lim(j * 8, -r, r), p[2] + lim(k * 8, -r, r))); for (const c of v) { let L = casillas.get(c); if (!L) casillas.set(c, L = { rocas: [], hojas: [] }); (q.H ? L.hojas : L.rocas).push(q); } }; for (const q of rocas) guarda(q.c, q.w + 0.9, q); for (const q of hojas) guarda(q.p, Math.max(q.H, 1.2), q);
-  const A = { up: V3(0, 1, 0), carga: 0, aire: 0, metros: 0, vuelo: null, andar: 2.3, correr: 3.7, fuerzas: null, meta: null, chorro: null, alRozar: null, alSaltar: null, alCaer: null, aro: V3(), hayAro: 0, quieto: 0, libre: true, fuerzaSalto: 1 };
+  const A = { up: V3(0, 1, 0), carga: 0, aire: 0, metros: 0, vuelo: null, andar: 2.3, correr: 3.7, fuerzas: null, meta: null, chorro: null, alRozar: null, alSaltar: null, alCaer: null, aro: V3(), hayAro: 0, quieto: 0, libre: true, fuerzaSalto: 1, frente: V3(0, 0, -1), derecha: V3(1, 0, 0), baja: 0, fase: 0 };
   const nor = V3(), f = V3(), r = V3(), want = V3(), a = V3(), b = V3(), q = new THREE.Quaternion(), desde = V3(), t1 = V3(), t2 = V3(), p = V3(), v = V3(), sal = V3(), emp = V3();
   /** Altura sobre el suelo (o sobre una roca) a lo largo de la vertical. Deja la vertical en u3. */
   function altura(x, y, z, conRocas = true) {
@@ -37,6 +38,7 @@ export function crearAndares(S, { R, rocas = [], hojas = [], topes = [] }) {
   function salta(c, V0, motivo = 'salto') { c.vel.copy(V0); c.enSuelo = false; A.aire = 0; desde.copy(c.pos); A.vuelo = motivo; c.pos.addScaledVector(A.up, 0.02); A.alSaltar?.({ motivo, v: V0.length() }); }
   let zancada = 0;
   A.paso = (dt, o, c) => {
+    quien = c;
     if (!A.listo) { A.listo = true; altura(c.pos.x, c.pos.y, c.pos.z); a.set(...u3); q.setFromUnitVectors(A.up, a); c.base.premultiply(q); A.up.copy(a); c.enSuelo = true; }
     if (!A.libre) { c.vel.set(0, 0, 0); c.rapidez = 0; return; }
     const n = Math.max(1, Math.ceil(dt / 0.0125)), h = dt / n; for (let i = 0; i < n; i++) {
@@ -47,7 +49,7 @@ export function crearAndares(S, { R, rocas = [], hojas = [], topes = [] }) {
         const g = cuesta(c.pos, A.up), s = g.length(); want.copy(f).multiplyScalar(o.y * k).addScaledVector(r, o.x * k).multiplyScalar(o.corre ? A.correr : A.andar); const sube = s > 1e-4 ? want.dot(g) / s : 0; if (sube > 0) want.addScaledVector(g, -sube / s * suave(0.75, 1.5, s)); want.multiplyScalar(1 / (1 + 0.35 * Math.max(0, sube) * s)); if (A.carga > 0) want.multiplyScalar(0.35);
         c.vel.lerp(want, 1 - Math.exp(-h * (m > 0.1 ? 3.4 : 4.5))); c.vel.addScaledVector(A.up, -c.vel.dot(A.up)); c.pos.addScaledVector(c.vel, h); const d = altura(c.pos.x, c.pos.y, c.pos.z);
         if (d > 0.9) { c.enSuelo = false; A.aire = 0; desde.copy(c.pos); A.vuelo = 'paso'; } else c.pos.addScaledVector(A.up, -d * (1 - Math.exp(-h * (d < 0 ? 40 : 14)))); choca(c, h);
-        const w = c.vel.length() * h; zancada += w; if (zancada > 1.25) { zancada = 0; c.pisa(13, 0.5); }
+        const w = c.vel.length() * h; zancada += w; A.fase += w * Math.PI / 1.25; if (zancada > 1.25) { zancada = 0; A.fase = Math.round(A.fase / Math.PI) * Math.PI; c.pisa(13, 0.5); }
         if (o.salta && !A.usado) A.carga = Math.min(1, A.carga + h / 1.5); else if (A.carga > 0) { const V0 = impulso(c, o, A.carga, want); A.carga = 0; salta(c, V0); } if (!o.salta) A.usado = false;
       } else {
         A.aire += h; if (sopla > 0.4 && A.vuelo !== 'chorro') { A.vuelo = 'chorro'; A.alSaltar?.({ motivo: 'chorro', v: 0 }); } A.empuja = sopla; c.vel.addScaledVector(a, -G * h).add(b.copy(emp).multiplyScalar(h)); if ((m > 0.1 || o.sube < -0.1) && sopla < 0.4) A.meta = null; if (m > 0.1) { b.copy(f).multiplyScalar(o.y * k).addScaledVector(r, o.x * k); const va = c.vel.dot(b); if (va < (o.corre ? 4.2 : 3.2)) c.vel.addScaledVector(b, h * (o.corre ? 0.75 : 0.42)); A.sopla = 1; } if (o.sube < -0.1) { c.vel.addScaledVector(a, -h * 0.75); A.sopla = 1; }
@@ -56,12 +58,15 @@ export function crearAndares(S, { R, rocas = [], hojas = [], topes = [] }) {
         else if (d < 0) { c.pos.addScaledVector(a, -d); const g = cuesta(c.pos, A.up); nor.copy(A.up).sub(g).normalize(); const vn = c.vel.dot(nor); if (vn < 0) c.vel.addScaledVector(nor, -vn * 1.05); }
       }
     }
+    // al cargar el salto uno se encoge; `baja` es lo que han bajado los ojos, y con ellos el cinturón
+    c.ojo += (OJO - 0.4 * A.carga - c.ojo) * (1 - Math.exp(-dt * (A.carga > 0 ? 9 : 6))); A.baja = lim(OJO - c.ojo - c.hundido, -0.03, 0.6); ejes(c); A.frente.copy(f); A.derecha.copy(r);
     c.rapidez = c.enSuelo ? c.vel.length() : 0; A.quieto = c.enSuelo && c.vel.lengthSq() < 0.03 && A.carga === 0 ? A.quieto + dt : 0;
     // dónde se va a caer
     let hay = 0; if (c.enSuelo && A.carga > 0.02) { impulso(c, o, A.carga, want); b.copy(c.pos).addScaledVector(A.up, 0.03); A.prev = prever(b, want, A.aro); hay = A.prev > 0 ? 1 : 0; } else if (!c.enSuelo && A.aire > 0.4) { b.copy(c.vel); A.prev = prever(c.pos, b, t2.set(0, 0, 0)); if (A.prev > 0) { A.aro.lerp(t2, A.aro.distanceTo(t2) > 6 ? 1 : 1 - Math.exp(-dt * 10)); hay = suave(0.3, 1.2, A.prev) * 0.8;
         // quien se deja llevar por un chorro cae donde toca: se le endereza el vuelo poco a poco
         if (A.vuelo === 'chorro' && A.meta && !A.empuja && A.prev > 1) { t2.sub(A.meta); t2.addScaledVector(A.up, -t2.dot(A.up)); const k = Math.min(0.35, t2.length() / (A.prev * 1.6)); if (k > 1e-3) c.vel.addScaledVector(t2.normalize(), -k * dt); } } } A.hayAro += (hay - A.hayAro) * (1 - Math.exp(-dt * 7));
   };
+  let quien = null; A.suelta = () => { if (quien) quien.ojo = OJO; };   // al irse, los ojos a su sitio
   A.altura = (P, rocas = false) => altura(P.x, P.y, P.z, rocas); A.verticalEn = (P, s = V3()) => { vertical(P.x - CX, P.y - CY, P.z - CZ, u3); return s.set(...u3); }; A.prever = prever; A.salta = salta; A.cuesta = P => cuesta(P, A.verticalEn(P)).clone();
   /** Pone de pie al capitán `c` en `p`, mirando hacia `hacia`. Devuelve la postura, para `C.coloca` o para el `en` de un paso. */
   A.pon = (c, P, hacia = null, alza = 0) => { const s = A.posa(P.clone()); vertical(s.x - CX, s.y - CY, s.z - CZ, u3); A.up.set(...u3); c.base.setFromUnitVectors(b.set(0, 1, 0), A.up); A.listo = true; A.carga = 0; A.vuelo = null; A.meta = null; A.quieto = 0; A.usado = true; c.enSuelo = true; let yaw = 0, pitch = 0; if (hacia) { t1.copy(hacia).sub(t2.copy(s).addScaledVector(A.up, 1.65)).applyQuaternion(q.copy(c.base).invert()); yaw = Math.atan2(-t1.x, -t1.z); pitch = Math.atan2(t1.y, Math.hypot(t1.x, t1.z)); } return { x: s.x, y: s.y, z: s.z, yaw, pitch: pitch + alza }; };

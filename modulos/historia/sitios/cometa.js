@@ -12,6 +12,7 @@ import { crearEspejo, crearTraje } from './cometa/espejo.js';
 import { crearMalkevnia } from './cometa/malkevnia.js';
 import { crearVistas, SITIOS } from './cometa/vistas.js';
 import { crearSonidos } from './cometa/sonidos.js';
+import { crearPiernas } from './cometa/piernas.js';
 import { ruidoTex } from '../motor/cielo.js';
 
 export const ficha = {
@@ -45,14 +46,14 @@ export async function construir(S) {
   S.alumbra((p, a, d) => { const s = solEn(p), k = s * 0.62; for (let i = 0; i < 6; i++) a[i].set(0.05, 0.08, 0.16); const c = [L.x, L.y, L.z]; for (let i = 0; i < 3; i++) { a[i * 2].addScaledVector(solV, Math.max(0, c[i]) * k + s * 0.02); a[i * 2 + 1].addScaledVector(solV, Math.max(0, -c[i]) * k + s * 0.02); } d.set(L.x, L.y, L.z, s * 0.8); return true; });
 
   // ——— andar ———
-  const lib = V3(-5.0, 0, 1.2); { const h = V3(...FO.CENTRO).negate().add(lib), l = h.length(); lib.y = h.multiplyScalar(FO.radio(R, h.x, h.y, h.z) / l).y + FO.CENTRO[1]; } const nave = posarNave(S, lib, -0.42), andares = crearAndares(S, { R, rocas: puestas.rocas, hojas: puestas.hojas, topes: nave.topes }); S.andares(andares.paso);
-  const sombras = crearSombras(S, { comun: suelo.comun, andares, nave }); hora(); const geiseres = await med('geiseres', () => crearGeiseres(S, { andares, puntos, solEn, ruido, bajo }, pausa)); S.progreso(0.9, 'Encendiendo los géiseres');
+  const lib = V3(-5.0, 0, 1.2); { const h = V3(...FO.CENTRO).negate().add(lib), l = h.length(); lib.y = h.multiplyScalar(FO.radio(R, h.x, h.y, h.z) / l).y + FO.CENTRO[1]; } const nave = posarNave(S, lib, -0.42), andares = crearAndares(S, { R, rocas: puestas.rocas, hojas: puestas.hojas, topes: nave.topes }); S.andares(andares.paso); S.alAcabar(() => andares.suelta());
+  const piernas = crearPiernas(S, { andares }), sombras = crearSombras(S, { comun: suelo.comun, andares, nave }); hora(); const geiseres = await med('geiseres', () => crearGeiseres(S, { andares, puntos, solEn, ruido, bajo }, pausa)); S.progreso(0.9, 'Encendiendo los géiseres');
   const traje = crearTraje(S, suelo, solEn), fondo = V3(...FO.CENTRO).add(V3(...charca.p)), espejo = crearEspejo(S, { suelo, centro: fondo, arriba: V3(...charca.u), r: charca.r, traje: traje.malla }); { const nada = new THREE.BufferGeometry(); nada.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)); nada.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(4), 4, true)); nada.setIndex([]); const o = new THREE.Mesh(nada, suelo.suelo); o.frustumCulled = false; o.renderOrder = -90; o.onBeforeRender = (r, e, c) => espejo.pinta(r, e, c); S.propio(o); }   // lo primero que se pinta: así el espejo no va un fotograma por detrás
   const malkevnia = crearMalkevnia(S, geiseres.luz), vistas = crearVistas(S, { andares, giro, puntos, suelo, cielo, espejo, malkevnia, geiseres }), sonidos = crearSonidos(S, { andares, geiseres, vistas });
   hora(); S.alAcabar(() => { S.estado.fase = giro.fase % (Math.PI * 2); }); console.info('[cometa]', JSON.stringify(tiempos), tri, 'triángulos');
   const cam = S.camara, v = V3(), aro = suelo.comun.uAro.value;
-  return { puntos, piezas: { suelo, cielo, giro, andares, solEn, R, trozos, puestas, nave, sombras, geiseres, espejo, malkevnia, vistas }, actualizar(dt) {
-    vistas.paso(dt); hora(); aro.set(andares.aro.x, andares.aro.y, andares.aro.z, andares.hayAro * 0.8); cielo.uniformes.uArriba.value.copy(andares.up); sombras.paso(dt); traje.paso(andares.up); malkevnia.paso(dt); geiseres.paso(dt); sonidos.paso(dt);
+  return { puntos, piezas: { suelo, cielo, giro, andares, piernas, solEn, R, trozos, puestas, nave, sombras, geiseres, espejo, malkevnia, vistas }, actualizar(dt) {
+    vistas.paso(dt); hora(); aro.set(andares.aro.x, andares.aro.y, andares.aro.z, andares.hayAro * 0.8); cielo.uniformes.uArriba.value.copy(andares.up); piernas.paso(dt); if (!espejo.sin.length && piernas.figura.mallas) espejo.sin = piernas.figura.mallas; sombras.paso(dt); traje.paso(andares.up); malkevnia.paso(dt); geiseres.paso(dt); sonidos.paso(dt);
     for (const t of trozos) { v.subVectors(cam.position, t.c); t.o.visible = v.dot(t.n) > -t.r * 0.95 || v.lengthSq() < t.r * t.r * 2; }
   } };
 }
