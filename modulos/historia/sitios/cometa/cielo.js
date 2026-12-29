@@ -9,7 +9,7 @@ export const COLAS = /* glsl */`
 uniform sampler2D uRuido; uniform float uSombra, uCola;
 /** Lo que se lleva la sombra de un bulto: un cilindro oscuro que se aleja del sol. */
 float tubo(vec3 o, vec3 d, vec3 T, vec3 c, float R){
-  vec3 q = o - c; float s = dot(q, T), e = dot(d, T); q -= T*s; vec3 f = d - T*e; float a = max(dot(f, f), 1e-6), b = dot(q, f), k = dot(q, q) - R*R, h = b*b - a*k; if (h <= 0.) return 0.; h = sqrt(h); float t0 = max((-b - h)/a, 0.), t1 = (-b + h)/a; if (e > 1e-4) t0 = max(t0, -s/e); else if (s < 0.) return 0.; else if (e < -1e-4) t1 = min(t1, -s/e); return t1 <= t0 ? 0. : exp(-t0/900.) - exp(-t1/900.);
+  vec3 q = o - c; float s = dot(q, T), e = dot(d, T); q -= T*s; vec3 f = d - T*e; float a = max(dot(f, f), 1e-6), b = dot(q, f), k = dot(q, q) - R*R, h = b*b - a*k; if (h <= 0.) return 0.; h = sqrt(h); float t0 = max((-b - h)/a, 0.), t1 = (-b + h)/a; if (e > 1e-4) t0 = max(t0, -s/e); else if (s < 0.) return 0.; else if (e < -1e-4) t1 = min(t1, -s/e); return t1 <= t0 ? 0. : exp(-t0/520.) - exp(-t1/520.);
 }
 vec3 colas(vec3 o, vec3 d){
   vec3 T = -uSolDir, ex = vec3(1., 0., 0.), ey = cross(T, ex); float co = dot(d, T), x = dot(d, ex), y = dot(d, ey), th = acos(clamp(co, -1., 1.)), az = atan(y, x), lg = log(max(th, .01));

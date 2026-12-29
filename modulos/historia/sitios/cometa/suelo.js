@@ -22,7 +22,7 @@ float polvo(vec3 N, vec3 V, vec3 L){ float a = max(dot(N, L), 0.), b = max(dot(N
 `;
 const VERT = 'attribute vec4 aN; varying vec3 vW; varying vec4 vN; void main(){ vW = position; vN = aN*vec4(1., 1., 1., 4.); gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }';
 const FRAG = glsl => /* glsl */`
-varying vec3 vW; varying vec4 vN; uniform vec3 uCostraA, uCostraB, uPolvoC, uHieloA, uHieloB, uEscar; uniform sampler2D uReflejo; uniform mat4 uReflejoM; uniform float uHayR; uniform vec4 uClaro, uCharca, uCharcaU, uMarca, uMarcaD;
+varying vec3 vW; varying vec4 vN; uniform vec3 uCostraA, uCostraB, uPolvoC, uHieloA, uHieloB, uEscar; uniform sampler2D uReflejo; uniform mat4 uReflejoM; uniform float uHayR; uniform vec4 uClaro, uCharca, uCharcaU, uMarca, uMarcaD; uniform float uMarcaB;
 ${COMUN(glsl)}
 vec4 lado(vec2 u, vec2 a, vec2 b, float w){ return w < .015 ? vec4(0.) : textureGrad(tCostra, u, a, b)*w; }
 void main(){
@@ -52,10 +52,10 @@ void main(){
   { vec3 H = normalize(V + L); vec2 g = (w.x > .5 ? vW.zy : w.y > .5 ? vW.xz : vW.xy)*(52./exp2(floor(log2(max(d, 1.)*.3 + 1.)))), c0 = floor(g); uvec2 q = uvec2(ivec2(c0) + 65536)*uvec2(1597334673u, 3812015801u); uint n = (q.x ^ q.y)*1597334673u; n ^= n >> 15; vec3 ch = vec3(uvec3(n, n >> 10, n >> 20) & 1023u)/1023. - .5; vec2 m = g - c0 - .5 - ch.xy*.4;
     sue += uSolColor*(s.x*cu*pow(max(dot(normalize(N + ch*vec3(1.5, 1.5, 1.8)), H), 0.), 260.)*2.4*(1. - smoothstep(.06, .30, length(m)))*step(.12, ch.z*ch.z*4.)*(1. - espejo)*(.15 + .85*max(hi, esc))); }
   if (uMarca.w > 0.) { // el corro que raya ella con el gancho: tres vueltas hechas a mano, una flecha y pintura azul en las rayas
-    vec3 q = vW - uMarca.xyz; vec2 m = vec2(dot(q, uMarcaD.xyz), dot(q, cross(normalize(uMarca.xyz - uCentro), uMarcaD.xyz))); float r = length(m); if (r < 2.4) {
-      float an = atan(m.y, m.x), g = max(fwidth(r), .004), z = 0.; for (int i = uCero; i < 3; i++) { float f = float(i); z = max(z, (1. - smoothstep(.007, .007 + g*1.5, abs(r - .92 - .035*sin(an + f*2.3) - .022*sin(an*2. + f*4.1) - .018*(f - 1.))))*smoothstep(-.9, -.4, sin(an*.5 + f*2.6 + 1.))); }
+    vec3 q = vW - uMarca.xyz; vec2 m = vec2(dot(q, uMarcaD.xyz), dot(q, cross(normalize(uMarca.xyz - uCentro), uMarcaD.xyz))); if (uMarcaB > 0. && m.y > uMarcaB*.5) m = vec2(m.x, uMarcaB - m.y); float r = length(m); if (r < 2.4) {
+      float an = atan(m.y, m.x), g = max(fwidth(r), .004), z = 0.; for (int i = uCero; i < 3; i++) { float f = float(i); z = max(z, (1. - smoothstep(.004, .004 + g*1.3, abs(r - .92 - .035*sin(an + f*2.3) - .022*sin(an*2. + f*4.1) - .018*(f - 1.))))*smoothstep(-.9, -.4, sin(an*.5 + f*2.6 + 1.))); }
       vec2 h = m - vec2(1.12, 0.); float fl = max(max(abs(h.y - .012*sin(h.x*9.)) - .008, abs(h.x - .33) - .33), -1.), pu = max(abs(abs(h.y) - (.66 - h.x)*.75) - .008, abs(h.x - .53) - .13); z = max(z, 1. - smoothstep(0., g*1.5, min(fl, pu))); z *= smoothstep(-.42, -.1, tono + .15);
-      float ll = smoothstep(-.02, .02, uMarcaD.w*3.3 - abs(an)); sue = mix(sue, uSolColor*(vec3(.30, .46, .95)*(s.x*cu*max(dot(N0, L), 0.) + .10)), z*.85*uMarca.w); sue += vec3(.16, .36, 1.)*(uMarca.w*(z*(.10 + 1.6*ll*uMarcaD.w) + .10*ll*uMarcaD.w*(1. - smoothstep(0., .22, abs(r - .92))))); } }
+      float ll = smoothstep(-.02, .02, uMarcaD.w*3.3 - abs(an)); z *= .55 + .45*smoothstep(-.2, .15, alto + .2*sin(an*37.)); sue = mix(sue, uSolColor*(vec3(.035, .11, .62)*(s.x*cu*max(dot(N0, L), 0.) + .06)), z*.92*uMarca.w); sue += vec3(.10, .26, 1.)*(uMarca.w*(z*(.05 + 1.3*ll*uMarcaD.w) + .10*ll*uMarcaD.w*(1. - smoothstep(0., .22, abs(r - .92))))); } }
   if (uAro.w > 0.) { vec3 q = vW - uAro.xyz; float r = length(q), g = max(fwidth(r), .012); sue += vec3(.45, .62, 1.)*(uAro.w*(smoothstep(g*1.6, 0., abs(r - .85) - .018) + .10*(1. - smoothstep(.0, .85, r)))); }
   gl_FragColor = vec4(min(max(sue, 0.), 48.), 1.);
 }`;
@@ -64,6 +64,6 @@ export function crearSuelo(S, { forma, dia, costra, charca }) {
   const u = value => ({ value }), U = S.uniformes, c = (h, k = 1) => new THREE.Vector3(...S.lineal(h)).multiplyScalar(k), v4 = n => u(Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)));
   const comun = { ...U, tForma: u(forma), tDia: u(dia), tCostra: u(costra), uCentro: u(new THREE.Vector3(...CENTRO)), uFase: u(new THREE.Vector2(1, 0)), uCuerA: v4(CUERPOS), uCuerB: v4(CUERPOS), uCuerCaja: u(new THREE.Vector4(0, 0, 0, -1)), uAro: u(new THREE.Vector4(0, 0, 0, 0)), uComa: u(new THREE.Vector3(0.088, 0.104, 0.142)) };
   const mat = (vs, fs, mas) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: { ...comun, ...mas }, toneMapped: false, blending: THREE.NoBlending });
-  const suelo = mat(VERT, FRAG(S.glsl), { uCostraA: u(c('#0c0d12')), uCostraB: u(c('#3f414d')), uPolvoC: u(c('#383a47')), uHieloA: u(c('#1b4aa8')), uHieloB: u(c('#d6ebff')), uEscar: u(c('#dcebff')), uReflejo: u(null), uReflejoM: u(new THREE.Matrix4()), uHayR: u(0), uClaro: u(new THREE.Vector4(0, 0, 0, 0)), uMarca: u(new THREE.Vector4(0, 0, 0, 0)), uMarcaD: u(new THREE.Vector4(0, 0, -1, 0)), uCharca: u(new THREE.Vector4(...charca.p.map((v, i) => v + CENTRO[i]), charca.r)), uCharcaU: u(new THREE.Vector4(...charca.u, 0)) });
+  const suelo = mat(VERT, FRAG(S.glsl), { uCostraA: u(c('#0c0d12')), uCostraB: u(c('#3f414d')), uPolvoC: u(c('#383a47')), uHieloA: u(c('#1b4aa8')), uHieloB: u(c('#d6ebff')), uEscar: u(c('#dcebff')), uReflejo: u(null), uReflejoM: u(new THREE.Matrix4()), uHayR: u(0), uClaro: u(new THREE.Vector4(0, 0, 0, 0)), uMarca: u(new THREE.Vector4(0, 0, 0, 0)), uMarcaD: u(new THREE.Vector4(0, 0, -1, 0)), uMarcaB: u(0), uCharca: u(new THREE.Vector4(...charca.p.map((v, i) => v + CENTRO[i]), charca.r)), uCharcaU: u(new THREE.Vector4(...charca.u, 0)) });
   return { suelo, comun, mat, COMUN: COMUN(S.glsl) };
 }

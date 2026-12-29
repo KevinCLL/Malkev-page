@@ -6,7 +6,7 @@ import { G, POZOS } from './forma.js';
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), suave = (a, b, x) => { const t = lim((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const NP = POZOS.length, NL = 14, SUELTA = 11, ANCHO = [1.3, 0.21];
 /** A dónde lleva cada uno: [punto, metros de menos (se queda corto, viniendo del pozo), elevación]. */
-const RUTAS = { campo1: ['charca', 1, 0.90], campo2: ['charca', -3, 0.88], campo3: ['charca', -1, 1.0], campo5: ['charca', 3, 0.95], campo4: [null, 11, 1.36], campo6: [null, 9, 1.36], cuello: ['cresta', 1.5, 0.86], cima: ['punta', 2.5, 0.62], proa: ['orilla', 10, 0.80], orilla: ['alba', 2, 0.56], regreso: ['entrada', -3, 0.52] };
+const RUTAS = { campo1: ['charca', 1, 0.90], campo2: ['charca', -3, 0.88], campo3: ['charca', -1, 1.0], campo5: ['charca', 3, 0.95], campo4: [null, 11, 1.36], campo6: [null, 9, 1.36], cuello: ['cresta', 1.5, 0.86], cima: ['punta', 2.5, 0.62], proa: ['orilla', -8, 0.62], orilla: ['alba', 2, 0.56], regreso: ['entrada', -3, 0.52] };
 const CHORRO_V = 'attribute vec4 aG; uniform vec4 uPA[NP], uPB[NP], uPS[NP]; varying vec3 vW; varying vec4 vA, vB, vS; void main(){ int i = int(aG.z + .5); vA = uPA[i]; vB = uPB[i]; vS = uPS[i]; vec3 U = vB.xyz, e1 = normalize(abs(U.y) < .9 ? cross(U, vec3(0., 1., 0.)) : cross(U, vec3(1., 0., 0.))), e2 = cross(U, e1); float z = aG.y*vB.w, r = (AA + BB*z)*1.04*aG.w; vW = vA.xyz + U*z + (e1*cos(aG.x) + e2*sin(aG.x))*r; gl_Position = vA.w < .01 ? vec4(2., 2., 2., 1.) : projectionMatrix*viewMatrix*vec4(vW, 1.); }';
 const CHORRO_F = glsl => /* glsl */`
 varying vec3 vW; varying vec4 vA, vB, vS; uniform sampler2D uRuido; uniform float uDentro; ${glsl}

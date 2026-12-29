@@ -18,9 +18,9 @@ export function trozoDe(x, y, z, n) { const ax = Math.abs(x), ay = Math.abs(y), 
 export function alturaRoca(o, a, c) { const n = o.n, k = (n - 1) / (2 * o.w), x = (a + o.w) * k, y = (c + o.w) * k; if (x < 0 || y < 0 || x > n - 1.001 || y > n - 1.001) return -99; const i = x | 0, j = y | 0, u = x - i, v = y - j, g = o.g, q = j * n + i; return (g[q] * (1 - u) + g[q + 1] * u) * (1 - v) + (g[q + n] * (1 - u) + g[q + n + 1] * u) * v; }
 
 /** Devuelve { rocas, hojas, trozos, estampar() }. `campos`: dónde crecen las cuchillas, [x, y, z, radio, cuántas] sin el centro sumado. */
-export async function sembrar(R, { corteMalla = 5, bajo = false, campos = [] } = {}, respiro = async () => {}) {
+export async function sembrar(R, { corteMalla = 5, bajo = false, campos = [], claros = [] } = {}, respiro = async () => {}) {
   const r = dado(451), rocas = [], hojas = [], T = new Map(), u = [0, 1, 0], suelo = (x, y, z) => { const l = Math.hypot(x, y, z), k = radio(R, x, y, z) / l; return [x * k, y * k, z * k]; };
-  const libre = (p, m) => { for (const P of PLANOS) if (Math.hypot(p[0] - P.p[0], p[1] - P.p[1], p[2] - P.p[2]) < P.r + (P.id === 'entrada' ? 4.5 : 1.2) + m) return false; for (const P of POZOS) if (Math.hypot(p[0] - P.p[0], p[1] - P.p[1], p[2] - P.p[2]) < P.r * 1.25 + m) return false; return true; };
+  const libre = (p, m) => { for (const c of claros) if (Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < 3.4 + m) return false; for (const P of PLANOS) if (Math.hypot(p[0] - P.p[0], p[1] - P.p[1], p[2] - P.p[2]) < P.r + (P.id === 'entrada' ? 4.5 : 1.2) + m) return false; for (const P of POZOS) if (Math.hypot(p[0] - P.p[0], p[1] - P.p[1], p[2] - P.p[2]) < P.r * 1.25 + m) return false; return true; };
   const saco = p => { const k = trozoDe(...p, corteMalla); let t = T.get(k); if (!t) T.set(k, t = { P: [], N: [], I: [] }); return t; };
   // ——— pedruscos: al pie de lo que se ha caído, y en corros ———
   const tope = bajo ? 170 : 360; for (let i = 0; i < 16000 && rocas.length < tope; i++) {

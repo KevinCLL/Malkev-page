@@ -63,6 +63,8 @@ export function crearAndares(S, { R, rocas = [], hojas = [], topes = [] }) {
         if (A.vuelo === 'chorro' && A.meta && !A.empuja && A.prev > 1) { t2.sub(A.meta); t2.addScaledVector(A.up, -t2.dot(A.up)); const k = Math.min(0.35, t2.length() / (A.prev * 1.6)); if (k > 1e-3) c.vel.addScaledVector(t2.normalize(), -k * dt); } } } A.hayAro += (hay - A.hayAro) * (1 - Math.exp(-dt * 7));
   };
   A.altura = (P, rocas = false) => altura(P.x, P.y, P.z, rocas); A.verticalEn = (P, s = V3()) => { vertical(P.x - CX, P.y - CY, P.z - CZ, u3); return s.set(...u3); }; A.prever = prever; A.salta = salta; A.cuesta = P => cuesta(P, A.verticalEn(P)).clone();
+  /** Pone de pie al capitán `c` en `p`, mirando hacia `hacia`. Devuelve la postura, para `C.coloca` o para el `en` de un paso. */
+  A.pon = (c, P, hacia = null, alza = 0) => { const s = A.posa(P.clone()); vertical(s.x - CX, s.y - CY, s.z - CZ, u3); A.up.set(...u3); c.base.setFromUnitVectors(b.set(0, 1, 0), A.up); A.listo = true; A.carga = 0; A.vuelo = null; A.meta = null; A.quieto = 0; A.usado = true; c.enSuelo = true; let yaw = 0, pitch = 0; if (hacia) { t1.copy(hacia).sub(t2.copy(s).addScaledVector(A.up, 1.65)).applyQuaternion(q.copy(c.base).invert()); yaw = Math.atan2(-t1.x, -t1.z); pitch = Math.atan2(t1.y, Math.hypot(t1.x, t1.z)); } return { x: s.x, y: s.y, z: s.z, yaw, pitch: pitch + alza }; };
   /** Baja un punto hasta el suelo. */
   A.posa = (P, sobre = 0) => { const h = altura(P.x, P.y, P.z, false); P.x -= u3[0] * (h - sobre); P.y -= u3[1] * (h - sobre); P.z -= u3[2] * (h - sobre); return P; }; return A;
 }
