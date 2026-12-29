@@ -1,7 +1,7 @@
 // El agua de la Corona: la gota del depósito, que hace de lente, y los chorros de las fuentes, que aquí caen despacio.
 import * as THREE from 'three';
 import { V, TAU, bola, tubo, disco, unir } from '../comun/formas.js';
-import { ruidoComun } from '../comun/texturas.js';
+import { ruidoComun, texturaRizos } from '../comun/texturas.js';
 
 /** La gota: una bola de vidrio llena hasta dos tercios. El rayo se tuerce al entrar, cruza el agua y sale por el otro lado, donde a veces está el sol. */
 export function crearGota(S, { c, R, llena = 0.42 }) {
@@ -48,4 +48,20 @@ varying vec3 vP,vN; varying vec4 vC; uniform vec3 uLuz;
 ${S.glsl}
 void main(){ vec3 N=normalize(vN); float d=abs(dot(N,uSolDir)); vec3 L=uAmbCielo*0.7+uAmbSuelo*0.3+uSolColor*uGrupos.y*(0.06+0.22*d)+luzViva(vP,N)+0.05; gl_FragColor=vec4(clamp(niebla(vC.rgb*L,vP),0.0,48.0),1.0); }` });
   const o = new THREE.Mesh(g, m); o.name = 'hojas que caen'; o.frustumCulled = false; return o;
+}
+
+/**
+ * Charco de agua clara: rizos que corren, el fondo que se ve al mirar hacia abajo y un anillo que se abre donde pisa el capitán.
+ * `geo` va en medidas del mundo. Devuelve { objeto, actualizar(dt, pos, pisa) }.
+ */
+export function crearCharco(S, geo, { color = '#3f9aa0', tapa = 0.42, escala = 0.42, fuerza = 0.5, varas = 0 } = {}) {
+  const ondas = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0)), u = { ...S.uniformes, uRizos: { value: texturaRizos() }, uColor: { value: new THREE.Color(color) }, uA: { value: new THREE.Vector4(tapa, escala, fuerza, varas) }, uOndas: { value: ondas } };
+  const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.0); }', fragmentShader: /* glsl */`
+varying vec3 vP; uniform sampler2D uRizos; uniform vec3 uColor; uniform vec4 uA,uOndas[4];
+${S.glsl}
+void main(){ vec3 W=normalize(uCam-vP); vec2 q=vP.xz*uA.y; float d=distance(uCam,vP),t=uTiempo; vec3 r=texture2D(uRizos,q+vec2(t*0.021,t*0.013)).rgb+texture2D(uRizos,q*1.73+vec2(-t*0.017,t*0.019)).rgb; vec2 n=(r.rg-1.0)*uA.z*smoothstep(26.0,4.0,d); float es=0.0;
+  for(int i=uCero;i<4;i++){ vec4 o=uOndas[i]; vec2 e=vP.xz-o.xy; float l=length(e)+1e-4,a=t-o.z,f=(l-a*0.62)*17.0; float k=exp(-f*f*0.18)*exp(-a*1.5)*o.w*step(0.0,a); n+=e/l*cos(f)*k*0.55; es+=k*0.5; }
+  vec3 N=normalize(vec3(n.x,1.0,n.y)); float c=max(dot(N,W),0.0),F=0.02+0.98*exp2(-8.5*c); vec3 R=reflect(-W,N); R.y=abs(R.y); float sol=uGrupos.y; vec3 env=mix(uAmbSuelo*0.35,uAmbCielo*0.35,smoothstep(0.0,0.7,R.y))*(0.25+0.75*sol); if(uA.w>0.0){ float g=abs(fract(atan(R.x,R.z)*uA.w*0.15915)-0.5); env+=vec3(0.42,0.46,0.38)*sol*smoothstep(0.045,0.02,g); }
+  float s=max(dot(R,uSolDir),0.0); s*=s; s*=s; s*=s; s*=s; s*=s; s*=s; s*=s; vec3 brillo=uSolColor*sol*s*3.0; float a=uA.x*(0.55+0.45*exp2(-2.5*c)); vec3 cu=uColor*(uAmbCielo*0.5+uSolColor*sol*0.16+0.02+luzViva(vP,N)+linterna(vP,N)*0.4); gl_FragColor=vec4(clamp(niebla(cu*a+env*F+brillo*F*4.0+vec3(0.7,0.8,0.8)*es*0.10*(0.2+sol),vP),0.0,48.0),clamp(a+F*0.9,0.0,1.0)); }` });
+  const o = new THREE.Mesh(geo, m); o.name = 'charco'; o.renderOrder = 11; let k = 0, x0 = 0, z0 = 0; return { objeto: o, uniformes: u, onda(x, z, w = 1) { ondas[k++ % 4].set(x, z, S.uniformes.uTiempo.value, w); }, actualizar(dt, p, dentro) { if (!dentro) return; if (Math.hypot(p.x - x0, p.z - z0) < 0.62) return; x0 = p.x; z0 = p.z; this.onda(p.x, p.z); S.sonido.golpe({ tipo: 'agua', en: p, fuerza: 0.22, hz: 0.9 + 0.3 * Math.sin(p.x * 9) }); } };
 }
