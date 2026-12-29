@@ -33,7 +33,7 @@ export async function construir(S) {
   for (const [d, c, f] of [[[-0.42, 1, 0.18], '#59ffa6', 0.17], [[-0.16, 1, -0.3], '#3fedff', 0.13], [[-0.3, 1, -0.12], '#c481ff', 0.17]]) S.sol({ dir: d, color: c, fuerza: f, grosor: 16, grupo: 'norte' });
   for (const [d, c, f] of [[[0.4, 1, 0.1], '#ff89d3', 0.17], [[0.24, 1, -0.25], '#ffb347', 0.24], [[0.5, 1, 0.3], '#ff5a3a', 0.18]]) S.sol({ dir: d, color: c, fuerza: f, grosor: 16, grupo: 'sur' });
   S.luz({ x: ATRIL.x, y: 2.3, z: ATRIL.z, color: '#fff6e8', fuerza: 40, alcance: 40, radio: 0.3, grupo: 'blanco' });
-  S.luces.poner('sur', 0, 0); S.luces.poner('blanco', 0, 0); S.niebla({ color: '#14305c', desde: 40, hasta: 800 }); S.exposicion(0.75, 1.2);
+  S.luces.poner('blanco', 0, 0); S.niebla({ color: '#14305c', desde: 40, hasta: 800 }); S.exposicion(0.75, 1.2);
   const HORIZONTE = '#14305c', ARRIBA = '#030818'; let auroras = null;
   if (!S.horno) {
     const cielo = S.cielo({ arriba: ARRIBA, horizonte: HORIZONTE, abajo: '#0a1430', caida: 2.6, estrellas: 2600, brillo: 1.0, nebulosa: { a: '#28407a', b: '#6f62b8', eje: [0.6, 0.5, 0.4], fuerza: 0.15 }, sol: { dir: ASTRO, color: '#dbe8ff', fuerza: 1.0 }, planetas: [{ dir: [-0.5, 0.62, 0.7], radio: 0.85, a: '#cedde7', b: '#f1f6f9' }, { dir: [0.7, 0.5, 0.6], radio: 0.22, a: '#b3bccb', b: '#e1e7f1' }], luzPlanetas: ASTRO, ventana: ficha.ventana }); auroras = crearAuroras(S, cielo.ruido, { horizonte: HORIZONTE, arriba: ARRIBA, astro: ASTRO, colorAstro: '#dbe8ff' });
@@ -50,5 +50,7 @@ export async function construir(S) {
     const r = S.azar('ruidos'); let silba = 6, cruje = 14; S.cada(dt => { silba -= dt; cruje -= dt; if (silba <= 0) { silba = r.entre(13, 27); if (S.quienHabla()) silba = 4; else piezas.silba(r.entero(0, haces.lentes.ambar.on ? 5 : 3)); } if (cruje <= 0) { cruje = r.entre(18, 40); const en = V(r.entre(-14, 14), r.entre(4, 11), r.entre(-60, -10)), hz = r.entre(52, 80); S.sonido.tono({ hz, a: hz * 0.6, dura: 0.7, fuerza: 0.05, en, alcance: 60 }); S.sonido.ruido({ hz: 900, a: 260, q: 1.2, dura: 0.35, fuerza: 0.03, en, alcance: 60, retraso: 0.05 }); } }); }
   /** Un Auroral silba, como silban ellos: de cinco mil a quinientos en dos segundos. */
   piezas.silba = (i, k = 1) => { const c = S.capitan.pos, en = V(c.x + [-7, 7, -12, 12, 14, -14][i], c.y + 11, c.z - 5); S.sonido.tono({ hz: 5000 - i * 380, a: 520 - i * 24, dura: 2, forma: 'sine', fuerza: 0.012 * k, en, ataque: 0.25, alcance: 60 }); S.sonido.tono({ hz: 2500 - i * 190, a: 262 - i * 12, dura: 2.1, forma: 'sine', fuerza: 0.010 * k, en, ataque: 0.3, retraso: 0.16, alcance: 60 }); auroras?.habla(i, 2.4, 0.9 * k); };
+  /** Cuántas cortinas hay encendidas en el cielo y cuánto alumbran: `n` son las del otro polo (ámbar y brasa) que ya han bajado, de 0 a 2. */
+  piezas.delOtroPolo = (n, seg = 0) => { S.luces.poner('sur', [0.34, 0.68, 1][n], seg); [4, 5].forEach((i, k) => { const v = n > k ? 1 : 0; if (!auroras) return; if (seg) auroras.pon(i, v, seg); else auroras.forma[i].x = v; haces.presta(k ? 'brasa' : 'ambar', !!v); }); }; piezas.delOtroPolo(2);
   const cam = V(0, 0, 0); return { puntos: { ...puntos, atril: ATRIL, punta: PUNTA }, piezas: { ...piezas, auroras, hojas, haces, blanco, catalejo }, actualizar(dt, t) { S.camara.getWorldPosition(cam); hojas?.paso(dt, t, cam); haces?.paso(dt, t); blanco?.paso(dt, t); catalejo?.paso(dt, t); } };
 }

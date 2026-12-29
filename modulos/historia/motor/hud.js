@@ -26,7 +26,7 @@ const CSS = `
 .hs-dice.radio{width:min(560px,calc(100vw - 28px));padding:10px 16px 11px;pointer-events:none;border-style:solid}.hs-dice.radio p{font-size:16px}
 .hs.con-ficha .hs-dice{bottom:auto;top:calc(20px + env(safe-area-inset-top,0px))}
 .hs-hablando .hs-dedos{opacity:0!important;pointer-events:none!important;transition:opacity .2s}
-.hs-tactil .hs-dice{bottom:calc(18px + env(safe-area-inset-bottom,0px))}.hs-tactil .hs-dice.radio{bottom:auto;top:calc(92px + env(safe-area-inset-top,0px))}
+.hs-tactil .hs-dice{bottom:calc(18px + env(safe-area-inset-bottom,0px))}.hs-tactil .hs-dice.radio{bottom:auto;top:calc(92px + env(safe-area-inset-top,0px))}.hs-tactil .hs-lugar{top:33%}
 .hs-op{display:grid;gap:7px;margin-top:11px}.hs-op button{display:flex;align-items:center;gap:11px;width:100%;min-height:42px;padding:8px 13px;border:1px solid var(--hs-linea);border-radius:10px;background:#1c1436;text-align:left;font-size:16px;line-height:1.3}
 .hs-op button.on,.hs-op button:hover{border-color:var(--hs-a);background:#2c2050}.hs-op button.visto{color:var(--hs-s)}
 .hs-velo{position:absolute;inset:0;background:rgba(7,5,15,.62);pointer-events:auto;display:grid;place-items:center;padding:20px;overflow:auto}
@@ -50,7 +50,7 @@ const CSS = `
 .hs-carga{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:#07050f;transition:opacity .7s;pointer-events:auto}.hs-carga.fuera{opacity:0;pointer-events:none}
 .hs-carga b{font:500 clamp(24px,4.4vw,44px)/1.15 var(--fd);text-wrap:balance}.hs-carga span{color:var(--hs-s);min-height:1.5em}.hs-carga i{display:block;width:min(320px,70vw);height:3px;border-radius:3px;background:#2a2048;overflow:hidden}.hs-carga i::after{content:'';display:block;height:100%;background:linear-gradient(90deg,var(--hs-a),var(--hs-g));transform:scaleX(var(--k,0));transform-origin:0 50%;transition:transform .3s}
 @media (max-width:640px){.hs-dice p{font-size:16px}.hs-papel{padding:24px 22px 20px}.hs-papel p{font-size:17px}}
-@media (max-height:430px){.hs-dice p{font-size:15px;line-height:1.4}.hs-op{grid-template-columns:1fr 1fr}.hs-lugar{top:12%}.hs-rumbo{max-width:min(280px,42vw)}.hs-rumbo span{font-size:13.5px}.hs-tactil .hs-accion{bottom:calc(18px + env(safe-area-inset-bottom,0px))}.hs-pausa{padding:16px 18px}}
+@media (max-height:430px){.hs-dice p{font-size:15px;line-height:1.4}.hs-op{grid-template-columns:1fr 1fr}.hs-lugar,.hs-tactil .hs-lugar{top:44%}.hs-rumbo{max-width:min(280px,42vw)}.hs-rumbo span{font-size:13.5px}.hs-tactil .hs-accion{bottom:calc(18px + env(safe-area-inset-bottom,0px))}.hs-pausa{padding:16px 18px}}
 @media (prefers-reduced-motion:reduce){.hs *{animation:none!important;transition-duration:.01s!important}}`;
 const E = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; }, dormir = ms => new Promise(r => setTimeout(r, ms));
 const TECLA = { KeyE: 'E', Space: 'Espacio', ShiftLeft: 'Mayús', KeyF: 'F', Escape: 'Esc' };
@@ -79,8 +79,8 @@ export class Hud {
   /** quien: { nombre, color, voz, medio } · espera: la conversación aguarda a que se siga · opciones: [texto, …]. Promesa: undefined o el número elegido. */
   decir(quien, texto, { espera = true, opciones = null, vistas = null, pausa = 0, alEmpezar = null } = {}) { return new Promise(ok => { this.cola.push({ quien, texto, espera, opciones, vistas, pausa, alEmpezar, ok }); if (!this.habla) this._siguiente(); }); }
   _siguiente() {
-    const h = this.habla = this.cola.shift(); if (!h) { this.dice.hidden = true; this.alHablar?.(false); return; } const d = this.dice, [b, p, op, sig] = d.children; d.hidden = false; d.classList.toggle('radio', !h.espera && !h.opciones); d.style.setProperty('--hs-c', h.quien.color || '#b59bff'); b.textContent = h.quien.nombre; if (h.quien.medio) b.append(Object.assign(E('i'), { textContent: h.quien.medio })); op.hidden = true; op.innerHTML = ''; sig.hidden = !h.espera || !!h.opciones; sig.style.visibility = 'hidden'; this.alHablar?.(true, h);
-    h.letras = [...h.texto]; h.n = 0; h.t = 0; h.fin = false; p.innerHTML = ''; h.a = document.createTextNode(''); h.b = E('span', 'f'); h.b.textContent = h.texto; p.append(h.a, h.b); h.alEmpezar?.(); this.alEmpezar?.(h); if (matchMedia('(prefers-reduced-motion: reduce)').matches) this._acaba();
+    const h = this.habla = this.cola.shift(); if (!h) { this.dice.hidden = true; this.avisos.style.top = ''; this.alHablar?.(false); return; } const d = this.dice, [b, p, op, sig] = d.children; d.hidden = false; d.classList.toggle('radio', !h.espera && !h.opciones); d.style.setProperty('--hs-c', h.quien.color || '#b59bff'); b.textContent = h.quien.nombre; if (h.quien.medio) b.append(Object.assign(E('i'), { textContent: h.quien.medio })); op.hidden = true; op.innerHTML = ''; sig.hidden = !h.espera || !!h.opciones; sig.style.visibility = 'hidden'; this.alHablar?.(true, h);
+    h.letras = [...h.texto]; h.n = 0; h.t = 0; h.fin = false; p.innerHTML = ''; h.a = document.createTextNode(''); h.b = E('span', 'f'); h.b.textContent = h.texto; p.append(h.a, h.b); const bajo = d.offsetTop < 160 ? d.offsetTop + d.offsetHeight + 8 : 0; this.avisos.style.top = bajo ? `${bajo}px` : ''; h.alEmpezar?.(); this.alEmpezar?.(h); if (matchMedia('(prefers-reduced-motion: reduce)').matches) this._acaba();
   }
   _acaba() {
     const h = this.habla; if (!h || h.fin) return; h.fin = true; h.a.textContent = h.texto; h.b.textContent = ''; const [, , op, sig] = this.dice.children; h.t = 0;

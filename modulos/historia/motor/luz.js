@@ -42,7 +42,7 @@ export class Horno {
       const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz, al = l.alcance; if (d2 > al * al) continue; const d = Math.sqrt(d2) || 1e-4; let c = (dx * nx + dy * ny + dz * nz) / d, k = 1, lado = 1;
       if (c <= 0) { if (tras <= 0) continue; c = -c; k = tras; lado = -1; } else if (tras > 0) c = c * (1 - tras * 0.3) + tras * 0.3;
       if (l.cono) { const a = -(dx * l.hacia[0] + dy * l.hacia[1] + dz * l.hacia[2]) / d, t = Math.min(1, Math.max(0, (a - l.cono[0]) / (l.cono[1] - l.cono[0]))); k *= t * t * (3 - 2 * t); if (k <= 0) continue; }
-      const v = 1 - (d2 / (al * al)) ** 2, r = l.radio ?? 0.1, f = l.fuerza * k * c * v * v / Math.max(d2, Math.max(r * r, 0.01)); if (f < 0.0004) continue;
+      const v = 1 - (d2 / (al * al)) ** 2, r = l.radio ?? 0.1, f = l.fuerza * k * c * v * v / Math.max(d2, Math.max(r * r, 0.01)); if (f < (l.lejos ? 2e-6 : 0.0004)) continue;
       let ve = 1; if (!l.sinSombra) { ve = 0; const m = Math.min(muestras, r < 0.02 ? 1 : muestras); for (let i = 0; i < m; i++) { const q = this.bola, j = (i % (q.length / 3)) * 3, tx = dx + (m > 1 ? q[j] * r : 0), ty = dy + (m > 1 ? q[j + 1] * r : 0), tz = dz + (m > 1 ? q[j + 2] * r : 0), tl = Math.hypot(tx, ty, tz) || 1e-4, s = lado < 0 ? -0.03 : 0; if (!b.tapa(x + nx * s, y + ny * s, z + nz * s, tx / tl, ty / tl, tz / tl, tl - 0.03)) ve++; } ve /= m; }
       if (ve > 0) { const g = o + l.g * 3, w = f * ve; E[g] += l.rgb[0] * w; E[g + 1] += l.rgb[1] * w; E[g + 2] += l.rgb[2] * w; if (D) { const u = luma(l.rgb[0], l.rgb[1], l.rgb[2]) * w; if (lado < 0) { D[0] += nx * u; D[1] += ny * u; D[2] += nz * u; } else { D[0] += dx / d * u; D[1] += dy / d * u; D[2] += dz / d * u; } D[3] += u; } }
     }

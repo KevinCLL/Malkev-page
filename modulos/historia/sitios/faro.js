@@ -2,7 +2,7 @@
 // Canon (lore/04): planta redonda, 18 m de alto, 2,6 m de radio abajo y 1,6 arriba, siete costillas, tres anillos, linterna de 2,4 m, cúpula en punta y tres puertas: 0,6, 2,3 y 9 m.
 // El centro de la torre es el origen; la puerta mediana mira a +Z. Ángulos desde +Z hacia +X.
 import * as THREE from 'three';
-import { plancha, arco, rectangulo, torno, tubo, caracol, angulosCaracol, cajaRedonda, junta } from '../motor/formas.js';
+import { plancha, arco, rectangulo, torno, tubo, caracol, angulosCaracol, cajaRedonda, junta, deListas } from '../motor/formas.js';
 
 const TAU = Math.PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), pol = (a, r, y) => V(Math.sin(a) * r, y, Math.cos(a) * r), caja = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 export const TORRE = { fuste: 13.6, sala: 2.4, r0: 2.6, r1: 1.6, muro: 0.3, linterna: 1.95, galeria: 2.95, pozo: 0.42, ancho: 0.92, pasos: 72, puertas: { gato: -0.8976, mia: 0, alta: 2.6928 } };
@@ -12,13 +12,21 @@ const NODE = s => s;
 /** Levanta la torre con S. op: { franjas (color o null), puertaCerrada, musgo } → sitios y piezas con nombre. */
 export function levantarFaro(S, op = {}) {
   const T = TORRE, alto = H / T.pasos, ang = angulosCaracol({ pasos: T.pasos, alto, huella: 0.27, a0: 0.62, r0: R0, r1: RI }), fin = ang[T.pasos], F = { ang, alto, fin }, P = T.puertas, Z = z => ({ zona: z });
-  const piedra = op.franjas ? { base: 'piedra-farera', color: (x, y, z) => { const f = ((y + 0.4) % 4.6 + 4.6) % 4.6; return f < 1.7 && Math.hypot(x, z) > RI(y) + 0.1 ? op.franjas : '#f7f2ff'; } } : 'piedra-farera', metal = 'metal-farero', eter = { base: 'eter', grupo: 'eter', brillo: 1.5 };
+  const metal = 'metal-farero', eter = { base: 'eter', grupo: 'eter', brillo: 1.5 };
 
   // ——— el muro ———  en dos planchas: la que tiene las puertas y la de arriba, lisa
-  const seg = 1 / T.r0, muro = (y0, y1, huecos, fino) => { const f = rectangulo(-Math.PI * T.r0 + 1e-4, y0, Math.PI * T.r0 - 1e-4, y1); f.holes.push(...huecos); return plancha(f, { fino, lados: 10, cantos: true, curva: (x, y, z, v) => { const r = RE(y) - z * T.muro, a = x * seg; return v.set(Math.sin(a) * r, y, Math.cos(a) * r); } }); }, u = a => a * T.r0;
-  S.pieza(muro(0, 9.6, [arco(u(P.mia), 0.0001, 1.2, 2.3), arco(u(P.gato), 0.0001, 0.46, 0.6), arco(u(P.alta), 0.0001, 1.5, 9)], 0.42), piedra, { fino: 0.6, ...Z('torre') });
-  S.pieza(torno([[RE(9.6), 9.6], [RE(10.6), 10.6], [RE(11.6), 11.6], [RE(12.6), 12.6], [RE(H), H]], 56), piedra, { fino: 0.6, ...Z('torre') });
-  S.pieza(torno([[RI(H), H], [RI(12.6), 12.6], [RI(11.6), 11.6], [RI(10.6), 10.6], [RI(9.6), 9.6]], 56), 'piedra-farera', { fino: 0.5, ...Z('torre') });
+  const seg = 1 / T.r0, PU = [[P.mia, 0.33, 2.8, arco(P.mia * T.r0, 0.0001, 1.2, 2.3)], [P.gato, 0.17, 0.95, arco(P.gato * T.r0, 0.0001, 0.46, 0.6)], [P.alta, 0.32, 9.6, arco(P.alta * T.r0, 0.0001, 1.5, 9)]], NIV = [0, 3.62, 7.22, 9.6, 10.82, H], blanco = [], color = [];
+  // con las puertas va una plancha recortada; lo demás es de torno, que gasta la sexta parte. Las rayas cambian justo debajo de cada anillo
+  const lienzo = (a0, a1, y0, y1, n) => { if (y1 - y0 < 0.01) return; const k = Math.max(1, Math.ceil((y1 - y0) / 0.5)), ys = Array.from({ length: k + 1 }, (_, i) => y0 + (y1 - y0) * i / k), g = [torno(ys.map(y => [RE(y), y]), n, { a0, a1 }), torno(ys.slice().reverse().map(y => [RI(y), y]), n, { a0, a1 })], raya = NIV.findIndex((v, i) => y0 >= v - 1e-3 && y0 < NIV[i + 1] - 1e-3); (op.franjas && raya % 2 ? color : blanco).push([g[0], null]); blanco.push([g[1], null]); }, tramo = (a0, a1, y0, n) => { for (let i = 0; i < NIV.length - 1; i++) if (NIV[i + 1] > y0 + 0.01) lienzo(a0, a1, Math.max(NIV[i], y0), NIV[i + 1], n); }, orden = PU.slice().sort((a, b) => a[0] - b[0]);
+  orden.forEach(([c, w, alt, hueco], i) => {
+    let f = rectangulo((c - w) * T.r0, 0, (c + w) * T.r0, alt); if (alt < 9) f.holes.push(hueco);
+    else {   // la de nueve metros: dos jambas rectas y, arriba, la plancha del arco
+      const y1 = 8.2, h = 0.75 / T.r0, x = c * T.r0, n = 17; for (const d of [-1, 1]) { lienzo(d < 0 ? c - w : c + h, d < 0 ? c - h : c + w, 0, y1, 1); const l = [], I = []; for (let k = 0; k <= n; k++) { const y = y1 * k / n; for (const r of [RE(y), RI(y)]) { const p = pol(c + d * h, r, y); l.push(p.x, y, p.z); } if (k) { const o = k * 2 - 2; d < 0 ? I.push(o, o + 1, o + 3, o, o + 3, o + 2) : I.push(o, o + 3, o + 1, o, o + 2, o + 3); } } blanco.push([deListas(l, null, I), null]); }
+      f = new THREE.Shape(); f.moveTo(x - w * T.r0, y1); f.lineTo(x - 0.75, y1); f.lineTo(x - 0.75, 8.25); f.absarc(x, 8.25, 0.75, Math.PI, 0, true); f.lineTo(x + 0.75, y1); f.lineTo(x + w * T.r0, y1); f.lineTo(x + w * T.r0, alt); f.lineTo(x - w * T.r0, alt); f.closePath();
+    }
+    blanco.push([plancha(f, { fino: 0.42, lados: 10, cantos: true, curva: (x, y, z, v) => { const r = RE(y) - z * T.muro, a = x * seg; return v.set(Math.sin(a) * r, y, Math.cos(a) * r); } }), null]); tramo(c - w, c + w, alt, Math.max(1, Math.ceil(2 * w * T.r0 / 0.42 - 1e-4)));
+    const [d, e] = orden[i + 1] || [orden[0][0] + TAU, orden[0][1]]; tramo(c + w - 0.006, d - e + 0.006, 0, Math.ceil((d - e - c - w) / 0.115)); });
+  S.pieza(junta(blanco), 'piedra-farera', { fino: 0.6, ...Z('torre') }); if (color.length) S.pieza(junta(color), { base: 'piedra-farera', color: op.franjas }, { fino: 0.6, ...Z('fuera') });
   // zócalo, tres anillos y siete costillas con su línea de éter
   const bandas = (y, h, s, a0, a1) => torno([[RE(y) - 0.02, y], [RE(y) + s, y + 0.03], [RE(y + h) + s, y + h - 0.03], [RE(y + h) - 0.02, y + h]], 56, { a0, a1 }), hueco = 0.31;
   for (const [a0, a1] of [[P.mia + 0.27, P.alta - 0.33], [P.alta + 0.33, TAU + P.gato - 0.13], [TAU + P.gato + 0.13, TAU + P.mia - 0.27]]) S.pieza(bandas(-0.4, 0.75, 0.12, a0, a1), metal, Z('fuera'));
@@ -42,8 +50,8 @@ export function levantarFaro(S, op = {}) {
   { const g = new THREE.CylinderGeometry(T.r0 + 0.05, T.r0 + 0.05, 2, 12, 1, true, P.alta - 0.36, 0.72); S.choque(g, { en: { y: 1 } }); }
 
   // ——— arriba ———  el suelo de la sala, con el hueco por el que llega la escalera
-  const abre = 3.78, y = H, gr = 0.16, losa = rectangulo(-Math.PI, T.pozo - 0.02, Math.PI, T.galeria); { const a1 = Math.PI - 0.55, a0 = a1 - abre; losa.holes.push(rectangulo(a0, T.pozo + 0.03, a1, RI(H) - 0.02).extractPoints(1).shape.reduce((h, p, i) => (i ? h.lineTo(p.x, p.y) : h.moveTo(p.x, p.y), h), new THREE.Path())); F.giroLosa = fin - a1; }
-  S.pieza(plancha(losa, { fino: 0.34, curva: (a, r, z, v) => { const t = a + F.giroLosa; return v.set(Math.sin(t) * r, y - z * gr, Math.cos(t) * r); } }), 'piedra-farera', { fino: 0.45, ...Z('sala') });
+  const abre = 3.78, gr = 0.16, rh = RI(H) - 0.02, corona = (r0, r1, a0, a1, n) => { const k = Math.max(1, Math.ceil((r1 - r0) / 0.34)), rs = Array.from({ length: k + 1 }, (_, i) => r0 + (r1 - r0) * i / k); return torno([...rs.map(r => [r, H - gr]), ...rs.slice().reverse().map(r => [r, H]), [r0, H - gr]], n, { a0, a1 }); };
+  { const m = fin + TAU - abre, canto = (a, d) => { const [p, q] = [pol(a, T.pozo + 0.03, H), pol(a, rh, H)], l = [p.x, H, p.z, q.x, H, q.z, q.x, H - gr, q.z, p.x, H - gr, p.z]; return deListas(l, null, d ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]); }; S.pieza(junta([[corona(rh, T.galeria, fin - abre, fin, 34), null], [corona(rh, T.galeria, fin, m, 23), null], [corona(T.pozo - 0.02, rh, fin, m, 23), null], [corona(T.pozo - 0.02, T.pozo + 0.03, fin - abre, fin, 34), null], [canto(fin, false), null], [canto(m, true), null]]), 'piedra-farera', { fino: 0.45, ...Z('sala') }); }
   S.pieza(torno([[RE(H - 0.9) - 0.02, H - 0.9], [RE(H) + 0.35, H - 0.45], [T.galeria - 0.1, H - gr], [T.galeria + 0.04, H - gr + 0.02], [T.galeria + 0.04, H + 0.03], [T.galeria - 0.06, H + 0.03]], 56), metal, { fino: 0.7, ...Z('fuera') });
   // barandilla del hueco
   { const ps = [], r = RI(H) + 0.03, n = 14, a1 = fin - 0.1, a0 = fin - abre; for (let i = 0; i <= n; i++) ps.push(pol(a0 + (a1 - a0) * i / n, r, H + 0.95)); ps.unshift(pol(a0, T.pozo + 0.16, H + 0.95)); S.pieza(tubo(ps, 0.026, { trozos: 50, lados: 8, tension: 0.2 }), 'latón', { fino: 1, choca: false, ...Z('sala') }); const q = []; for (let i = 0; i <= n; i += 1) q.push([new THREE.CylinderGeometry(0.012, 0.012, 0.95, 6), new THREE.Matrix4().setPosition(pol(a0 + (a1 - a0) * i / n, r, H + 0.475))]); S.pieza(junta(q), metal, { choca: false, sombra: false, fino: 2, ...Z('sala') }); const p = [], I = []; ps.forEach((c, k) => { p.push(c.x, H - 0.1, c.z, c.x, H + 1.9, c.z); if (k) I.push(k * 2 - 2, k * 2, k * 2 - 1, k * 2 - 1, k * 2, k * 2 + 1); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(I); S.choque(g); }

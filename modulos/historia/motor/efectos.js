@@ -1,6 +1,7 @@
 // efectos.js · Tres cosas que no son materia: el haz de una lámpara, el polvo que se ve en él y la sombra redonda bajo los pies de quien anda.
 import * as THREE from 'three';
 import { lineal } from './obra.js';
+import { GLSL } from './materia.js';
 
 const HAZ_V = 'varying vec3 vN, vV; varying float vL; void main(){ vec4 w = modelMatrix*vec4(position, 1.); vN = mat3(modelMatrix)*normal; vV = cameraPosition - w.xyz; vL = uv.y; gl_Position = projectionMatrix*viewMatrix*w; }';
 const HAZ_F = /* glsl */`varying vec3 vN, vV; varying float vL; uniform vec3 uColor; uniform vec4 uForma; uniform sampler2D uRuido; uniform float uTiempo;
@@ -16,10 +17,12 @@ const POLVO_V = /* glsl */`attribute vec4 aP; uniform float uTiempo, uAlto, uLad
 void main(){ vec3 q = position*uLado + vec3(sin(uTiempo*.11 + aP.x*6.28)*.7, uTiempo*(aP.y - .5)*.05, cos(uTiempo*.09 + aP.z*6.28)*.7); vec3 p = uCam + mod(q - uCam, uLado) - uLado*.5; vec3 l = p - uLinternaPos; float d = length(l) + 1e-3, c = smoothstep(uLinternaCono.x, uLinternaCono.y, dot(l/d, uLinternaDir)); float cerca = smoothstep(.25, .9, d), lejos = smoothstep(uLado*.5, uLado*.28, distance(p, uCam));
 vC = (uLuz + uLinternaColor*(c/(.6 + d*d*.22)))*(cerca*lejos*(.35 + .65*aP.w)); vec4 v = viewMatrix*vec4(p, 1.); gl_Position = projectionMatrix*v; gl_PointSize = clamp(uAlto*.0034*(.5 + aP.w)/max(-v.z, .2), 1.2, 7.); }`;
 const POLVO_F = 'varying vec3 vC; void main(){ vec2 d = gl_PointCoord - .5; float r = dot(d, d)*4.; if (r > 1.) discard; gl_FragColor = vec4(vC*(1. - r)*(1. - r), 1.); }';
+// con un faro que gira, el hielo que flota se enciende al pasarle el haz por encima
+const POLVO_FARO = '#define FARO\n#define ANCHO(x) 0.\n' + GLSL + POLVO_V.replace(/uniform float uTiempo, uAlto, uLado; uniform vec3 [^;]*; uniform vec2 uLinternaCono;/, 'uniform float uAlto, uLado; uniform vec3 uLuz;').replace('(uLuz +', '(uLuz + (uFaroPos.w > 0. ? uFaroColor*(uFaroPos.w*haz(p)*corte(p)*.55*(.3 + .7*step(.6, fract(aP.x*7.3 + uTiempo*.21)))) : vec3(0.)) +');
 /** Motas alrededor del capitán. Se ven donde da la luz: `polvo.luz` es la del sitio. */
-export function crearPolvo({ cantidad = 500, lado = 9, fuerza = 1 } = {}, uniformes) {
+export function crearPolvo({ cantidad = 500, lado = 9, fuerza = 1, faro = false } = {}, uniformes) {
   const p = new Float32Array(cantidad * 3), a = new Float32Array(cantidad * 4); let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < p.length; i++) p[i] = r(); for (let i = 0; i < a.length; i++) a[i] = r(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aP', new THREE.BufferAttribute(a, 4));
-  const { uTiempo, uCam, uLinternaPos, uLinternaDir, uLinternaColor, uLinternaCono } = uniformes, m = new THREE.ShaderMaterial({ vertexShader: POLVO_V, fragmentShader: POLVO_F, uniforms: { uTiempo, uCam, uLinternaPos, uLinternaDir, uLinternaColor, uLinternaCono, uAlto: { value: 900 }, uLado: { value: lado }, uLuz: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, toneMapped: false });
+  const { uTiempo, uCam, uLinternaPos, uLinternaDir, uLinternaColor, uLinternaCono } = uniformes, m = new THREE.ShaderMaterial({ vertexShader: faro ? POLVO_FARO : POLVO_V, fragmentShader: POLVO_F, uniforms: { ...(faro ? uniformes : {}), uTiempo, uCam, uLinternaPos, uLinternaDir, uLinternaColor, uLinternaCono, uAlto: { value: 900 }, uLado: { value: lado }, uLuz: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, toneMapped: false });
   const o = new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 21; o.luz = m.uniforms.uLuz.value; o.k = fuerza; o.alto = h => { m.uniforms.uAlto.value = h; }; return o;
 }
 
