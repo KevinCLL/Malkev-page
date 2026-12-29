@@ -1,5 +1,5 @@
 // cosas.js · Todo lo que se levanta del papel: árboles recortados, vallas en acordeón, tiras de las que se tira, mundos de papel en abanico, paraguas y pájaros.
-// Va en una sola malla. Cada pieza gira por su bisagra según el ángulo de su cosa (`uCosas`), así que nada se crea ni se toca en marcha: solo cambian unos números.
+// Y las colinas dobladas. Va en una sola malla. Cada pieza gira por su bisagra según el ángulo de su cosa (`uCosas`), así que nada se crea ni se toca en marcha: solo cambian unos números.
 import * as THREE from 'three';
 import { NP, TROZOS, BORDES, GRUESO, PANEL, SEN, COS, LARGO, ANCHO, dentro, aPliegue } from './hoja.js';
 import { PAPEL } from './vista.js';
@@ -12,15 +12,15 @@ const TINTES = [[1, 1, 1], [.105, .05, .352], [.78, .44, .12], [.115, .29, .31],
 
 const VERT = sombra => /* glsl */`
 attribute vec4 aBis, aDat; attribute vec3 aEje; uniform mat4 uPanel[${NP}]; uniform highp sampler2D uCosas;
-${sombra ? '' : 'varying vec3 vR, vW, vP; varying float vCorte; flat varying vec4 vDat; flat varying vec2 vExtra;'}
+${sombra ? '' : 'varying vec3 vR, vW, vP; varying float vCorte, vEje; flat varying vec4 vDat; flat varying vec3 vExtra, vK; varying vec3 vBar;'}
 vec3 gira(vec3 p, vec3 k, float a){ float c = cos(a), s = sin(a); return p*c + cross(k, p)*s + k*dot(k, p)*(1. - c); }
 void main(){
   int n = int(aDat.y + aDat.z*256. + .5), i = int(aDat.x + .5); vec4 o = texelFetch(uCosas, ivec2(n, 0), 0), q = texelFetch(uCosas, ivec2(n, 1), 0); vec3 k = normalize(aEje), p = position, d = p - aBis.xyz; float lejos = length(d - k*dot(d, k));
   p = aBis.xyz + gira(d, k, (o.x + o.y*lejos)*aBis.w); vec3 r; if (i < ${NP}) p.y *= o.z; if (i < ${NP}) r = (uPanel[i]*vec4(p + q.xyz, 1.)).xyz; else r = gira(p*max(o.z, 0.), vec3(0., 1., 0.), q.w) + q.xyz;
-${sombra ? '  gl_Position = projectionMatrix*viewMatrix*vec4(r, 1.);' : `  vR = r; vP = position; vec4 h = texelFetch(uCosas, ivec2(n, 2), 0); vCorte = dot(p.xz + q.xz, h.xy) + h.z + 1. - h.w; vDat = aDat; vExtra = vec2(o.z, p.y + q.y); vec4 w = modelMatrix*vec4(r, 1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w;`}
+${sombra ? '  gl_Position = projectionMatrix*viewMatrix*vec4(r, 1.);' : `  vR = r; vP = position; vec4 h = texelFetch(uCosas, ivec2(n, 2), 0); vCorte = dot(p.xz + q.xz, h.xy) + h.z + 1. - h.w; vDat = aDat; vExtra = vec3(o.z, p.y + q.y, clamp(o.x*aBis.w*.8, 0., 1.)); vEje = dot(d, k); vK = i < ${NP} ? mat3(uPanel[i])*k : k; vBar = aBis.xyz; vec4 w = modelMatrix*vec4(r, 1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w;`}
 }`;
 const FRAG = g => /* glsl */`
-varying vec3 vR, vW, vP; varying float vCorte; flat varying vec4 vDat; flat varying vec2 vExtra; uniform mat3 uAlMundo, uAHoja; uniform sampler2D uAguada; uniform vec3 uReb[${NP * 2}], uTintes[${TINTES.length}];
+varying vec3 vR, vW, vP; varying float vCorte, vEje; flat varying vec4 vDat; flat varying vec3 vExtra, vK; varying vec3 vBar; uniform mat3 uAlMundo, uAHoja; uniform sampler2D uAguada; uniform vec3 uReb[${NP * 2}], uTintes[${TINTES.length}];
 ${g}
 ${PAPEL}
 ${RAYAS}
@@ -29,11 +29,16 @@ void main(){
   int i = min(int(vDat.x + .5), ${NP - 1}), ti = int(mod(vDat.w, 32.) + .5); float suelta = step(${NP - 1}.5, vDat.x), alto = suelta > .5 ? 30. : abs(vExtra.y); vec3 Y = mat3(uPanel[i])[1]; float cara = suelta > .5 ? sign(vR.y + .001) : (vExtra.y < 0. ? -1. : 1.); int rb = i*2 + (cara < 0. ? 1 : 0);
   vec2 x = vec2(vP.x, -vP.z), uv = vec2(dot(x, vec2(${f(SEN / LARGO)}, ${f(COS / LARGO)})), dot(x, vec2(${f(-COS / ANCHO)}, ${f(SEN / ANCHO)})));
   vec4 t = texture2D(uPapel, (vP.xz + vP.y*vec2(.7, .4))*.31), t3 = texture2D(uPapel, (vP.xz + vP.y*vec2(.8, .6))*1.7); vec3 pap = vec3(.862, .791, .645)*(.88 + .2*t.r), alb = pap*uTintes[ti];
-  // recortado de la hoja: por un lado trae el lápiz y por el otro, el mapa
-  float hoja = ti == 0 ? 1. : 0.; vec3 Nl = transpose(mat3(uPanel[i]))*N; vec2 ry = raya(uv, gl_FrontFacing ? 1. : -1.)*hoja; if (ti == 0) { alb *= mix(vec3(1.), texture2D(uAguada, uv).rgb, gl_FrontFacing ? .25 : 1.); alb = mix(alb, gl_FrontFacing ? vec3(.135, .125, .165) : vec3(.085, .04, .3), ry.x*ry.y*.9); }
-  float c = dot(N, uSolR), s = sol(vR + uSolR*.35); vec3 col = uSolC*s*(c > 0. ? alb*c : alb*uTras*(-c)*1.3*trasluz(mira));
+  // recortado de la hoja: por un lado trae el lápiz y por el otro, el mapa. Una colina (rel) es la propia hoja, que ahí sube
+  float rel = vDat.w > 31.5 ? 1. : 0., hoja = ti == 0 ? 1. - rel : 0., noche = step(0., cara), doblez = hoja*vExtra.z, raja = doblez*(1. - smoothstep(0., max(.02, fwidth(vEje)*1.2), abs(vEje)));
+  bool lapiz = rel > .5 ? cara > 0. : gl_FrontFacing; vec2 ry = raya(uv, lapiz ? 1. : -1.)*step(float(ti), .5); vec3 agua = texture2D(uAguada, uv).rgb; if (ti == 0) alb = mix(alb*mix(vec3(1.), agua, lapiz ? .25*(1. - rel) : 1.), lapiz ? vec3(.135, .125, .165) : vec3(.085, .04, .3), ry.x*ry.y*.9);
+  // los árboles están doblados por la mitad: cada lado mira a su parte. Las colinas, por sus aristas
+  vec3 dw = fwidth(vBar); float filo = min(min(vBar.x/max(dw.x, .001), vBar.y/max(dw.y, .001)), vBar.z/max(dw.z, .001)), arista = rel*(1. - smoothstep(.4, 1.8, filo))*exp(-dist*.02); N = normalize(N + vK*(vEje < 0. ? -.42 : .42)*doblez); alb *= 1. + raja*.35 + arista*.22;
+  float c = dot(N, uSolR), pie = noche*(1. - suelta), s = sol(vR + uSolR*(.35 + rel*noche*(alto*1.45 + .5)))*(1. - (1. - rel)*pie*step(dot(Y, uSolR), 0.)*(1. - smoothstep(.3, .9, alto)));
+  vec3 pasa = mix(alb*1.3, mix(vec3(1.), agua, .85)*(1. - ry.x*ry.y*vec3(.80, .81, .77))*(.36 + 1.30*(t.a*.62 + t3.a*.24) + arista*.5), rel); vec3 col = uSolC*s*(c > 0. ? alb*c : pasa*uTras*(-c)*trasluz(mira));
   // la luz que sube del papel de debajo y la que baja del cielo
-  float baja = .5 - .5*dot(N, Y)*cara; vec3 sube = uReb[rb]*(1. - suelta*.6); col += alb*(sube*(baja*baja*.7 + baja*.75 + .06)*(.5 + .5*exp(-alto*.09)) + cielo(N)*(1.2 - baja*.6)); col += alb*uTras*hoja*step(0., cara)*(1. - suelta)*1.5*exp(-alto*.62); col += alb*sube*.62*(1. - baja)*exp(-alto*1.6)*step(0., cara);
+  float baja = .5 - .5*dot(N, Y)*cara, alza = pie*(1. - rel); vec3 sube = uReb[rb]*(1. - suelta*.6); col += alb*sube*(baja*baja*.8 + baja*.6)*mix(1., .16 + .84*exp(-alto*.34), alza);
+  col += alb*cielo(N)*mix((1.2 - baja*.6)*(1. + alza*(1. - exp(-alto*.5))*.9), 1., rel) + alb*alza*(uTras*hoja*1.1*exp(-alto*.75) + sube*.62*(1. - baja)*exp(-alto*1.6));
   vec3 Nw = normalize(uAlMundo*N); col += alb*(luzViva(vW, Nw) + linterna(vW, Nw)); col *= .90 + .2*t3.r;
   gl_FragColor = vec4(min(max(aire(col, dist, cara*.5 + .5), 0.), 48.), 1.);
 }`;
@@ -48,6 +53,8 @@ export class Cosas {
   corta(n, dx, dz, d) { this.d.set([dx, dz, d, 1], (MAXC * 2 + n) * 4); }
   /** Triángulos sueltos en coordenadas de la hoja en llano (x, y, z). `bis`: punto de la bisagra; `eje`: su rumbo; `fr`: cuánto le toca del giro. */
   tri(ps, { panel = SUELTA, cosa = 0, tinte = 0, bis = [0, 0, 0], eje = [0, 1, 0], fr = 1, sombra = true }) { const a = ps.map(p => this._v(p, bis, eje, fr, panel, cosa, tinte)); for (let i = 0; i + 2 < a.length + 0; i += 3) { this.I.push(a[i], a[i + 1], a[i + 2]); if (sombra) this.Is.push(a[i], a[i + 1], a[i + 2]); } }
+  /** Un triángulo de una colina: lleva apuntado dónde están sus aristas para que se vea el doblez. */
+  faceta(a, b, c, { panel, cosa }) { const i = [a, b, c].map((p, k) => this._v(p, [k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0], [0, 1, 0], 0, panel, cosa, 32)); this.I.push(...i); this.Is.push(...i); }
   /** Una lámina recortada, con grueso. `pol` y `agujeros` en 2D; `aqui(u, v, w)` la lleva a la hoja: w es el grueso. */
   recorte(pol, agujeros, aqui, o = {}) {
     const { panel = SUELTA, cosa = 0, tinte = 0, bis = [0, 0, 0], eje = [0, 1, 0], fr = 1, sombra = true, grueso = 0.045, canto = tinte } = o, todos = [pol, ...agujeros], pts = todos.flat(), tri = THREE.ShapeUtils.triangulateShape(pol.map(v2), agujeros.map(a => a.map(v2))), h = grueso / 2, V = (p, w, t) => this._v(aqui(p[0], p[1], w), bis, eje, fr, panel, cosa, t), mete = (a, b, c) => { this.I.push(a, b, c); };
@@ -80,12 +87,19 @@ export function planta(C, agujeros, ventanas, { panel, x, s, tipo, h, rumbo = 0,
   const cosa = C.cosa(); C.recorte(pol, ag, (u, v, w) => { const p = pl([u, v]); return [p[0], GRUESO - 0.02 + w, -p[1]]; }, { panel, cosa, tinte: 0, bis: [x, GRUESO, -s], eje: [c, 0, z], fr: 1, grueso: 0.04 }); return { cosa, x, s, h, tipo, panel, ancho: Math.max(...pol.map(p => Math.abs(p[0]))), rumbo, k: 0, v: 0 };
 }
 
+/** Una colina doblada: pliegues que bajan de la cima en abanico, con un par de vueltas a media ladera. `cara`: por qué lado de la hoja sale. Devuelve sus triángulos (en llano), que también se pisan. */
+export function colina(C, { cosa, panel, x, s, R, h, cara = 1, ex = 1, giro = 0, r, n = 12, capas = 4 }) {
+  const F = [], T = [], cx = (r() - 0.5) * 0.3, cs = (r() - 0.5) * 0.3, c = Math.cos(giro), z = Math.sin(giro), pon = (u, v, y) => { const a = u * ex, b = v / ex; return [x + (a * c - b * z) * R, y * cara, -(s + (a * z + b * c) * R)]; };
+  for (let k = 0; k < capas; k++) { const f = 1 - k / capas, y = Math.pow(1 - f, 1.18) * h, fila = []; for (let j = 0; j < n; j++) { const a = (j + (k ? (r() - 0.5) * 0.42 : 0)) / n * TAU, m = j % 2 ? -1 : 1, q = f * (1 + m * 0.05 + (k ? (r() - 0.5) * 0.12 : 0)); fila.push(pon(Math.cos(a) * q + cx * (1 - f), Math.sin(a) * q + cs * (1 - f), k ? y * (1 + m * 0.15 + (r() - 0.5) * 0.12) : -0.02)); } F.push(fila); }
+  const cima = pon(cx, cs, h * 1.02), mete = (a, b, d) => { const t = cara > 0 ? [a, b, d] : [a, d, b]; C.faceta(...t, { panel, cosa }); T.push(t); }; for (let k = 0; k + 1 < capas; k++) for (let j = 0; j < n; j++) { const a = F[k][j], b = F[k][(j + 1) % n], d = F[k + 1][j], e = F[k + 1][(j + 1) % n]; if ((j + k) % 2) { mete(a, b, d); mete(b, e, d); } else { mete(a, b, e); mete(a, e, d); } } for (let j = 0; j < n; j++) mete(F[capas - 1][j], F[capas - 1][(j + 1) % n], cima); return T;
+}
+
 /** La valla: una tira en acordeón que recorre los bordes de la hoja por las dos caras, con huecos por donde se pasa. Devuelve sus dos cosas (reverso y derecho): con `e` se aplasta. */
-export function vallas(C, huecos = [], sueltas = []) {
+export function vallas(C, huecos = [], sueltas = [], bajas = []) {
   const paso = 0.62, am = 0.17, cosas = [C.cosa(), C.cosa()];
   const una = (i, a, b, lados, m0 = 0.25) => {
     const dx = b[0] - a[0], ds = b[1] - a[1], L = Math.hypot(dx, ds); if (L < 2.4) return; const ux = dx / L, us = ds / L, nx = -us, ns = ux, n = Math.max(2, Math.round((L - m0 * 2) / paso)), pt = j => { const d = m0 + (L - m0 * 2) * j / n, q = 0.24 + (j % 2 ? am : -am * 0.4); return [a[0] + ux * d + nx * q, a[1] + us * d + ns * q]; };
-    for (const lado of lados) for (let j = 0; j < n; j++) { const p = pt(j), q = pt(j + 1), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (huecos.some(h => h.panel === i && Math.hypot(h.x - m[0], h.s - m[1]) < h.r)) continue; const y0 = lado * GRUESO, y1 = lado * (1.0 + (j % 2 ? 0.05 : 0)), z1 = lado * (1.0 + (j % 2 ? 0 : 0.05)), A = [p[0], y0, -p[1]], B = [q[0], y0, -q[1]], Cc = [q[0], z1, -q[1]], D = [p[0], y1, -p[1]]; C.tri([A, B, Cc, A, Cc, D], { panel: i, cosa: cosas[lado > 0 ? 0 : 1], tinte: 6, sombra: lado < 0 }); }
+    for (const lado of lados) for (let j = 0; j < n; j++) { const p = pt(j), q = pt(j + 1), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (huecos.some(h => h.panel === i && Math.hypot(h.x - m[0], h.s - m[1]) < h.r)) continue; const al = bajas.includes(i) && lado > 0 ? 0.46 : 1, y0 = lado * GRUESO * 0.2, y1 = lado * (al + (j % 2 ? 0.05 : 0)), z1 = lado * (al + (j % 2 ? 0 : 0.05)), A = [p[0], y0, -p[1]], B = [q[0], y0, -q[1]], Cc = [q[0], z1, -q[1]], D = [p[0], y1, -p[1]]; C.tri([A, B, Cc, A, Cc, D], { panel: i, cosa: cosas[lado > 0 ? 0 : 1], tinte: 6, sombra: lado < 0 }); }
   };
   for (let i = 0; i < NP; i++) for (const [a, b] of BORDES[i]) una(i, a, b, [1, -1]); for (const [i, a, b, l] of sueltas) una(i, a, b, l, 0.1); return cosas;
 }

@@ -113,7 +113,7 @@ export function crearJuego({ S, hoja, mundo, trozos, pon, estado, avisa = () => 
   // ——— cada fotograma ———
   let antes = -1; J.alMundo = alMundo;
   J.paso_ = dt => {
-    if (pasoTiras(dt) || J.cierre !== antes || J.obliga) { J.obliga = false; antes = J.cierre; J.dobla(); pon(); } for (const k in J.pasos) J.pasos[k].pon(); p0.copy(cap.pos).applyMatrix4(IW); J.aqui = hoja.donde(p0, 3, J.cara) || null; pasoResbala(); pasoCaida(dt);
+    if (pasoTiras(dt) || J.cierre !== antes || J.obliga) { J.obliga = false; antes = J.cierre; J.dobla(); pon(); } for (const k in J.pasos) J.pasos[k].pon(); p0.copy(cap.pos).applyMatrix4(IW); J.aqui = hoja.donde(p0, 7, J.cara) || null; pasoResbala(); pasoCaida(dt);
   };
   if (estado.cerrada) { J.cerrada = true; J.cierre = 1; } J.dobla(); pon(); alMundo(); pasoTiras(0); return J;
 }

@@ -1,5 +1,5 @@
 // trazos.js · El lápiz del reverso y la tinta del derecho. Cada trazo se guarda como una raya de verdad y no como puntos: de cerca no se ve ni un cuadradito.
-// Cada celda de la textura recuerda la raya que tiene más cerca: su rumbo, a qué distancia pasa y en qué momento del dibujo se hace. Con lo último, los dibujos se hacen solos.
+// Cada celda de la textura recuerda la raya que tiene más cerca: su rumbo, a qué distancia pasa, en qué momento del dibujo se hace y de qué dibujo es. Con lo último, los dibujos se hacen solos.
 import * as THREE from 'three';
 import { LARGO, ANCHO, SEN, COS } from './hoja.js';
 
@@ -26,7 +26,7 @@ export function curva(ps, paso = 0.35) {
   const u = ps[ps.length - 1]; sal.push([u[0], u[1]]); return sal;
 }
 /** «7 9 4 10! 1 7;…» → listas de puntos ya curvadas. */
-export const garabato = (t, paso = 1.2) => t.split(';').filter(Boolean).map(s => { const n = s.trim().split(/\s+/), p = []; for (let i = 0; i + 1 < n.length; i += 2) p.push([parseFloat(n[i]), parseFloat(n[i + 1]), n[i + 1].endsWith('!')]); return curva(p, paso); });
+export const garabato = (t, paso = 0.5) => t.split(';').filter(Boolean).map(s => { const n = s.trim().split(/\s+/), p = []; for (let i = 0; i + 1 < n.length; i += 2) p.push([parseFloat(n[i]), parseFloat(n[i + 1]), n[i + 1].endsWith('!')]); return curva(p, paso); });
 /** Una frase con la letra del Atlas: trazos en unidades de altura de minúscula = 1, y su ancho. */
 export function letras(texto) {
   let x = 0; const sal = []; for (const ch of texto) { if (ch === ' ') { x += 6; continue; } const [b, t] = TILDES[ch] || [ch, ''], g = LETRAS[b]; if (!g) { x += 6; continue; } const sin = b === 'i' && ch === 'í' ? '1 10 1 3 2 0 3 1;1 13 3.5 16.5' : g[1] + (t ? ';' + t : ''); for (const s of garabato(sin)) sal.push(s.map(p => [(p[0] + x) / 10, p[1] / 10])); x += g[0] + 2.4; }
@@ -36,7 +36,7 @@ export function letras(texto) {
 /** Las dos caras de la hoja como láminas de rayas. Todo en metros de la hoja en llano. */
 export class Trazos {
   constructor(S, W = 2048) {
-    this.W = W; this.H = Math.round(W * ANCHO / LARGO); this.m = LARGO / W; const n = W * this.H * 2; this.dist = new Float32Array(n).fill(99); this.dat = new Uint8Array(n * 4); this.dibujos = []; this.CW = 256; this.CH = Math.ceil(256 * ANCHO / LARGO); this.cel = new Float32Array(this.CW * this.CH * 2 * 4); this.av = new Float32Array(256 * 4); this.r = S.azar('trazos');
+    this.W = W; this.H = Math.round(W * ANCHO / LARGO); this.m = LARGO / W; const n = W * this.H * 2; this.dist = new Float32Array(n).fill(99); this.dat = new Uint8Array(n * 4); this.dibujos = []; this.CW = 256; this.CH = Math.ceil(256 * ANCHO / LARGO); this.cel = new Uint8Array(this.CW * this.CH * 2); this.av = new Float32Array(256 * 4); this.r = S.azar('trazos');
     this.dw = 1024; this.dh = Math.round(1024 * ANCHO / LARGO); this.den = [new Float32Array(this.dw * this.dh), new Float32Array(this.dw * this.dh)];
   }
   /** Apunta un dibujo. `trazos`: [[[x, s], …], …]; `ancho`: grueso de la raya; `tono`: cuánto aprieta el lápiz; `k`: cuánto lleva hecho. */
@@ -44,16 +44,16 @@ export class Trazos {
     const n = this.dibujos.length + 1; if (n > 255) throw new Error('demasiados dibujos'); const r = this.r, L = trazos.map(t => { let l = 0; for (let i = 1; i < t.length; i++) l += Math.hypot(t[i][0] - t[i - 1][0], t[i][1] - t[i - 1][1]); return l; }), aire = 0.6, total = L.reduce((a, b) => a + b + aire, 0) || 1; let w = 0;
     const c = [1e9, 1e9, -1e9, -1e9], D = { n, id: id || `d${n}`, lado, largo: total, ancho, tono, k, rapidez, c, trazos }; const f = 2 + r() * 2, f1 = r() * 9, f2 = r() * 9;
     trazos.forEach((t, j) => { let a = w; const q = t.map((p, i) => { const e = i ? Math.hypot(p[0] - t[i - 1][0], p[1] - t[i - 1][1]) : 0; a += e; return [p[0] + temblor * Math.sin(a * f + f1), p[1] + temblor * Math.cos(a * f * 1.3 + f2), a]; }); for (let i = 1; i < q.length; i++) this._raya(q[i - 1], q[i], D, total); for (const p of q) { c[0] = Math.min(c[0], p[0]); c[1] = Math.min(c[1], p[1]); c[2] = Math.max(c[2], p[0]); c[3] = Math.max(c[3], p[1]); } w += L[j] + aire; });
-    if (marco) D.marco = marco; D.cx = (c[0] + c[2]) / 2; D.cs = (c[1] + c[3]) / 2; D.radio = Math.hypot(c[2] - c[0], c[3] - c[1]) / 2; this.av[n * 4] = k; this.dibujos.push(D); return D;
+    if (marco) D.marco = marco; D.cx = (c[0] + c[2]) / 2; D.cs = (c[1] + c[3]) / 2; D.radio = Math.hypot(c[2] - c[0], c[3] - c[1]) / 2; this.av.set([k, this.m / total, ancho / 2 / this.m, tono], n * 4); this.dibujos.push(D); return D;
   }
   _raya(p, q, D, total) {
-    const { W, H, m, dist, dat } = this, o = D.lado > 0 ? 0 : H, A = z => [(z[0] * SEN + z[1] * COS) / m, (-z[0] * COS + z[1] * SEN) / m], a = A(p), b = A(q), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < 1e-6) return; const ux = dx / l, uy = dy / l, R = 2.1, x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - R)), x1 = Math.min(W - 1, Math.ceil(Math.max(a[0], b[0]) + R)), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - R)), y1 = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1]) + R)), ang = Math.round((Math.atan2(uy, ux) / 6.283185 + 1) * 256) & 255, ca = Math.cos(ang / 256 * 6.283185), sa = Math.sin(ang / 256 * 6.283185);
+    const { W, H, m, dist, dat } = this, o = D.lado > 0 ? 0 : H, A = z => [(z[0] * SEN + z[1] * COS) / m, (-z[0] * COS + z[1] * SEN) / m], a = A(p), b = A(q), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < 1e-6) return; const ux = dx / l, uy = dy / l, hw = D.ancho / 2 / m, R = Math.max(2.1, hw + 1.1), x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - R)), x1 = Math.min(W - 1, Math.ceil(Math.max(a[0], b[0]) + R)), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - R)), y1 = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1]) + R)), ang = Math.round((Math.atan2(uy, ux) / 6.283185 + 1) * 256) & 255, ca = Math.cos(ang / 256 * 6.283185), sa = Math.sin(ang / 256 * 6.283185);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const px = x + 0.5 - a[0], py = y + 0.5 - a[1], t = px * ux + py * uy, fuera = Math.max(0, -t, t - l); if (fuera > 0.75) continue; const per = -px * uy + py * ux, d = Math.hypot(per, fuera), i = (y + o) * W + x; if (d > R || d >= dist[i]) continue; dist[i] = d;
-      // lo que se guarda: la recta (rumbo y distancia desde el centro de la celda) y el momento del centro
-      const mx = a[0] + ux * l / 2 - x - 0.5, my = a[1] + uy * l / 2 - y - 0.5, off = -mx * sa + my * ca, w = Math.min(65535, Math.max(1, Math.round((p[2] + Math.min(l, Math.max(0, t)) * m) / total * 65534) + 1)); dat[i * 4] = ang; dat[i * 4 + 1] = Math.max(0, Math.min(255, Math.round((off / 2.5 * 0.5 + 0.5) * 255))); dat[i * 4 + 2] = w >> 8; dat[i * 4 + 3] = w & 255;
+      const px = x + 0.5 - a[0], py = y + 0.5 - a[1], t = px * ux + py * uy, fuera = Math.max(0, -t, t - l); if (fuera > 0.75) continue; const per = -px * uy + py * ux, d = Math.hypot(per, fuera) - hw, i = (y + o) * W + x; if (d + hw > R || d >= dist[i]) continue; dist[i] = d;   // gana la que tenga el borde más cerca: una fina no se come a una gorda
+      // lo que se guarda: la recta (rumbo y distancia desde el centro de la celda), el momento del centro y el dibujo
+      const mx = a[0] + ux * l / 2 - x - 0.5, my = a[1] + uy * l / 2 - y - 0.5, off = -mx * sa + my * ca, w = (p[2] + Math.min(l, Math.max(0, t)) * m) / total; dat[i * 4] = ang; dat[i * 4 + 1] = Math.max(0, Math.min(255, Math.round((off / 3 * 0.5 + 0.5) * 255))); dat[i * 4 + 2] = Math.round(Math.min(1, w) * 255); dat[i * 4 + 3] = D.n;
     }
-    const { CW, CH, cel, dw, dh } = this, de = this.den[D.lado > 0 ? 0 : 1], ck = CW / W, ey = CH / H, oc = D.lado > 0 ? 0 : CH, pasos = Math.max(1, Math.ceil(l * 1.2)); for (let i = 0; i <= pasos; i++) { const x = a[0] + dx * i / pasos, y = a[1] + dy * i / pasos; for (const [ox, oy] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) { const cx = Math.floor((x + ox) * ck), cy = Math.floor((y + oy) * ey); if (cx < 0 || cy < 0 || cx >= CW || cy >= CH) continue; const j = ((cy + oc) * CW + cx) * 4; cel[j] = m / total; cel[j + 1] = D.ancho / 2 / m; cel[j + 2] = D.tono; cel[j + 3] = D.n; }
+    const { CW, CH, cel, dw, dh } = this, de = this.den[D.lado > 0 ? 0 : 1], ck = CW / W, ey = CH / H, oc = D.lado > 0 ? 0 : CH, pasos = Math.max(1, Math.ceil(l * 1.2)); for (let i = 0; i <= pasos; i++) { const x = a[0] + dx * i / pasos, y = a[1] + dy * i / pasos; for (const [ox, oy] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) { const cx = Math.floor((x + ox) * ck), cy = Math.floor((y + oy) * ey); if (cx < 0 || cy < 0 || cx >= CW || cy >= CH) continue; cel[(cy + oc) * CW + cx] = D.n; }
       const X = x / W * dw - 0.5, Y = y / H * dh - 0.5, ix = Math.floor(X), iy = Math.floor(Y), fx = X - ix, fy = Y - iy, k = (l / pasos) * (dw / W) * (D.ancho / (LARGO / dw)) * D.tono; for (const [i2, j2, q2] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) { const X2 = ix + i2, Y2 = iy + j2; if (X2 >= 0 && Y2 >= 0 && X2 < dw && Y2 < dh) de[Y2 * dw + X2] += k * q2; } }
   }
   /** Escribe en la hoja. (x, s): principio del renglón; `ang`: hacia dónde va (0 = a la derecha de quien camina hacia el fondo por esa cara); `alto`: altura de la minúscula. `centro` lo centra. */
@@ -61,22 +61,23 @@ export class Trazos {
   /** Un garabato en unidades propias, puesto en la hoja. `arriba`: grados desde «hacia el fondo». */
   pon(trazos, { x, s, ang = 0, e = 1, estira = 1, lado = 1, ...o }) { const c = Math.cos(ang * RAD), z = Math.sin(ang * RAD); return this.dibuja({ lado, ...o, trazos: trazos.map(t => t.map(p => { const a = p[0] * e, b = p[1] * e * estira; return [x + lado * (a * c - b * z), s + a * z + b * c]; })) }); }
   texturas() {
-    const t = (d, w, h, f, ty) => { const q = new THREE.DataTexture(d, w, h, f, ty); q.magFilter = q.minFilter = THREE.NearestFilter; q.generateMipmaps = false; q.needsUpdate = true; return q; }; this.tRayas = t(this.dat, this.W, this.H * 2, THREE.RGBAFormat, THREE.UnsignedByteType); this.tCel = t(this.cel, this.CW, this.CH * 2, THREE.RGBAFormat, THREE.FloatType); this.tAv = t(this.av, 256, 1, THREE.RGBAFormat, THREE.FloatType); this.dist = null; return this;
+    const t = (d, w, h, f, ty) => { const q = new THREE.DataTexture(d, w, h, f, ty); q.magFilter = q.minFilter = THREE.NearestFilter; q.generateMipmaps = false; q.needsUpdate = true; return q; }; this.tRayas = t(this.dat, this.W, this.H * 2, THREE.RGBAFormat, THREE.UnsignedByteType); this.tCel = t(this.cel, this.CW, this.CH * 2, THREE.RedFormat, THREE.UnsignedByteType); this.tAv = t(this.av, 256, 1, THREE.RGBAFormat, THREE.FloatType); this.dist = null; return this;
   }
   avanza(D, k) { if (D.k === k) return; D.k = k; this.av[D.n * 4] = k; this.tAv.needsUpdate = true; }
 }
 
-/** Las rayas en el sombreador. `raya(uv, lado)` da cuánto lápiz o tinta hay (0..1) y lo que aprieta. */
+/** Las rayas en el sombreador. `raya(uv, lado)` da cuánto lápiz o tinta hay (0..1) y lo que aprieta; `hecho(uv, lado)`, cuánto lleva el dibujo que pasa por ahí, para verlo de lejos. */
+const CH = Math.ceil(256 * ANCHO / LARGO);
 export const RAYAS = /* glsl */`
-uniform highp sampler2D uRayas, uCeldas, uAvance; uniform vec3 uRayasT;   // ancho, alto y metros de cada celda
+uniform highp sampler2D uRayas, uCeldas, uAvance; uniform vec3 uRayasT;   // ancho, alto y metros de cada celda. uAvance, por dibujo: lo que lleva, lo que avanza por celda, medio grueso y tono
 vec2 raya(vec2 uv, float lado){
-  vec2 T = uRayasT.xy, p = uv*T, gx = dFdx(p), gy = dFdy(p); vec4 c = texelFetch(uCeldas, ivec2(clamp(uv, vec2(0.), vec2(.9999))*vec2(256., ${Math.ceil(256 * ANCHO / LARGO)}.)) + ivec2(0, lado < 0. ? ${Math.ceil(256 * ANCHO / LARGO)} : 0), 0); if (c.w < .5) return vec2(0.);
-  float av = texelFetch(uAvance, ivec2(int(c.w + .5), 0), 0).x, mucho = 0.; ivec2 b = ivec2(floor(p - .5)); int oy = lado < 0. ? int(T.y + .5) : 0;
+  vec2 T = uRayasT.xy, p = uv*T, gx = dFdx(p), gy = dFdy(p), sal = vec2(0.); ivec2 b = ivec2(floor(p - .5)), tope = ivec2(T) - 1; int oy = lado < 0. ? int(T.y + .5) : 0;
   for (int i = uCero; i < 4; i++) {
-    ivec2 q = b + ivec2(i & 1, i >> 1); if (q.x < 0 || q.y < 0 || q.x >= int(T.x) || q.y >= int(T.y)) continue; vec4 t = texelFetch(uRayas, q + ivec2(0, oy), 0)*255.; float w = t.z*256. + t.w; if (w < .5) continue;
-    float a = t.x*${(6.283185307 / 256).toFixed(9)}, ca = cos(a), sa = sin(a), of = (t.y/255. - .5)*5.; vec2 d = p - vec2(q) - .5; float per = -d.x*sa + d.y*ca - of, lar = d.x*ca + d.y*sa, an = abs(-gx.x*sa + gx.y*ca) + abs(-gy.x*sa + gy.y*ca) + .02;
-    float hecho = smoothstep(0., .6, (av - (w - 1.)/65534.)/c.x - lar + step(1., av)*4.); mucho = max(mucho, clamp((c.y - abs(per))/an + .5, 0., 1.)*min(1., c.y*2./an)*hecho);
+    ivec2 q = clamp(b + ivec2(i & 1, i >> 1), ivec2(0), tope); vec4 t = texelFetch(uRayas, q + ivec2(0, oy), 0)*255., c = texelFetch(uAvance, ivec2(int(t.w + .5), 0), 0);
+    float a = t.x*${(6.283185307 / 256).toFixed(9)}, ca = cos(a), sa = sin(a), of = (t.y/255. - .5)*6.; vec2 d = p - vec2(q) - .5; float per = -d.x*sa + d.y*ca - of, lar = d.x*ca + d.y*sa, an = abs(-gx.x*sa + gx.y*ca) + abs(-gy.x*sa + gy.y*ca) + .02;
+    float ya = smoothstep(0., .6, (c.x - t.z/255.)/max(c.y, 1e-6) - lar + step(1., c.x)*4.)*step(1e-4, c.x), v = clamp((c.z - abs(per))/an + .5, 0., 1.)*min(1., c.z*2./an)*ya; if (v*c.w > sal.x*sal.y) sal = vec2(v, c.w);
   }
-  return vec2(mucho, c.z);
+  return sal;
 }
+float hecho(vec2 uv, float lado){ return texelFetch(uAvance, ivec2(int(texelFetch(uCeldas, ivec2(clamp(uv, vec2(0.), vec2(.9999))*vec2(256., ${CH}.)) + ivec2(0, lado < 0. ? ${CH} : 0), 0).x*255. + .5), 0), 0).x; }
 `;
