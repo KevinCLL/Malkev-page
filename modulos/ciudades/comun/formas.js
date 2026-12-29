@@ -150,6 +150,15 @@ export function rejilla(nu, nv, f, { cierraU = false, cierraV = false, alReves =
 export function bola(rx, ry = rx, rz = rx, n = 14, m = 8) { const g = limpia(new THREE.SphereGeometry(1, n, m)), p = g.attributes.position.array, q = g.attributes.normal.array; for (let i = 0; i < p.length; i += 3) { const x = q[i] / rx, y = q[i + 1] / ry, z = q[i + 2] / rz, l = Math.hypot(x, y, z) || 1; p[i] *= rx; p[i + 1] *= ry; p[i + 2] *= rz; q[i] = x / l; q[i + 1] = y / l; q[i + 2] = z / l; } return g; }
 /** Casquete de esfera con el polo arriba, abierto `alfa` radianes. */
 export const casquete = (r, alfa = 1.2, n = 14, m = 4) => { const g = torno(Array.from({ length: m + 1 }, (_, i) => { const a = alfa * (1 - i / m); return [r * Math.sin(a), r * Math.cos(a)]; }), n, { pliegue: 3 }), p = g.attributes.position.array, q = g.attributes.normal.array; for (let i = 0; i < p.length; i++) q[i] = p[i] / r; return g; };
+/** Casquete de radio 1 con los puntos repartidos por igual, cada `paso` radianes: más en los anillos anchos y menos cerca del polo. Sale más redondo que `casquete` con los mismos triángulos. */
+export function gota(alfa = 1.2, paso = 0.33) {
+  const m = Math.max(2, Math.round(alfa / paso)), b = new Bloque(), an = []; b.v(0, 1, 0, 0, 1, 0);
+  for (let i = 1; i <= m; i++) { const f = alfa * i / m, n = Math.max(5, Math.round(TAU * Math.sin(f) / paso)), g = i * 1.7, o = b.nv; for (let k = 0; k < n; k++) { const a = g + k / n * TAU, x = Math.sin(f) * Math.cos(a), y = Math.cos(f), z = Math.sin(f) * Math.sin(a); b.v(x, y, z, x, y, z); } an.push([o, n, g]); }
+  for (let k = 0; k < an[0][1]; k++) b.t(0, 1 + k, 1 + (k + 1) % an[0][1]);
+  // entre dos anillos con distinto número de puntos se avanza por el que vaya más atrás
+  for (let q = 1; q < m; q++) { const [oa, na, ga] = an[q - 1], [ob, nb, gb] = an[q], j0 = Math.round((ga - gb) / TAU * nb), J = (j) => ob + (((j0 + j) % nb) + nb) % nb; for (let i = 0, j = 0; i < na || j < nb;) { const deA = i < na && (j >= nb || ga + (i + 0.5) / na * TAU <= gb + (j0 + j + 0.5) / nb * TAU); if (deA) { b.t(oa + i % na, oa + (i + 1) % na, J(j)); i++; } else { b.t(oa + i % na, J(j + 1), J(j)); j++; } } }
+  return derecha(b.geo());
+}
 /** Cápsula vertical, con la base en y = 0. */
 export const capsula = (r, alto, n = 12, m = 4) => { const p = []; for (let i = 0; i <= m; i++) { const a = -Math.PI / 2 + i / m * Math.PI / 2; p.push([r * Math.cos(a), r + r * Math.sin(a)]); } for (let i = 0; i <= m; i++) { const a = i / m * Math.PI / 2; p.push([r * Math.cos(a), alto - r + r * Math.sin(a)]); } return torno(p, n, { pliegue: 3 }); };
 /** Aro. */

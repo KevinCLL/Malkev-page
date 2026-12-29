@@ -22,7 +22,7 @@ export const ficha = { id: 'coro', nombre: 'Primera Voz', clase: 'ciudad', mundo
 const SOL = [-0.83, 0.155, -0.54];
 
 /** La sala tiene dos puertas y es grande: su zona, a mano. */
-function zonaSala(S) { for (const [i, z] of [[0, SALA.z + SALA.R + 4.6], [1, SALA.z - SALA.R - 3.6]]) S.zona(`umbral-sala${i || ''}`, { nombre: 'Primera Voz', caja: [[-6, -3, z - 4.4], [6, 6, z + 4.4]], dentro: (p) => Math.hypot(p.x - SALA.x, p.z - SALA.z) > SALA.R + 0.6, exterior: true, eco: 0.25, reflejo: 'calle', se_ve: () => ['calle', 'sala', ...PIELES] }); }
+function zonaSala(S) { for (const [i, z] of [[0, SALA.z + SALA.R + 4.6], [1, SALA.z - SALA.R - 3.6]]) S.zona(`umbral-sala${i || ''}`, { nombre: 'Primera Voz', caja: [[-6, -3, z - 4.4], [6, 6, z + 4.4]], dentro: (p) => Math.hypot(p.x - SALA.x, p.z - SALA.z) > SALA.R + 0.6, exterior: true, eco: 0.25, reflejo: 'calle', se_ve: () => ['calle', 'sala', 'cantores', ...PIELES] }); }
 
 export const construir = (S) => ciudad(S);
 /** La ciudad entera, o solo unas partes (`solo: ['conchas', …]`) para probarlas con su luz en unos segundos. */
@@ -45,7 +45,7 @@ export async function ciudad(S, solo = null) {
   await S.respiro(); embarcadero(S, K); await S.respiro(); S.progreso(0.16, 'Tendiendo las películas'); calle(S, K); await S.respiro(); terraza(S, K); await S.respiro();
   }
   // --- cúpulas
-  if (si('sala')) { S.progreso(0.2, 'Inflando la sala de ensayo'); const cuSala = levantar(S, 'sala', SALA, { puertas: SALA.puertas, molde: { pompas: 150, grosor: 0.6, n: 10, m: 3, seg: 56 }, cabos: 14, giro: 0.55, grosorCabo: 0.12, nCabo: 22, largo: 2.2, fino: 4, finoDentro: 1.8 }); await S.respiro(); sala(S, SALA, cuSala, K); await S.respiro(); }
+  if (si('sala')) { S.progreso(0.2, 'Inflando la sala de ensayo'); const cuSala = levantar(S, 'sala', SALA, { puertas: SALA.puertas, molde: { pompas: 150, grosor: 0.6, paso: 0.3, seg: 56 }, cabos: 14, giro: 0.55, grosorCabo: 0.12, nCabo: 22, largo: 2.2, fino: 4, finoDentro: 1.8 }); await S.respiro(); sala(S, SALA, cuSala, K); await S.respiro(); }
   for (const [n, k, t, f] of [['conchas', 0.3, 'Colgando las conchas', conchas], ['taller', 0.34, 'Batiendo la espuma', taller], ['mirador', 0.37, 'Abriendo el mirador', mirador], ['despensa', 0.4, 'Bajando a la despensa', despensa]]) if (si(n)) { S.progreso(k, t); f(S, K); await S.respiro(); }
   if (si('sueltas')) { S.progreso(0.43, 'Llamando a las cúpulas sueltas'); cupulasSueltas(S, K); await S.respiro(); }
   // --- lo que no lleva luz del horno
