@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { N, PASO, LADO, X0, Z0, K, PK, NL, LADO_L, PL, CX, CZ, SOL_ALTO, dado } from './relieve.js';
 import { TESELA, HONDO } from './grano.js';
 
-export const CELDA = 3, LH = 384, CUERPOS = 10;   // huellas: tres casillas por metro, en un cuadro de 128 m
+export const CELDA = 3, LH = 384, CUERPOS = 14;   // huellas: tres casillas por metro, en un cuadro de 128 m
 const medio = (() => { const f = new Float32Array(1), u = new Uint32Array(f.buffer); return v => { f[0] = v; const x = u[0], s = (x >> 16) & 0x8000, e = ((x >> 23) & 255) - 112, m = x & 0x7fffff; return e <= 0 ? (e < -10 ? s : s | ((m | 0x800000) >> (14 - e))) : e > 30 ? s | 0x7bff : s | (e << 10) | (m >> 13); }; })();
 function textura(datos, w, h, formato, mapas, aniso = 1) { const t = new THREE.DataTexture(datos, w, h, formato, THREE.HalfFloatType); t.magFilter = THREE.LinearFilter; t.minFilter = mapas ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.generateMipmaps = mapas; t.anisotropy = aniso; t.needsUpdate = true; return t; }
 
@@ -29,9 +29,10 @@ export async function texturaLejos(H, sombra, n, respiro) {
 /** Lo que comparten el suelo, las rocas y la escarcha. */
 const COMUN = glsl => /* glsl */`
 ${glsl}
+#define SOL_C (uSolColor*1.8333)
 uniform sampler2D tRelieve, tMate, tGrano, tAlto, tBandeja; uniform vec4 uMapa, uEje[6]; uniform vec4 uCuerA[${CUERPOS}], uCuerB[${CUERPOS}]; uniform vec4 uCuerCaja, uNave; uniform sampler2D tNave; uniform float uTan;
 vec2 enMapa(vec3 p){ return (p.xz - uMapa.xy)*uMapa.z; }
-/** Cuánto queda libre de un rayo que va de p hacia L, hasta «lejos» metros: lo tapan las cápsulas del capitán, del gato y de las bandejas, con una penumbra que crece con la distancia. */
+/** Cuánto queda libre de un rayo que va de p hacia L, hasta «lejos» metros: lo tapan las cápsulas del capitán (0 a 5), del gato (6 y 7), de la sonda (8 y 9) y de las bandejas (10 a 13), con una penumbra que crece con la distancia. */
 float capsulas(vec3 p, vec3 L, float lejos, int n){
   float libre = 1.; for (int i = uCero; i < ${CUERPOS}; i++) {
     if (i >= n) break; vec4 A = uCuerA[i], Q = uCuerB[i]; if (A.w <= 0.) continue; vec3 ab = Q.xyz - A.xyz, w = p - A.xyz; float b = dot(L, ab), c = dot(ab, ab), q = dot(L, w), e = dot(ab, w), s = clamp((e - b*q)/max(c - b*b, 1e-4), 0., 1.), t = b*s - q;
@@ -58,7 +59,7 @@ void haces(vec3 p, vec3 N, vec3 V, float d, float hielo, out vec3 luz, out vec3 
   for (int i = uCero; i < 4; i++) {
     vec4 A = uRayoA[i], B = uRayoB[i], C = uRayoC[i]; vec3 v = p - A.xyz; float t = dot(v, B.xyz); if (t <= 0. || t >= B.w + uRayoD[i]) continue;
     float k = enRayo(A, B, C.w, uRayoD[i], v, t); if (k < .002) continue; vec3 l = -B.xyz, q = v - B.xyz*t, ex = uEje[i].xyz; float r = A.w + t*C.w; vec2 u = vec2(dot(q, ex), dot(q, cross(B.xyz, ex)))/r;
-    vec4 dib = textureLod(tBandeja, u*.5 + .5, clamp(log2(1. + t*C.w/A.w*90.), 0., 7.)); float m = dot(dib, vec4(equal(ivec4(0, 1, 2, 3), ivec4(int(uEje[i].w + .5))))); k *= .45 + m*.9; k *= monte(p, l, t); if (k > .002) k *= capsulas(p, l, t, 8);
+    vec4 dib = textureLod(tBandeja, u*.5 + .5, clamp(log2(1. + t*C.w/A.w*90.), 0., 7.)); float m = dot(dib, vec4(equal(ivec4(0, 1, 2, 3), ivec4(int(uEje[i].w + .5))))); k *= .45 + m*.9; k *= monte(p, l, t); if (k > .002) k *= capsulas(p, l, t, 10);
     luz += C.rgb*(k*polvo(N, V, l)); if (hielo > .02) chispa += C.rgb*(k*brillos(p, N, V, l, d)*hielo);
   }
 }
@@ -90,9 +91,9 @@ void main(){
   float mic = smoothstep(-wa, wa*.6, t0 - sb.y - sc.y - a.z*a.z*1.5*uFuerza.x)*smoothstep(-wb, wb*.6, t0 - sc.y - b.z*b.z*1.5*uFuerza.y)*smoothstep(-wc, wc*.6, t0 - c.z*c.z*1.5*uFuerza.z); mic = mix(mic, 1., pared)*tapa;
   float tono = (a.w - .5)*uFuerza.x + (b.w - .5)*.9 + (c.w - .5)*.8, k = clamp(.42 + tono, 0., 1.); vec3 alb = mix(uGrisA, uGrisB, k*k*(3. - 2.*k)); alb *= 1. - dentro*.16;
   float hielo = smoothstep(.28, .62, M.r + tono*.45 - dentro*.5)*uMapa.w; alb = mix(alb, uHieloC, hielo*.8);
-  vec3 col = vec3(0.); if (sol*mic > .001) col += uSolColor*(sol*mic*polvo(N, V, L)*(uMapa.w > .5 ? cuerpos(vW + vec3(0., .01, 0.)) : 1.));
+  vec3 col = vec3(0.); if (sol*mic > .001) col += SOL_C*(sol*mic*polvo(N, V, L)*(uMapa.w > .5 ? cuerpos(vW + vec3(0., .01, 0.)) : 1.));
   // lo que devuelve la pared iluminada de enfrente, y las montañas
-  float re = M.g*M.g*.04; vec3 F = normalize(vec3(0., 1.5, ${(CZ - 29).toFixed(1)}) - vW); if (uMapa.w < .5 || length(vW.xz - vec2(${CX.toFixed(1)}, ${CZ.toFixed(1)})) > 33.) F = vec3(0., .19, -.98); col += uSolColor*(re*(.35 + .65*max(dot(N, F), 0.)*1.6)) + uAmbMin*(.6 + .4*N.y);
+  float re = M.g*M.g*.04; vec3 F = normalize(vec3(0., 1.5, ${(CZ - 29).toFixed(1)}) - vW); if (uMapa.w < .5 || length(vW.xz - vec2(${CX.toFixed(1)}, ${CZ.toFixed(1)})) > 33.) F = vec3(0., .19, -.98); col += SOL_C*(re*(.35 + .65*max(dot(N, F), 0.)*1.6)) + uAmbMin*(.6 + .4*N.y);
   vec3 lz, ch; haces(vW + vec3(0., .01, 0.), N, V, d, hielo, lz, ch); col += lz; vec3 li = linterna(vW, N); col += luzViva(vW, N) + li;
   col *= alb; col += ch; if (hielo > .02 && d < 14.) col += uLinternaColor*(brillos(vW, N, V, normalize(uLinternaPos - vW), d)*hielo*.05*step(.0001, li.r)/(.5 + d*d*.12));
   gl_FragColor = vec4(min(max(col, 0.), 48.), 1.);
@@ -108,8 +109,8 @@ void main(){
   float tono = (x.w*w.x + y.w*w.y + z.w*w.z - .5)*.8 + (x2.w*w.x + y2.w*w.y + z2.w*w.z - .5)*1.1 + (x3.w*w.x + y3.w*w.y + z3.w*w.z - .5)*.6*cerca, arr = smoothstep(.45, .9, N0.y + tono*.3), k = clamp(.50 + tono + (vR.y - .5)*.35, 0., 1.); vec3 alb = mix(uGrisA*1.15, uGrisB*1.12, k); alb = mix(alb, mix(uGrisA, uGrisB, .45), arr*.6);
   float hielo = smoothstep(.34, .7, M.r + tono*.5 + N0.y*.12), filo = 0.; if (vR.y > 1.5) { float m = dot(N0, uLuzDe)*.5 + .5 + tono*.22, f = smoothstep(-.07, .07, m - 1.22 + uDeshielo*1.12); hielo = (1. - f)*(.86 + tono*.3); filo = f*(1. - f)*4.*step(.01, uDeshielo)*step(uDeshielo, .995); alb *= 1. - f*.12; }
   if (vPi.z > .01) { float pi = texture2D(tNumeros, vPi.xy).r*smoothstep(.25, .55, vPi.z); alb = mix(alb, vec3(.86, .80, .62)*(.86 + tono*.5), clamp(pi*(1.15 + tono*1.6), 0., 1.)*.92); hielo *= 1. - pi*.75; } alb = mix(alb, uHieloC, hielo*.75); float s = smoothstep(R.z, R.w, sobre + min(vR.x*.45, .16)), ao = .45 + .55*smoothstep(-.05, max(vR.x*.5, .08), sobre);
-  vec3 col = vec3(0.); if (s > .001) col += uSolColor*(.46*s*polvo(N, V, uSolDir)*smoothstep(-.02, .12, dot(N0, uSolDir))*cuerpos(vW));
-  float re = M.g*M.g*.04; vec3 F = length(vW.xz - vec2(${CX.toFixed(1)}, ${CZ.toFixed(1)})) > 33. ? vec3(0., .19, -.98) : normalize(vec3(0., 1.5, ${(CZ - 29).toFixed(1)}) - vW); col += (uSolColor*(re*(.35 + max(dot(N, F), 0.))) + uAmbMin*(.6 + .4*N.y))*ao;
+  vec3 col = vec3(0.); if (s > .001) col += SOL_C*(.46*s*polvo(N, V, uSolDir)*smoothstep(-.02, .12, dot(N0, uSolDir))*cuerpos(vW));
+  float re = M.g*M.g*.04; vec3 F = length(vW.xz - vec2(${CX.toFixed(1)}, ${CZ.toFixed(1)})) > 33. ? vec3(0., .19, -.98) : normalize(vec3(0., 1.5, ${(CZ - 29).toFixed(1)}) - vW); col += (SOL_C*(re*(.35 + max(dot(N, F), 0.))) + uAmbMin*(.6 + .4*N.y))*ao;
   vec3 lz, ch; haces(vW + N0*.02, N, V, d, hielo, lz, ch); col += lz*smoothstep(-.05, .1, sobre + .05) + (luzViva(vW, N) + linterna(vW, N))*ao; col *= alb*(1. + filo*.9); gl_FragColor = vec4(min(max(col + ch*(1. + filo*3.), 0.), 48.), 1.);
 }`;
 
