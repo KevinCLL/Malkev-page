@@ -216,5 +216,5 @@ export class Materia {
   figura(transparente, huesos) { const m = this.movil(transparente); m.userData.suyos.uMovil.value = 2; m.uniforms.uHuesos = { value: huesos }; return m; }
   /** Suelta sus texturas (la de detalle no: es de todos los sitios). Los materiales se sueltan aparte, cuando el sitio siguiente ya tiene los suyos: así el programa no se pierde y no hay que volver a compilarlo. */
   suelta() { this.cuboNegro.dispose(); for (const k of ['uPiezas', 'uLaminas', 'uHuesos']) this.propios[k].value?.dispose(); }
-  dispose() { this.solida.dispose(); this.vidrio.dispose(); for (const m of this.moviles) m.dispose(); }
+  dispose() { this.solida.dispose(); this.vidrio.dispose(); this.previa?.dispose(); for (const m of this.moviles) m.dispose(); }
 }

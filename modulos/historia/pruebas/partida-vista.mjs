@@ -1,0 +1,5 @@
+// partida-vista.mjs · Como partida13, pero con todos los pasos de cada capítulo dados, como queda de verdad al jugarlos: para entrar de visita. node partida-vista.mjs '{"casa":2}' ; con VER=1 los dice por stderr
+import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+const o = JSON.parse(decodeURIComponent(execFileSync(process.execPath, [new URL('partida13.mjs', import.meta.url).pathname, ...process.argv.slice(2)], { encoding: 'utf8' }))), { CAPITULOS } = await import('../capitulos/indice.js');
+for (const c of CAPITULOS) { const f = new URL('../capitulos/' + /import\('\.\/(.+?)'\)/.exec(String(c.carga))[1], import.meta.url); if (!fs.existsSync(f)) continue; const t = fs.readFileSync(f, 'utf8'), L = [...t.matchAll(/\bpaso\(\s*'([\w-]+)'/g)].map(m => m[1]); for (const m of t.matchAll(/const CAMINO = (\[[^\]]*\])/g)) L.push(...JSON.parse(m[1].replace(/'/g, '"'))); o.caps[c.id].hechos = Object.fromEntries(L.map(k => [k, 1])); if (process.env.VER) console.error(c.id, L.join(' ')); }
+process.stdout.write(encodeURIComponent(JSON.stringify(o)));

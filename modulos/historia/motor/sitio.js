@@ -72,7 +72,7 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   S.pantalla = ({ ancho, alto, en, pintar, cadaMs = 250, px = 220, brillo = 1.1, zona, mate = {} }) => { const w = Math.round(ancho * px), h = Math.round(alto * px), m = S.lamina(w, h, (g, a, b) => pintar(g, a, b, 0), { brillo, rugosidad: 0.25, ...mate }); S.pieza(plano(ancho, alto), m, { en, zona, choca: false, fino: 9, sombra: false }); const p = { m: m.lamina, pintar, cada: cadaMs / 1000, t: 0, en: matriz(en), activa: true, repinta: false }; R.pantallas.push(p); return p; };
   /** Las pantallas del sitio, por si una lámina con otra forma quiere repintarse como ellas: { m, pintar, cada, t, en, activa, repinta }. */
   S.pantallas = R.pantallas;
-  S.propio = (o, op = {}) => { if (!vivo) return o; o.userData.zona = op.zona || ''; R.propios.push(o); if (op.cubre) o.traverse(x => { x.renderOrder = -50 + (x.renderOrder % 10); x.frustumCulled = false; }); return o; };
+  S.propio = (o, op = {}) => { if (!vivo) return o; o.userData.zona = op.zona || ''; R.propios.push(o); if (op.cubre) o.traverse(x => { x.renderOrder = -50 + (x.renderOrder % 10); x.frustumCulled = false; x.userData.cubre = true; }); return o; };
 
   // ——— luz ———
   S.luz = ({ x = 0, y = 0, z = 0, color = '#fff1dc', fuerza = 1, alcance = 8, grupo = 'base', radio = 0.1, cono = null, hacia = [0, -1, 0], sinSombra = false, lejos = false }) => { const h = V3(...hacia).normalize(); obra.luces.push({ clase: 'luz', x, y, z, rgb: lineal(color), fuerza, alcance, g: obra.grupo(grupo), radio, sinSombra, ...(lejos ? { lejos } : {}), ...(cono ? { cono: [Math.cos(cono[1]), Math.cos(cono[0])], hacia: [h.x, h.y, h.z] } : {}) }); R.grupos[grupo] ||= { v: 1, a: 1, s: 1 }; };

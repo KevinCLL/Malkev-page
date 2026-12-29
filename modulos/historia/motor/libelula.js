@@ -1,5 +1,6 @@
 // libelula.js · La Libélula posada, con las cuatro alas abiertas de sombrilla. La misma de la nave: seis metros, dos asientos, una burbuja partida en dos y siete segmentos violeta en la cola.
-//   S.libelula({ en, zona, salida = true })  →  { punto, salida }     `en`: el suelo bajo su barriga; la proa mira hacia −Z de `en`
+//   S.libelula({ en, zona, salida = true })  →  { punto, lados, salida }     `en`: el suelo bajo su barriga; la proa mira hacia −Z de `en`
+//   Se sube por cualquiera de los dos `lados`: el primero, que es `punto`, es el de la escalerilla. Con uno solo, quien vuelve por el otro no ve el letrero, porque la nave entera queda en medio
 import * as THREE from 'three';
 import { torno, tubo, cajaRedonda, deListas, junta } from './formas.js';
 import { matriz } from './obra.js';
@@ -37,5 +38,5 @@ export function ponerLibelula(S, { en, zona = '', salida = true, alto = 1.32 } =
   for (const s of [-1, 1]) S.rotulo({ texto: 'LIBÉLULA', ancho: 0.62, alto: 0.12, color: '#4a3a86', fondo: null, tam: 0.8, zona, en: new THREE.Matrix4().multiplyMatrices(M0, Tr(0.6, -0.1, s * 0.802)).multiply(new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI)), mate: { opacidad: 0.999, color: null } });
   const esc = []; for (const s of [-1, 1]) esc.push([tubo([[1.0 + s * 0.17, -0.42, -0.86], [1.0 + s * 0.17, -0.9, -0.98], [1.0 + s * 0.17, -alto + 0.02, -1.04]], 0.016, { lados: 6 })]); for (const y of [-0.62, -0.88, -1.12]) esc.push([new THREE.CylinderGeometry(0.014, 0.014, 0.34, 6).rotateZ(Math.PI / 2), Tr(1.0, y, -0.9 - (-0.42 - y) * 0.2)]); pon(junta(esc), 'acero', null, { sombra: false, fino: 2 });
   S.choque(new THREE.CapsuleGeometry(0.86, 1.6, 6, 14).rotateZ(Math.PI / 2), { en: new THREE.Matrix4().multiplyMatrices(M0, Tr(0.9, -0.1, 0)) }); S.choque(new THREE.CylinderGeometry(0.34, 0.34, 2.7, 10).rotateZ(Math.PI / 2), { en: new THREE.Matrix4().multiplyMatrices(M0, Tr(-2.2, -0.05, 0)) }); S.choque(new THREE.BoxGeometry(2.2, 1, 1.9), { en: new THREE.Matrix4().multiplyMatrices(M0, Tr(0.4, -0.85, 0)) });
-  const punto = a(1.0, 0.05, -0.95), r = { punto, suelo: a(1.0, -alto, -1.9), centro: a(0.6, 0, 0), salida: null }; if (salida) r.salida = S.salida({ en: punto, radio: 2.4, texto: 'Subir a la Libélula', ...(salida === true ? {} : salida) }); return r;
+  const lados = [a(1.0, 0.05, -0.95), a(1.0, 0.05, 0.95)], r = { punto: lados[0], lados, suelo: a(1.0, -alto, -1.9), centro: a(0.6, 0, 0), salida: null }; if (salida) r.salida = lados.map(en => S.salida({ en, radio: 2.4, texto: 'Subir a la Libélula', ...(salida === true ? {} : salida) }))[0]; return r;
 }
