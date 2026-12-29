@@ -78,7 +78,7 @@ export const capitulo = {
       },
     },
     gusano: {
-      nombre: '', sitio: () => import('../../pecios/gusano.js'), luz: new URL('../../pecios/gusano.luz.json', import.meta.url).href,
+      nombre: '', donde: 'Más grande que por fuera', sitio: () => import('../../pecios/gusano.js'), luz: new URL('../../pecios/gusano.luz.json', import.meta.url).href,
       preparar(S, { puntos }) {
         const p = puntos.sonda, sonda = crearSonda(S, 'linterna', { en: { x: p.x, y: 0, z: p.z, ry: PI }, zona: 'caja' }), g = puntos.gatos.rellano, gato = ponerGato(S, { en: { x: g.x, y: 0, z: g.z, ry: PI }, zona: '' }), P = hazPaquete(S), Z = { zona: 'caja' };
         const recuerdo = crearRecuerdo(S, 'linterna', { en: { x: p.x - 1.2, y: 0.161, z: p.z - 0.24, ry: 0.5 }, ...Z, texto: 'Coger la caja pequeña', textoLlevar: 'Llevártela a bordo', textoDejar: 'Dejarla ahí' });
