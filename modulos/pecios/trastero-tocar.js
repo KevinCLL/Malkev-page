@@ -1,0 +1,129 @@
+// Todo lo que se toca en El Trastero, menos el invento: la puerta, el letrero, las tres cosas a medias, el catalejo y lo que se mira por mirar.
+import * as THREE from 'three';
+import * as K from './kit.js';
+import * as C from './cosas.js';
+import * as Q from './trastero-muebles.js';
+import { mat, tono } from './obra.js';
+import { despieza } from './despiece.js';
+import { aUnLado } from './cable.js';
+import { crearLente } from './abismo.js';
+import { atlas, VISTAS } from './trastero-papeles.js';
+import { CAJAS, PASOS, pared, quita } from './trastero-casa.js';
+const { lugar, por, une, caja, palo, tubo, mezcla, suave, topa, V3 } = K, { PI, sin, cos, abs, max, min, round, floor, hypot, exp, sqrt } = Math, TAU = PI * 2, F2 = 2.64;
+
+/** Un texto de acción que cambia: S.usar copia las opciones, y un «get» se quedaría congelado. */
+export const vivo = (u, f) => { u && Object.defineProperty(u, 'texto', { get: f, set() {}, configurable: true }); return u; };
+const plana = (w, h) => new THREE.PlaneGeometry(w, h);
+
+/* -------------------------------------------------------------- la puerta */
+/** Dos hojas de cajón de embalar, cerradas con cinta. Primero se despega; luego, se empuja. */
+export function puerta(S, O, T, est) {
+  est.puerta ??= 0;
+  const an = .566, h = 2.11, hoja = s => C.compacta([[une([K.bloque(an - .006, h, .03, .006, 1), lugar(s * -an / 2, h / 2 + .012, 0)]), mat.madera('#c9a272', { grano: 1.4 })], [une(...[-1, 1].flatMap(q => [[K.bloque(an - .03, .09, .014, .004, 1), lugar(s * -an / 2, h * .5 + .012 + q * (h * .5 - .07), .02)], [K.bloque(.08, h - .22, .014, .004, 1), lugar(s * -(an / 2 + q * (an / 2 - .055)), h / 2 + .012, .02)]]), [K.bloque(.075, 1.12, .012, .004, 1), lugar(s * -an / 2, .62, .019, 0, 0, s * .42)]), mat.madera('#a87c4f', { grano: 1.4 })], ...(s > 0 ? [[une([plana(.36, .14), lugar(-an / 2, 1.5, .0165, 0, 0, .06)]), T.cajas.fragil]] : [[une([plana(.36, .14), lugar(an / 2, 1.47, .0165, 0, 0, -.05)]), T.cajas.acabar2]])]);
+  const izq = S.movil(hoja(-1), { en: { x: -an, y: 0, z: -.06 }, zona: 'casco', choca: true, id: 'hoja-izq' }), der = S.movil(hoja(1), { en: { x: an, y: 0, z: -.06 }, zona: 'casco', choca: true, id: 'hoja-der' });
+  const cinta = S.movil([[une([K.bloque(.085, 1, .0016, .0004, 1), lugar(0, .5, 0)]), mat.liso('#d8a45a', { rugosidad: .16 })]], { en: { x: 0, y: .03, z: -.0318 }, zona: 'casco', id: 'cinta' }), rollo = S.movil([[une([K.cilindro(.03, .076, 16), lugar(-.038, 0, 0, 0, 0, -PI / 2)]), mat.liso('#cfa56c', { rugosidad: .25 })]], { en: { x: 0, y: 2.12, z: -.03 }, zona: 'casco', id: 'rollo' });
+  let k = est.puerta >= 2 ? 1 : 0, p = est.puerta >= 1 ? 1 : 0, caido = p, v = 0, suena = 0; const LARGO = 2.09, poneCinta = () => { cinta.visible = p < 1; cinta.scale.y = max(.001, LARGO * (1 - p)); const e = .35 + .75 * p; if (p < 1) { rollo.position.set(0, .03 + LARGO * (1 - p), -.03 + .03 * e); rollo.scale.set(1, e, e); rollo.visible = p > .01; rollo.rotation.x = p * 26; } }, poneHojas = () => { const a = 1.72 * suave(0, 1, k) + (est.puerta === 1 ? .05 : 0); izq.rotation.y = a; der.rotation.y = -a; };
+  poneCinta(); poneHojas(); if (caido) { rollo.visible = true; rollo.scale.set(1, 1.1, 1.1); rollo.position.set(.22, .034, .42); rollo.rotation.set(0, .7, 0); }
+  vivo(S.usar({ id: 'puerta', en: V3(0, 1.2, .0), radio: 2.1, tol: .5, texto: '', cuando: () => est.puerta < 2 && (est.puerta === 1 ? p >= 1 : p === 0), hacer() { if (!est.puerta) { est.puerta = 1; S.guardar(); S.emitir('puerta', { cinta: true }); return; } est.puerta = 2; S.guardar(); S.sonido.golpe({ tipo: 'madera', hz: .97, fuerza: .7, en: V3(0, 1, 0) }); S.emitir('puerta', { abierta: true }); } }), () => est.puerta ? 'Empujar la puerta' : 'Despegar la cinta');
+  O.pon(plana(.22, .2), T.nota, [-.86, 1.46, .0335, 0, 0, .03], { zona: 'casco', sombra: false }); O.pon(plana(.07, .022), mat.liso('#e8d9a8', { rugosidad: .3 }), [-.86, 1.565, .035, 0, 0, -.12], { zona: 'casco', sombra: false });
+  S.nota({ id: 'nota', en: V3(-.86, 1.46, .08), radio: 2.0, titulo: 'Una nota en la puerta', texto: ['Me he cambiado de nave. Todo lo de aquí lo pensaba acabar.', 'Si acabas algo, déjalo donde se vea.'], texto_accion: 'Leer la nota' });
+  return {
+    get abierta() { return est.puerta >= 2; }, abre() { est.puerta = 2; p = 1; }, get k() { return k; },
+    paso(dt) {
+      if (est.puerta >= 1 && p < 1) { p = min(1, p + dt * (.35 + p) * .9); poneCinta(); if ((suena -= dt) <= 0) { suena = .09; S.sonido.ruido({ hz: 2400 + 900 * p, a: 1500, dura: .1, q: .8, fuerza: .13, en: rollo.position }); } if (p >= 1) { v = .4; poneHojas(); S.sonido.golpe({ tipo: 'tela', fuerza: .3, en: rollo.position }); S.aviso('Era cinta de embalar. De la buena.'); } }
+      if (p >= 1 && !caido) { v -= 4.9 * dt; rollo.visible = true; rollo.position.x = min(.22, rollo.position.x + dt * .4); rollo.position.z = min(.42, rollo.position.z + dt * .8); rollo.position.y += v * dt; rollo.rotation.x += dt * 9; if (rollo.position.y < .034) { rollo.position.y = .034; if (v < -.5) v *= -.4; else { caido = 1; } } }
+      if (est.puerta >= 2 && k < 1) { k = min(1, k + dt * .62); poneHojas(); }
+    },
+  };
+}
+
+/* ------------------------------------------------------------- el letrero */
+export function letrero(S, O, T, est) {
+  const n = 'EL TRASTERO'.length, w = .272, x0 = -(n - 1) * w / 2, y = 2.46, az = S.azar('letrero'); let k = 0, o = null; for (let i = 0; i < n; i++) { if (i === 2) continue; const m = i === n - 1 ? T.oLapiz : T.letras[k++], M = lugar(x0 + i * w, y + (az() - .5) * .035, .062, 0, 0, (az() - .5) * .09); O.pon(caja(.262, .352, .022, .004), mat.madera('#b98f63'), M, { zona: 'casco', fino: .5 }); O.pon(plana(.262, .352), m, por(M, lugar(0, 0, .0115)), { zona: 'casco', sombra: false }); if (i === n - 1) o = M; }
+  O.pon(caja(n * w + .1, .05, .03, .005), mat.madera('#6b4a3a'), [0, y, .045], { zona: 'casco' }); const pintada = S.movil([[plana(.262, .352), T.oPintada]], { en: por(o, lugar(0, 0, .013)), zona: 'casco', id: 'letra-o' }); pintada.visible = !!est.letrero; const p = V3().setFromMatrixPosition(o);
+  S.usar({ id: 'letrero', en: p, radio: 2.3, tol: .3, texto: 'Mirar la O', cuando: () => !est.letrero && !est.brocha, hacer() { S.emitir('mira', { id: 'letrero' }); S.aviso('La O está a lápiz. Le falta el violeta.'); } });
+  S.usar({ id: 'pintar-o', en: p, radio: 2.3, tol: .3, texto: 'Pintar la O', cuando: () => !est.letrero && !!est.brocha, async hacer() { est.letrero = true; S.guardar(); pintada.visible = true; pintada.scale.set(1, .001, 1); S.sonido.ruido({ hz: 900, a: 500, dura: 1.1, q: .7, fuerza: .1, en: p }); await S.anima(1.1, q => { pintada.scale.y = max(.001, q); pintada.position.y = p.y + .176 * (1 - q); }); S.sonido.campana({ hz: 783.99, fuerza: .2, dura: 2, en: p }); S.aviso('El Trastero. Ahora ya lo pone entero.'); S.emitir('acabada', { id: 'letrero', n: 0 }); } });
+  const bro = S.movil([[une(palo([0, 0, 0], [0, .15, 0], .009, 7), [K.bloque(.05, .035, .018, .004, 1), lugar(0, .165, 0)]), mat.madera('#e8b45c')], [une([K.bloque(.052, .045, .016, .004, 1), lugar(0, .2, 0)]), mat.tela('#7a4fd0')]], { en: { x: 1.285, y: .125, z: -1.7, rz: -.38, rx: .1 }, zona: 'entrada', id: 'brocha' }); bro.visible = !est.brocha; S.usar({ id: 'brocha', en: V3(1.24, .3, -1.72), radio: 1.9, texto: 'Coger la brocha', cuando: () => !est.brocha, hacer() { est.brocha = true; bro.visible = false; S.guardar(); S.aviso('Una brocha con violeta. Le quedaba una letra.'); S.emitir('brocha', {}); } });
+}
+
+/* ------------------------------------------------------- las medias cosas */
+export function medias(S, O, T, H, est) {
+  est.medias ??= { barco: 0, partida: 0, jersey: 0 }; est.puestas ??= {}; const E = est.medias, z0 = H.estante[2], ME = lugar(H.estante[0], H.estante[1] + .0228, z0, 0, -PI / 2), son = S.sonido, L = []; let lleva = null; const h = V3(), dcha = V3(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), q0 = new THREE.Quaternion();
+  const META = { barco: 3, partida: 1, jersey: Q.VUELTAS }, cosa = (id, nombre, g, casa, sitio, op) => { const m = { id, nombre, grupo: g, casa, sitio, zonaCasa: g.userData.zona, get hecha() { return E[id] >= META[id]; }, get puesta() { return !!est.puestas[id]; }, get llevada() { return lleva === m; }, centro: op.centro, ...op }; const P = V3(), R = new THREE.Quaternion(), s = V3(); m.va = M => { M.decompose(P, R, s); g.position.copy(P); g.quaternion.copy(R); g.scale.setScalar(1); }; m.va(m.puesta ? sitio : casa); if (m.puesta) g.userData.zona = 'mirador'; L.push(m); S.usar({ id: 'llevar-' + id, en: g, radio: 1.9, tol: .4, texto: op.coger, cuando: () => m.hecha && !lleva && !m.moviendo, hacer() { lleva = m; est.puestas[id] = false; g.userData.zona = ''; son.golpe({ tipo: op.ruido, fuerza: .25, en: g.position }); S.emitir('llevar', { id }); if (!est.sabeEstante) { est.sabeEstante = true; S.aviso('Se deja donde se vea.'); } } }); return m; };
+  const acaba = id => { const m = L.find(x => x.id === id), n = L.filter(x => x.hecha).length; S.guardar(); son.campana({ hz: [783.99, 987.77, 1174.66][n - 1] || 783.99, fuerza: .24, dura: 2.4, en: m.grupo.getWorldPosition(V3()) }); S.emitir('acabada', { id, n }); };
+
+  /* el barco: se tira del hilo y se levantan los palos */
+  { const M0 = por(lugar(-3.16, .8925, -6.03, 0, PI / 2 + .12)), partes = [...Q.botellaBarco()], P = []; for (let i = 0; i < 3; i++) { const M = lugar(Q.PALOS[i][0], .1118, 0); for (const [g, m] of Q.palo1(i)) partes.push([une([g, M]), m]); P.push({ M, a: [-.0045, 0, -.027], b: [.021, Q.PALOS[i][1] + .009, .027] }); } const HI = lugar(0, .5, 0); partes.push([une([tubo(K.curva([[.205, .125, 0], [.25, .118, .004], [.275, .06, .012], [.285, .006, .02], [.31, .0035, .05], [.33, .0035, .03]], 18), .0016, { lados: 5 }), HI]), mat.tela('#e06a4a')]); P.push({ M: HI, a: [.19, -.002, -.02], b: [.34, .135, .06] });
+    const g = S.movil(C.compacta(partes), { en: M0, zona: 'taller', id: 'barco' }), D = despieza(g, P), alza = (i, k) => D.pon(i, lugar(Q.PALOS[i][0], .1118, 0, 0, 0, (PI / 2 - .06) * (1 - k))); for (let i = 0; i < 3; i++) alza(i, i >= 3 - E.barco ? 1 : 0); if (E.barco >= 3) D.pon(3, null); else D.pon(3, lugar());
+    const m = cosa('barco', 'El barco de la botella', g, M0, por(ME, lugar(-.1, 0, .0, 0, .0)), { coger: 'Coger la botella', ruido: 'vidrio', mano: [.16, -.15, .56, -.3], centro: V3(.0, .1, 0) }); let ocupado = false;
+    vivo(S.usar({ id: 'barco', en: g, radio: 1.8, texto: '', cuando: () => E.barco < 3 && !ocupado, async hacer() { const i = 2 - E.barco; ocupado = true; E.barco++; S.guardar(); son.ruido({ hz: 1600, a: 500, dura: .4, q: 1.2, fuerza: .06, en: g.position }); await S.anima(.75, (k, t) => { alza(i, min(1.04, k * 1.04 + .05 * sin(t * PI * 3) * t * (1 - t) * 4)); }); alza(i, 1); son.golpe({ tipo: 'madera', hz: (1500 + 200 * E.barco) / 165, fuerza: .16, en: g.position }); ocupado = false; S.emitir('media', { id: 'barco', k: E.barco / 3 }); if (E.barco === 3) { D.pon(3, null); S.aviso('Ya es un barco. Y ya no sale.'); acaba('barco'); } else S.aviso(['', 'Un palo arriba. Quedan dos.', 'Dos. Falta el de atrás.'][E.barco]); } }), () => 'Tirar del hilo'); void m; }
+
+  /* la partida: una bola */
+  { const M0 = H.tablaRaya, NACE = lugar(0, .4, 0), partes = [...Q.tresEnRaya(), ...Q.bola().map(([g, m]) => [une([g, NACE]), m])], g = S.movil(partes, { en: M0, zona: 'cocina', id: 'partida' }), D = despieza(g, [{ M: NACE, a: [-.04, -.04, -.04], b: [.04, .04, .04] }]), c = Q.TABLA.c, fuera = V3(.19, .0275, .03), pon = k => D.pon(0, lugar(mezcla(fuera.x, c, k), mezcla(fuera.y, .03, k) + .09 * sin(PI * k), mezcla(fuera.z, c, k))); pon(E.partida ? 1 : 0);
+    cosa('partida', 'La partida', g, M0, por(ME, lugar(.33, 0, .02, 0, .08)), { coger: 'Coger el tablero', ruido: 'madera', mano: [.17, -.16, .58, .3], centro: V3(0, .03, 0) }); let ocupado = false;
+    S.usar({ id: 'partida', en: g, radio: 1.9, texto: 'Poner la última bola', cuando: () => !E.partida && !ocupado, async hacer() { ocupado = true; await S.anima(.6, pon); E.partida = 1; son.golpe({ tipo: 'madera', hz: 6.97, fuerza: .25, en: g.position }); ocupado = false; S.emitir('media', { id: 'partida', k: 1 }); S.aviso('Tablas. Con esta, novecientas doce.'); acaba('partida'); } }); }
+
+  /* el jersey: le falta una manga */
+  { const M0 = lugar(...H.maniqui, 0, .35), P = [], partes = [...Q.jersey()], n = Q.VUELTAS; for (let k = 0; k < n; k++) { const M = lugar(-.5, -.8 + k * .3, 0); P.push({ M, a: [-.9, -.045 - .0, -.6], b: [.9, .245, .6] }); for (const [g, m] of Q.mangaNueva(k)) { const c = Q.puntaManga(k), b = lugar(-c.x, -c.y + .1, -c.z); partes.push([une([g, por(M, b)]), m]); } } void P;
+    // cada vuelta nace lejos, una encima de otra, para distinguirlas; luego se pone en su sitio
+    const lejos = (k, x) => { const c = Q.puntaManga(k); return por(lugar(6 + k * 2, 0, 0), lugar(-c.x, -c.y, -c.z), x || lugar()); }, partes2 = [...Q.jersey()], P2 = []; for (let k = 0; k < n; k++) { for (const [g, m] of Q.mangaNueva(k)) partes2.push([une([g, lejos(k)]), m]); P2.push({ M: lejos(k), a: null, b: null, k }); } for (const p of P2) { const c = Q.puntaManga(p.k); p.a = [c.x - .3, c.y - .3, c.z - .3]; p.b = [c.x + .3, c.y + .3, c.z + .3]; } for (const [g, m] of Q.agujas()) partes2.push([une([g, lugar(30, 0, 0)]), m]); P2.push({ M: lugar(30, 0, 0), a: [-.3, -.3, -.3], b: [.3, .3, .3] });
+    const g = S.movil(C.compacta(partes2), { en: M0, zona: 'altillo', id: 'jersey' }), D = despieza(g, P2), vuelta = (k, e) => { if (e <= 0) return D.pon(k, null); const c = Q.puntaManga(k); D.pon(k, por(lugar(c.x, c.y, c.z), lugar(0, 0, 0, 0, 0, 0, max(.05, e)), lugar(-c.x, -c.y, -c.z))); }, aguja = (k, t = 0) => { if (E.jersey >= n) return D.pon(n, null); const c = Q.puntaManga(k); D.pon(n, lugar(c.x - .01, c.y, c.z + .02, .5 * sin(t * 25) * (t > 0 && t < 1 ? 1 : 0), .4, .3 + .4 * sin(t * 31) * (t > 0 && t < 1 ? 1 : 0))); }; for (let k = 0; k < n; k++) vuelta(k, k < E.jersey ? 1 : 0); aguja(E.jersey);
+    const percha = lugar(2.21, 1.225, -13.76, 0, -PI / 2, 0); cosa('jersey', 'El jersey', g, M0, percha, { coger: 'Coger el jersey', ruido: 'tela', mano: [.2, -.52, .8, .25], escala: .62, centro: V3(0, .3, 0) }); let ocupado = false;
+    vivo(S.usar({ id: 'jersey', en: g, radio: 2.0, texto: '', cuando: () => E.jersey < n && !ocupado, async hacer() { const k = E.jersey; ocupado = true; son.ruido({ hz: 2600, a: 900, dura: .5, q: 1, fuerza: .04, en: g.position }); await S.anima(.6, (q, t) => { vuelta(k, q); aguja(k, t); }); E.jersey++; S.guardar(); vuelta(k, 1); aguja(E.jersey); ocupado = false; S.emitir('media', { id: 'jersey', k: E.jersey / n }); if (E.jersey === n) { S.aviso('Le ha salido un poco más larga que la otra. Se nota que es de otra mano.'); acaba('jersey'); } else if (E.jersey === 3) S.aviso('Va por el codo.'); } }), () => E.jersey ? 'Tejer otra vuelta' : 'Tejer la manga'); g.userData.centro = V3(-.1, .3, 0); }
+
+  // donde se ven
+  S.usar({ id: 'estante', en: V3(H.estante[0] - .1, H.estante[1] + .16, z0), radio: 2.3, tol: .8, atraves: true, texto: 'Dejarlo donde se vea', cuando: () => !!lleva, async hacer() { const m = lleva, g = m.grupo, a = g.position.clone(), qa = g.quaternion.clone(), ea = g.scale.x, b = V3(), qb = new THREE.Quaternion(), s = V3(); lleva = null; m.moviendo = true; m.sitio.decompose(b, qb, s); await S.anima(.7, k => { g.position.lerpVectors(a, b, k); g.position.y += .14 * sin(PI * k); g.quaternion.slerpQuaternions(qa, qb, k); g.scale.setScalar(mezcla(ea, 1, k)); }); m.moviendo = false; g.userData.zona = 'mirador'; est.puestas[m.id] = true; S.guardar(); const n = L.filter(x => x.puesta).length; son.golpe({ tipo: m.ruido, fuerza: .3, en: b }); son.campana({ hz: [783.99, 987.77, 1174.66][n - 1], fuerza: .22, dura: 3, en: b }); S.emitir('puesta', { id: m.id, n }); S.aviso(['', 'Una. Se ve bien desde la butaca.', 'Dos. Ya parece una costumbre.', 'Tres. La estantería ya tiene de qué presumir.'][n]); } });
+  return {
+    lista: L, get lleva() { return lleva?.id || null; }, suelta() { if (lleva) { lleva.va(lleva.casa); lleva.grupo.userData.zona = lleva.zonaCasa; lleva = null; } },
+    paso(dt) { if (!lleva) return; const c = S.capitan, g = lleva.grupo, [x, y, lejos, ry] = lleva.mano, e = lleva.escala || 1; dcha.set(1, 0, 0).applyQuaternion(S.camara.quaternion); h.copy(S.camara.position).addScaledVector(c.mira, lejos).addScaledVector(dcha, aUnLado(S.camara, lejos, x)); h.y += y; const d = 1 - exp(-dt * 14); g.position.lerp(h, d); eu.setFromQuaternion(S.camara.quaternion); q0.setFromEuler(eu.set(0, eu.y + ry, 0)); g.quaternion.slerp(q0, d); g.scale.setScalar(g.scale.x + (e - g.scale.x) * d); },
+  };
+}
+
+/* ------------------------------------------------------------ el catalejo */
+export function catalejo(S, A, H, est, puede) {
+  const at = atlas(S), Lz = crearLente(S, A, at); S.propio(Lz.malla); Lz.malla.renderOrder = 60; const [cx, , cz] = H.catalejo, cab = S.movil(Q.cabezaCatalejo(), { en: { x: cx, y: Q.OJOS.y, z: cz }, zona: 'mirador', id: 'catalejo' }), ojos = V3(cx, Q.OJOS.y + .05, cz + .24), q = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ');
+  const INICIO = [[-.105, .062, .021], [.088, -.085, .026]], ojo = [{ x: 0, y: 0 }, { x: 0, y: 0 }], TOPE = .15, cerca = [0, 0]; let mira = false, abre = 0, junta = 0, fijo = 0, yaw = 0, pitch = 0, dicho = 0, quieto = 0; const giro0 = Math.atan2(-A.hacia.x, -A.hacia.z), alto0 = Math.asin(A.hacia.y), dedo = !S.horno && !!globalThis.matchMedia?.('(pointer:coarse)').matches;
+  // lo que está a punto de caer, y ahí sigue: alrededor del borde, donde nada se mueve
+  const DONDE = [[-.205, .105], [.16, .185], [.235, -.03], [-.05, -.225], [-.262, -.06], [.03, .262]], dir = (a, b) => A.hacia.clone().addScaledVector(A.dcha, a).addScaledVector(A.sube, b).normalize(), D = DONDE.map(([a, b]) => dir(a, b)); D.forEach((d, i) => Lz.cosas[i].set(d.x, d.y, d.z, i === 5 ? 0 : .034)); est.vistas ??= {};
+  const FRASES = { tostada: 'Una tostada, a media vuelta. No se sabrá nunca de qué lado cae.', paraguas: 'Un paraguas abierto. Le ha dado tiempo.', calcetin: 'El otro calcetín. Así que estaba aquí.', lista: 'Una lista de la compra. Lo último que pone es «prisa, ninguna».', sombrero: 'Un sombrero. Salió volando en el ciclo 812, y en ello sigue.', luz: '' };
+  const c = {
+    lente: Lz, cabeza: cab, vistas: VISTAS, get mirando() { return mira; }, get enfocado() { return junta >= 1 || !!est.enfocado; }, get izquierdo() { return cerca[0]; }, get derecho() { return cerca[1]; }, get hacia() { return [yaw, pitch]; }, ojo,
+    /** Enciende o apaga una de las cosas que se ven: { id, tamaño, x, y }. */
+    cosa(id, { x, y, e = .034 } = {}) { const i = VISTAS.indexOf(id); if (i < 0) return; if (x !== undefined) D[i].copy(dir(x, y)); Lz.cosas[i].set(D[i].x, D[i].y, D[i].z, e); },
+    entra() { if (mira) return; mira = true; fijo = quieto = 0; yaw = pitch = 0; junta = est.enfocado ? 1 : 0; INICIO.forEach(([x, y], i) => { ojo[i].x = est.enfocado ? 0 : x; ojo[i].y = est.enfocado ? 0 : y; }); S.manda(maneja); S.campo?.(46, .5); S.sonido.golpe({ tipo: 'metal', hz: 4.29, fuerza: .15, en: ojos }); S.emitir('catalejo', { mira: true }); if (!est.enfocado && dicho < 2) { dicho++; S.aviso(dedo ? 'Cada pulgar mueve un ocular.' : 'Un ocular, con las teclas. El otro, con el ratón.'); } },
+    sale() { if (!mira) return; mira = false; S.manda(null); S.campo?.(null, .5); S.emitir('catalejo', { mira: false }); },
+  };
+  function maneja(dt, m) {
+    if (junta < 1 && !fijo) {
+      const a = ojo[0], b = ojo[1], v = .085 * dt; if (cerca[0] < 2) { a.x = topa(a.x + m.x * v, -TOPE, TOPE); a.y = topa(a.y + m.y * v, -TOPE, TOPE); } if (cerca[1] < 2) { b.x = topa(b.x + m.dx * .15, -TOPE, TOPE); b.y = topa(b.y - m.dy * .15, -TOPE, TOPE); }
+      ojo.forEach((o, i) => { if (cerca[i] === 2) return; const e = hypot(o.x, o.y); if (e < .011) { const k = 1 - exp(-dt * 7); o.x -= o.x * k; o.y -= o.y * k; if (e < .0022) { o.x = o.y = 0; cerca[i] = 2; S.sonido.golpe({ tipo: 'metal', hz: (1100 + i * 220) / 210, fuerza: .3, en: ojos }); S.emitir('ocular', { id: i ? 'derecho' : 'izquierdo' }); } else cerca[i] = 1; } else cerca[i] = 0; });
+      if (cerca[0] === 2 && cerca[1] === 2) { fijo = 1; }
+    } else if (junta < 1) { junta = min(1, junta + dt * .8); if (junta >= 1) { const era = est.enfocado; est.enfocado = true; S.guardar(); S.sonido.campana({ hz: 1174.66, fuerza: .16, dura: 2.4, en: ojos }); S.emitir('enfocado', {}); if (!era) S.aviso('Enfocado. Ahora se ve lo que está a punto de caer.'); } }
+    else { yaw = topa(yaw - (m.x * .22 * dt + m.dx * .42), -.42, .42); pitch = topa(pitch + m.y * .22 * dt - m.dy * .42, -.3, .34); const d = V3(0, 0, -1).applyQuaternion(q); let id = null; D.forEach((x, i) => { if (Lz.cosas[i].w > 0 && x.angleTo(d) < .042) id = VISTAS[i]; }); if (id) { quieto += dt; if (quieto > .55 && !c.ve) { c.ve = id; const era = est.vistas[id]; est.vistas[id] = 1; S.guardar(); S.emitir('vista', { id, primera: !era }); if (FRASES[id] && !era) S.aviso(FRASES[id]); } } else { quieto = 0; c.ve = null; } }
+  }
+  vivo(S.usar({ id: 'catalejo', en: V3(cx, 1.36, cz + .18), radio: 1.7, tol: .42, texto: '', cuando: puede, hacer() { mira ? c.sale() : c.entra(); } }), () => mira ? 'Dejar de mirar' : 'Mirar por el catalejo');
+  c.paso = (dt, t) => {
+    const s = S.capitan; if (mira && !est.enfocado && fijo === 0) ojo.forEach((o, i) => { Lz.lados[i].set(o.x, o.y, topa(hypot(o.x, o.y) * .14, 0, .02), 0); }); else Lz.lados.forEach((l, i) => l.set(ojo[i].x, ojo[i].y, 0, 0));
+    abre = topa(abre + (mira ? dt * 2.4 : -dt * 3.4)); Lz.visible = abre > 0; if (abre > 0) { q.setFromEuler(eu.set(alto0 + pitch, giro0 + yaw, 0)); Lz.pon(q, .16, suave(0, 1, junta), suave(0, 1, abre)); }
+    // la cabeza apunta a donde se mira; suelta, se queda donde la dejaron
+    const g = cab, ty = mira ? yaw : 0, tx = mira ? pitch : -.07; g.rotation.order = 'YXZ'; g.rotation.y += (ty - g.rotation.y) * min(1, dt * 6); g.rotation.x += (tx - g.rotation.x) * min(1, dt * 6); void s; void t;
+  }; return c;
+}
+
+/* ------------------------------------------------------------ el cuaderno */
+/** El del escritorio, abierto. Va suelto para que la historia pueda llevárselo o escribir en él: dos páginas de .18 x .25, en el plano de la mesa. */
+export function cuaderno(S, T, H) {
+  const hoja = q => K.superficie((u, v) => [q * .18 * u, .0142 + .006 * sin(PI * min(1, u * 1.15)) * (1 - u * .4), (v - .5) * .25], 8, 2, { gira: q > 0 }), pag = q => { const g = hoja(q), a = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < p.count; i++) a.setXY(i, .5 + p.getX(i) / .36, .5 - p.getZ(i) / .25); return g; };
+  return S.movil([[une([K.bloque(.375, .008, .262, .003, 1), lugar(0, .005, 0)]), mat.tela('#5d34a8')], [une(...[-1, 1].map(q => [K.bloque(.176, .006, .246, .002, 1), lugar(q * .09, .0105, 0)])), mat.papel('#e9dfc8')], [une(pag(-1), pag(1)), T.cuaderno]], { en: H.cuaderno, zona: 'mirador', id: 'cuaderno' });
+}
+
+/* ------------------------------------------------- el plástico de la obra */
+/** Las paredes de la habitación n.º 5: plástico grapado a los listones, que respira. */
+export function plasticos(S) {
+  const c = CAJAS.obra, w = [pared('obra', 'izquierda'), pared('obra', 'derecha'), pared('obra', 'fondo')], M = new K.Malla(), datos = [], quads = (P, a, b, x, y, nu, nv, off) => { const u0 = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = mezcla(a, x, i / nu), v = mezcla(b, y, j / nv), p = V3(u, v, off).applyMatrix4(P.M), n = V3(0, 0, 1).transformDirection(P.M), k = sin(PI * i / nu) * sin(PI * j / nv); u0.push(M.v(p.x, p.y, p.z, n.x, n.y, n.z, u, v)); datos.push([p.x, p.y, p.z, n.x, n.y, n.z, k, u * 1.7 + v * .6]); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = j * (nu + 1) + i; M.quad(u0[q], u0[q + 1], u0[q + nu + 2], u0[q + nu + 1]); } };
+  for (const P of w) for (const [a, b, x, y] of quita([.02, .02, P.w - .02, 2.78], P.H)) { if (x - a < .1 || y - b < .1) continue; const n = max(1, round((x - a) / .62)); for (let i = 0; i < n; i++) quads(P, mezcla(a, x, i / n), b, mezcla(a, x, (i + 1) / n), y, 4, max(2, round((y - b) / .35)), -.07); } quads({ M: lugar(c.x0, 2.86, c.z0, PI / 2), w: 3.6 }, .02, .02, 3.58, 2.78, 10, 8, 0);
+  const g = S.movil([[M.geo(), { tipo: 'liso', color: '#a99ec6', rugosidad: .3, dosCaras: true, translucido: .6 }]], { hornea: true, zona: 'obra', fino: 0, id: 'plastico' }); let malla = null, orden = null, vez = 0; const v = V3();
+  return { g, paso(dt, t) { if (!malla) { malla = g.children.find(x => x.isMesh); if (!malla) return; const p = malla.geometry.attributes.position; orden = new Int32Array(p.count).fill(-1); const mapa = new Map(datos.map((d, i) => [`${round(d[0] * 500)},${round(d[1] * 500)},${round(d[2] * 500)},${round(d[3] * 9)},${round(d[5] * 9)}`, i])); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); let e = -1, m = 1e-4; const n = malla.geometry.attributes.normal, k = mapa.get(`${round(v.x * 500)},${round(v.y * 500)},${round(v.z * 500)},${round(n.getX(i) * 9)},${round(n.getZ(i) * 9)}`); if (k !== undefined) e = k; else for (let j = 0; j < datos.length; j++) { const d = datos[j], q = (d[0] - v.x) ** 2 + (d[1] - v.y) ** 2 + (d[2] - v.z) ** 2; if (q < m) { m = q; e = j; } } orden[i] = e; } p.setUsage(THREE.DynamicDrawUsage); }
+    if (!g.visible || (vez = !vez) || S.capitan.pos.z > -2 || abs(S.capitan.pos.z + 10) > 9) return; const p = malla.geometry.attributes.position, aire = .5 + .5 * sin(t * .55), a = .055 * (sin(t * .55) * .8 + .25 * sin(t * 1.3)); void aire; for (let i = 0; i < p.count; i++) { const d = datos[orden[i]]; if (!d || d[6] < .001) continue; const s = d[6] * (a + .012 * sin(t * 1.9 + d[7] * 3)); p.setXYZ(i, d[0] + d[3] * s, d[1] + d[4] * s, d[2] + d[5] * s); } p.needsUpdate = true; } };
+}
+void tono; void floor; void sqrt; void TAU; void PASOS; void F2; void cos;

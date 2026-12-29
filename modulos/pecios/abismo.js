@@ -74,7 +74,7 @@ void main(){ vec3 d = normalize(vD); float px = length(fwidth(vD))/length(vD)*.7
 
 /** Lo que se ve por el catalejo: un cristal delante de la cara, con un ojo a cada lado. Cada uno apunta y enfoca por su cuenta; cuando los dos ven lo mismo, se juntan en un solo círculo. */
 const FL = `varying vec2 vU; uniform vec4 uOjo; uniform vec4 uLados[2]; uniform mat3 uMira; uniform float uZoom, uJunta, uAbre, uPx; uniform vec4 uCosas[6]; uniform sampler2D uAtlas; ${VER}
-vec3 cosa(vec3 c, vec3 d, vec4 k, float i, float px){ if (k.w <= 0.) return c; vec3 x = normalize(cross(vec3(0., 1., 0.), k.xyz)), y = cross(k.xyz, x); vec2 q = vec2(-dot(d, x), dot(d, y))/k.w; if (max(abs(q.x), abs(q.y)) > .5) return c; vec4 t = textureLod(uAtlas, vec2((q.x + .5 + i)/6., q.y + .5), clamp(log2(max(px/k.w*170., 1.)), 0., 7.)); return mix(c, t.rgb*uFuerza, t.a); }
+vec3 cosa(vec3 c, vec3 d, vec4 k, float i, float px){ if (k.w <= 0.) return c; vec3 x = normalize(cross(vec3(0., 1., 0.), k.xyz)), y = cross(k.xyz, x); vec2 q = vec2(-dot(d, x), dot(d, y))/k.w; if (max(abs(q.x), abs(q.y)) > .5) return c; vec4 t = textureLod(uAtlas, vec2((q.x + .5 + i)/6., q.y + .5), clamp(log2(max(px/k.w*170., 1.)), 0., 7.)); return mix(c, t.rgb*uFuerza, t.a*(1. - smoothstep(.3, 1.1, px/k.w))*(1. - smoothstep(.4, .5, max(abs(q.x), abs(q.y))))); }
 void main(){
   float lado = vU.x < 0. ? -1. : 1.; vec4 L = lado < 0. ? uLados[0] : uLados[1]; vec2 c = vec2(lado*uOjo.x*(1. - uJunta), uOjo.y), q = (vU - c)/uOjo.z; float r = length(q), aa = 1.5*uPx/uOjo.z;
   vec3 col = vec3(.0035, .003, .005); float dentro = smoothstep(1., 1. - aa*1.5, r)*uAbre;

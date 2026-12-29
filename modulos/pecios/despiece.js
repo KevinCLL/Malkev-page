@@ -19,8 +19,11 @@ export function despieza(grupo, piezas, { margen = .0012, alcance = 0 } = {}) {
     const { v: V, l, n } = D[i], P = malla.geometry.attributes.position, N = malla.geometry.attributes.normal; if (!M) { for (let k = 0; k < V.length; k++) P.setXYZ(V[k], 0, -9, 0); P.needsUpdate = true; return; }
     const e = M.elements; n3.setFromMatrix4(M); const q = n3.elements; for (let k = 0; k < V.length; k++) { const x = l[k * 3], y = l[k * 3 + 1], z = l[k * 3 + 2], a = n[k * 3], b = n[k * 3 + 1], c = n[k * 3 + 2]; P.setXYZ(V[k], e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]); const r = q[0] * a + q[3] * b + q[6] * c, s = q[1] * a + q[4] * b + q[7] * c, t = q[2] * a + q[5] * b + q[8] * c, h = hypot(r, s, t) || 1; N.setXYZ(V[k], r / h, s / h, t / h); } P.needsUpdate = N.needsUpdate = true;
   };
-  return { prepara, pon(i, M) { if (prepara()) mueve(i, M); else espera.set(i, M ? M.clone() : null); }, get listo() { return !!D; }, cuantos: i => D?.[i].v.length ?? -1, grupo };
+  const d = { prepara, pon(i, M) { if (prepara()) mueve(i, M); else { espera.set(i, M ? M.clone() : null); PENDIENTES.add(d); } }, get listo() { return !!D; }, cuantos: i => D?.[i].v.length ?? -1, grupo }; return d;
 }
+const PENDIENTES = new Set();
+/** En cada fotograma: coloca lo que se pidió mover antes de que hubiera malla. */
+export function atiende() { if (PENDIENTES.size) for (const d of PENDIENTES) if (d.prepara()) PENDIENTES.delete(d); }
 
 /* ---------------------------------------------------------------- caminos */
 /** Una línea quebrada con las esquinas redondeadas: `r`, cuánto se recorta de cada lado. */
