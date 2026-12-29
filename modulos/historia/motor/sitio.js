@@ -39,7 +39,7 @@ class Papel {
 
 export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, respiro = async () => {}, progreso = () => {} }) {
   const vivo = !!motor, obra = new Obra({ finura: ficha.finura ?? 0.5, celda: ficha.celda ?? 30 }), papel = new Papel(ficha.papel ?? 2048);
-  const R = { obra, papel, moviles: [], vivas: [], usables: [], zonas: [], propios: [], oidos: new Map(), pantallas: [], tareas: new Set(), asientos: [], fondos: [], niebla: null, salidas: [], flotantes: [], grupos: { base: { v: 1, a: 1, s: 1 } }, haces: [], sombras: [], alAcabar: [], rayos: [], huecos: [], figuras: [], alumbra: null, alPisar: null, alTrasladar: [], alLuz: [], horneados: 0 };
+  const R = { obra, papel, moviles: [], vivas: [], usables: [], zonas: [], sondeos: [], propios: [], oidos: new Map(), pantallas: [], tareas: new Set(), asientos: [], fondos: [], niebla: null, salidas: [], flotantes: [], grupos: { base: { v: 1, a: 1, s: 1 } }, haces: [], sombras: [], alAcabar: [], rayos: [], huecos: [], figuras: [], alumbra: null, alPisar: null, alTrasladar: [], alLuz: [], horneados: 0 };
   const nada = () => {}, S = { ficha, paleta: PALETA, estado, guardar, glsl: (ficha.faro ? '#define FARO\n' : '') + (ficha.rayos ? GLSL + glslRayos(Math.min(ficha.rayos, RAYOS_MAX)) : GLSL), uniformes: motor?.uniformes ?? {}, ruido: motor?.ruido ?? null, calidad: motor?.calidad ?? 'alto', azar, respiro, progreso, lineal, matriz, THREE, horno: !vivo };
 
   // ——— geometría ———
@@ -47,7 +47,7 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   S.movil = (g, m, op = {}) => {
     const partes = Array.isArray(g) ? g : [[g, m]]; if (Array.isArray(g) && m && !op.en && (m.en || m.choca !== undefined || m.zona || m.flota)) op = m;
     const grupo = new THREE.Group(); matriz(op.en).decompose(grupo.position, grupo.quaternion, grupo.scale); grupo.userData.zona = op.zona || ''; grupo.choca = !!op.choca; grupo.brillo = 1; grupo.tinte = null; grupo.nombre = op.id || '';
-    const hor = op.hornea ? { n: ++R.horneados, M0: matriz(op.en), grupo } : null; if (hor) for (const [q, mt, en] of partes) { const l = matriz(en); obra.pieza(q, mt, { en: new THREE.Matrix4().multiplyMatrices(hor.M0, l), local: l, movil: hor, choca: false, fino: op.fino, sombra: op.sombra, zona: op.zona }); }
+    const hor = op.hornea ? { n: ++R.horneados, M0: matriz(op.en), grupo } : null; if (hor) for (const [q, mt, en, o] of partes) { const l = matriz(en); obra.pieza(q, mt, { en: new THREE.Matrix4().multiplyMatrices(hor.M0, l), local: l, movil: hor, choca: false, fino: o?.fino ?? op.fino, sombra: o?.sombra ?? op.sombra, zona: op.zona }); }
     if (vivo) { const r = { grupo, partes, op, hor, mat: null, choque: null, sonda: 0 }; R.moviles.push(r); if (op.flota) R.flotantes.push({ g: grupo, vel: V3(), giro: V3(), radio: op.radio ?? 0.25, q0: grupo.quaternion.clone(), quieto: false, k: Math.random() * 9 }); } else if (!hor) for (const [q, mt] of partes) obra.grupo(material(mt).grupo);
     return grupo;
   };
@@ -120,6 +120,8 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
 
   // ——— zonas y límites ———
   S.zona = (id, o) => { const c = o.caja, z = { id, eco: 0.25, exterior: false, ...o, a: V3(...c[0]), b: V3(...c[1]) }; z.vol = (z.b.x - z.a.x) * (z.b.y - z.a.y) * (z.b.z - z.a.z); R.zonas.push(z); return z; };
+  /** Una rejilla de sondas de luz aparte de las zonas, para lo que se mueve en un rincón pequeño de una zona enorme. No cambia qué se dibuja ni dónde se está. */
+  S.sondeo = (caja, op = {}) => { R.sondeos.push({ caja, exterior: !!op.exterior }); };
   /** Un hueco entre dos zonas (puerta, ventana, escotilla). Con ellos, cada fotograma solo se dibujan las zonas que se ven de verdad. `en`: su centro, mirando a ±Z; `abierto()`: false si algo lo tapa del todo. */
   S.hueco = ({ entre: [a, b], en, ancho = 1, alto = 2.2, abierto = null }) => { const M = matriz(en), x = ancho / 2 + 0.06, y = alto / 2 + 0.06, h = { a, b, abierto, centro: V3().setFromMatrixPosition(M), cerca: (Math.hypot(ancho, alto) / 2 + 0.45) ** 2, esquinas: [[-x, -y], [x, -y], [x, y], [-x, y]].map(([i, j]) => V3(i, j, 0).applyMatrix4(M)) }; R.huecos.push(h); return h; };
   S.limite = o => { const l = o && { ...o, centro: V3(o.centro.x, o.centro.y, o.centro.z) }; if (vivo) motor.capitan.limite = l; return l; };

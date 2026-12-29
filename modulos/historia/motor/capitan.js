@@ -84,9 +84,9 @@ export class Capitan {
     if (this.limite) this._limita(dt);
     const pasos = Math.max(1, Math.ceil(Math.hypot(this.vel.x, this.vel.y, this.vel.z) * dt / 0.09)), h = dt / pasos, x0 = this.pos.x, z0 = this.pos.z;
     for (let i = 0; i < pasos; i++) {
-      const xa = this.pos.x, za = this.pos.z; this.pos.x += this.vel.x * h; this.pos.z += this.vel.z * h; if (!this.enSuelo) this.pos.y += this.vel.y * h;
+      const xa = this.pos.x, za = this.pos.z; this.pos.x += this.vel.x * h; this.pos.z += this.vel.z * h; if (!this.enSuelo) this.pos.y += this.vel.y * h; this.sobre = false;
       // el cuerpo: cuatro bolas por encima de la altura de un escalón
-      for (let k = 0; k < 4; k++) { const y = lerp(ESCALON + RADIO, ALTO - RADIO, k / 3); p.set(this.pos.x, this.pos.y + y, this.pos.z); if (ch.saca(p, RADIO, n)) { if (!k && Math.hypot(n.x, n.z) > 0.08) { const l = Math.hypot(n.x, n.z); this.cx = n.x / l; this.cz = n.z / l; } const dx = p.x - this.pos.x, dy = p.y - this.pos.y - y, dz = p.z - this.pos.z; this.pos.x += dx; this.pos.z += dz; if (dy < -0.001 && this.vel.y > 0) { this.vel.y = 0; this.pos.y += dy; } else if (!this.enSuelo && dy > 0 && n.y > 0.4) { this.pos.y += dy; } const q = this.vel.x * n.x + this.vel.z * n.z; if (q < 0) { const l = n.x * n.x + n.z * n.z || 1; this.vel.x -= n.x * q / l; this.vel.z -= n.z * q / l; } } }
+      for (let k = 0; k < 4; k++) { const y = lerp(ESCALON + RADIO, ALTO - RADIO, k / 3); p.set(this.pos.x, this.pos.y + y, this.pos.z); if (ch.saca(p, RADIO, n)) { if (!k && Math.hypot(n.x, n.z) > 0.08) { const l = Math.hypot(n.x, n.z); this.cx = n.x / l; this.cz = n.z / l; } const dx = p.x - this.pos.x, dy = p.y - this.pos.y - y, dz = p.z - this.pos.z; this.pos.x += dx; this.pos.z += dz; if (dy < -0.001 && this.vel.y > 0) { this.vel.y = 0; this.pos.y += dy; } else if (!this.enSuelo && dy > 0 && n.y > 0.4) { this.pos.y += dy; if (!k) this.sobre = true; } const q = this.vel.x * n.x + this.vel.z * n.z; if (q < 0) { const l = n.x * n.x + n.z * n.z || 1; this.vel.x -= n.x * q / l; this.vel.z -= n.z * q / l; } } }
       // un banco es más alto que un escalón y más bajo que la primera bola: por ahí se colaban los pies, y dentro no siempre hay suelo. Se queda en el canto y a lo largo de él se sigue andando; si ya estaba dentro (lo dejaron ahí), que salga por donde quiera
       if (this._pisa(ch) && !this._debajo(ch, xa, za)) {
         const dx = this.pos.x - xa, dz = this.pos.z - za, l = Math.hypot(dx, dz) || 1, g = ch.rayo(xa, this.canto - 0.04, za, dx / l, 0, dz / l, 0.6); let nx = this.cx, nz = this.cz; if (g && Math.hypot(g.nx, g.nz) > 0.3) { const m = Math.hypot(g.nx, g.nz) * (g.nx * dx + g.nz * dz > 0 ? -1 : 1); nx = g.nx / m; nz = g.nz / m; }
@@ -99,10 +99,12 @@ export class Capitan {
     this.rapidez = d / dt; if (this.enSuelo && (this.tSeguro += dt) > 0.8) { this.tSeguro = 0; const m = this.apoyo?.movil; if (!m) { this.seguro.copy(this.pos); this.seguroEn = null; } else this.seguroEn = { m, p: this.pos.clone().applyMatrix4(m.I) }; }
   }
   /** ¿Quedarían ahí los pies por debajo de la tapa de algo más alto que un escalón? */
-  _debajo(ch, x, z) { const g = ch.rayo(x, this.pos.y + 0.62, z, 0, -1, 0, 0.62); return !!g && g.ny > 0.62 && g.cara > 0 && 0.62 - g.d > (this.enSuelo ? ESCALON + 0.04 : 0.12); }
+  _debajo(ch, x, z) { const g = ch.rayo(x, this.pos.y + 0.62, z, 0, -1, 0, 0.62); return !!g && g.ny > 0.62 && g.cara > 0 && 0.62 - g.d > this.subida; }
+  /** Lo que suben los pies de una vez. En el aire, si la bola de abajo ya se ha apoyado en la tapa de algo, lo que les falta para llegar a ella. Los 2 mm son para que un escalón de 40 cm justos no dependa del redondeo. */
+  get subida() { return this.enSuelo || this.sobre ? ESCALON + 0.042 : 0.12; }
   /** Pone los pies en el suelo, si lo hay. Dice si acaban de meterse por debajo de la tapa de algo demasiado alto para subirlo de un paso. */
   _pisa(ch) {
-    const { x, y, z } = this.pos, subida = this.enSuelo ? ESCALON + 0.04 : 0.12, bajada = this.enSuelo ? 0.42 : 0.02; let mejor = -1e9, su = 0, mo = null, tapa = false;
+    const { x, y, z } = this.pos, subida = this.subida, bajada = this.enSuelo ? 0.42 : 0.02; let mejor = -1e9, su = 0, mo = null, tapa = false;
     for (let i = 0; i < 5; i++) { const a = i * Math.PI / 2, r = i ? 0.17 : 0, g = ch.rayo(x + Math.cos(a) * r, y + 0.62, z + Math.sin(a) * r, 0, -1, 0, 0.62 + bajada + (this.enSuelo ? 0 : Math.max(0, -this.vel.y * 0.02))); if (g && g.ny > 0.62 && g.cara > 0) { const h = y + 0.62 - g.d; if (h > y + subida) { if (!i) { tapa = true; this.canto = h; } } else if (h > mejor) { mejor = h; su = g.suelo; mo = g.movil; } } }
     const entra = tapa && !this.tapado; this.tapado = tapa; if (entra) return true;
     if (mejor > -1e8 && (this.enSuelo || this.vel.y <= 0.01)) {
