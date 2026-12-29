@@ -43,7 +43,7 @@ vec3 bruma(vec3 c, float d){ return mix(vec3(.93, .905, .93), c, exp(-max(d - 14
 `;
 const VERT = 'varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }';
 const FRAG = (glsl, k) => /* glsl */`
-varying vec3 vW; uniform vec4 uEsc, uFuerza, uAncho; uniform sampler2D tPisa, tHuella; uniform vec3 uNegra, uClara;
+varying vec3 vW; uniform vec4 uEsc, uFuerza, uAncho, uNido; uniform sampler2D tPisa, tHuella; uniform vec3 uNegra, uClara;
 ${COMUN(glsl, k)}
 const vec2 SOL0 = ${v2([EB[0] * VIENTO[0] + EB[1] * VIENTO[1], EB[1] * VIENTO[0] - EB[0] * VIENTO[1]])};
 /** Una raya de lápiz donde f pasa por un entero: w, lo que cambia f en un píxel. */
@@ -74,7 +74,7 @@ void main(){
     vec3 E = vec3(0.); if (sol*mic > .001) { float cu = uMapa.w > .5 ? cuerpos(vW + vec3(0., .008, 0.), pix) : 1.; E += uSolColor*(sol*mic*cu*ceniza(N, V, uSolDir)); 
       if (d < 34.) {   // granos de vidrio: uno de cada muchos hace de espejo, y solo un momento
         float e = exp2(floor(log2(max(d, 1.)*.8 + .5))); vec2 ce = floor(q0*(150./e)); float g = azar(ce*.0173 + 3.1); if (g > .90) { vec3 r = vec3(azar(ce*.031), azar(ce*.047 + 9.), azar(ce*.029 + 5.)) - .5, n = normalize(vec3(0., 1., 0.) + r*vec3(1.5, .4, 1.5)); vec2 en = fract(q0*(150./e)) - .5; col += uSolColor*vec3(1., .93, 1.05)*(smoothstep(.985, .9995, dot(n, normalize(V + uSolDir)))*exp(-dot(en, en)*14.)*2.6*sol*tapa*cu*(1. - smoothstep(20., 34., d))); } } }
-    float ve = M.r*M.r; vec3 cielo = mix(uAmbSuelo, uAmbCielo, N.y*.5 + .5), brilla = col; E += cielo*(.25 + .75*ve)*(1. - M.b*.7) + uSolColor*(.0105*(1. - ve*.4)); E += luzViva(vW, N) + linterna(vW, N); col = alb*E + brilla;
+    float ve = M.r*M.r; vec3 cielo = mix(uAmbSuelo, uAmbCielo, N.y*.5 + .5), brilla = col; E += cielo*(.25 + .75*ve)*(1. - M.b*.7) + uSolColor*(.0105*(1. - ve*.4)); E += luzViva(vW, N) + linterna(vW, N); if (uNido.w > .001) { vec3 l = uNido.xyz - vW; float q = dot(l, l); E += vec3(1., .62, .17)*(uNido.w*max(dot(N, l), 0.)/(sqrt(q)*(q + .06))); } col = alb*E + brilla;
   }
   if (sue > .001) {
     // dormido: papel, curvas de nivel cada cuarto de metro y rayado en los hoyos
@@ -91,7 +91,7 @@ void main(){
 /** Prepara los uniform que comparten todos y los materiales del suelo. */
 export function crearSuelo(S, { cerca, lejos, grano, huella, pisa, sombra, kSombra = 1 }) {
   const u = value => ({ value }), U = S.uniformes, c = h => new THREE.Vector3(...S.lineal(h)), cuer = () => u(Array.from({ length: CUERPOS }, () => new THREE.Vector4(0, -90, 0, 0)));
-  const comun = { ...U, tMate: u(cerca.mate), tGrano: u(grano), tSombra: u(sombra), uSueno: u(0), uTinta: u(-99), uTecho: u(-9), uPuertaA: u(new THREE.Vector4()), uPuertaB: u(new THREE.Vector4(1, 0, 0.5, 2.1)), uCuerA: cuer(), uCuerB: cuer(), uCuerCaja: u(new THREE.Vector4(0, 0, -1, 0)), uMancha: u(new THREE.Vector4(0, 0, 0, 0)), uCharco: u(0) };
+  const comun = { ...U, tMate: u(cerca.mate), tGrano: u(grano), tSombra: u(sombra), uSueno: u(0), uTinta: u(-99), uTecho: u(-9), uPuertaA: u(new THREE.Vector4()), uPuertaB: u(new THREE.Vector4(1, 0, 0.5, 2.1)), uCuerA: cuer(), uCuerB: cuer(), uCuerCaja: u(new THREE.Vector4(0, 0, -1, 0)), uMancha: u(new THREE.Vector4(0, 0, 0, 0)), uCharco: u(0), uNido: u(new THREE.Vector4(0, 0, 0, 0)) };
   const deCerca = { tRelieve: u(cerca.relieve), tAlto: u(cerca.alto), uMapa: u(new THREE.Vector4(CX, CZ, 1 / LADO, 1)) }, deLejos = { tRelieve: u(lejos.relieve), tAlto: u(lejos.alto), uMapa: u(new THREE.Vector4(CX, CZ, 1 / LADO_L, 0)) };
   const GL = COMUN(S.glsl, kSombra), mat = (vs, fs, mas = {}, op = {}) => { const m = new THREE.ShaderMaterial({ vertexShader: vs.replace('//COMUN', GL), fragmentShader: fs.replace('//COMUN', GL), uniforms: { ...comun, ...deCerca, ...mas }, toneMapped: false, ...op }); return m; };
   const f = FRAG(S.glsl, kSombra), e = 1 / TESELA, colores = { uNegra: u(c('#1b1626')), uClara: u(c('#7d7394')), tPisa: u(pisa), tHuella: u(huella) }, op = { blending: THREE.NoBlending };
