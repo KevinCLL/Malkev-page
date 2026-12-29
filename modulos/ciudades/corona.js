@@ -6,6 +6,7 @@ import { crearLunaCerca, crearGigante, crearAnilloLejos } from './planetas.js';
 import { crearVidrio } from './vidrio.js';
 import { ruidoComun } from './comun/texturas.js';
 import { V } from './comun/formas.js';
+import { pliego } from './comun/pliego.js';
 import { M } from './corona/materiales.js';
 import { TUBO, SOL, SOL2, GIGANTE, VENTANA, BRIZNA, PORTON, ASAMBLEA, BOCAS, BOCA } from './corona/plano.js';
 import { RAYAS, rayas, crearRayas } from './corona/rayas.js';
@@ -17,10 +18,11 @@ import { juegos } from './corona/juegos.js';
 import { vivero } from './corona/vivero.js';
 import { mirador } from './corona/mirador.js';
 import { asamblea } from './corona/asamblea.js';
+import { muelle } from './corona/muelle.js';
 import { crearPlantas } from './plantas.js';
 import { crearBrillos } from './efectos.js';
 
-export const ficha = { id: 'corona', nombre: 'La Corona de Vidrio', clase: 'ciudad', mundo: 'verdalia', gravedad: 0.37, entorno: 'propio', entrada: { x: 0, y: 0, z: 5, yaw: 0 }, finura: 0.9, celda: 27, fondo: -14 };
+export const ficha = { id: 'corona', nombre: 'La Corona de Vidrio', clase: 'ciudad', mundo: 'verdalia', gravedad: 0.37, entorno: 'propio', entrada: { x: 0, y: 0, z: 9.3, yaw: 0, pitch: 0.16 }, finura: 0.9, celda: 27, fondo: -14 };
 const NEGRO = { cenit: '#05040f', medio: '#07061a', horSol: '#0a0820', horFuera: '#07061a', bajo: '#04030c' };
 
 export const construir = (S) => ciudad(S);
@@ -32,12 +34,13 @@ export async function ciudad(S, solo = null) {
   const luna = crearLunaCerca(S, { sol, detalle: bajo ? 1024 : 2048 }), gigante = crearGigante(S, { dir: GIGANTE, sol, detalle: bajo ? 1024 : 2048 }), anillo = crearAnilloLejos(S, { luna }); for (const o of [luna.objeto, gigante.objeto, anillo.objeto]) S.propio(o, { cubre: true }); await S.respiro();
   // --- la luz: el verde de Verdanza, el rosa que sube de la luna y los soles, que entran de lado
   S.ambiente({ cielo: '#4a4576', suelo: '#a56d92', fuerza: 0.85, grupo: 'sol' }); S.ambiente({ cielo: '#2a2748', suelo: '#3a2a4a', fuerza: 0.14 }); S.sol({ dir: GIGANTE, color: '#9fe6c6', fuerza: 0.42, grosor: 25, grupo: 'sol' }); S.sol({ dir: SOL, color: '#ffdca6', fuerza: 4.6, grosor: 2.4, grupo: 'sol' });
-  const K = { S, cada: [], puntos: {}, piezas: {}, cielo, luna, gigante, brillos: [], arboles: [], plantas: [], rayas: { glsl: RAYAS, uniforms: rayas() }, tiras: [], vidrio: crearVidrio(S, { rayas: RAYAS, uniforms: rayas(), vaho: 0.10 }), vidrioLados: crearVidrio(S, { vaho: 0.22, orden: 13 }) };
+  const papel = pliego(S), K = { S, papel, cada: [], puntos: {}, piezas: {}, cielo, luna, gigante, brillos: [], arboles: [], plantas: [], rayas: { glsl: RAYAS, uniforms: rayas() }, tiras: [], vidrio: crearVidrio(S, { rayas: RAYAS, uniforms: rayas(), vaho: 0.10 }), vidrioLados: crearVidrio(S, { vaho: 0.22, orden: 13 }) };
   K.J = crearPlantas(S, { sombra: K.rayas, semilla: 'corona' });
   for (const o of crearTramos(S).objetos) S.propio(o, { zona: 'fuera' });
   // --- la obra
   S.progreso(0.08, 'Levantando la bóveda'); if (si('calle')) { boveda(S, K.vidrio); fachada(S, K.vidrio, TUBO.z0, PORTON); fachada(S, K.vidrio, TUBO.z1, ASAMBLEA.puerta); await S.respiro(); camino(S, K.vidrio); vientre(S); K.bahias = muros(S); await S.respiro(); S.progreso(0.18, 'Plantando la calle'); await calle(S, K); }
   for (const b of BOCAS) if (si('calle') || si(b.id)) b.boca = boca(S, b, { hasta: b.R - Math.sqrt(b.R ** 2 - (BOCA.ancho / 2) ** 2) + 0.35 });
+  if (si('muelle')) { S.progreso(0.3, 'Barriendo el muelle'); await muelle(S, K); await S.respiro(); }
   if (si('juegos')) { S.progreso(0.4, 'Poniendo la mesa'); await juegos(S, K); await S.respiro(); }
   if (si('vivero')) { S.progreso(0.5, 'Regando a los pequeños'); await vivero(S, K); await S.respiro(); }
   if (si('mirador')) { S.progreso(0.6, 'Limpiando las lentes'); await mirador(S, K); await S.respiro(); }
@@ -45,7 +48,9 @@ export async function ciudad(S, solo = null) {
   K.J.acaba('calle'); await S.respiro(); if (K.brillos.length) { K.br = crearBrillos(S, K.brillos); S.propio(K.br.objeto); }
   S.propio(K.vidrio.malla()); const rr = crearRayas(S, K.tiras, { ruido: ruidoComun(), gota: K.gota || [0, 0, 1, 1] }); if (K.tiras.length) S.propio(rr.objeto);
   if (si('calle')) { S.progreso(0.8, 'Avisando a los vecinos'); vida(S, K); await S.respiro(); } else K.cada.push((dt) => { for (const a of K.arboles) a.actualizar(dt); });
-  S.zona('calle', { nombre: 'La Corona de Vidrio', caja: [[-60, -20, -200], [60, 60, 60]], exterior: true, eco: 0.3 });
+  // qué se ve desde la calle: las piezas, solo si la mirada cabe por su pasadizo; la asamblea, si alguien ha abierto; el muelle, si está cerca
+  const seVe = (b) => { const p = S.capitan.pos, dx = Math.max(0.4, 12.2 - b.lado * p.x), dz = Math.abs(p.z - b.z) - BOCA.ancho / 2; return dz < dx * 1.15 * BOCA.ancho / (Math.abs(b.x) - b.R - 12.2 + 0.6) + 1; };
+  S.zona('calle', { nombre: 'La Corona de Vidrio', caja: [[-60, -20, -200], [60, 60, 60]], exterior: true, eco: 0.3, se_ve: () => { const L = ['fuera', 'abajo'], z = S.capitan.pos.z; if (z > -46) L.push('muelle'); for (const b of BOCAS) if (seVe(b)) L.push(b.id); if (z < -60 && (K.piezas.asamblea?.abre ?? 1) > 0.01) L.push('asamblea'); return L; } });
   S.exposicion(0.7, 1.6);
   // --- la pausa: los soles se esconden detrás de Verdanza y se encienden los bosques
   let pausa = 0; const tras = giga.clone(), solAhora = sol.clone(); K.pon = (k) => { pausa = k; luna.pausa(k); solAhora.copy(sol).lerp(tras, k).normalize(); gigante.alumbra(k < 0.02 ? sol : solAhora); K.J.noche(k); for (const j of K.jardines || []) j.noche(k); for (const a of K.arboles) a.noche = k; for (const f of K.alPausar || []) f(k); };
