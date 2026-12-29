@@ -6,7 +6,7 @@ import { mat, obra, retales } from './obra.js';
 import * as C from './cosas.js';
 import * as M from './mecedora-muebles.js';
 import { papeles } from './mecedora-papeles.js';
-import { casco, salas, REC, LAT, Z, PALETA, NOGAL, cocF, ladoF, absideF } from './mecedora-casa.js';
+import { casco, salas, REC, COC, CAB, LAT, Z, X, LP, LL, PALETA, NOGAL, cocF, ladoF, absideF } from './mecedora-casa.js';
 import { sueltos, cajaDe } from './sueltos.js';
 import { crearCielo } from '../historia/motor/cielo.js';
 const { lugar, por, mezcla } = K, { PI, sin, cos, abs, max, min } = Math, TAU = PI * 2;
@@ -147,7 +147,7 @@ function puerta(S, est) {
     const c = [[0, 0], [W, 0]]; for (let i = 0; i <= 8; i++) { const a = PI / 2 * i / 8; c.push([W * cos(a), H - C1 + C1 * sin(a)]); } const pts = s < 0 ? c.map(([x, y]) => [-x, y]).reverse() : c, ojo = [s * .27, 1.5], aro = K.torno([[.1, 0], [.135, 0], [.135, .012], [.125, .02], [.105, .02], [.1, .012], [.1, 0]], 26), col = ['#dc94ac', '#86b9aa'][k];
     const l = [[K.une([K.chapa(pts, .056, { b: .008, huecos: [K.silueta('circulo', .105, 22).map(([x, y]) => [x + ojo[0], y + ojo[1]])] }), lugar(0, 0, -.028)]), mat.chapa(col)], [K.une([K.disco(.108, 22), lugar(ojo[0], ojo[1], .004, PI / 2)], [K.disco(.108, 22), lugar(ojo[0], ojo[1], -.004, -PI / 2)]), { tipo: 'vidrio', color: '#251d44', rugosidad: .12 }]];
     for (const q of [-1, 1]) l.push([K.une([aro, lugar(ojo[0], ojo[1], q * .027, q * PI / 2)], [K.palo([s * .1, .92, q * .062], [s * .1, 1.2, q * .062], .011, 9), lugar()], ...[.94, 1.18].map(y => [K.palo([s * .1, y, q * .026], [s * .1, y, q * .062], .007, 7), lugar()])), mat.laton()], [K.une([K.bloque(.36, .5, .014, .006, 1), lugar(s * .28, .5, q * .032)]), mat.chapa(['#8467c4', '#e3bd77'][k])], [K.une([K.bloque(.36, .2, .014, .006, 1), lugar(s * .28, .13, q * .032)]), mat.goma('#5b5270')]);
-    l.push([K.une([K.caja(.016, H - .02, .064, .004, { apoyada: true }), lugar(s * .008, 0, 0)]), mat.goma('#3a3048')]); return S.movil(C.compacta(l), { en: { x: 0, y: .006, z: -.03 }, zona: 'recibidor', choca: true });
+    l.push([K.une([K.caja(.016, H - .02, .064, .004, { apoyada: true }), lugar(s * .008, 0, 0)]), mat.goma('#3a3048')]); return S.movil(C.compacta(l), { en: { x: 0, y: .006, z: -.03 }, zona: '', choca: true });
   });
   const p0 = [.82, 1.04, .165]; const giro = S.movil(C.compacta([[K.une([K.torno([[0, .03], [.02, .03], [.024, .02], [.024, 0]].reverse(), 16), lugar(0, 0, .01, PI / 2)], K.palo([0, 0, .03], [0, .14, .03], .0095, 8), [K.esfera(.013, 10), lugar(0, .14, .03)]), mat.laton()], [K.une([K.cilindro(.015, .075, 14, .004), lugar(0, .14, .035, PI / 2)]), mat.madera('#a87f5e')]]), { en: { x: p0[0], y: p0[1], z: p0[2] }, zona: 'fuera' });
   S.pieza(K.une([K.torno([[.062, 0], [.066, .006], [.056, .014], [.03, .018], [0, .018]], 26), lugar(p0[0], p0[1], p0[2] - .004, PI / 2)]), mat.metal('#8d84a4'), { zona: 'fuera', choca: false });
@@ -216,11 +216,13 @@ export async function construir(S) {
   };
 }
 function zonas(S, abierta) {
-  const z = (id, nombre, a, b, eco, se_ve, exterior = false) => S.zona(id, { nombre, caja: [a, b], eco, se_ve, exterior }), casa = ['recibidor', 'cocina', 'cabina', 'litera', 'cuna'];
+  // el techo es curvo: volando a ras del casco se está fuera, aunque la caja de la sala llegue hasta ahí
+  const bajo = (sec, r) => r > 1.15 ? -9 : sec.alto(sec.W * r), lado = p => bajo(LAT, Math.hypot((p.z - Z.lado) / LAT.W, max(0, abs(p.x) - X.recto) / LL)), techo = { recibidor: p => REC.alto(p.x), cocina: p => COC.alto(p.x), cabina: p => bajo(CAB, Math.hypot(p.x / CAB.W, max(0, Z.cabB - p.z) / LP)), litera: lado, cuna: lado }, ojo = S.camara?.position || V3();
+  const z = (id, nombre, a, b, eco, se_ve, exterior = false) => S.zona(id, { nombre, caja: [a, b], eco, se_ve, exterior, ...(techo[id] ? { dentro: p => p.y < techo[id](p) - .15 } : {}) }), casa = ['recibidor', 'cocina', 'cabina', 'litera', 'cuna'];
   z('costado', 'Junto a La Mecedora', [-20, -20, -20], [20, 20, 20], 0, undefined, true); z('fuera', 'Junto a La Mecedora', [-3.8, -9, .1], [3.8, 10, 19], 0, ['casco', 'recibidor', 'cocina', 'cabina'], true); z('recibidor', 'El recibidor', [-1.3, -.2, -2.28], [1.3, 2.6, .1], .1, [...casa, 'fuera']); z('cocina', 'La cocina', [-2.95, -.2, -6.73], [2.95, 2.8, -2.28], .16, [...casa, 'fuera']);
   z('cabina', 'La cabina', [-2.8, -.2, -11.3], [2.8, 2.8, -6.73], .14, ['cocina', 'recibidor', 'fuera']); z('litera', 'La litera', [-6, -.2, -6.4], [-2.95, 2.6, -2.6], .06, ['cocina', 'cuna']); z('cuna', 'El cuarto de la cuna', [2.95, -.2, -6.4], [6, 2.6, -2.6], .06, ['cocina', 'litera']);
   // por dónde se ve de un sitio a otro
-  const h = (a, b, en, ancho, alto, abierto = null) => S.hueco?.({ entre: [a, b], en, ancho, alto, abierto }), siempre = (a, b) => h(a, b, lugar(0, 0, 0), 90, 90); siempre('costado', 'fuera'); siempre('costado', 'casco'); h('costado', 'recibidor', lugar(0, 1.1, -.03), 1.3, 2.3, abierta); h('recibidor', 'cocina', lugar(0, 1.15, -2.28), 1.3, 2.4); h('cocina', 'cabina', lugar(0, 1.15, -6.73), 1.3, 2.4); h('cocina', 'litera', lugar(-2.95, 1.15, -4.5, 0, PI / 2), 1.3, 2.4); h('cocina', 'cuna', lugar(2.95, 1.15, -4.5, 0, PI / 2), 1.3, 2.4);
+  const h = (a, b, en, ancho, alto, abierto = null) => S.hueco?.({ entre: [a, b], en, ancho, alto, abierto }), siempre = (a, b) => h(a, b, lugar(0, 0, 0), 90, 90); siempre('costado', 'fuera'); siempre('costado', 'casco'); h('costado', 'recibidor', lugar(0, 1.1, -.03), 1.3, 2.3, () => abierta() || ojo.z < -.03); h('recibidor', 'cocina', lugar(0, 1.15, -2.28), 1.3, 2.4); h('cocina', 'cabina', lugar(0, 1.15, -6.73), 2.2, 2.4); h('cocina', 'litera', lugar(-2.95, 1.15, -4.5, 0, PI / 2), 1.3, 2.4); h('cocina', 'cuna', lugar(2.95, 1.15, -4.5, 0, PI / 2), 1.3, 2.4);
   for (const [q, s] of [['litera', -1], ['cuna', 1]]) h(q, 'costado', lugar(s * 5.85, 1.44, -4.5, 0, PI / 2), .75, .75); h('cocina', 'costado', lugar(0, 2.85, -4.5, PI / 2), 1, 1); for (const [a, w] of [[27, 1.35], [53, 1.35], [90, 2.3], [127, 1.35], [153, 1.35]]) { const f = a * PI / 180; h('cabina', 'costado', lugar(-2.68 * cos(f), 1.6, -8.4 - 2.6 * sin(f), 0, Math.atan2(-cos(f), -sin(f))), w, 1.45); }
   S.limite({ centro: { x: 0, y: .8, z: 1 }, radio: 15, blando: 5 }); S.libelula?.({ en: { x: 3.4, y: -1.2, z: 13.5, ry: .5 }, zona: 'fuera', salida: false }); S.salida({ en: V3(3.0, .3, 12.4), radio: 2.6, texto: 'Volver a la Libélula' });
 }

@@ -68,7 +68,7 @@ function vida(S, { est, az, T, H, F, puertas, D, agujero }) {
 
   /* ---- cruzar */
   const fondos = Object.fromEntries(['viento', 'maquina', 'voces'].map(k => [k, S.sonido.fondo({ tipo: k, fuerza: 0 })])), aire = s => { for (const k in fondos) fondos[k]?.fuerza?.(AIRE[s][k] || 0, 1.2); };
-  const suena = (q, p) => { const en = p.centro; if (q === 'abre') { S.sonido.golpe({ tipo: { nevera: 'vidrio', carton: 'tela', calcetines: 'tela' }[p.sala] || 'madera', en, fuerza: .4 }); S.sonido.ruido({ hz: 700, a: 300, dura: .45, q: .8, fuerza: .1, en, ataque: .08 }); } else S.sonido.golpe({ tipo: 'tela', en, fuerza: .6 }); };
+  const suena = (q, p) => { const en = p.centro; if (q === 'abre') { S.sonido.golpe({ tipo: { nevera: 'vidrio', carton: 'tela', calcetines: 'tela' }[p.sala] || 'madera', en, fuerza: .9 }); S.sonido.ruido({ hz: 700, a: 300, dura: .45, q: .8, fuerza: .3, en, ataque: .08 }); } else S.sonido.golpe({ tipo: 'tela', en, fuerza: 1.3 }), S.sonido.golpe({ tipo: 'madera', hz: .8, en, fuerza: .8 }); };
   const R = crearCruces(S, { puertas, F, destino, luces, suena, cruza(p, d, M) { entrada = p; enCurso = lleva && cable.tramos[cable.n]?.fijos.length ? cable.copia(cable.n) : null; guardaHilo(p.sala); if (p.sala !== d.sala) { S.emitir('sala', { id: d.sala, de: p.sala, nueva: !(est.vistas ||= {})[d.sala] }); est.vistas[d.sala] = true; S.guardar(); } llega(d.sala, d, M); } });
   function llega(s, d = null, M = null) {
     S.gravedad(s === 'calcetines' ? 0 : ficha.gravedad, d ? .5 : 0); S.limite(s === 'caja' ? { centro: H.caja.centro, radio: H.caja.radio, blando: 2.2 } : null); aire(s); ponBomb(); letra(s, true); if (M && lleva) { mano.position.applyMatrix4(M); mano.quaternion.premultiply(q4.setFromRotationMatrix(M)); } ponHilo(s, d, M); reparte(s);

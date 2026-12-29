@@ -213,7 +213,7 @@ async function dentro(C, pasa) {
   // ella: a dónde mira, cuánta luz le queda y cómo anda, que es a saltitos
   let fija = null, foco = { v: hecho('nuevas') ? 1 : hecho('quien') ? 0 : 0.17, tiembla: !hecho('quien') }; const mira = p => () => { fija = p; if (!p) sonda.mirar(null); }, tronco = sonda.raiz.children[0];
   C.vigila((dt, t) => { if (fija) sonda.mirar(fija); sonda.foco = foco.v * (foco.tiembla ? 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 3.1) - (Math.sin(t * 1.7) > 0.96 ? 0.5 : 0) : 1); });
-  { let d = 0, n = 0; sonda.anda = q => { d += q; const k = (d / 0.24) % 1; sonda.raiz.position.y = 0.055 * Math.sin(PI * k); if (Math.floor(d / 0.24) > n) { n = Math.floor(d / 0.24); son.golpe({ tipo: 'tela', hz: 2.1 + 0.4 * (n % 2), fuerza: 0.3, en: sonda.raiz.position }); } }; }
+  { let d = 0, n = 0; sonda.anda = q => { d += q; const k = (d / 0.24) % 1; sonda.raiz.position.y = 0.055 * Math.sin(PI * k); if (Math.floor(d / 0.24) > n) { n = Math.floor(d / 0.24); son.golpe({ tipo: 'tela', hz: 2.1 + 0.4 * (n % 2), fuerza: 0.9, en: sonda.raiz.position }); } }; }
   const va = async (l, v = 0.8) => { await C.vivo(sonda.recorre(l.map(([x, z]) => V(X0 + x, 0, z)), { v })); sonda.raiz.position.y = 0; }, encara = (p, seg = 0.8) => C.vivo(sonda.encara(p, seg)), alCapitan = async () => { const p = sonda.raiz.position, a = Math.atan2(cap.pos.x - p.x, cap.pos.z - p.z) - sonda.raiz.rotation.y; fija = null; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 0.7) await encara(cap.pos); };
 
   // las pilas: las gastadas, las nuevas y la que sobra
@@ -224,7 +224,7 @@ async function dentro(C, pasa) {
   lleva3(hecho('nuevas') ? nuevas : hecho('pilas') ? null : viejas); if (hecho('quien') && !hecho('pilas')) sonda.en({ x: SU.x, z: SU.z, ry: PI }); if (hecho('pilas') && !hecho('nuevas')) correa(false);
 
   // una pila no se cambia con una mano: mientras se está con ella, el carrete espera en el suelo, junto a la lámpara
-  C.vigila(() => { const si = enCaja() && hecho('bombilla') && !hecho('adios') && cap.pos.z < -1.5 && (cruces.modo === 'fuera' || fondo.puerta.hoja.fija); if (si && !carrete.posado) { carrete.posa({ x: X0 + 1.35, z: -4.3 }); son.golpe({ tipo: 'madera', hz: 0.9, fuerza: 0.3, en: V(X0 + 1.35, 0.1, -4.3) }); } });
+  C.vigila(() => { const si = enCaja() && hecho('bombilla') && !hecho('adios') && cap.pos.z < -1.5 && (cruces.modo === 'fuera' || fondo.puerta.hoja.fija); if (si && !carrete.posado) { carrete.posa({ x: X0 + 1.35, z: -4.3 }); son.golpe({ tipo: 'madera', hz: 0.9, fuerza: 0.7, en: V(X0 + 1.35, 0.1, -4.3) }); } });
 
   const entra = s => { const e = puertas[s + ':0'].W.elements, a = e[8], b = e[10]; return { x: e[12] + a * 1.3, y: 0, z: e[14] + b * 1.3, yaw: Math.atan2(-a, -b) }; }, ante = { x: X0 + 0.25, y: 0, z: -2.9, yaw: 0.05 };
 
@@ -243,7 +243,7 @@ async function dentro(C, pasa) {
     await habla([['sonda', 'Un momento. Estoy mirando una caja.'], 1.8], Q); C.M.enCharla = true; await alCapitan(); C.M.enCharla = false;
     await habla([['sonda', '¡Guau! Alguien.', { gesto: 'salto' }], () => { fija = carrete.objeto.position; }, elige('¿Y eso qué tiene dentro?', ['¿El carrete? Cable.', 'Luz, pero enrollada.', 'No se acaba nunca.'], Q), segun(['¿Y dentro del cable?', 'Enrollada. Precioso.', 'Entonces dentro hay otro carrete.']), ['sonda', '¿Y la bombilla? ¿Y el casco? ¿Y t…'],
       // se queda sin luz a media pregunta. Y la caja aprovecha
-      () => { foco.v = 0; foco.tiembla = false; fija = null; S.luces.poner('sala', 0.3, 0.12); son.golpe({ tipo: 'vidrio', hz: 0.7, fuerza: 0.35, en: sonda.cara }); son.tono({ hz: 310, a: 70, dura: 0.5, fuerza: 0.05, en: sonda.cara }); }, 1.1, () => { caja.mueve(-1.2, 0.1, 0.8); son.golpe({ tipo: 'tela', hz: 1.4, fuerza: 0.4, en: caja.punto }); }, 1.2, () => S.luces.poner('sala', 1, 1.4),
+      () => { foco.v = 0; foco.tiembla = false; fija = null; S.luces.poner('sala', 0.3, 0.12); son.golpe({ tipo: 'vidrio', hz: 0.7, fuerza: 0.7, en: sonda.cara }); son.tono({ hz: 310, a: 70, dura: 0.5, fuerza: 0.05, en: sonda.cara }); }, 1.1, () => { caja.mueve(-1.2, 0.1, 0.8); son.golpe({ tipo: 'tela', hz: 1.4, fuerza: 1, en: caja.punto }); }, 1.2, () => S.luces.poner('sala', 1, 1.4),
       ['sonda', 'Ah. Era la última pila.']], Q);
     C.M.enCharla = true; await encara(B, 0.9); fija = B; await C.espera(0.7); fija = V(X0 + 1.4, 0.3, -5.6); await C.espera(0.8); fija = caja.punto; await encara(caja.punto, 0.6); C.M.enCharla = false;
     await habla([['sonda', '¿Ves? Si dejo de mirarla, se va a otra parte. Aquí todo hace eso.'], 0.5, ['sonda', 'No te preocupes. No veo nada, pero la caja no lo sabe.']], Q);
@@ -262,15 +262,15 @@ async function dentro(C, pasa) {
   await C.paso('pilas', async () => {
     C.rumbo(null); lleva3(viejas); correa(true); await C.espera(0.6);
     await habla([['sonda', 'Traes un paquete.', { gesto: 'salto' }], elige('¿Y eso qué tiene dentro?', ['Pilas. De parte de Tuerca.', 'Ábrelo y lo sabes.', 'Adivina.']), segun(['¿Para mí? ¿Y Tuerca qué tiene dentro?', '¿Así? ¿Sin pensarlo doscientos ciclos?', 'Un huevo. Una trompeta. Otro paquete. ¡Pilas!']), ['tuerca', 'Tornillos. Contados.']]);
-    cerrado.visible = true; cerrado.position.copy(bolsillo()); cerrado.quaternion.set(0, 0.3, 0, 0.95).normalize(); son.golpe({ tipo: 'tela', fuerza: 0.5 }); await vuela(cerrado, SUELO, 0.9, 0.12); son.golpe({ tipo: 'tela', hz: 0.8, fuerza: 0.5, en: SUELO }); fija = V(SUELO.x, 0.1, SUELO.z);
+    cerrado.visible = true; cerrado.position.copy(bolsillo()); cerrado.quaternion.set(0, 0.3, 0, 0.95).normalize(); son.golpe({ tipo: 'tela', fuerza: 0.9 }); await vuela(cerrado, SUELO, 0.9, 0.12); son.golpe({ tipo: 'tela', hz: 0.8, fuerza: 1, en: SUELO }); fija = V(SUELO.x, 0.1, SUELO.z);
     C.rumbo('Abre el paquete.'); C.pistas([[25, 'tuerca', 'Está en el suelo. Se tira del cordel. El cordel se guarda.']]); await C.toque({ id: 'abrir', en: V(SUELO.x, 0.14, SUELO.z), texto: 'Abrir el paquete', radio: 2.1, tol: 0.5, atraves: true }); C.rumbo(null); C.pistas(null);
-    son.ruido({ hz: 2400, a: 1500, dura: 0.7, q: 0.9, fuerza: 0.5, en: SUELO }); papel(4); nuevas.forEach((_, i) => son.golpe({ tipo: 'metal', hz: 2.6 + i * 0.2, fuerza: 0.16, en: SUELO, retraso: 0.1 + i * 0.07 })); C.aviso('En la etiqueta pone tres. Hay cuatro.'); await C.espera(1.5);
+    son.ruido({ hz: 2400, a: 1500, dura: 0.7, q: 0.9, fuerza: 0.5, en: SUELO }); papel(4); C.aparte(async () => { for (let i = 0; i < 4; i++) { await C.espera(0.09); son.golpe({ tipo: 'metal', hz: 2.6 + i * 0.2, fuerza: 0.5, en: SUELO }); } }); C.aviso('En la etiqueta pone tres. Hay cuatro.'); await C.espera(1.5);
     await habla([['sonda', '¡Por dentro el papel también es papel!'], elige('Pone tres y hay cuatro. ¿Para qué es la otra?', ['Por si acaso.', 'Para luego.', 'No lo sé.']), segun(['«Por si acaso.» Eso por dentro tiene que estar llenísimo.', '¿Cuándo es luego? ¿Está lejos?', '¿No lo sabes? ¡Guau!']), 0.4, ['sonda', 'Las mías van detrás. Yo ahí no llego. Ni me he visto nunca.']]);
     C.M.enCharla = true; await encara(B, 0.9); fija = B; C.M.enCharla = false; C.rumbo('Cámbiale las pilas. Las lleva en la espalda.'); C.pistas([[25, 'tuerca', 'Detrás. Tres cilindros y una correa. Salen tirando hacia arriba.']]);
     const DICE = [['sonda', 'Hace cosquillas.'], ['sonda', 'Esa se gastó en el fichero. En los cajones de arriba.'], ['sonda', 'Y esa, aquí. Entera.']];
     for (const i of [0, 1, 2]) {
-      await C.toque({ id: 'vieja', en: espalda, texto: 'Sacar una pila gastada', radio: 2, tol: 0.5 }); const m = viejas[i]; if (!i) { correa(false); son.golpe({ tipo: 'tela', hz: 2.2, fuerza: 0.4, en: espalda.getWorldPosition(V()) }); }
-      lleva.puestas[i] = null; son.golpe({ tipo: 'metal', hz: 1.7 + i * 0.2, fuerza: 0.3, en: m.position }); const p = m.position.clone().add(V(0, 0.2, 0)); await vuela(m, p, 0.35, 0); C.radio([DICE[i]]); if (i < 2) { await vuela(m, HUECOS[i], 0.8, 0.3); son.golpe({ tipo: 'metal', hz: 2.1, fuerza: 0.25, en: m.position }); } else { await vuela(m, bolsillo, 0.6, 0.02); m.visible = false; }
+      await C.toque({ id: 'vieja', en: espalda, texto: 'Sacar una pila gastada', radio: 2, tol: 0.5 }); const m = viejas[i]; if (!i) { correa(false); son.golpe({ tipo: 'tela', hz: 2.2, fuerza: 0.9, en: espalda.getWorldPosition(V()) }); }
+      lleva.puestas[i] = null; son.golpe({ tipo: 'metal', hz: 1.7 + i * 0.2, fuerza: 0.9, en: m.position }); const p = m.position.clone().add(V(0, 0.2, 0)); await vuela(m, p, 0.35, 0); C.radio([DICE[i]]); if (i < 2) { await vuela(m, HUECOS[i], 0.8, 0.3); son.golpe({ tipo: 'metal', hz: 2.1, fuerza: 0.8, en: m.position }); } else { await vuela(m, bolsillo, 0.6, 0.02); m.visible = false; }
     }
     C.rumbo(null); C.pistas(null); C.aviso('Dos se quedan con las demás. La tercera te la guardas: hay un hueco esperándola.'); await C.radio([]); await C.espera(1.3);
     await habla([['sonda', 'Sin pilas no me apago. Las pilas son para el foco.'], ['sonda', 'Yo voy a curiosidad.'], () => C.aviso('Detrás de las pilas hay una puertecita.'), 2.2, mira(V(SU.x + 2, 0.7, SU.z + 1.1)), elige('¿Por qué te callas?', ['Aquí detrás tienes una puerta.', 'Hay algo cerrado.', 'No te lo vas a creer.'], Q), mira(V(SU.x - 2, 0.5, SU.z + 1.2)), 0.5, ['sonda', '¿Yo?'], 1.2, mira(B), ['sonda', '¿Y eso… qué tiene dentro?']], Q);
@@ -279,10 +279,10 @@ async function dentro(C, pasa) {
   // ——— lo único que no había abierto ———
   await C.paso('dentro', async () => {
     sonda.en({ x: SU.x, z: SU.z, ry: PI }); fija = B; C.rumbo('Abre su portezuela.'); C.pistas([[25, 'sonda', 'Ahí detrás. Donde yo no llego.']]); await C.toque({ id: 'tapa', en: espalda, texto: 'Abrir la portezuela', radio: 2, tol: 0.5 }); C.rumbo(null); C.pistas(null);
-    son.golpe({ tipo: 'metal', hz: 3.2, fuerza: 0.22, en: sonda.raiz.position }); await C.anima(1, k => { sonda.tapa = suave(0, 1, k); }); await C.espera(0.4); await C.pliegue(); await C.espera(0.5);
+    son.golpe({ tipo: 'metal', hz: 3.2, fuerza: 0.8, en: sonda.raiz.position }); await C.anima(1, k => { sonda.tapa = suave(0, 1, k); }); await C.espera(0.4); await C.pliegue(); await C.espera(0.5);
     await habla([['sonda', '¿Eso lo llevaba yo?'], ['sputnik', 'Mau. «Detrás. Todo el rato.»'], 0.8, ['sonda', 'Mil ochocientos ciclos mirando dentro de todo.'], 1.3, ['sonda', 'Y me faltaba yo.']], Q);
     C.aviso('Donde estaba el papel cabe una pila. Justo.'); await C.espera(0.9); C.rumbo('Guarda ahí la pila que sobra.'); C.pistas([[25, 'sputnik', 'Mau. «La cuarta. La que no está en la etiqueta.»']]); await C.toque({ id: 'guardar', en: espalda, texto: 'Guardar la pila que sobra', radio: 2, tol: 0.5, mantener: 0.9 }); C.rumbo(null); C.pistas(null);
-    const m = nuevas[3], hondo = V().copy(espalda.position).setZ(-0.08).setY(0.36); await vuela(m, sonda.raiz.localToWorld(V(0, 0.36, -0.36)), 0.8, 0.12); await vuela(m, sonda.raiz.localToWorld(hondo), 0.45, 0); m.visible = false; son.golpe({ tipo: 'metal', hz: 1.5, fuerza: 0.25, en: sonda.raiz.position }); await C.anima(0.5, k => { sonda.tapa = 1 - suave(0, 1, k); }); son.golpe({ tipo: 'metal', hz: 4.2, fuerza: 0.35, en: sonda.raiz.position }); await C.espera(0.6);
+    const m = nuevas[3], hondo = V().copy(espalda.position).setZ(-0.08).setY(0.36); await vuela(m, sonda.raiz.localToWorld(V(0, 0.36, -0.36)), 0.8, 0.12); await vuela(m, sonda.raiz.localToWorld(hondo), 0.45, 0); m.visible = false; son.golpe({ tipo: 'metal', hz: 1.5, fuerza: 0.8, en: sonda.raiz.position }); await C.anima(0.5, k => { sonda.tapa = 1 - suave(0, 1, k); }); son.golpe({ tipo: 'metal', hz: 4.2, fuerza: 1.1, en: sonda.raiz.position }); await C.espera(0.6);
     await habla([mira(V(SU.x + 2, 0.7, SU.z + 1.1)), ['sonda', 'He oído un clic.'], elige('¿Qué has puesto?', ['Algo para luego.', 'No te lo digo.', 'Una cosa. Está mejor dentro.'], Q), segun(['¿Cuándo es luego? No. No me lo digas.', 'No. No me lo digas. Yo tampoco me lo voy a preguntar.', 'Mejor dentro. Nunca lo había pensado.']), mira(B), 1.1, ['sonda', 'Tengo algo dentro y no sé qué es.'], 1, ['sonda', 'Precioso. Ahora la caja soy yo.']], Q);
   }, { hecho: () => { nuevas[3].visible = false; }, en: ante });
 
@@ -290,7 +290,7 @@ async function dentro(C, pasa) {
     sonda.en({ x: SU.x, z: SU.z, ry: PI }); fija = B; lleva3(null); correa(false); C.rumbo('Ponle las tres pilas nuevas.'); C.pistas([[25, 'tuerca', 'En la espalda, donde estaban las otras. Entran solas.']]);
     const DICE = ['Ay. Qué claro.', 'Se ve el suelo entero.', '¡Guau!'];
     for (const i of [0, 1, 2]) {
-      await C.toque({ id: 'nueva', en: espalda, texto: 'Poner una pila nueva', radio: 2, tol: 0.5 }); const m = nuevas[i]; await vuela(m, () => enSuMochila(i).add(V(0, 0.16, 0)), 0.75, 0.22); await vuela(m, () => enSuMochila(i), 0.25, 0); lleva.puestas[i] = m; son.golpe({ tipo: 'metal', hz: 1.6 + i * 0.25, fuerza: 0.32, en: m.position }); son.campana({ hz: [523.3, 659.3, 784][i], dura: 2.2, fuerza: 0.07, en: m.position });
+      await C.toque({ id: 'nueva', en: espalda, texto: 'Poner una pila nueva', radio: 2, tol: 0.5 }); const m = nuevas[i]; await vuela(m, () => enSuMochila(i).add(V(0, 0.16, 0)), 0.75, 0.22); await vuela(m, () => enSuMochila(i), 0.25, 0); lleva.puestas[i] = m; son.golpe({ tipo: 'metal', hz: 1.6 + i * 0.25, fuerza: 1, en: m.position }); son.campana({ hz: [523.3, 659.3, 784][i], dura: 2.2, fuerza: 0.07, en: m.position });
       const de = foco.v, a = [0.14, 0.26, 0.42][i]; C.radio([0.25, ['sonda', DICE[i]]]); await C.anima(0.5, k => { foco.v = mezcla(de, a, k) * (k < 0.4 ? 0.6 + 0.4 * Math.sin(k * 60) : 1); });
     }
     correa(true); C.rumbo(null); C.pistas(null); await C.radio([]); fija = null; C.M.enCharla = true;
@@ -308,11 +308,11 @@ async function dentro(C, pasa) {
     if (!abre) {
       await habla([['sonda', 'Tú, esa solapa. Yo, esta. A la de tres.']], Q); C.rumbo('Levanta una solapa.'); C.pistas([[20, 'sonda', 'La de tu lado. Con cuidado, que lleva mucho tiempo cerrada.']]); await C.toque({ id: 'solapa', en: B, texto: 'Levantar la solapa', radio: 1.9, tol: 0.5, mantener: 1 }); C.rumbo(null); C.pistas(null);
       C.radio([['sonda', '¡Una!']]); caja.abre(); await C.espera(2.6); await habla([['sonda', 'Hay otra caja.'], 1.5, ['sonda', '¡Hay OTRA CAJA!', { gesto: 'salto' }], 0.7, ['sonda', 'Doscientos ciclos. Y había el doble.']], Q);
-      gato.visible = true; C.radio([['sputnik', 'Miau.']]); await C.vivo(gato.ve({ x: X0 + 0.55, y: 0, z: -4.85 }, { corre: true })); await C.vivo(gato.salta({ x: X0, y: 0.4, z: B.z }, { alto: 0.4 })); gato.sienta(); C.vivo(gato.encara({ x: X0 - 0.4, z: -3 }, 0.4)); son.golpe({ tipo: 'tela', fuerza: 0.6, en: B }); await C.espera(0.6);
+      gato.visible = true; C.radio([['sputnik', 'Miau.']]); await C.vivo(gato.ve({ x: X0 + 0.55, y: 0, z: -4.85 }, { corre: true })); await C.vivo(gato.salta({ x: X0, y: 0.4, z: B.z }, { alto: 0.4 })); gato.sienta(); C.vivo(gato.encara({ x: X0 - 0.4, z: -3 }, 0.4)); son.golpe({ tipo: 'tela', fuerza: 1.1, en: B }); await C.espera(0.6);
       await habla([['sonda', '¡Y el gato de alguien! Lo tenía dibujado.', { gesto: 'salto' }], ['sputnik', 'Mau. «Ocupado.»'], 0.8, ['sonda', '¿Y esa qué tendrá dentro?'], 1.4, ['sonda', 'No. Esa, para la vuelta.']], Q);
     } else {
       await habla([['sonda', 'Sí. Así sigue siendo las seis cosas.'], 0.5, ['sonda', 'Una tetera. Un planeta pequeño. Otra yo.']], Q);
-      gato.visible = true; await C.vivo(gato.ve({ x: X0 + 0.55, y: 0, z: -4.85 }, { corre: true })); await C.vivo(gato.salta({ x: X0, y: 0.5, z: B.z }, { alto: 0.35 })); gato.tumba(); son.golpe({ tipo: 'tela', fuerza: 0.6, en: B }); await C.espera(0.7);
+      gato.visible = true; await C.vivo(gato.ve({ x: X0 + 0.55, y: 0, z: -4.85 }, { corre: true })); await C.vivo(gato.salta({ x: X0, y: 0.5, z: B.z }, { alto: 0.35 })); gato.tumba(); son.golpe({ tipo: 'tela', fuerza: 1.1, en: B }); await C.espera(0.7);
       await habla([['sonda', '¡Y el gato de alguien! Esa la he acertado por fuera.', { gesto: 'salto' }], ['sputnik', 'Mau. «Ocupado.»']], Q);
     }
     await C.espera(0.8); await alCapitan();
@@ -329,7 +329,7 @@ async function dentro(C, pasa) {
     // se va por donde no ha mirado
     C.M.enCharla = true; const P = fondo.puerta.centro; fija = V(P.x, 1.1, P.z); C.aparte(() => C.anima(2, k => { foco.v = mezcla(0.3, 1, k); })); fondo.abre(); C.vivo(C.mira(fondo.puerta.centro, 1.3)); await va([[-1.0, -5.5], [-0.6, -6.7], [0.9, -7.2], [2.1, -8.1], [2.75, -9.0]], 1.1); await alCapitan(); C.M.enCharla = false;
     await habla([['sputnik', 'Mau. «La salida es por el otro lado.»'], ['sonda', 'Por ahí ya sé lo que hay.', { gesto: 'no' }], 0.7, () => { TRES.forEach((hz, i) => son.campana({ hz, dura: 2.3, fuerza: 0.055, retraso: i * 0.75, en: sonda.cara })); fija = V(X0 + 2, 6, -4); }, 2.7, () => { fija = null; }, ['sonda', 'A esta hora me llaman.'], ['sputnik', 'Mrrp. «¿Quién?»'], ['sonda', 'No sé. Yo siempre les digo lo mismo.'], 0.9, ['sonda', 'Entro un momento.']]);
-    C.M.enCharla = true; const e = fondo.puerta.W.elements, hacia = d => [e[12] + e[8] * d - X0, e[14] + e[10] * d]; fija = null; await va([hacia(0.5), hacia(-0.5), hacia(-1.5)], 1.1); C.M.enCharla = false; await habla([0.5, ['sonda', 'No apaguéis.', { medio: 'desde dentro' }]], Q); C.M.enCharla = true; fondo.cierra(0.9); await C.espera(1.5); seFue(); C.M.enCharla = false; await C.espera(1.2); C.radio([['sputnik', 'Mau. «Sus momentos son largos. ¿Cenamos?»']]);
+    C.M.enCharla = true; const e = fondo.puerta.W.elements, hacia = d => [e[12] + e[8] * d - X0, e[14] + e[10] * d]; fija = null; await va([hacia(0.5), hacia(-0.5), hacia(-1.5)], 1.1); C.M.enCharla = false; await habla([0.5, ['sonda', 'No apaguéis.', { medio: 'desde dentro' }]], Q); C.M.enCharla = true; fondo.cierra(0.9); await C.espera(1.05); son.golpe({ tipo: 'madera', hz: 0.7, fuerza: 2.2, en: fondo.puerta.centro }); await C.espera(0.45); seFue(); C.M.enCharla = false; await C.espera(1.2); C.radio([['sputnik', 'Mau. «Sus momentos son largos. ¿Cenamos?»']]);
   }, { hecho: seFue, en: ante });
 
   // ——— para volver, y para quien vuelva otro día ———
