@@ -13,5 +13,7 @@ function sigue(r) {
 }
 fs.rmSync(sal, { recursive: true, force: true }); sigue('historia/pagina.js'); for (const f of fs.readdirSync(MIO + 'historia/portada')) sigue('historia/portada/' + f);
 pon('three/three.module.js', fs.readFileSync(NAVE + 'three/build/three.module.js')); pon('three/LICENSE.txt', fs.readFileSync(NAVE + 'three/LICENSE.txt')); for (const f of fs.readdirSync(NAVE + 'letras')) pon('letras/' + f, fs.readFileSync(NAVE + 'letras/' + f));
+// las letras van con la página; si donde se publica no las dejan pasar, el navegador coge las mismas de jsDelivr, que es la segunda de la lista
+pon('letras/letras.css', Buffer.from(fs.readFileSync(NAVE + 'letras/letras.css', 'utf8').replace(/url\(((orbitron|exo-2|jetbrains-mono|vt323)[\w-]*\.woff2)\) format\("woff2"\)/g, (m, f, familia) => `${m},url(https://cdn.jsdelivr.net/npm/@fontsource${familia === 'vt323' ? '' : '-variable'}/${familia}@6.0.0/files/${f}) format("woff2")`)));
 pon('index.html', Buffer.from(fs.readFileSync(MIO + 'historia/index.html', 'utf8').replace('/three/build/three.module.js', './three/three.module.js').replace('/letras/letras.css', './letras/letras.css').replaceAll('./portada/', './historia/portada/').replace('src="./pagina.js"', 'src="./historia/pagina.js"')));
 const n = [...hechos.values()].reduce((a, b) => a + b, 0); console.log(`${hechos.size} ficheros, ${(n / 1e6).toFixed(1)} MB en ${sal}`); if (faltan.length) { console.error('Faltan:', faltan); process.exit(1); }
