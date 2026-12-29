@@ -9,10 +9,10 @@ const { R, y0, z0, z1, paso, gajo } = TUBO, NG = 12, punto = (a, r = R) => [Math
 /** Costillas, largueros y paños de la bóveda. */
 export function boveda(S, v) {
   const pon = ponedor(S, { ...NO, sombra: false }), co = [], co2 = [], largo = [], junta = [];
-  for (let z = z0; z >= z1; z -= paso) { const rec = [1, -1].map((l) => !!enBoca(z, l, 0.1)), a0 = Math.PI - (rec[1] ? gajo : 0), a1 = rec[0] ? gajo : 0; co.push(mover(arcada(arco(R, y0, a0, a1, 24), 0.42, 0.22, { cantos: true }), { z })); co2.push(mover(arcada(arco(R - 0.05, y0, a0, a1, 24), 0.06, 0.38), { z })); for (let k = 1; k < NG; k++) if (z % 8 === 0) { const [x, y] = punto(k * gajo, R - 0.12); junta.push([z, x, y]); } }
-  pon(unir(co), M.hierro, null, { fino: 1.9 }); pon(unir(co2), M.latonViejo, null, { fino: 2.2 });
+  for (let z = z0; z >= z1; z -= paso) { const rec = [1, -1].map((l) => !!enBoca(z, l, 0.1)), a0 = Math.PI - (rec[1] ? gajo : 0), a1 = rec[0] ? gajo : 0; co.push(mover(arcada(arco(R, y0, a0, a1, 20), 0.42, 0.22, { cantos: true }), { z })); co2.push(mover(arcada(arco(R - 0.05, y0, a0, a1, 20), 0.06, 0.38, { cantos: false }), { z })); for (let k = 1; k < NG; k++) if (z % 8 === 0) { const [x, y] = punto(k * gajo, R - 0.12); junta.push([z, x, y]); } }
+  pon(unir(co), M.hierro, null, { fino: 2.3 }); pon(unir(co2), M.latonViejo, null, { fino: 2.2 });
   for (let k = 1; k < NG; k++) { const [x, y] = punto(k * gajo, R + 0.06), lado = x > 0 ? 1 : -1, cor = (k === 1 || k === NG - 1) ? BOCAS.filter((b) => b.lado === lado) : []; let zs = [z0]; for (const b of cor) zs.push(b.z + BOCA.ancho / 2 + BOCA.marco, b.z - BOCA.ancho / 2 - BOCA.marco); zs.push(z1); for (let i = 0; i < zs.length; i += 2) largo.push(mover(liston(0.13, 0.2, zs[i] - zs[i + 1], 4, { tapas: false }), { x, y, z: zs[i], rz: k * gajo - Math.PI / 2 })); }
-  pon(unir(largo), M.hierro, null, { fino: 4.5 }); pon(unir(junta.map(([z, x, y]) => mover(bola(0.10, 0.10, 0.10, 7, 5), { x, y, z }))), M.laton, null, { fino: 3 });
+  pon(unir(largo), M.hierroHondo, null, { fino: 4.5 }); pon(unir(junta.map(([z, x, y]) => mover(bola(0.10, 0.10, 0.10, 7, 5), { x, y, z }))), M.laton, null, { fino: 3 });
   // cumbrera calada: una crestería por fuera que se ve a contraluz
   { const g = [], y = y0 + R + 0.42; for (let z = z0 - 1; z > z1; z -= 2) g.push(mover(torno([[0.05, 0], [0.03, 0.2], [0.10, 0.34], [0.03, 0.5], [0, 0.85]], 6), { y, z })); g.push(mover(liston(0.08, 0.08, z0 - z1, 8), { y: y + 0.22, z: z0 })); pon(unir(g), M.latonViejo, null, { fino: 9 }); }
   // paños: uno por gajo y tramo; donde hay boca, se recortan
@@ -26,7 +26,7 @@ export function fachada(S, v, z, puerta, { n = 14 } = {}) {
   for (let i = 0; i < n; i++) for (const [k0, k1] of [[0, 0.36], [0.36, 0.72], [0.72, 1]]) { const a = mez(i / n, k0), b = mez((i + 1) / n, k0), c = mez((i + 1) / n, k1), d = mez(i / n, k1); v.pano(V(a[0], a[1], z), V(b[0], b[1], z), V(c[0], c[1], z), V(d[0], d[1], z)); }
   pon(mover(arcada(contornoPuerta(puerta.ancho, puerta.alto, 24), 0.5, 0.9), { z }), M.hierroHondo, null, { fino: 0.8 }); pon(mover(arcada(contornoPuerta(puerta.ancho + 0.02, puerta.alto + 0.01, 24), 0.16, 1.02), { z }), M.laton, null, { fino: 1 });
   // el muro de los lados, hasta donde empieza el vidrio
-  for (const s of [-1, 1]) { const a = puerta.ancho / 2 + 0.5, w2 = R + 0.3 - a; pon(caja(w2, y0, 0.5), M.maderaVioleta, { x: s * (a + w2 / 2), y: y0 / 2, z }, { fino: 0.8, choca: true }); pon(caja(w2 + 0.1, 0.24, 0.74, 0.05), M.latonViejo, { x: s * (a + w2 / 2), y: y0, z }, { fino: 1.5 }); pon(caja(w2, 0.5, 0.66, 0.04), M.piedraHonda, { x: s * (a + w2 / 2), y: 0.25, z }, { fino: 1.2 }); for (let x = a + 0.7; x < R - 0.6; x += 1.4) pon(caja(0.9, 2.5, 0.58, 0.03), M.madera, { x: s * (x + 0.1), y: 2.15, z }, { fino: 1 }); }
+  for (const s of [-1, 1]) { const a = puerta.ancho / 2 + 0.5, w2 = R + 0.3 - a; pon(caja(w2, y0, 0.5), M.maderaVioleta, { x: s * (a + w2 / 2), y: y0 / 2, z }, { fino: 0.8, choca: true }); pon(caja(w2 + 0.1, 0.24, 0.74, 0.05), M.latonViejo, { x: s * (a + w2 / 2), y: y0, z }, { fino: 1.5 }); pon(caja(w2, 0.5, 0.66, 0.04), M.piedraHonda, { x: s * (a + w2 / 2), y: 0.25, z }, { fino: 1.2 }); for (let x = a + 0.7; x < R - 0.6; x += 1.4) pon(caja(0.9, 2.5, 0.58, 0.03), M.madera, { x: s * (x + 0.1), y: 2.15, z }, { fino: 1.7 }); }
 }
 
 /** Camino de vidrio: panal de latón, cristales y las vigas que se ven por debajo. */
@@ -65,6 +65,6 @@ export function muros(S) {
     // jardinera corrida en lo alto del muro
     pon(barrido([[0, 0], [0.42, 0.10], [0.56, 0.66], [0.62, 0.68], [0.62, 0.76], [0.52, 0.76], [0.46, 0.60], [0, 0.60]].map(([a, b]) => [s * -a, b]), recta(X(0), 3.42, za, zb, 1.3)), M.cobre, null, { fino: 1.4 });
     // pilastras donde arranca cada costilla
-    for (let z = z0; z >= z1; z -= paso) if (z <= za + 0.01 && z >= zb - 0.01) { pon(caja(0.34, 3.0, 0.46, 0.04), M.hierro, { x: X(0.2), y: 1.9, z }, { fino: 0.9 }); pon(torno([[0.17, 0], [0.30, 0.10], [0.36, 0.34], [0.28, 0.42], [0.28, 0.5]], 10), M.latonViejo, { x: X(0.26), y: 3.2, z }, { fino: 1.5 }); } for (let z = z0 - paso / 2; z > z1; z -= paso) if (z + paso / 2 <= za + 0.1 && z - paso / 2 >= zb - 0.1) bahias.push({ lado: s, x: X(0), z }); }
+    for (let z = z0; z >= z1; z -= paso) if (z <= za + 0.01 && z >= zb - 0.01) { pon(caja(0.34, 3.0, 0.46, 0.04), M.hierro, { x: X(0.2), y: 1.9, z }, { fino: 1.55 }); pon(torno([[0.17, 0], [0.30, 0.10], [0.36, 0.34], [0.28, 0.42], [0.28, 0.5]], 10), M.latonViejo, { x: X(0.26), y: 3.2, z }, { fino: 1.5 }); } for (let z = z0 - paso / 2; z > z1; z -= paso) if (z + paso / 2 <= za + 0.1 && z - paso / 2 >= zb - 0.1) bahias.push({ lado: s, x: X(0), z }); }
   return bahias;
 }

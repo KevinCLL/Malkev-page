@@ -16,7 +16,7 @@ void main(){ vec3 W=normalize(uCam-vP),N=normalize(vN); float c=dot(N,W),d=dista
   if(suelo>0.5){ vec2 k=costillas(vP,normalize(R+vec3(0.0,0.02,0.0)),0.0012); env=mix(env,uHierro,k.x*0.85); env=mix(env,uBajo,k.y); }
 #endif
   float sol=uGrupos.y; vec3 brillo=vec3(0.0); float s1=max(dot(R,uSolDir),0.0); s1*=s1; s1*=s1; s1*=s1; s1*=s1; s1*=s1; s1*=s1; s1*=s1; brillo=uSolColor*sol*(s1*0.8+s1*s1*s1*14.0);
-  vec2 e=min(vU.xy,1.0-vU.xy)*vU.zw; float borde=min(e.x,e.y); vec4 n=texture2D(uRuido,vP.xz*0.17+vP.y*0.23+vM.x),m=texture2D(uRuido,vec2(vU.x*vU.z,vU.y*vU.w)*0.61+vM.x*7.0); float polvo=exp(-borde*mix(6.0,9.0,suelo))*(0.25+0.9*n.r)+0.05*smoothstep(0.55,0.8,m.r); polvo*=mix(1.0,0.75,suelo); polvo+=uVaho*smoothstep(0.35,0.0,vU.y+0.35*(n.r-0.5))*(0.4+0.6*m.r)*(1.0-suelo);
+  vec2 e=min(vU.xy,1.0-vU.xy)*vU.zw; float borde=min(e.x,e.y); vec4 n=texture2D(uRuido,vP.xz*0.17+vP.y*0.23+vM.x),m=texture2D(uRuido,vec2(vU.x*vU.z,vU.y*vU.w)*0.61+vM.x*7.0); vec4 g=texture2D(uRuido,vec2(vU.x*vU.z*0.83+vM.x*3.0,vU.y*vU.w*0.045+vM.x)); float polvo=exp(-borde*mix(6.0,9.0,suelo))*(0.25+0.9*n.r)+0.020*m.r*m.r+0.055*g.r*g.r*g.r*(1.0-suelo); polvo*=mix(1.0,0.75,suelo); float va=smoothstep(0.55,0.0,vU.y+0.30*(g.r-0.5)); polvo+=uVaho*va*va*(0.55+0.45*n.r)*(1.0-suelo);
   // huellas y roces en el vidrio que se pisa
   polvo+=suelo*0.045*smoothstep(0.60,0.85,texture2D(uRuido,vP.xz*0.9+0.3).r); float cerca=smoothstep(0.4,2.0,d);
   float atras=max(dot(-W,uSolDir),0.0); atras*=atras; vec3 luz=uSolColor*sol*(0.10+0.55*atras*atras)+uAmbCielo*0.5+luzViva(vP,N)*0.5+linterna(vP,N)*0.4;

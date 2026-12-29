@@ -11,6 +11,8 @@ import { TUBO, SOL, SOL2, GIGANTE, VENTANA, BRIZNA, PORTON, ASAMBLEA, BORDE, MUR
 import { RAYAS, rayas, crearRayas } from './corona/rayas.js';
 import { boveda, fachada, camino, vientre, muros, boca } from './corona/anillo.js';
 import { calle } from './corona/calle.js';
+import { vida } from './corona/vida.js';
+import { juegos } from './corona/juegos.js';
 import { crearPlantas } from './plantas.js';
 import { crearBrillos } from './efectos.js';
 
@@ -30,12 +32,14 @@ export async function ciudad(S, solo = null) {
   K.J = crearPlantas(S, { sombra: K.rayas, semilla: 'corona' });
   // --- la obra
   S.progreso(0.08, 'Levantando la bóveda'); if (si('calle')) { boveda(S, K.vidrio); fachada(S, K.vidrio, TUBO.z0, PORTON); fachada(S, K.vidrio, TUBO.z1, ASAMBLEA.puerta); await S.respiro(); camino(S, K.vidrio); vientre(S); K.bahias = muros(S); await S.respiro(); for (const b of BOCAS) b.boca = boca(S, b); S.progreso(0.18, 'Plantando la calle'); await calle(S, K); }
+  if (si('juegos')) { S.progreso(0.4, 'Poniendo la mesa'); await juegos(S, K); await S.respiro(); }
   K.J.acaba('calle'); await S.respiro(); if (K.brillos.length) { K.br = crearBrillos(S, K.brillos); S.propio(K.br.objeto); }
   S.propio(K.vidrio.malla()); const rr = crearRayas(S, K.tiras, { ruido: ruidoComun(), gota: K.gota || [0, 0, 1, 1] }); if (K.tiras.length) S.propio(rr.objeto);
+  if (si('calle')) { S.progreso(0.8, 'Avisando a los vecinos'); vida(S, K); await S.respiro(); } else K.cada.push((dt) => { for (const a of K.arboles) a.actualizar(dt); });
   S.zona('calle', { nombre: 'La Corona de Vidrio', caja: [[-60, -20, -200], [60, 60, 60]], exterior: true, eco: 0.3 });
   S.exposicion(0.7, 1.6);
   // --- la pausa: los soles se esconden detrás de Verdanza y se encienden los bosques
-  let pausa = 0; const tras = giga.clone(), solAhora = sol.clone(); K.pon = (k) => { pausa = k; luna.pausa(k); solAhora.copy(sol).lerp(tras, k).normalize(); gigante.alumbra(k < 0.02 ? sol : solAhora); K.J.noche(k); for (const a of K.arboles) a.noche = k; for (const f of K.alPausar || []) f(k); };
+  let pausa = 0; const tras = giga.clone(), solAhora = sol.clone(); K.pon = (k) => { pausa = k; luna.pausa(k); solAhora.copy(sol).lerp(tras, k).normalize(); gigante.alumbra(k < 0.02 ? sol : solAhora); K.J.noche(k); for (const j of K.jardines || []) j.noche(k); for (const a of K.arboles) a.noche = k; for (const f of K.alPausar || []) f(k); };
   K.piezas.pausa = (k, seg = 8) => { S.luces.poner('sol', 1 - 0.97 * k, seg); if (seg <= 0) { K.pon(k); return Promise.resolve(); } const de = pausa; return S.anima(seg, (t) => K.pon(de + (k - de) * t)); }; Object.defineProperty(K.piezas, 'enPausa', { get: () => pausa });
-  return { actualizar(dt, t) { cielo.actualizar(dt); K.J.actualizar(dt); for (const f of K.cada) f(dt, t); }, puntos: K.puntos, piezas: K.piezas };
+  return { actualizar(dt, t) { cielo.actualizar(dt); K.J.actualizar(dt); for (const j of K.jardines || []) j.actualizar(dt); for (const f of K.cada) f(dt, t); }, puntos: K.puntos, piezas: K.piezas };
 }

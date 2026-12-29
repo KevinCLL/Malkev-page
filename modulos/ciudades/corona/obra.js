@@ -1,6 +1,6 @@
 // Útiles de obra de la Corona: vigas, arcos con grosor, bocas de los vecinos y lo que se repite por toda la calle.
 import * as THREE from 'three';
-import { V, TAU, Bloque, caja, torno, bola, tubo, derecha, barrido } from '../comun/formas.js';
+import { V, TAU, Bloque, caja, torno, bola, tubo, derecha, barrido, matriz } from '../comun/formas.js';
 
 export const ZC = 'calle', NO = { zona: ZC, choca: false };
 /** Pone piezas de una zona: `pon(geo, material, dónde, opciones)`. Con `dónde` a null, las medidas ya son del mundo. */
@@ -26,9 +26,37 @@ export function pasadizo(ancho, alto, largo, { n = 18, m = 3, dentro = true, y =
 /** Maceta de torno con reborde; `r` en la boca. */
 export const maceta = (r, h, n = 12) => torno([[0, 0], [r * 0.66, 0], [r * 0.70, h * 0.06], [r * 0.92, h * 0.78], [r * 1.02, h * 0.80], [r * 1.05, h * 0.98], [r * 0.95, h], [r * 0.86, h * 0.86], [0, h * 0.86]], n, { pliegue: 0.7 });
 /** Regadera de latón. Pico hacia +X. */
-export function regadera(e = 1) { const g = [torno([[0, 0], [0.30, 0], [0.33, 0.03], [0.33, 0.44], [0.27, 0.54], [0.20, 0.56], [0.19, 0.60]], 16, { pliegue: 0.7 }), tubo([V(0.30, 0.12, 0), V(0.55, 0.30, 0), V(0.78, 0.62, 0)], (t) => 0.055 - 0.022 * t, 8), torno([[0.03, 0], [0.13, 0.09], [0.125, 0.105], [0, 0.10]], 12).applyMatrix4(new THREE.Matrix4().compose(V(0.77, 0.60, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.75)), V(1, 1, 1))), tubo([V(-0.31, 0.12, 0), V(-0.56, 0.30, 0), V(-0.50, 0.60, 0), V(-0.18, 0.58, 0)], 0.024, 7), tubo([V(-0.2, 0.57, 0), V(-0.1, 0.80, 0), V(0.1, 0.80, 0), V(0.2, 0.57, 0)], 0.022, 7)]; return g.map((q) => q.scale(e, e, e)); }
+export function regadera(e = 1, k = 1) { const q = (n) => Math.max(4, Math.round(n * k)), g = [torno([[0, 0], [0.30, 0], [0.33, 0.03], [0.33, 0.44], [0.27, 0.54], [0.20, 0.56], [0.19, 0.60]], q(16), { pliegue: 0.7 }), tubo([V(0.30, 0.12, 0), V(0.55, 0.30, 0), V(0.78, 0.62, 0)], (t) => 0.055 - 0.022 * t, q(8)), torno([[0.03, 0], [0.13, 0.09], [0.125, 0.105], [0, 0.10]], q(12)).applyMatrix4(new THREE.Matrix4().compose(V(0.77, 0.60, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.75)), V(1, 1, 1))), tubo([V(-0.31, 0.12, 0), V(-0.56, 0.30, 0), V(-0.50, 0.60, 0), V(-0.18, 0.58, 0)], 0.024, q(7)), tubo([V(-0.2, 0.57, 0), V(-0.1, 0.80, 0), V(0.1, 0.80, 0), V(0.2, 0.57, 0)], 0.022, q(7))]; return g.map((p) => p.scale(e, e, e)); }
 export { V, TAU };
 /** Listón largo a lo largo de z, ya troceado cada `paso` metros para que la luz no lo llene de triángulos. De z = 0 a z = −largo. */
 export function liston(w, h, largo, paso = 1.2, { bisel = 0, tapas = true } = {}) { const X = w / 2, Y = h / 2, c = bisel, sec = c ? [[-X + c, -Y], [X - c, -Y], [X, -Y + c], [X, Y - c], [X - c, Y], [-X + c, Y], [-X, Y - c], [-X, -Y + c]] : [[-X, -Y], [X, -Y], [X, Y], [-X, Y]], n = Math.max(1, Math.round(largo / paso)); return barrido(sec, Array.from({ length: n + 1 }, (_, i) => V(0, 0, -largo * i / n)), { pliegue: 0.5, tapas }); }
 /** Camino recto a lo largo de z, con un punto cada `paso` metros. */
 export const recta = (x, y, za, zb, paso = 1.2) => { const n = Math.max(1, Math.round(Math.abs(za - zb) / paso)); return Array.from({ length: n + 1 }, (_, i) => V(x, y, za + (zb - za) * i / n)); };
+
+/**
+ * Taller de una pieza: se trabaja en sus propias medidas (la puerta en +z, se entra hacia −z) y él lo lleva a su sitio del mundo.
+ * `T.pon(geo, material, dónde, opciones)`, `T.luz({…})`, `T.choque(geo, dónde)`, `T.p(x, y, z)` → punto del mundo, `T.en({…})` → matriz, `T.ry(a)` → giro en el mundo.
+ */
+export function taller(S, zona, b) {
+  const giro = b.ry ?? 0, B = matriz({ x: b.x, y: b.y || 0, z: b.z, ry: giro }), T = { zona, base: B, en: (e) => (e ? B.clone().multiply(matriz(e)) : B.clone()), p: (x = 0, y = 0, z = 0) => V(x, y, z).applyMatrix4(B), ry: (a = 0) => a + giro, dir: (x, y, z) => V(x, y, z).applyAxisAngle(V(0, 1, 0), giro) };
+  T.pon = (g, m, e, op) => S.pieza(g, m, { zona, choca: false, ...op, en: T.en(e) }); T.luz = (o) => { const p = T.p(o.x, o.y, o.z), l = { ...o, x: p.x, y: p.y, z: p.z }; if (o.hacia) { const d = T.dir(...o.hacia); l.hacia = [d.x, d.y, d.z]; } S.luz(l); return p; }; T.choque = (g, e) => S.choque(g, { en: T.en(e) }); T.sitio = (x, y, z, ry = 0) => { const p = T.p(x, y, z); return { x: p.x, y: p.y, z: p.z, ry: T.ry(ry) }; }; return T;
+}
+/** Lo que sube el arco de una puerta a `d` metros de su eje. */
+const altoArco = (d, ancho, alto) => { const r = ancho / 2; return Math.abs(d) >= r ? 0 : alto - r + Math.sqrt(r * r - d * d); };
+/**
+ * Muro redondo con puertas de arco. `perfil(v)` da el radio a cada altura (v de 0 a 1), para que se abombe o se cierre; `puertas` = [{ a, ancho, alto }], con `a` = ángulo (0 = +z).
+ * Mira hacia dentro si no se dice `fuera`.
+ */
+export function muroRedondo(R, y1, { y0 = 0, puertas = [], n = 48, nv = 6, fuera = false, perfil = null, desde = 0, hasta = TAU, uv = null } = {}) {
+  const A = []; for (let i = 0; i <= n; i++) A.push(desde + (hasta - desde) * i / n); for (const p of puertas) { const w = Math.asin(p.ancho / 2 / R); for (let i = -8; i <= 8; i++) { const t = p.a + w * Math.sin(i / 8 * 1.5708); A.push(t); } A.push(p.a - w * 1.0005, p.a + w * 1.0005); }
+  const L = A.map((a) => (hasta - desde > TAU - 1e-3 ? ((a % TAU) + TAU) % TAU : a)).sort((a, b) => a - b).filter((a, i, l) => !i || a - l[i - 1] > 2e-4); if (hasta - desde > TAU - 1e-3) L.push(L[0] + TAU);
+  const base = (a) => { let y = y0; for (const p of puertas) { const d = Math.atan2(Math.sin(a - p.a), Math.cos(a - p.a)); if (Math.abs(d) < 1.2) y = Math.max(y, altoArco(Math.sin(d) * R, p.ancho, p.alto)); } return y; }, rad = (y) => (perfil ? perfil((y - y0) / (y1 - y0)) * R : R), B = new Bloque(), U = [], s = fuera ? 1 : -1;
+  for (const a of L) { const b = base(a); for (let j = 0; j <= nv; j++) { const y = b + (y1 - b) * j / nv, r = rad(y), dr = perfil ? (rad(y + 0.02) - rad(y - 0.02)) / 0.04 : 0, l = Math.hypot(1, dr); B.v(Math.sin(a) * r, y, Math.cos(a) * r, Math.sin(a) / l * s, -dr / l * s, Math.cos(a) / l * s); if (uv) U.push(...uv(a, y)); } }
+  const m = nv + 1; for (let i = 0; i < L.length - 1; i++) for (let j = 0; j < nv; j++) B.q(i * m + j, (i + 1) * m + j, (i + 1) * m + j + 1, i * m + j + 1); const g = derecha(B.geo()); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g;
+}
+/** Choques de un muro redondo: cajas en corro, con el hueco de las puertas. */
+export function corral(T, R, alto, { puertas = [], n = 28, grueso = 0.5, y = 0 } = {}) { for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * TAU, w = R * TAU / n; if (puertas.some((p) => Math.abs(Math.atan2(Math.sin(a - p.a), Math.cos(a - p.a))) < Math.asin(p.ancho / 2 / R) + 0.5 * TAU / n)) continue; T.choque(new THREE.BoxGeometry(w * 1.06, alto, grueso), { x: Math.sin(a) * (R + grueso / 2), y: y + alto / 2, z: Math.cos(a) * (R + grueso / 2), ry: a }); } for (const p of puertas) { const w = Math.asin(p.ancho / 2 / R), dw = TAU / n; for (const s of [-1, 1]) { const a = p.a + s * (w + dw * 0.5); T.choque(new THREE.BoxGeometry(R * dw, alto, grueso), { x: Math.sin(a) * (R + grueso / 2), y: y + alto / 2, z: Math.cos(a) * (R + grueso / 2), ry: a }); } } }
+/** Suelo redondo: disco con centro de verdad y anillos regulares. */
+export function rueda(R, { n = 48, m = 6, y = 0, dentro = 0, uv = false } = {}) { const B = new Bloque(), U = [], c = dentro <= 0; if (c) { B.v(0, y, 0, 0, 1, 0); U.push(0.5, 0.5); } for (let j = c ? 1 : 0; j <= m; j++) { const r = dentro + (R - dentro) * j / m; for (let i = 0; i < n; i++) { const a = i / n * TAU; B.v(Math.cos(a) * r, y, Math.sin(a) * r, 0, 1, 0); U.push(0.5 + Math.cos(a) * r / R / 2, 0.5 - Math.sin(a) * r / R / 2); } } const f = (j, i) => (c ? 1 : 0) + j * n + (i % n); if (c) for (let i = 0; i < n; i++) B.t(0, f(0, i + 1), f(0, i)); const J = c ? m - 1 : m; for (let j = 0; j < J; j++) for (let i = 0; i < n; i++) B.q(f(j, i), f(j, i + 1), f(j + 1, i + 1), f(j + 1, i)); const g = derecha(B.geo()); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g; }
+/** Cuenco, taza o plato: torno con grosor. */
+export const cuenco = (r, h, n = 14, g = 0.018) => torno([[0, 0], [r * 0.45, 0], [r * 0.5, h * 0.08], [r * 0.86, h * 0.55], [r, h], [r - g, h], [r * 0.82 - g, h * 0.58], [r * 0.4, h * 0.16], [0, h * 0.14]], n, { pliegue: 0.9 });
