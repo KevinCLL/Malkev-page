@@ -259,6 +259,7 @@ export default async function capa(N) {
       await aNegro();
       try { inst?.stop?.(); } catch (e) { console.warn(e); }
       try { await inst?.dispose?.(); } catch (e) { console.warn(e); }
+      inst = null;   // el botón táctil de abajo recuerda todo lo de aquí: el último viaje se quedaba entero en memoria hasta el siguiente
       wrap.remove(); N.setAway?.(false);
       M.movil?.setButtons?.([{ id: 'act', label: 'Usar', onPress: () => N.useNearest?.() }]); M.movil?.setEnabled?.(true);
       try { if (!muteAntes && audio.on) AudioNave.setMuted(false); } catch { /* sin audio */ }

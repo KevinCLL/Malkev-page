@@ -313,7 +313,8 @@ PARCHES = [
     ('modulos/recreativas/decorado.js', "const texCarteles = texturaDe(lienzoCarteles);", "const texCarteles = texturaDe(lienzoCarteles); globalThis.MALKEVNIA_FIJA?.(texCarteles);", 'memoria: los carteles de la recreativa'),
     ('modulos/iluminacion/texturas.js', "  t.needsUpdate = true;\n  return t;\n}\n/** Filtrado", "  t.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(t);\n  return t;\n}\n/** Filtrado", 'memoria: paredes, suelos y techos'),
 ]
-MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
+MANIFIESTO = 'artefacto-publicado-2.0.json'   # sha256 de cada fichero de la última versión de la 2.0 publicada en claude.ai (artefacto-publicado.json es el de la 1.9.9, otro artifact)
+TOPES = {'ficheros': 512, 'bytes': 256 * 2**20, 'tanda': 256, 'bytes_tanda': 64 * 2**20}   # lo que admite una versión de un artifact, y lo que admite cada envío
 # De dónde son las letras de letras/, fichero a fichero. En claude.ai solo se garantizan las de unos pocos sitios: allí salen de jsDelivr.
 LETRAS = 'https://cdn.jsdelivr.net/npm/@fontsource{}/{}@6.0.0/files/{}'
 
@@ -648,7 +649,9 @@ def main():
     ap.add_argument('--dist', default=str(AQUI / 'dist'))
     ap.add_argument('--publicar', action='store_true')
     ap.add_argument('--sin-precargas', action='store_true', help='para comparar: deja que el navegador descubra los módulos por capas')
+    ap.add_argument('--suelta', action='store_true', help='la historia sin juntar, cada módulo en su fichero: para depurar (en un artifact no cabe)')
     ap.add_argument('--artefacto', help='copia la build lista para publicarla como Artifact en esta carpeta')
+    ap.add_argument('--titulo', default='La Malkevnia 2.0', help='nombre de la página en el Artifact')
     ap.add_argument('--anotar', metavar='VERSIÓN', help='después de publicar: apunta lo que hay en la carpeta de --artefacto (o «artefacto») como publicado con esa versión')
     a = ap.parse_args()
     if a.anotar:
@@ -759,6 +762,16 @@ def main():
         puestos |= poner_parches(dist, reg)
     reg['parches_perdidos'] = parches_perdidos(dist, puestos)
 
+    # 4 bis b. la historia, en pocos ficheros: sueltos no caben en un artifact (empaqueta.py)
+    if 'historia' in reg['piezas'] and not a.suelta:
+        sys.dont_write_bytecode = True
+        from empaqueta import empaquetar
+        reg['piezas']['historia']['junta'] = j = empaquetar(dist)
+        rotas = importaciones_rotas(dist / 'modulos' / 'historia' / 'montaje.js')
+        if rotas:
+            sys.exit('empaqueta.py ha dejado fuera ' + ', '.join(str(r) for r in rotas[:5]))
+        print(f"  historia: {j['módulos']} módulos juntados en {j['quedan']} ficheros")
+
     # el ordenador de a bordo lee la bitácora de posts.json, que en la web sale de la base de datos; su lista fija queda de reserva
     datos = dist / 'modulos' / 'ordenador-abordo' / 'datos-malkevnia.js'
     if datos.exists() and (dist / 'modulos' / 'bitacora' / 'posts.json').exists():
@@ -805,7 +818,7 @@ def main():
         print(f'publicada en {destino} y fuente en {fuente}')
 
     if a.artefacto:
-        # se publica como documento completo; la página se llama distinto que la nave sola y lleva la
+        # se publica como documento completo; la página lleva su propio nombre, para no confundirla con la de la 1.9.9, y la
         # descripción con la que claude.ai la encuentra y la resume (claude:search)
         art = Path(a.artefacto)
         if art.exists():
@@ -814,9 +827,10 @@ def main():
         h = (art / 'index.html').read_text(encoding='utf-8')
         buscar = ('Nave espacial en 3D y en primera persona, en español. Se recorre a pie (puente, bitácora, sala de juegos con '
                   'las Kallax, biblioteca, cine, recreativa, máquinas, camarote y esclusa) y desde el puente se viaja por siete '
-                  'mundos, se pilota en vuelo libre, se exploran sistemas estelares y se baja a los museos de cada afición.')
+                  'mundos, se pilota en vuelo libre, se exploran sistemas estelares y se baja a los museos de cada afición. Lleva dentro '
+                  'una aventura tranquila, a pie, sin combate y sin poder perder: encontrar trece sondas perdidas.')
         assert len(buscar) < 600
-        h = h.replace('<title>La Malkevnia</title>', f'<title>La Malkevnia unificada</title>\n<meta name="claude:search" content="{buscar}">', 1)
+        h = h.replace('<title>La Malkevnia</title>', f'<title>{a.titulo}</title>\n<meta name="claude:search" content="{buscar}">', 1)
         if not re.match(r'\s*<!doctype html>', h, re.I) or 'claude:search' not in h:
             sys.exit('artefacto: index.html no es un documento completo o le falta la descripción')
         (art / 'index.html').write_text(letras_de_fuera(h), encoding='utf-8')
@@ -829,8 +843,19 @@ def main():
         previo = json.loads((AQUI / MANIFIESTO).read_text(encoding='utf-8'))['ficheros'] if (AQUI / MANIFIESTO).exists() else {}
         cambian = [k for k, v in ahora.items() if previo.get(k) != v]
         sobran = [k for k in previo if k not in ahora]
-        (AQUI / 'artefacto-pendiente.json').write_text(json.dumps({'ficheros': ahora, 'cambian': cambian, 'quitar': sobran}, ensure_ascii=False, indent=1), encoding='utf-8')
-        print(f'artefacto en {art}: {len(cambian)} ficheros nuevos o cambiados, {len(sobran)} por quitar (artefacto-pendiente.json)')
+        pesa = {k: (art / k).stat().st_size for k in ahora}
+        if len(ahora) > TOPES['ficheros'] or sum(pesa.values()) > TOPES['bytes']:
+            sys.exit(f"artefacto: {len(ahora)} ficheros y {sum(pesa.values()) / 1e6:.0f} MB no caben en un artifact (tope: {TOPES['ficheros']} y {TOPES['bytes'] / 1e6:.0f} MB)")
+        # en envíos que publish_files admita, con index.html en el primero, que es el que hace falta para crearlo. Entre envío y envío la página está a medias
+        tandas, van = [[]], 0
+        for k in sorted(cambian, key=lambda k: k != 'index.html'):
+            if len(tandas[-1]) == TOPES['tanda'] or van + pesa[k] > TOPES['bytes_tanda']:
+                tandas.append([])
+                van = 0
+            tandas[-1].append({'as': k, 'path': str((art / k).resolve())})
+            van += pesa[k]
+        (AQUI / 'artefacto-pendiente.json').write_text(json.dumps({'ficheros': ahora, 'cambian': cambian, 'quitar': sobran, 'tandas': tandas}, ensure_ascii=False, indent=1), encoding='utf-8')
+        print(f"artefacto en {art}: {len(ahora)} ficheros de los {TOPES['ficheros']} que caben, {sum(pesa.values()) / 1e6:.1f} MB; {len(cambian)} nuevos o cambiados, en {len(tandas)} envíos ({', '.join(str(len(t)) for t in tandas)}), y {len(sobran)} por quitar (artefacto-pendiente.json)")
 
 
 if __name__ == '__main__':
