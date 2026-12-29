@@ -9,6 +9,8 @@ let camara = null, plano = null;
 export function pintura({ S = null, frag, uniforms, ancho, alto = ancho, repite = false, mip = true, defines = {} }) {
   const rt = new THREE.WebGLRenderTarget(ancho, alto, { depthBuffer: false, stencilBuffer: false, generateMipmaps: mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: repite ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
   rt.texture.anisotropy = 8; const mat = new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false }); let hecho = false, oye = null, de = null;
+  // su programa se pide con los demás del sitio, a la vez y sin que nadie espere; si no, se compila de golpe al pintarla y la página se para (en Windows, medio segundo por pintura)
+  if (S) { const g = new THREE.PlaneGeometry(2, 2); g.setDrawRange(0, 0); const m = new THREE.Mesh(g, mat); m.name = 'pintura'; m.visible = m.castShadow = false; m.userData.queda = true; S.propio(m); S.alAcabar(() => g.dispose()); }
   const suelta = () => { rt.dispose(); mat.dispose(); plano?.dispose(); de?.removeEventListener('webglcontextrestored', oye); de = null; }; S?.alAcabar(suelta);
   return {
     textura: rt.texture, material: mat,

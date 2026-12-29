@@ -19,7 +19,7 @@ varying vec3 vP; uniform sampler2D uRuido; uniform float uF; uniform vec3 uCaja;
 ${glsl}
 void main(){
   vec3 o=uCam,d=normalize(vP-uCam); vec3 a=(vec3(-uCaja.x,0.10,-uCaja.x)-o)/(d+vec3(1e-5)),b=(vec3(uCaja.x,uCaja.y,uCaja.x)-o)/(d+vec3(1e-5)); vec3 mi=min(a,b),ma=max(a,b); float t0=max(max(mi.x,mi.y),max(mi.z,0.0)),t1=min(ma.x,min(ma.y,ma.z)); if(t1<=t0||uF<0.01) discard;
-  float az=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453),paso=(t1-t0)/15.0,t=t0+paso*az,T=uTiempo; vec3 s=vec3(0.0); float alto=uCaja.y*(0.35+0.65*uF);
+  float az=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))),paso=(t1-t0)/15.0,t=t0+paso*az,T=uTiempo; vec3 s=vec3(0.0); float alto=uCaja.y*(0.35+0.65*uF);
   for(int i=uCero;i<15;i++){ vec3 p=o+d*t; t+=paso; float h=(p.y-0.10)/alto; if(h>1.0||h<0.0) continue; vec2 q=p.xz-uViento*h*h*0.42; q+=0.13*h*vec2(sin(T*2.1+p.y*3.3),cos(T*1.7+p.y*2.7)); float r=length(q); if(r>0.95) continue;
     float n=texture2D(uRuido,vec2(q.x*0.62+q.y*0.27,p.y*0.27-T*0.52)).r*0.58+texture2D(uRuido,vec2(q.y*1.05-q.x*0.41+0.37,p.y*0.46-T*0.94)).r*0.54+texture2D(uRuido,vec2(q.x*2.6+q.y*1.7,p.y*0.95-T*1.75)).r*0.24;
     float R=0.62*(1.0-0.94*pow(h,0.58))*(0.45+0.55*uF),k=R-r+(n-0.72)*(0.46+1.05*h); k=clamp(k*4.2,0.0,1.0); if(k<=0.0) continue; float c=k*(1.0-0.66*h); vec3 e=mix(vec3(1.0,0.13,0.015),vec3(1.0,0.40,0.07),smoothstep(0.12,0.50,c)); e=mix(e,vec3(1.0,0.60,0.17),smoothstep(0.55,1.0,c)); e=mix(e,vec3(0.30,0.24,0.90),smoothstep(0.08,0.0,h)*0.40); s+=e*k*(0.10+0.90*c*c)*smoothstep(0.0,0.10,h)*smoothstep(1.0,0.66,h); }
