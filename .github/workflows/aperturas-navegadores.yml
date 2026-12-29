@@ -1,4 +1,4 @@
-# Cuánto tarda en abrirse cada sitio de la historia, y en qué se le va: en el Chrome de Windows (los sombreadores los traduce Direct3D, como en un PC de verdad) y en un Mac, el único con tarjeta gráfica. Y si en Firefox suena, que en estas máquinas no hay altavoces: se le pone uno de mentira.
+# Cuánto tarda en abrirse cada sitio de la historia, y en qué se le va: en el Chrome de Windows (los sombreadores los traduce Direct3D, como en un PC de verdad) y en un Mac, el único con tarjeta gráfica.
 # Solo corre en esta rama, y solo al tocar la prueba o este fichero. No publica nada.
 name: Cuánto tarda en abrirse cada sitio
 on:
@@ -17,12 +17,11 @@ jobs:
       fail-fast: false
       matrix:
         en:
-          - { que: windows-a, maquina: windows-latest, navegador: chrome, lista: 'cuarto,farolillo,paciencia,cometa' }
-          - { que: windows-b, maquina: windows-latest, navegador: chrome, lista: 'polilla,lirio,duermevela,grulla' }
-          - { que: windows-c, maquina: windows-latest, navegador: chrome, lista: 'marea,nana,linterna,vigia,sextante' }
-          - { que: chrome-mac, maquina: macos-latest, navegador: chrome, lista: '' }
-          - { que: safari-mac, maquina: macos-latest, navegador: webkit, lista: '' }
-          - { que: sonido-firefox, maquina: ubuntu-latest, navegador: firefox, ventana: 1, sonido: 1 }
+          - { que: windows-a, maquina: windows-latest, navegador: chrome, lista: 'cuarto,farolillo,marea' }
+          - { que: windows-b, maquina: windows-latest, navegador: chrome, lista: 'duermevela,paciencia,lirio' }
+          - { que: windows-c, maquina: windows-latest, navegador: chrome, lista: 'sextante,cometa,vigia' }
+          - { que: firefox, maquina: ubuntu-latest, navegador: firefox, lista: 'farolillo,duermevela' }
+          - { que: safari, maquina: macos-latest, navegador: webkit, lista: 'farolillo,duermevela,sextante' }
     runs-on: ${{ matrix.en.maquina }}
     timeout-minutes: 30
     continue-on-error: true
@@ -38,7 +37,7 @@ jobs:
             entregas/repaso
       - uses: actions/checkout@v7
         with:
-          ref: 13e90256dbf8c2a6b8ace99aa23351ff7fc940ac
+          ref: 6c0e2bcea65db17cf5b8a6af2173b1eb9216c98c
           path: principal
           sparse-checkout: modulos/historia
       # las ciudades y los pecios, de las ramas de sus hilos
@@ -64,26 +63,17 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: node entregas/repaso/arreglos.cjs principal/modulos/historia
+      # la misma historia dos veces: con el motor como estaba y con lo nuevo. Se abren por turnos, en la misma máquina
+      - run: cp -r principal antes && HASTA=7 node entregas/repaso/arreglos.cjs antes/modulos/historia && node entregas/repaso/arreglos.cjs principal/modulos/historia
       - run: npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - if: matrix.en.navegador != 'chrome'
         run: cd modulos/historia/pruebas && npx playwright install --with-deps ${{ matrix.en.navegador }}
-      - if: ${{ !matrix.en.sonido }}
-        run: node modulos/historia/pruebas/aperturas.mjs salida alto "${{ matrix.en.lista }}"
+      - run: |
+          for v in 1 2; do for k in antes principal; do echo "== $k $v"; RAICES=$k,ciudades,pecios,nave/web/modulos/nave-unificada node modulos/historia/pruebas/aperturas.mjs salida/$k-$v alto "${{ matrix.en.lista }}"; done; done
         env:
           NAVEGADOR: ${{ matrix.en.navegador }}
-          RAICES: principal,ciudades,pecios,nave/web/modulos/nave-unificada
-      - if: ${{ matrix.en.sonido }}
-        run: |
-          sudo apt-get install -y pulseaudio pulseaudio-utils > /dev/null; pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink sink_name=nulo; pactl set-default-sink nulo; pactl info | tail -4
-          printf '// nada\nreturn 1;\n' > nada.js; xvfb-run -a -s "-screen 0 1400x900x24" node modulos/historia/pruebas/navegadores.mjs farolillo nada.js salida "&calidad=bajo" | cut -c1-900
-        env:
-          NAVEGADOR: firefox
-          CON_VENTANA: 1
-          VIVO: 1
-          RAICES: principal,ciudades,pecios,nave/web/modulos/nave-unificada
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

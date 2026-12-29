@@ -39,7 +39,7 @@ jobs:
             entregas/repaso
       - uses: actions/checkout@v7
         with:
-          ref: 13e90256dbf8c2a6b8ace99aa23351ff7fc940ac
+          ref: 6c0e2bcea65db17cf5b8a6af2173b1eb9216c98c
           path: principal
           sparse-checkout: modulos/historia
       # three, las letras y los mandos del móvil, de la nave 1.9.9 construida

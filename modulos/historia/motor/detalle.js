@@ -101,16 +101,17 @@ const RECETAS = {
   lamina: L => RECETAS.papel(L),
 };
 
+/** Una capa: lado·lado·4 bytes. Sin página ni three, para que la pueda tejer otro hilo (telar.js). */
+export function capa(tipo, L) {
+  const N = L * L, d = new Uint8Array(N * 4), q = RECETAS[tipo](L), h = q.h, k = q.k * (L / 512) * 127, corta = v => v < 0 ? 0 : v > 255 ? 255 : v;
+  for (let y = 0; y < L; y++) { const ya = ((y + L - 1) % L) * L, yb = ((y + 1) % L) * L, yy = y * L; for (let x = 0; x < L; x++) { const i = yy + x, o = i * 4; d[o] = corta(127.5 + (h[yy + (x + 1) % L] - h[yy + (x + L - 1) % L]) * k); d[o + 1] = corta(127.5 + (h[yb + x] - h[ya + x]) * k); d[o + 2] = corta(q.c(i) * 255); d[o + 3] = corta(q.r(i) * 255); } }
+  // el tinte y la rugosidad quedan centrados en 0,5: así el color que se pide es el que se ve de media
+  for (const c of [2, 3]) { let m = 0; for (let i = 0; i < N; i++) m += d[i * 4 + c]; m = Math.round(127.5 - m / N); if (m) for (let i = 0; i < N; i++) { const o = i * 4 + c; d[o] = corta(d[o] + m); } }
+  return d;
+}
 /** Pinta las capas pedidas (las demás se quedan en «nada»). `respiro` suelta la página entre capa y capa. */
 export async function tejer({ lado = 512, tipos = TIPOS, respiro = null } = {}) {
-  const L = lado, N = L * L, todo = new Uint8Array(N * 4 * TIPOS.length).fill(128);
-  for (let t = 0; t < TIPOS.length; t++) {
-    if (!tipos.includes(TIPOS[t])) continue;
-    const q = RECETAS[TIPOS[t]](L), h = q.h, base = t * N * 4, k = q.k * (L / 512) * 127, corta = v => v < 0 ? 0 : v > 255 ? 255 : v;
-    for (let y = 0; y < L; y++) { const ya = ((y + L - 1) % L) * L, yb = ((y + 1) % L) * L, yy = y * L; for (let x = 0; x < L; x++) { const i = yy + x, o = base + i * 4; todo[o] = corta(127.5 + (h[yy + (x + 1) % L] - h[yy + (x + L - 1) % L]) * k); todo[o + 1] = corta(127.5 + (h[yb + x] - h[ya + x]) * k); todo[o + 2] = corta(q.c(i) * 255); todo[o + 3] = corta(q.r(i) * 255); } }
-    // el tinte y la rugosidad quedan centrados en 0,5: así el color que se pide es el que se ve de media
-    for (const c of [2, 3]) { let m = 0; for (let i = 0; i < N; i++) m += todo[base + i * 4 + c]; m = Math.round(127.5 - m / N); if (m) for (let i = 0; i < N; i++) { const o = base + i * 4 + c; todo[o] = corta(todo[o] + m); } }
-    if (respiro) await respiro();
-  }
+  const k = lado * lado * 4, todo = new Uint8Array(k * TIPOS.length).fill(128);
+  for (let t = 0; t < TIPOS.length; t++) { if (!tipos.includes(TIPOS[t])) continue; todo.set(capa(TIPOS[t], lado), t * k); if (respiro) await respiro(); }
   return todo;
 }

@@ -1,6 +1,7 @@
 // sintonia.js · Buscar una señal en el dial. Solo cuentas: ni luces ni sonidos. Cada sonda se deja encontrar a su manera, y esa manera ya dice cómo es.
 //   const X = crearSintonia([{ id, dial, modo, abierta }, …], { d })
 //   X.paso(dt, giro) → { d, senal, k, cogida, claro, ruido, quieta }      `giro`: cuánto se ha movido el mando en este fotograma, en trozos de dial
+//   `vista`: su capítulo ya está contado. Se la puede volver a coger, pero ya no se cruza con las demás: ni tira de la aguja, ni viene, ni aparece, ni le da la vuelta al mando. Y si la aguja se quedó en ella, al sentarse resbala a un sitio callado: si no, se cogería sola otra vez.
 //   Cuando `cogida` llega a 1, ya está: X.fija = id.
 const lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), suave = x => { x = lim(x); return x * x * (3 - 2 * x); };
 
@@ -21,13 +22,15 @@ export const MODOS = {
 const FARO = 7.3, CERCA = 0.72;
 
 export function crearSintonia(senales, { d = 0.5 } = {}) {
-  const l = senales.map(s => ({ ...s, m: MODOS[s.modo] || MODOS.parte, modo: s.modo || 'parte', x: s.dial, k: 0 }));
-  const X = { d, v: 0, t: 0, quieta: 0, senal: null, k: 0, cogida: 0, claro: 0, ruido: 1, fija: null, senales: l,
+  const l = senales.map(s => { const modo = s.vista && ['deriva', 'garabato', 'reves'].includes(s.modo) ? 'parte' : s.modo || 'parte', m = MODOS[modo] || MODOS.parte; return { ...s, m: s.vista ? { ...m, iman: 0 } : m, modo, x: s.dial, k: 0 }; });
+  const cae = (s, q) => Math.abs(q - s.x) < s.m.ancho * (s.vista ? 1.6 : 1.95), callado = q => { for (let i = 0; i < 400; i++) for (const p of [q - i / 400, q + i / 400]) if (p > 0.01 && p < 0.99 && !l.some(s => cae(s, p))) return p; return null; };   // el sitio más cercano donde no llega el imán de ninguna
+  const X = { d, v: 0, t: 0, quieta: 0, senal: null, k: 0, cogida: 0, claro: 0, ruido: 1, fija: null, senales: l, resbala: l.some(s => s.vista && cae(s, d)) ? callado(d) : null,
     paso(dt, giro = 0) {
+      if (X.resbala != null) { X.resbala = lim(X.resbala + giro); X.d = lim(X.d + giro + (X.resbala - X.d) * (1 - Math.exp(-dt * 5))); X.quieta = X.cogida = 0; if (Math.abs(X.resbala - X.d) < 0.0012) { X.d = X.resbala; X.resbala = null; } giro = 0; }
       X.t += dt; if (X.fija) { X.k += (1 - X.k) * (1 - Math.exp(-dt * 6)); X.ruido += (0 - X.ruido) * (1 - Math.exp(-dt * 4)); X.claro = 1; return X; }
-      for (const s of l) if (s.modo === 'reves') { const q = Math.abs(X.d - s.x); s.reves = s.abierta && q < (s.reves ? 0.13 : 0.085); if (s.reves) giro = -giro; }   // al entrar se da la vuelta, y no vuelve a su ser hasta salir del todo: se nota el rebote y se entiende
+      for (const s of l) if (s.modo === 'reves') { const q = Math.abs(X.d - s.x); if (!s.abierta || q > 0.05) s.reves = false; else if (q < 0.036 && X.quieta > 0.12) s.reves = true; if (s.reves) giro = -giro; }   // se da la vuelta cuando la mano se para donde ya se ven sus letras, y no vuelve a su ser hasta salir del todo. De largo se pasa sin enterarse: si no, cortaba el dial en dos y no había quien llegara a las de la izquierda
       const antes = X.d; X.d = lim(X.d + giro); X.v += ((dt > 0 ? (X.d - antes) / dt : 0) - X.v) * (1 - Math.exp(-dt * 12)); X.quieta = Math.abs(giro) > 0.00012 ? 0 : X.quieta + dt;
-      let mejor = null; const otra = l.some(s => s.modo !== 'garabato' && Math.abs(X.d - s.x) < s.m.ancho * 1.7);
+      let mejor = null; const otra = l.some(s => s.modo !== 'garabato' && Math.abs(X.d - s.x) < s.m.ancho * (s.vista || !s.abierta ? 0.65 : 1.7));
       for (const s of l) {
         const lejos = X.d - s.x, A = s.m.ancho;
         if (s.modo === 'deriva' && s.abierta) {
