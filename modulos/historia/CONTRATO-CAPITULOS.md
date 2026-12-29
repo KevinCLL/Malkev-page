@@ -158,3 +158,10 @@ Copia a `/mnt/project-files/modulos/historia/` tu capítulo y lo que toque de tu
 - Sentarse con la W pulsada no levanta al capitán, y lo que se coge mirando hacia abajo sale de frente (los dos, de Paciencia).
 - `mundo.aspecto` (apartado 6): además, `aire: false` si no tiene, `relieve` (0 a 1) y `crateres` (hasta 14). El viaje ya funciona: `capitulo.html?cap=…&viaje=1`.
 - `R.sintoniza(dial)` en `pruebas/robot.js`, para llegar desde la radio: `capitulo.html?cuarto=1`.
+
+## 11. Lo nuevo desde la 0.8
+
+- **Un capítulo terminado se vuelve a abrir por su primer sitio**, aunque se acabara en otro.
+- **`donde: '…'` en cada sitio de `sitios`**: el renglón que sale bajo el nombre al llegar o al retomar allí. Sin él sale el de `mundo.donde`, que suele hablar del primero.
+- **`C.paso(id, f, { en })`**: ponlo siempre que el paso empiece lejos de la entrada. Sin `en`, quien retome justo ahí aparece en la puerta del sitio.
+- **`pagina-capitulos.cjs` va por partes**: `SOLO=marea,linterna node pruebas/pagina-capitulos.cjs …`. En tres a la vez tarda un minuto.

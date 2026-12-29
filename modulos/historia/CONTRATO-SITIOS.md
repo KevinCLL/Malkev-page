@@ -326,3 +326,13 @@ Nada de lo de antes cambia y **no hay que volver a hornear**. Para usarla basta 
 - **`S.alLuz(f)`** y **`S.ruido`**: para quien haga su propio sombreador. `f({ obra, luz })` corre cuando la luz horneada ya está puesta; `S.ruido` es la textura de ruido común, de un canal.
 - **`M.escribe({ titulo, texto, valor, max = 40, pista, nombre, boton, otro })`** → lo que se ha escrito, o `null` si se deja para otro día. Saca el teclado en el móvil. Dentro de un capítulo se espera con `await C.vivo(M.escribe({ … }))`.
 - **`motor/letra.js`**: letra a mano con pulso. `manuscrito(ctx, texto, x, y, tam, { mano: MANOS.redonda | prisa | limpia | peque, ancho, color, alinea, interlinea, ajusta })`.
+
+### Añadido a mediodía del 29 (sigue siendo la 0.8, y tampoco hay que volver a hornear)
+
+- **`papel: 2048` o `papel: [ancho, alto]`** en la ficha: el tamaño de la hoja donde van las láminas. Se llenan por contorno, así que ya da igual en qué orden se pidan.
+- **`S.usar({ …, margen })`**: a qué distancia del punto se queda el rayo que comprueba si hay algo delante. Sirve para lo que está medio metido en un mueble. Los asientos ya llevan 0,75.
+- **`figura.tinte = [r, g, b]`**: tiñe entera una `S.figura`, sin tocar sus materiales.
+- **`manuscrito(ctx, …, { minimo })`**: grosor mínimo del trazo, en unidades del dibujo. Si el lienzo va escalado, ponlo entre 0,4 y 0,6: con el 1 de siempre la letra pequeña sale gruesa y se come los huecos.
+- **Escalas**: si se agarran mirando hacia abajo, la W sigue subiendo. Solo baja si se baja la vista más que al agarrarla.
+- **En el móvil**: con un papel o una ficha abiertos se esconden los botones de la derecha, y los avisos van por debajo de lo que toca hacer. Con la pantalla tumbada salen dos como mucho.
+- **Para que un móvil siga a la cámara** sin un fotograma de retraso, se sobrescribe su `updateWorldMatrix`: corre justo antes de dibujar, cuando la cámara ya está en su sitio.
