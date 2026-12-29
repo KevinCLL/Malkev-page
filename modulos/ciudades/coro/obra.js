@@ -1,8 +1,8 @@
 // Obra gruesa del Coro: balsas, pasarelas, postes y cúpulas, ya con sus materiales, choques y lámparas.
 import * as THREE from 'three';
-import { V, TAU, torno, barrido, tubo, colgada, bola, aro, unir, mover, deformar, casquete, hacia } from '../comun/formas.js';
+import { V, TAU, torno, barrido, tubo, colgada, bola, aro, unir, mover, deformar, casquete, hacia, pinta } from '../comun/formas.js';
 import { cupula, portal, choquePortal, muro, caboCupula, hilera } from '../comun/espuma.js';
-import { M, TONOS } from './materiales.js';
+import { M, TONOS, tonoVidrio, tonoCielo } from './materiales.js';
 import { MAR, PLAZA } from './plano.js';
 
 export const polar = (c, az, r, y = 0) => V(c.x + Math.cos(az) * r, y, c.z + Math.sin(az) * r);
@@ -33,9 +33,9 @@ export function pasarela(S, a, b, { ancho = 2.4, sube = 0, zona = 'calle', baran
 
 /** Una cúpula entera: piel, portal, cabos, vidrios y choques. `deforma` le cambia la silueta. Devuelve lo que ha levantado, para amueblarla. */
 export function levantar(S, id, c, op) {
-  const az = S.azar(`cúpula ${id}`), F = op.deforma, D = (g) => deformar(g, F), puertas = op.puertas || [{ az: c.puerta, ancho: c.ancho, alto: c.altoPuerta }], cu = cupula({ R: c.R, alto: c.alto, y0: c.y0, ojo: c.ojo, azar: az, puertas, ...op.molde }), e = { x: c.x, z: c.z }, K = { zona: 'calle', choca: false }, P = V(), por = (v) => (F ? F(v.clone()) : v);
+  const az = S.azar(`cúpula ${id}`), F = op.deforma, D = (g) => deformar(g, F), puertas = op.puertas || [{ az: c.puerta, ancho: c.ancho, alto: c.altoPuerta }], cu = cupula({ R: c.R, alto: c.alto, y0: c.y0, ojo: c.ojo, azar: az, puertas, piso: op.piso ?? 0, ...op.molde }), e = { x: c.x, z: c.z }, K = { zona: 'calle', choca: false }, P = V(), por = (v) => (F ? F(v.clone()) : v);
   S.pieza(D(cu.fuera), op.fuera || M.espuma, { en: e, ...K, fino: op.fino ?? 2.6 }); const tono = TONOS[op.tono || id] || TONOS.suelta; S.pieza(D(cu.dentro), tono.pared, { en: e, ...K, fino: op.finoDentro ?? 1.1 }); cu.panza.forEach((g, k) => g && S.pieza(D(g), tono.pompas[k], { en: e, zona: op.zona || id, choca: false, fino: 2.5 }));
-  for (const v of cu.vidrios) { S.pieza(D(v.geo), op.vidrio || M.vidrioTibio, { en: e, ...K, fino: 2 }); if (v.ojo) S.pieza(D(v.ojo), M.vidrioDentro, { en: e, ...K, fino: 2, sombra: false }); S.pieza(D(v.marco), M.caboClaro, { en: e, ...K, fino: 2 }); if (op.luzVidrio !== 0) { const q = por(v.p.clone().addScaledVector(v.n, v.r * 1.1)); S.luz({ x: c.x + q.x, y: q.y, z: c.z + q.z, color: op.colorVidrio || '#ffc98a', fuerza: 0.35 * LUZ * (op.luzVidrio ?? 1), alcance: 5, grupo: 'lamparas' }); } }
+  for (const v of cu.vidrios) { S.pieza(D(pinta(v.geo, tonoVidrio(v, op.tonosVidrio))), op.vidrio || M.vidrioFuera, { en: e, ...K, fino: 6 }); if (v.ojo) { S.pieza(D(pinta(v.ojo, tonoCielo)), M.vidrioDentro, { en: e, ...K, fino: 6, sombra: false }); S.pieza(D(v.aro), M.deriva, { en: e, zona: op.zona || id, choca: false, fino: 2 }); } S.pieza(D(v.marco), M.caboClaro, { en: e, ...K, fino: 2 }); if (op.luzVidrio !== 0) { const q = por(v.p.clone().addScaledVector(v.n, v.r * 1.1)); S.luz({ x: c.x + q.x, y: q.y, z: c.z + q.z, color: op.colorVidrio || '#ffc98a', fuerza: 0.35 * LUZ * (op.luzVidrio ?? 1), alcance: 5, grupo: 'lamparas' }); } }
   for (const p of puertas) { if (p.sin) continue; const g = { ancho: p.ancho, alto: p.alto, largo: p.largo || op.largo || 1.7 }, d = c.R - 0.05 + (p.sale ?? op.sale ?? 0), en = { x: c.x + Math.cos(p.az) * d, z: c.z + Math.sin(p.az) * d, ry: -p.az }; S.pieza(portal({ ...g, azar: az, paso: p.ancho > 2.5 ? 0.25 : 0.215 }), op.fuera || M.espuma, { en, ...K, fino: 2 }); S.choque(choquePortal(g), { en }); }
   // choques: la pared de abajo, con sus puertas, y la bóveda por dentro
   const ri = c.R - cu.grosor - 0.12, altP = Math.max(0, ...puertas.map((p) => p.alto)) + 0.3, per = [], y1 = c.ojo ? cu.y0 + cu.Hi * Math.sqrt(Math.max(0, 1 - (c.ojo / cu.Ri) ** 2)) : cu.y0 + cu.Hi, rad = (y) => (y <= cu.y0 ? ri : ri * Math.sqrt(Math.max(0, 1 - ((y - cu.y0) / cu.Hi) ** 2)));
