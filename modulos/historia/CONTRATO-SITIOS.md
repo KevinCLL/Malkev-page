@@ -336,3 +336,4 @@ Nada de lo de antes cambia y **no hay que volver a hornear**. Para usarla basta 
 - **Escalas**: si se agarran mirando hacia abajo, la W sigue subiendo. Solo baja si se baja la vista más que al agarrarla.
 - **En el móvil**: con un papel o una ficha abiertos se esconden los botones de la derecha, y los avisos van por debajo de lo que toca hacer. Con la pantalla tumbada salen dos como mucho.
 - **Para que un móvil siga a la cámara** sin un fotograma de retraso, se sobrescribe su `updateWorldMatrix`: corre justo antes de dibujar, cuando la cámara ya está en su sitio.
+- **Teclado y mando de consola**: con algo abierto, Tab y las flechas van de botón en botón e Intro o Espacio pulsan. En el mando, los palos andan y miran, A usa, B salta (o cierra), X deja lo que se lleve en la mano, Y enciende la linterna y Start pausa. Se prueba con `pruebas/teclas-y-mando.cjs`.
