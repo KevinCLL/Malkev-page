@@ -1,7 +1,7 @@
 // detalles.js · Lo último que se puso: cuatro cosas perdidas en la alacena, el marco de la gatera, la hora que es fuera y el resplandor de la puerta vista de lejos.
 import * as THREE from 'three';
 import { plancha, torno, tubo, cajaRedonda, junta } from '../../motor/formas.js';
-import { PI, TAU, V, Tr, caja, cil, lim, esc, mez, CASA, DENTRO, PUERTA, GATERA } from './medidas.js';
+import { PI, TAU, V, Tr, caja, cil, lim, esc, mez, CASA, DENTRO, PUERTA, GATERA, VENTANA_C } from './medidas.js';
 import { LATON } from './muebles.js';
 
 const F = { choca: false };
@@ -26,10 +26,14 @@ export function ponGatera(S) {
   const f = new THREE.Shape(), n = 6, w = g.w - 0.02; f.moveTo(-w / 2, 0); f.lineTo(-w / 2, -0.2); for (let i = 0; i < n; i++) f.absarc(-w / 2 + (i + 0.5) * w / n, -0.2, w / n / 2, PI, TAU, false); f.lineTo(w / 2, 0); f.closePath(); const t = new THREE.ShapeGeometry(f, 6), p = t.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 24) * 0.012 * lim(-p.getY(i) / 0.1)); t.computeVertexNormals(); P(t, { base: 'tela', color: '#b98fae', dosCaras: true, translucido: 0.4 }, { x: g.x, y: g.alto - 0.005, z: CASA.z0 + 0.2 }, { fino: 0 });
 }
 
+/** Cuánto se quedan las lámparas de noche cuando entra el sol, y cuánto se ve el haz. */
+const BAJA = 0.58, FUERZA = 0.2;
 /** La hora: 1, la noche de una galaxia entera; 0, media tarde. Mueve a la vez la luz, la hierba, el cielo y las estrellas. */
 export function crearHora(S, { colina, sol }) {
   const h = { k: 1, pon: null }, c = colina.cielo, u = c?.boveda.uniforms, L = x => V(...S.lineal(x)), N = { a: L('#05030f'), h: L('#120a2c'), b: L('#06030f'), s: V() }, T = { a: L('#2b2160'), h: L('#a7687e'), b: L('#3b2850'), s: L('#ffd597').multiplyScalar(0.85) }, v0 = c?.puntos ? c.puntos.uniforms.uBrillo.value : 1;
-  h.pon = k => { h.k = k; const t = 1 - k; S.luces.poner('tarde', t, 0); colina.hierba.tarde?.(t, sol); if (!u) return; u.uArriba.value.lerpVectors(N.a, T.a, t); u.uHorizonte.value.lerpVectors(N.h, T.h, t * t); u.uAbajo.value.lerpVectors(N.b, T.b, t); u.uSolC.value.lerpVectors(N.s, T.s, t); c.puntos.uniforms.uBrillo.value = v0 * mez(1, 0.22, esc(0.1, 0.95, t)); colina.galaxia.pon(mez(0.9, 0.2, esc(0.05, 1, t))); }; return h;
+  // el sol que entra por la ventana: un haz por cada hoja, con la sombra del montante en medio
+  const W = VENTANA_C, d = V(...sol).normalize().negate(), ry = Math.atan2(-d.x, -d.z), rx = Math.asin(d.y), haces = [-1, 1].map(s => S.haz({ largo: 9.6, radio0: 0.78, radio1: 0.92, color: '#ffc983', fuerza: 0, borde: 1.7, cae: 0.85, lados: 28 }, { en: Tr(W.x + s * W.w / 4, (W.y0 + W.y1) / 2, CASA.z0 + 0.3, rx, ry, 0, [1, 1.78, 1]), zona: 'cocina' }));
+  h.pon = k => { h.k = k; const t = 1 - k; S.luces.poner('tarde', t, 0); S.luces.poner('base', mez(1, BAJA, t), 0); for (const q of haces) q.fuerza = FUERZA * esc(0.12, 1, t); colina.hierba.tarde?.(t, sol); if (!u) return; u.uArriba.value.lerpVectors(N.a, T.a, t); u.uHorizonte.value.lerpVectors(N.h, T.h, t * t); u.uAbajo.value.lerpVectors(N.b, T.b, t); u.uSolC.value.lerpVectors(N.s, T.s, t); c.puntos.uniforms.uBrillo.value = v0 * mez(1, 0.22, esc(0.1, 0.95, t)); colina.galaxia.pon(mez(0.9, 0.2, esc(0.05, 1, t))); }; return h;
 }
 
 const VERT = 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }', FRAG = `varying vec2 vU; uniform float uK, uExp;

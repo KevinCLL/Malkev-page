@@ -83,8 +83,8 @@ export const medida = (texto, tam, mano = MANOS.redonda) => { let w = 0; for (co
 /** Parte un texto en renglones que quepan. Un \n fuerza el salto. */
 export function renglones(texto, tam, ancho, mano = MANOS.redonda) { const r = []; for (const p of String(texto).split('\n')) { let l = ''; for (const w of p.split(' ')) { const q = l ? l + ' ' + w : w; if (l && medida(q, tam, mano) > ancho) { r.push(l); l = w; } else l = q; } r.push(l); } return r; }
 /** `tam` es la altura de una mayúscula en píxeles; `y`, la base del primer renglón. Devuelve la base del siguiente. */
-export function manuscrito(x, texto, px, py, tam, { mano = MANOS.redonda, ancho = 0, color = '#4a3d66', alinea = 'left', interlinea = 1.55, grosor = 1, ajusta = false } = {}) {
-  if (ajusta && ancho) { const m = Math.max(...String(texto).split('\n').map(l => medida(l, tam, mano))); if (m > ancho) tam *= ancho / m; } const ls = ancho && !ajusta ? renglones(texto, tam, ancho, mano) : String(texto).split('\n'), k = tam / 9; x.save(); x.strokeStyle = color; x.lineCap = x.lineJoin = 'round'; x.lineWidth = Math.max(1, tam * mano.grosor * 1.25 * grosor);
+export function manuscrito(x, texto, px, py, tam, { mano = MANOS.redonda, ancho = 0, color = '#4a3d66', alinea = 'left', interlinea = 1.55, grosor = 1, ajusta = false, minimo = 1 } = {}) {
+  if (ajusta && ancho) { const m = Math.max(...String(texto).split('\n').map(l => medida(l, tam, mano))); if (m > ancho) tam *= ancho / m; } const ls = ancho && !ajusta ? renglones(texto, tam, ancho, mano) : String(texto).split('\n'), k = tam / 9; x.save(); x.strokeStyle = color; x.lineCap = x.lineJoin = 'round'; x.lineWidth = Math.max(minimo, tam * mano.grosor * 1.25 * grosor);
   for (const l of ls) {
     const r = suerte(l), j = () => (r() - .5) * mano.pulso; let cx = px - (alinea === 'center' ? medida(l, tam, mano) / 2 : alinea === 'right' ? medida(l, tam, mano) : 0);
     for (const c of l) {

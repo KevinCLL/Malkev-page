@@ -10,7 +10,7 @@ import { crearVoz } from '../../pecios/tarareo.js';
 import { MESA } from '../sitios/casa/cocina.js';
 import { mundito } from '../sitios/casa/mundito.js';
 import { ponReparto, enManos, ENTRAN } from '../sitios/casa/reparto.js';
-import { V, Tr, lim, esc, puntoCamino, altura, LLEGADA, LLEGADA_Y, PORCHE } from '../sitios/casa/medidas.js';
+import { V, Tr, lim, esc, mez, puntoCamino, altura, LLEGADA, LLEGADA_Y, PORCHE } from '../sitios/casa/medidas.js';
 
 const PI = Math.PI, COLOR = '#ffc27a', ANTES = 'La hoja 991', TITULO = '¡A merendar!', CARTEL = V(-0.2, LLEGADA_Y + 1.62, 38.9), BANCO = { x: -4.1, y: 0.47, z: 1.42 }, SILLA = { x: 8.02, y: 0.47, z: MESA.z };
 /** Donde se mete Sputnik: la zapatilla grande de la izquierda, mirando a la puerta. */
@@ -23,6 +23,8 @@ const MUSICA = {
   tarde: { raiz: 110, compas: 14.6, brillo: 1100, fuerza: 0.46, densidad: 1.1, acordes: [[-9, 3, 7, 12], [-4, 3, 8, 12], [-14, 5, 10, 14], [-9, 3, 10, 15]] },
 };
 /** Lo que pone al pie de la hoja, cuando ya está entera. */
+/** Cuánto se aclara el papel: en las manos, con su luz dada, y bajo la lámpara del atril, para que case con la página. */
+const CLARA = [[0.84, 0.82, 0.86], [1.4, 1.48, 1.5]];
 const AL_PIE = 'Cuando esté la mesa puesta, se toca la campana. Tres notas. Y luego se calla, para oír quién contesta.';
 /** Lo que se lee en cada abertura del libro. */
 const HOJAS = ['Una portada sin título. A lápiz, al lado: «ya se nos ocurrirá».', 'La Hoja Conocida. «Cuando llegamos, estaba encendido.»', '«Aquí hay dragones.» «¿Los has visto?» «No, pero sería una pena.»', '«Volver con calma.» Y al lado: «Esto no debería existir. Comprobado.»', '«Aquí caen deseos.» Más abajo, otra letra: «Y algún paraguas.»', 'Las trece. «Salió»: todas. «Vino a merendar»: en blanco.', 'Hoja 990. «Y por aquí, a casa.»'];
@@ -191,8 +193,8 @@ export const capitulo = {
     async function posa() {
       const c = cosas.casita, q = atlas.casilla, cam = M.camara, m = new THREE.Matrix4(), p0 = V(), q0 = new THREE.Quaternion(), e0 = V(), p1 = V(), q1 = new THREE.Quaternion(), e1 = V(), p = V(), g = new THREE.Quaternion(), s = V(), son2 = (hz, f = 0.07) => son.ruido({ hz, a: hz * 1.4, q: 0.7, dura: 0.15, fuerza: f, en: atlas.punto, ataque: 0.02 }), en = (y, z) => m.copy(atlas.hueco).multiply(Tr(0, y, z));
       M.enCharla = true; c.vuelta(1).dobla(1).luz(1); const yaw = M.capitan.yaw; p0.copy(cam.position).add(V(-Math.sin(yaw) * 0.5, -0.32, -Math.cos(yaw) * 0.5)); q0.setFromEuler(new THREE.Euler(0, yaw, 0)); e0.setScalar(1.5); c.visible = true; son.golpe({ tipo: 'tela', en: p0, fuerza: 0.4 }); C.mira(V().setFromMatrixPosition(atlas.hueco), 1.4); F.campo = true; S.campo(44, 1.8);
-      const va = k => { en(0.09, 0).decompose(p1, q1, e1); p.lerpVectors(p0, p1, k); p.y += Math.sin(PI * k) * 0.1; g.slerpQuaternions(q0, q1, k); s.lerpVectors(e0, e1, k); c.en(m.compose(p, g, s)); }; va(0); await C.espera(0.5); await C.anima(1.9, va); await C.espera(0.3);
-      son.golpe({ tipo: 'metal', en: atlas.punto, fuerza: 0.1, hz: 3.4 }); await C.anima(0.5, k => c.luz(1 - k)); const hz = [1318.5, 1046.5, 880, 659.25, 523.25, 440]; let i = 0; c.sonidos(() => { son2(1300 + (i % 3) * 500, 0.09); son.campana({ hz: hz[i++ % hz.length], dura: 1.8, fuerza: 0.04, en: atlas.punto }); });
+      const va = k => { en(0.09, 0).decompose(p1, q1, e1); p.lerpVectors(p0, p1, k); p.y += Math.sin(PI * k) * 0.1; g.slerpQuaternions(q0, q1, k); s.lerpVectors(e0, e1, k); c.en(m.compose(p, g, s)); c.luz(mez(1, 0.4, k)); }; c.tinte = CLARA[0]; va(0); await C.espera(0.5); await C.anima(1.9, va); await C.espera(0.3);
+      son.golpe({ tipo: 'metal', en: atlas.punto, fuerza: 0.1, hz: 3.4 }); await C.anima(0.6, k => { c.luz(0.4 * (1 - k)); c.tinte = CLARA[0].map((a, i) => mez(a, CLARA[1][i], k)); }); const hz = [1318.5, 1046.5, 880, 659.25, 523.25, 440]; let i = 0; c.sonidos(() => { son2(1300 + (i % 3) * 500, 0.09); son.campana({ hz: hz[i++ % hz.length], dura: 1.8, fuerza: 0.04, en: atlas.punto }); });
       await C.anima(4.4, k => { c.dobla(1 - k); c.en(en(0.09, -q * k)); }, k => k); c.sonidos(null); await C.espera(0.35); await C.anima(1.5, k => { c.vuelta(1 - k); c.en(en(0.09 + 0.2 * Math.sin(PI * k), -q + 2 * q * k)); }); son2(900); await C.espera(0.3); await C.anima(0.8, k => c.en(en(0.09 * (1 - k) + 0.0012, q))); son.golpe({ tipo: 'tela', en: atlas.punto, fuerza: 0.6, hz: 1.2 }); son.campana({ hz: 880, dura: 3.2, fuerza: 0.06, en: atlas.punto }); F.campo = false; S.campo(null, 1.2); M.enCharla = false;
     }
 
@@ -263,7 +265,7 @@ export const capitulo = {
     await C.paso('titulo', async () => {
       C.rumbo('Quédate lo que quieras. Hay sitio.'); await C.loQueSea([C.espera(14), C.hasta(() => !M.capitan.sentado && cap.pos.distanceTo(V(SILLA.x, 0, SILLA.z)) > 2.6)]); await C.radio([['sextante', 'Perdón. Falta una cosa.'], ['sextante', 'En la portada del Atlas. Un hueco. Lo he medido: cabe un título.']]); C.rumbo('Ponle título al Atlas. O déjalo para otro día.'); C.pistas([[60, 'grulla', 'Se pasan las hojas hacia atrás. Por el otro lado.']]);
       await C.toque({ id: 'titulo', en: V().setFromMatrixPosition(atlas.hueco).add(V(-0.22, 0, 0)), texto: 'Ponerle título', radio: 2.1, tol: 0.6 }); C.rumbo(null); const t = await titula(); await recoge(); await C.radio(t ? [['sextante', 'Bien escrito.'], ['grulla', 'Te he hecho otra hoja. Por este lado pone el título.']] : [['sextante', `«${SIN_TITULO[0].toUpperCase()}${SIN_TITULO.slice(1)}.»`], ['sextante', 'También cuadra.'], ['grulla', 'Te he hecho otra hoja. Por si se te ocurre.']]);
-    }, { hecho: () => { recoge(true); } });
+    }, { hecho: () => { recoge(true); }, en: { x: 8.9, y: 0, z: -4.4, yaw: 0.9 } });
     /** Mientras nadie miraba. */
     async function recoge(ya = false) { for (const z of zapatillas) z.visible = false; zapatillas.bulto.choca = false; tibias.activo = false; if (F.gato) { gato.en(ALFOMBRA); gato.enPie(); gato.sienta(); } F.gato = false; F.gracias = true; puerta.gracias(true); if (ya) return; C.aparte(() => C.radio([2.6, ['sputnik', 'Mrrau. «Estaba en la zapatilla. Ahora estoy en el suelo.»'], ['sputnik', 'Mau. «Con mucho cuidado, eso sí.»']])); }
 

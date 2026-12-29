@@ -24,7 +24,7 @@ export async function construir(S) {
   const lib = S.libelula({ en: { x: LLEGADA.x, y: LLEGADA_Y, z: LLEGADA.z, ry: 0.5 }, zona: 'fuera', salida: {} });
   // ——— luz ———  la de la noche es la de una galaxia entera
   S.ambiente({ cielo: '#5648a6', suelo: '#221a3e', fuerza: 0.3, minimo: 0.03 }); S.sol({ dir: [0.12, 0.8, -0.35], color: '#b3a6ff', fuerza: 0.4, grosor: 28 });
-  S.ambiente({ cielo: '#c9a6b4', suelo: '#7c6a58', fuerza: 0.42, grupo: 'tarde' }); S.sol({ dir: SOL, color: '#ffca85', fuerza: 3.1, grosor: 1.6, grupo: 'tarde' });
+  S.ambiente({ cielo: '#c9a6b4', suelo: '#7c6a58', fuerza: 0.42, grupo: 'tarde' }); S.sol({ dir: SOL, color: '#ffc069', fuerza: 6, grosor: 1.6, grupo: 'tarde' });
   S.luces.poner('farol', 0, 0); S.luces.poner('tarde', 0, 0); S.exposicion(0.62, 2.2);
   const hora = crearHora(S, { colina, sol: SOL });
   return { puntos: { libelula: lib.suelo, ...PUNTOS }, piezas: { colina, ...fachada, ...cocina, ...cosas, atlas, pasillo, hora, noche: hora.pon, resplandor } };

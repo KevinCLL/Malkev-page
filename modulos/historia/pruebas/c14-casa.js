@@ -208,7 +208,7 @@ await R.hasta(() => H.P.d.final, 40); await R.corre(4); console.log(R.dicho.slic
 await R.anda([...vuelta(), [0.8, -2.5]]); R.mira(3.2, 0.2, -1.2); await R.corre(1); return R.paso();
 ---
 // nota2
-await R.anda([[0.9, 0.9], [-0.1, 1.4]]); R.calla = true; await R.usa('nota'); await R.hasta(() => H.M.hud.abiertos.size, 10); await new Promise(r => setTimeout(r, 200)); return R.paso();
+await R.anda([[-0.3, -2.5]]); R.calla = true; await R.usa('nota'); await R.hasta(() => H.M.hud.abiertos.size, 10); await new Promise(r => setTimeout(r, 200)); return R.paso();
 ---
 // camino2
 R.calla = false; await R.corre(2); await R.anda([[-1, 4.5], ...bueno.slice(14, 21).reverse()]); const g = H.C.gato.raiz.position; R.mira(0, 3, 0); await R.corre(0.4); return [R.paso(), P().hora.k, [g.x, g.y, g.z].map(v => +v.toFixed(1))];
