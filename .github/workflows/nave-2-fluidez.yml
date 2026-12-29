@@ -1,0 +1,68 @@
+# Lo que cuesta la entrada a la historia al pasear por la nave, con una tarjeta gráfica de verdad: los Mac de GitHub (Metal). Compara la 1.9.9 y la 2.0 de prueba.
+# Solo corre en esta rama, y solo al tocar este fichero. No publica nada. A veces GitHub no tiene un Mac libre y el trabajo se cancela solo: no es un fallo.
+name: La nave 2.0, fluidez a bordo
+on:
+  push:
+    branches: [claude/project-thread-e9eanr]
+    paths: ['.github/workflows/nave-2-fluidez.yml']
+permissions:
+  contents: read
+concurrency:
+  group: nave-2-fluidez
+  cancel-in-progress: true
+jobs:
+  paseo:
+    name: ${{ matrix.en.que }}
+    strategy:
+      fail-fast: false
+      matrix:
+        en:
+          - { que: ordenador-alto, nivel: alto }
+          - { que: movil-bajo, nivel: bajo, movil: 1 }
+    runs-on: macos-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            modulos/nave-2.0
+            modulos/historia
+      # la historia, en la rama del hilo que la junta
+      - uses: actions/checkout@v7
+        with:
+          ref: 466c88f87aee068ee0f165f70e491a0fd6a69211
+          path: historia
+          sparse-checkout: modulos/historia
+      # la nave 1.9.9 ya construida
+      - uses: actions/checkout@v7
+        with:
+          ref: 28b1346245e46bb8aa90603708d5764640512b4e
+          path: nave
+          sparse-checkout: web/modulos/nave-unificada
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: node modulos/nave-2.0/pruebas/monta-suelta.mjs nave/web/modulos/nave-unificada modulos/nave-2.0 historia/modulos/historia modulos/historia montada
+      - run: |
+          P=modulos/nave-2.0/pruebas; node $P/servidor.mjs nave/web/modulos/nave-unificada 8849 & A=$!; node $P/servidor.mjs montada 8850 & B=$!; mkdir -p salida; sleep 1
+          V=http://127.0.0.1:8849/index.html N=http://127.0.0.1:8850/index.html; F="node -r ./$P/otro-navegador.cjs $P/fluidez.cjs"
+          QUE=parejas VECES=10 $F $N 2>&1 | tee salida/parejas.txt || true
+          QUE=paseo VECES=3 PERFIL=1 $F $V $N 2>&1 | tee salida/paseo.txt || true
+          kill $A $B; true
+        env:
+          NAVEGADOR: chrome
+          CON_VENTANA: 1
+          NIVEL: ${{ matrix.en.nivel }}
+          MOVIL: ${{ matrix.en.movil }}
+          ANCHO: 1600
+          ALTO: 900
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fluidez-${{ matrix.en.que }}
+          path: salida
+          retention-days: 2
