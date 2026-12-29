@@ -19,12 +19,13 @@ function letra(c) {
 }
 /** Lo que ocupa un texto, en múltiplos de su tamaño. `tam` es la altura de los palos. */
 export const mide = (t, tam) => { let x = 0; for (const c of t) x += c === ' ' ? 6.5 : letra(c).a; return x * tam / 17; };
-/** Escribe a lápiz. x, y: la línea en la que se apoya. `sueño`: de 0 a 1, cuánto se cae la letra según avanza. */
-export function escribe(g, texto, x, y, tam, { tinta = 'rgba(70,64,84,.9)', alinea = 'left', grueso = 0.085, tiembla = 0.5, sueño = 0, sem = 7, repasa = 1 } = {}) {
+/** Escribe a lápiz. x, y: la línea en la que se apoya. `sueño`: de 0 a 1, cuánto se cae la letra según avanza. `lunas`: una luna en vez del punto de las íes (así escribe Lirio). */
+export function escribe(g, texto, x, y, tam, { tinta = 'rgba(70,64,84,.9)', alinea = 'left', grueso = 0.085, tiembla = 0.5, sueño = 0, sem = 7, repasa = 1, lunas = false } = {}) {
   const e = tam / 17, r = dado(sem + texto.length * 131), w = mide(texto, tam); let X = x - (alinea === 'center' ? w / 2 : alinea === 'right' ? w : 0), n = 0; g.save(); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = tinta;
   for (const c of texto) {
     if (c === ' ') { X += 6.5 * e; n++; continue; } const l = letra(c), k = n++ / Math.max(1, texto.length), sube = (r() - 0.5) * 1.3 * tiembla * e + sueño * k * k * 9 * e, inc = 0.10 + (r() - 0.5) * 0.09 * tiembla - sueño * k * 0.12, esc = 1 + (r() - 0.5) * 0.10 * tiembla - sueño * k * 0.16, P = p => { const j = 0.42 * tiembla; const a = (p[0] + (r() - 0.5) * j) * esc, b = (p[1] + (r() - 0.5) * j) * esc; return [X + (a + b * inc) * e, y + sube - b * e]; };
-    for (let v = 0; v < repasa; v++) for (const t of l.s) { const q = t.map(P); g.lineWidth = Math.max(0.7, tam * grueso * (0.82 + 0.36 * r())); g.beginPath(); g.moveTo(q[0][0], q[0][1]); if (q.length === 2) g.lineTo(q[1][0], q[1][1]); else { for (let i = 1; i < q.length - 1; i++) { const a = q[i], b = q[i + 1]; g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } const f = q[q.length - 1]; g.lineTo(f[0], f[1]); } g.stroke(); }
+    const luna = lunas && 'iíj'.includes(c); if (luna) { const [cx, cy] = P([c === 'j' ? 3.4 : 2, 15.2]), R = 2.5 * e; g.save(); g.fillStyle = tinta; g.translate(cx, cy); g.rotate(-0.5 + r() * 0.3); g.beginPath(); g.arc(0, 0, R, 0.5, Math.PI * 2 - 0.5); g.quadraticCurveTo(-R * 0.55, 0, Math.cos(0.5) * R, Math.sin(0.5) * R); g.fill(); g.restore(); }
+    for (let v = 0; v < repasa; v++) for (const t of luna ? l.s.slice(0, -1) : l.s) { const q = t.map(P); g.lineWidth = Math.max(0.7, tam * grueso * (0.82 + 0.36 * r())); g.beginPath(); g.moveTo(q[0][0], q[0][1]); if (q.length === 2) g.lineTo(q[1][0], q[1][1]); else { for (let i = 1; i < q.length - 1; i++) { const a = q[i], b = q[i + 1]; g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } const f = q[q.length - 1]; g.lineTo(f[0], f[1]); } g.stroke(); }
     X += l.a * e * esc;
   } g.restore(); return w;
 }
