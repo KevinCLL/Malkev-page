@@ -392,7 +392,7 @@ export function tablas(sec, puertas = [], { paso = 0.19, g = 0.018, b = 0.006, x
   for (let k = 0; k < cortes.length - 1; k++) {
     const A = cortes[k], B = cortes[k + 1], n = max(1, Math.round((B - A) / paso)), e = 1e-5;
     for (let i = 0; i < n; i++) {
-      const a = mezcla(A, B, i / n), c = mezcla(A, B, (i + 1) / n), M = new Malla(), X = [[a + .001, 0, -.8], [a + b, g, 0], [(a + c) / 2, g, 0], [c - b, g, 0], [c - .001, 0, .8]];
+      const a = mezcla(A, B, i / n), c = mezcla(A, B, (i + 1) / n), M = new Malla(), X = [[a, g - b, -.8], [a + b, g, 0], [(a + c) / 2, g, 0], [c - b, g, 0], [c, g - b, .8]];
       const Y = X.map(([x]) => { const q = topa(x, a + e, c - e), lo = abajo(q), hi = min(y1, sec.alto(q)); return [lo, max(lo, hi)]; }); if (max(...Y.map(([l, h]) => h - l)) < .01) continue;
       X.forEach(([x, z, nx], m) => { const nz = nx ? .6 : 1; for (let t = 0; t <= 1; t++) M.v(x, Y[m][t], z, nx, 0, nz, x, Y[m][t]); });
       for (let m = 0; m < 4; m++) M.quad(m * 2, m * 2 + 2, m * 2 + 3, m * 2 + 1); r.push(M.geo());

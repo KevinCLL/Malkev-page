@@ -14,19 +14,19 @@ const asiento = K.conNormal((u, v) => { const [z, y] = deLado(v), [z2, y2] = deL
 export function sillon() {
   const tapiz = K.acolchado(asiento, { u0: .01, u1: .99, v0: .003, v1: .992, pads: [2, 9], grosor: .042, hondo: .4, junta: 0, corte: [0, .16, .5, .84, 1] });
   const casco = K.superficie((s, t) => { const q = asiento(s, t); return [0, 1, 2].map(k => q.p[k] - q.n[k] * .012); }, 10, 26); const dentro = K.derecha(casco); { const n = dentro.attributes.normal.array; for (let i = 0; i < n.length; i++) n[i] *= 1; }
-  const canto = []; for (let i = 0; i <= 26; i++) canto.push(asiento(1, i / 26).p); for (let i = 9; i > 0; i--) canto.push(asiento(i / 10, 1).p); for (let i = 26; i >= 0; i--) canto.push(asiento(0, i / 26).p); for (let i = 1; i < 10; i++) canto.push(asiento(i / 10, 0).p);
-  const arco = (a) => [.04 + 1.25 * sin(a), .02 + 1.25 * (1 - cos(a))], lado = s => { const p = []; for (let i = 0; i <= 14; i++) { const [z, y] = arco(mezcla(-.47, .4, i / 14)); p.push([s * .31, y, z]); } p.push([s * .31, .24, .6], [s * .312, .36, .56], [s * .315, .47, .43], [s * .32, .57, .33], [s * .325, .645, .2], [s * .33, .672, .02], [s * .33, .672, -.16], [s * .33, .645, -.29], [s * .325, .56, -.39], [s * .32, .42, -.5], [s * .315, .28, -.58]); return tubo(curva(p, 86, true), .0185, { cerrado: true, lados: 9 }); };
+  const canto = []; for (let i = 0; i <= 17; i++) canto.push(asiento(1, i / 17).p); for (let i = 5; i > 0; i--) canto.push(asiento(i / 6, 1).p); for (let i = 17; i >= 0; i--) canto.push(asiento(0, i / 17).p); for (let i = 1; i < 6; i++) canto.push(asiento(i / 6, 0).p);
+  const arco = (a) => [.04 + 1.25 * sin(a), .02 + 1.25 * (1 - cos(a))], lado = s => { const p = []; for (let i = 0; i <= 14; i++) { const [z, y] = arco(mezcla(-.47, .4, i / 14)); p.push([s * .31, y, z]); } p.push([s * .31, .24, .6], [s * .312, .36, .56], [s * .315, .47, .43], [s * .32, .57, .33], [s * .325, .645, .2], [s * .33, .672, .02], [s * .33, .672, -.16], [s * .33, .645, -.29], [s * .325, .56, -.39], [s * .32, .42, -.5], [s * .315, .28, -.58]); return tubo(curva(p, 52, true), .0185, { cerrado: true, lados: 7 }); };
   const barra = (y, z, r = .012) => palo([-.31, y, z], [.31, y, z], r, 8), pie = (s, a, z) => { const [q, y] = arco(a); return tubo([[s * .27, .40, z], [s * .31, y, q]], .014, { lados: 8 }); };
-  return compacta([[tapiz, mat.tela('#a77aa0')], [dentro, mat.chapa('#6b5399', { dosCaras: true })], [tubo(canto.map(p => V3(...p)), .013, { cerrado: true, lados: 7 }), mat.tela('#e3bd77')],
+  return compacta([[tapiz, mat.tela('#a77aa0')], [dentro, mat.chapa('#6b5399', { dosCaras: true })], [tubo(canto.map(p => V3(...p)), .013, { cerrado: true, lados: 6 }), mat.tela('#e3bd77')],
     [une(lado(-1), lado(1), barra(arco(-.4)[1], arco(-.4)[0]), barra(arco(-.05)[1], arco(-.05)[0]), barra(arco(.33)[1], arco(.33)[0]), pie(-1, -.16, -.2), pie(1, -.16, -.2), pie(-1, .19, .17), pie(1, .19, .17), barra(.4, -.2, .014), barra(.4, .17, .014)), mat.madera('#8a5f45')],
     ...[-1, 1].map(s => [une([bloque(.066, .022, .38, .01, 2), lugar(s * .33, .698, -.06)]), mat.madera('#c79f78')]),
     ...mueve([[cojin(.3, .1, .17, { seg: 8 }), mat.tela('#f3e9dc')]], 0, 1.06, .33, -1.32, 0, 0),
     [K.tela(.16, .5, (x, z) => { const q = abs(z) / .25; return [.33 + x, .722 - max(0, abs(x) - .035) * 1.6 - .012 * sin(z * 40) * .3, -.04 + z * .55]; }, { nx: 10, nz: 12, g: .008 }), mat.tela('#b3dccd', { dosCaras: true })]]);
 }
 /** Volante de la dinamo: gira sobre X. El muñón de la biela, a 11 cm. */
-export function volante() { const r = []; for (let i = 0; i < 6; i++) { const a = TAU * i / 6; r.push(palo([0, .03 * cos(a), .03 * sin(a)], [0, .235 * cos(a), .235 * sin(a)], .009, 7)); } return [[une([K.rosquilla(.25, .02, 40, 10), lugar(0, 0, 0, 0, 0, PI / 2)], ...r, [cilindro(.045, .05, 18), lugar(.025, 0, 0, 0, 0, PI / 2)]), mat.laton()], [une([cilindro(.013, .07, 12), lugar(-.0, .11, 0, 0, 0, PI / 2)]), mat.metal('#5b5270')]]; }
+export function volante() { const r = []; for (let i = 0; i < 6; i++) { const a = TAU * i / 6; r.push(palo([0, .03 * cos(a), .03 * sin(a)], [0, .235 * cos(a), .235 * sin(a)], .009, 7)); } return [[une([K.rosquilla(.25, .02, 32, 8), lugar(0, 0, 0, 0, 0, PI / 2)], ...r, [cilindro(.045, .05, 18), lugar(.025, 0, 0, 0, 0, PI / 2)]), mat.laton()], [une([cilindro(.013, .07, 12), lugar(-.0, .11, 0, 0, 0, PI / 2)]), mat.metal('#5b5270')]]; }
 export function dinamo() {
-  const v = []; for (let i = 0; i < 9; i++) v.push([K.rosquilla(.062, .0085, 26, 6), lugar(.16 + i * .0165, .3, 0, 0, 0, PI / 2)]);
+  const c = [[.05, -.01]]; for (let i = 0; i < 9; i++) c.push([.0545, i * .0165 - .0082], [.0705, i * .0165]); c.push([.0545, .14], [.05, .142]); const v = [[torno(c, 22, { arista: 120 }), lugar(.16, .3, 0, 0, 0, -PI / 2)]];
   return [[une([bloque(.2, .17, .3, .03, 3, { apoyado: true }), lugar(.23, 0, 0)], ...[-1, 1].map(s => [caja(.05, .3, .035, .008, { apoyada: true }), lugar(.02, 0, s * .06)]), [caja(.1, .02, .5, .006, { apoyada: true }), lugar(.03, 0, 0)]), mat.chapa('#6b5399')], [une([cilindro(.05, .19, 20), lugar(.33, .3, 0, 0, 0, PI / 2)], [cilindro(.016, .3, 12), lugar(.32, .3, 0, 0, 0, PI / 2)]), mat.metal('#8d84a4')], [une(...v), mat.metal('#d08a5a', { rugosidad: .3 })]];
 }
 
@@ -37,7 +37,7 @@ export function cesta() {
   const Y = 1.04, f = K.conNormal((a, t) => { const q = t * PI / 2, k = max(.02, cos(q) ** .55), [x, z] = OV(a, k); return [x, .8 - Y - .37 * sin(q) ** 1.1, z]; }, p => [0, .95 - Y, p[2] * .2]);
   const fuera = K.superficie((s, t) => { const q = f(TAU * s, .001 + t * .999); return [0, 1, 2].map(k => q.p[k] - q.n[k] * .045); }, 34, 9), F = K.derecha(fuera), sil = [], barrotes = [], n = 22;
   for (let i = 0; i < n; i++) { const a = TAU * (i + .5) / n, [x, z] = OV(a, 1.03), alto = z < -.5 ? .0 : .19; if (abs(x) < .16 && z < 0) continue; barrotes.push(palo([x, .79 - Y, z], [x, .8 + alto - Y, z], .0095, 7)); }
-  const aro = (y, r, k) => { const p = []; for (let i = 0; i < 44; i++) { const [x, z] = OV(TAU * i / 44, k); p.push(V3(x, y, z)); } return tubo(p, r, { cerrado: true, lados: 9 }); }; void sil;
+  const aro = (y, r, k) => { const p = []; for (let i = 0; i < 34; i++) { const [x, z] = OV(TAU * i / 34, k); p.push(V3(x, y, z)); } return tubo(p, r, { cerrado: true, lados: 7 }); }; void sil;
   const p = [[K.acolchado(f, { u0: 0, u1: TAU, v0: .0, v1: .93, pads: [12, 3], grosor: .03, hondo: .45, junta: 0 }), mat.tela('#f3e9dc')], [F, mat.chapa('#7d62bc', { dosCaras: true })], [une(aro(.8 - Y, .02, 1.03)), mat.goma('#4a3d66')], [une(aro(.995 - Y, .0155, 1.03), ...barrotes), mat.madera('#c79f78')],
     ...mueve([[cojin(.38, .075, .24, { seg: 8 }), mat.tela('#c9b3f2')]], 0, .53 - Y, -.3), [K.superficie((u, v) => { const z = mezcla(-.12, .47, v), X = .268 * max(.12, 1 - (max(0, z) / .485) ** 2.7) ** (1 / 2.7), x = (u * 2 - 1) * X; return [x, .562 - Y + .03 * cos(x * 5.4) + .01 * sin(z * 17 + x * 6) + .03 * abs(u * 2 - 1) ** 4 - .02 * K.suave(.08, 0, v), z]; }, 14, 14, { gira: true }), mat.tela('#ecaabb', { dosCaras: true })],
     // lo que queda del asiento: reposacabezas y arnés, atado con un lazo
@@ -60,7 +60,7 @@ export function radio() {
   const lam = []; for (let i = 0; i < 9; i++) lam.push([caja(.155, .006, .004, .0015), lugar(-.095, .055 + i * .0165, .0985)]);
   return compacta([[bloque(.42, .25, .19, .045, 4, { apoyado: true }), mat.madera('#8a5f45')], [une([bloque(.19, .175, .012, .005, 1), lugar(-.095, .122, .092)]), mat.tela('#e3d5f5')], [une(...lam), mat.madera('#a87f5e')], [une([caja(.165, .075, .008, .003), lugar(.1, .175, .094)]), mat.luz('#ffcf8f', .55)], [une([caja(.18, .09, .006, .003), lugar(.1, .175, .0925)], ...[-1, 1].map(s => [cilindro(.012, .018, 12, .003), lugar(s * .15, -.0, s * 0)])), mat.laton()], [une(tubo(curva([[-.16, .245, 0], [-.15, .3, 0], [0, .312, 0], [.15, .3, 0], [.16, .245, 0]], 16), .0085, { lados: 8 })), mat.goma('#4a3d66')]]);
 }
-export const dial = () => [[une(torno([[0, .0], [.027, 0], [.028, .003], [.026, .02], [.023, .024], [0, .024]], 22), ...Array.from({ length: 12 }, (_, i) => [caja(.003, .017, .003, .0008), lugar(.0268 * sin(TAU * i / 12), .011, .0268 * cos(TAU * i / 12), 0, TAU * i / 12)])), mat.liso('#4a3d66')], [une([caja(.003, .0015, .016, .0006), lugar(0, .0245, -.012)]), mat.liso('#f3e9dc')]];
+export const dial = () => [[une(torno([[0, .0], [.027, 0], [.028, .003], [.026, .02], [.023, .024], [0, .024]], 22), ...Array.from({ length: 12 }, (_, i) => [caja(.003, .017, .003, 0), lugar(.0268 * sin(TAU * i / 12), .011, .0268 * cos(TAU * i / 12), 0, TAU * i / 12)])), mat.liso('#4a3d66')], [une([caja(.003, .0015, .016, .0006), lugar(0, .0245, -.012)]), mat.liso('#f3e9dc')]];
 export function luzLuna(brillo = 1.5, grupo) { return [[une([chapa(silueta('luna', .115, 46), .06, { b: .022 }), lugar(0, .175, -.03)]), mat.luz('#ffdf9e', brillo, { grupo })], [une(torno([[0, .002], [.075, 0], [.078, .006], [.07, .02], [.02, .034], [.013, .05], [.012, .075], [0, .075]], 26)), mat.madera('#8a5f45')]]; }
 /** Mesa de mandos que sigue la curva de la proa. Devuelve también dónde apoyar cosas: sitio(a, q). */
 export function consola(W, L, z0, a0 = .42, a1 = PI - .42) {
@@ -100,7 +100,7 @@ export function litera(colcha) {
   // colcha de retales, con la cama mal hecha
   const nx = 7, nz = 7, W = 1.3, D = 1.32, alto = (x, z) => { const q = max(0, abs(x) - .6); return .535 + .014 * sin(x * 7 + 1) * sin(z * 5) + .008 * sin(z * 13 + x * 3) - q * q * 26 - (x > .6 ? (x - .6) * .5 : 0) + .05 * Math.exp(-(((x + .3) / .22) ** 2 + ((z + .56) / .12) ** 2)); };
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x0 = -W / 2 + W * i / nx, z0 = -.4 + D * j / nz; p.push([K.superficie((u, v) => { const x = x0 + W / nx * (.006 + .988 * u), z = z0 + D / nz * (.006 + .988 * v), k = (sin(PI * u) * sin(PI * v)) ** .35; return [x, alto(x, z) + .014 * k, z]; }, 6, 6, { gira: true }), mat.tela(colcha())]); }
-  p.push([K.superficie((u, v) => { const x = -W / 2 + W * u, z = -.4 + D * v; return [x, alto(x, z) - .006, z]; }, 28, 28, { gira: true }), mat.tela('#6b5399', { dosCaras: true })]);
+  p.push([K.superficie((u, v) => { const x = -W / 2 + W * u, z = -.4 + D * v; return [x, alto(x, z) - .006, z]; }, 13, 13, { gira: true }), mat.tela('#6b5399', { dosCaras: true })]);
   return compacta(p);
 }
 void por; void TAU; void sqrt; void tono;

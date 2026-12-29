@@ -41,7 +41,7 @@ export const VENTANA = { y0: .96, y1: 2.22, a: [14, 40, 66, 114, 140, 166].map(g
 /* ------------------------------------------------------------------ casco */
 const xCasco = y => { const Y = y > .9 ? (y - .9) / 2.07 : (.9 - y) / 1.75; return 3.03 * max(0, 1 - Y ** 2.6) ** (1 / 2.6); };
 export function casco(S, azar) {
-  const O = obra(S, { zona: 'fuera', choca: false }), color = retales(CASCO, azar, { luz: .05, sat: .08 }), duro = () => azar() < .25 ? mat.metal(color(), { metal: .5, rugosidad: .4 }) : mat.chapa(color());
+  const O = obra(S, { zona: 'casco', choca: false, fino: .95 }), color = retales(CASCO, azar, { luz: .05, sat: .08 }), duro = () => azar() < .25 ? mat.metal(color(), { metal: .5, rugosidad: .4 }) : mat.chapa(color());
   const filas = (sec, ys) => ys.map(y => sec.v(y)), alto = v => v.map(x => min(.988, x * 2));
   const cubre = (F, us, vs, op = {}) => { for (let i = 0; i < us.length - 1; i++) for (let j = 0; j < vs.length - 1; j++) if (!op.salta?.(i, j)) O.pon(K.panel(F, { u0: us[i], u1: us[i + 1], v0: vs[j], v1: vs[j + 1], nu: op.nu ?? 3, nv: op.nv ?? 3, grosor: .035 + azar() * .02, junta: .008, bisel: .018, ...(op.hueco?.(i, j)) }), duro()); };
   const lados = (F, us, vs, op) => { cubre(F, us, vs, op); cubre(F, us, vs.map(v => 1 - v).reverse(), op); };
@@ -66,8 +66,8 @@ export function casco(S, azar) {
   // recibidor y marco de la puerta
   const vr = filas(fREC, [-1, .1, .95, 1.9]); vr[0] = 0; lados(cRecF, [.1, -.72, -1.7], vr); cubre(cRecF, [.1, -.72, -1.7], [vr[3], .5, 1 - vr[3]]);
   { const j = []; for (let i = 0; i <= 36; i++) { const v = mezcla(.1, .9, i / 36), [x, y] = fREC.punto(v), r = xCasco(y) / 3.03, q = max(0, r * r - (x / 3.03) ** 2); j.push(K.V3(x, y, -2.2 + LTf * Math.sqrt(q) + .02)); } O.pon(K.tubo(j, .055, { lados: 7 }), mat.goma('#3a3048')); }
-  const boca = []; for (let i = 0; i < 44; i++) boca.push(fREC.punto(i / 44)); O.pon(K.chapa(boca.reverse(), .1, { huecos: [K.arco(1.02, 2.12, .3, 14, .0)], b: .02 }), mat.chapa('#6f54b4'), [0, 0, .06]);
-  O.pon(K.barrido(K.arco(1.09, 2.155, .335, 16).map(([x, y]) => [x, y, .17]), K.rect(.07, .05, .014), { arriba: [0, 0, 1] }), mat.metal('#d9cfe6'));
+  const boca = []; for (let i = 0; i < 44; i++) boca.push(fREC.punto(i / 44)); O.pon(K.chapa(boca.reverse(), .1, { huecos: [K.arco(1.02, 2.12, .3, 14, .0)], b: .02 }), mat.chapa('#8f76d6'), [0, 0, .06], { zona: 'fuera', fino: .6 });
+  O.pon(K.barrido(K.arco(1.09, 2.155, .335, 16).map(([x, y]) => [x, y, .17]), K.rect(.07, .05, .014), { arriba: [0, 0, 1] }), mat.metal('#d9cfe6'), null, { zona: 'fuera' });
   ventanas(S, O); patines(O, azar);
 }
 function ventanas(S, O) {
@@ -144,7 +144,7 @@ export function salas(S, azar) {
 }
 const ARCO = { rec: { x: 0, ancho: 1.1, alto: 2.12, curva: .4 }, proa: { x: 0, ancho: 2.0, alto: 2.2, curva: .55 }, lado: { x: 0, ancho: 1.0, alto: 2.05, curva: .3 }, calle: { x: 0, ancho: 1.02, alto: 2.1, curva: .3 } };
 function tabiques(O, azar) {
-  const claros = ['#efe4d6', '#e9dccb', '#f3eadf', '#e6d9d2'], lilas = ['#d9c8ee', '#cdbbe6', '#e1d3f2', '#d3c2ea'], pared = (sec, arco, M, zona, tintes) => { for (const g of K.tablas(sec, [arco], { paso: .2 })) { g.computeBoundingBox(); const alto = g.boundingBox.max.y - g.boundingBox.min.y; O.pon(g, mat.madera(tintes[azar() * tintes.length | 0], { grano: 1.7 }), M, { zona, fino: alto < .7 ? .13 : .35 }); } O.pon(K.tabique(sec, [arco], { nx: 10, ny: 3 }), mat.mate('#5d4c74'), M, { zona, choca: true }); };
+  const claros = ['#efe4d6', '#e9dccb', '#f3eadf', '#e6d9d2'], lilas = ['#d9c8ee', '#cdbbe6', '#e1d3f2', '#d3c2ea'], pared = (sec, arco, M, zona, tintes) => { for (const g of K.tablas(sec, [arco], { paso: .2 })) { g.computeBoundingBox(); const alto = g.boundingBox.max.y - g.boundingBox.min.y; O.pon(g, mat.madera(tintes[azar() * tintes.length | 0], { grano: 2.6 }), M, { zona, fino: alto < .7 ? .13 : .35 }); } O.pon(K.tabique(sec, [arco], { nx: 10, ny: 3 }), mat.mate('#5d4c74'), M, { zona, choca: true }); };
   const vuelta = z => lugar(0, 0, z, 0, PI), frente = z => lugar(0, 0, z), marco = (a, g, hondo, M, zona, m = mat.madera(MADERA)) => O.pon(K.barrido(K.arco(a.ancho + g, a.alto + g / 2, a.curva + g / 2, 18).map(([x, y]) => [x, y, 0]), K.rect(g, hondo, .02, 2), { arriba: [0, 0, 1], tapas: false }), m, M, { zona, choca: true });
   pared(REC, ARCO.rec, frente(Z.recB), 'recibidor', lilas); pared(COC, ARCO.rec, vuelta(Z.cocA), 'cocina', claros); marco(ARCO.rec, .09, .37, frente((Z.recB + Z.cocA) / 2), 'cocina');
   pared(REC, ARCO.calle, vuelta(Z.recA), 'recibidor', lilas); marco(ARCO.calle, .07, .2, frente(.03), 'recibidor', mat.metal('#a99fc0'));

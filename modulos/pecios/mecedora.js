@@ -133,6 +133,8 @@ function mandos(O, con, P, az, z) {
   pon([[K.torno([[.05, 0], [.052, .003], [.045, .004], [.043, .001]], 30), mat.mate('#4a3a60')]], 1.36, .3); // la marca de una taza
   const pant = (a, w, h, lam) => { const m = con.sitio(a, .82).multiply(lugar(0, .1, .0, -.95)); O.pon([[K.une([K.bloque(w + .04, .022, h + .04, .01, 2), lugar(0, -.013, 0)]), mat.chapa('#4a3d66')]], m, e); O.pon(new THREE.PlaneGeometry(w, h), lam, m.clone().multiply(lugar(0, .0, 0, -PI / 2)), e); };
   pant(PI / 2, .46, .26, P.rumbo);
+  // debajo, puertas de armario de cocinas distintas, que cierran de milagro
+  { const col = ['#d49674', '#86b9aa', '#e3d5f5', '#e3bd77', '#ecaabb', '#a78be0', '#abc8ec', '#f2c4a8', '#c98fbf', '#b3dccd'], n = col.length; for (let i = 0; i < n; i++) { const a = mezcla(.42, PI - .42, (i + .5) / n), h = a > 1.6 && a < 2.05 ? .34 : .46, y = .115 + h / 2, m = con.frente(a, y), lado = i % 2 ? 1 : -1; O.pon([[K.une([K.bloque(.44, h, .018, .007, 1), lugar(0, 0, .004, 0, 0, (az() - .5) * .016)]), i % 3 === 1 ? mat.chapa(col[i]) : mat.madera(col[i], { grano: 2 })], [K.une([K.esfera(.014, 10), lugar(lado * .17, h * .5 - .07, .026)], [K.cilindro(.02, .006, 12), lugar(lado * .17, h * .5 - .07, .012, PI / 2)]), mat.laton()]], m, e); } }
   // fila de abajo, con cinta en los botones que no
   const fr = (a, y, partes, ...m) => O.pon(partes, con.frente(a, y).multiply(lugar(...(m.length ? m : [0, 0, .001, PI / 2]))), e);
   for (const [a, b, l, w, col] of [[1.72, .56, P.no, .09, '#e07a8a'], [1.79, .56, P.tampoco, .13, '#e8a35c'], [1.87, .56, P.vale, .13, '#7fc0a0']]) { fr(a, b, M.boton(col, .017)); fr(a, b - .045, hoja(w, .035, l), 0, 0, .002, 0, 0, (a - 1.8) * .3); if (l !== P.vale) for (const s of [-1, 1]) fr(a, b, [[K.caja(.07, .012, .001, 0), mat.papel('#efe6d4')]], 0, 0, .015, 0, 0, s * .6); }
@@ -140,16 +142,16 @@ function mandos(O, con, P, az, z) {
 
 /* ------------------------------------------------------- lo que hay fuera */
 function fuera(S, P, F) {
-  const O = obra(S, { zona: 'fuera', choca: false }), az = S.azar('mecedora-fuera');
+  const O = obra(S, { zona: 'fuera', choca: false, fino: .8 }), az = S.azar('mecedora-fuera');
   // porche: rejilla, barandilla, felpudo, buzón y farol
   { const l = []; for (let i = 0; i < 13; i++) l.push([K.caja(1.7, .022, .05, .006), lugar(0, -.012, .28 + i * .083)]); O.pon([[K.une(...l), mat.metal('#a99fc0')], [K.une([K.caja(.05, .07, 1.12, .01), lugar(-.84, -.03, .76)], [K.caja(.05, .07, 1.12, .01), lugar(.84, -.03, .76)], [K.caja(1.72, .07, .05, .01), lugar(0, -.03, 1.32)]), mat.chapa('#6f54b4')], [K.une(...[-1, 1].flatMap(s => [K.tubo(K.curva([[s * .84, 0, 1.28], [s * .85, .8, 1.28], [s * .85, .95, 1.16], [s * .85, .97, .7], [s * .86, .95, .26]], 24), .018), K.palo([s * .85, 0, .74], [s * .85, .96, .74], .013)])), mat.metal('#d9cfe6')], [K.une([K.caja(.72, .014, .42, .006), lugar(0, .006, .52)]), mat.tela('#d49674')]]); S.choque(K.caja(1.7, .1, 1.1, 0), { en: { x: 0, y: -.055, z: .78 } });
     O.pon([[K.chapa([[-.12, 0], [.12, 0], [.12, .14], [0, .2], [-.12, .14]], .16, { b: .012 }), mat.chapa('#dc94ac')], [K.une([K.caja(.15, .014, .01, .003), lugar(0, .125, .162)]), mat.goma()]], [1.0, 1.12, .14], {}); O.pon(hoja(.19, .066, P.buzon), [1.0, 1.19, .3025]);
     O.pon([[K.une(K.tubo(K.curva([[-.86, 2.04, .15], [-.86, 2.12, .32], [-.86, 2.04, .4]], 10), .011), [K.torno([[.012, .1], [.075, .06], [.08, .05], [.07, .05]], 20), lugar(-.86, 1.93, .4)]), mat.metal('#d9cfe6')]]); O.pon([[K.une([K.esfera(.05, 14), lugar(-.86, 1.95, .4)]), mat.luz('#ffd9a0', 2)]], null, { luzPropia: 'proa' });
     const n = [0, 2.42, .165]; O.pon([[K.une([K.caja(1.56, .4, .03, .012), lugar(0, 0, -.017)]), mat.madera(NOGAL)], ...hoja(1.5, .34, P.nombre)], [...n, -.06], {}); }
   // luces de navegación: roja a babor y verde a estribor
-  for (const [s, c] of [[-1, '#ff5a62'], [1, '#5affa0']]) { const p = [s * 5.9, 2.25, -5.4]; O.pon([[K.cilindro(.07, .05, 16), mat.metal('#8d84a4')]], [p[0], p[1] - .02, p[2], 0, 0, -s * .5]); O.pon([[K.une([K.cupula(.055, 16, 5), lugar(p[0] + s * .012, p[1] + .025, p[2], 0, 0, -s * .5)]), mat.luz(c, 3)]], null, { luzPropia: 'proa' }); }
+  for (const [s, c] of [[-1, '#ff5a62'], [1, '#5affa0']]) { const p = [s * 5.9, 2.25, -5.4]; O.pon([[K.cilindro(.07, .05, 16), mat.metal('#8d84a4')]], [p[0], p[1] - .02, p[2], 0, 0, -s * .5], { zona: 'casco' }); O.pon([[K.une([K.cupula(.055, 16, 5), lugar(p[0] + s * .012, p[1] + .025, p[2], 0, 0, -s * .5)]), mat.luz(c, 3)]], null, { luzPropia: 'proa', zona: 'casco' }); }
   // antena, chimenea y un tendedero con un solo calcetín
-  O.pon([[K.une(K.palo([.9, 2.8, -6.6], [.9, 4.5, -6.6], .022, 10), K.palo([.62, 4.1, -6.6], [1.18, 4.1, -6.6], .009, 6), K.palo([.7, 4.32, -6.6], [1.1, 4.32, -6.6], .008, 6), [K.esfera(.04, 12), lugar(.9, 4.53, -6.6)]), mat.metal('#d9cfe6')], [K.une([K.torno([[.13, 0], [.13, .5], [.17, .51], [.17, .56], [.1, .56], [.1, .4]], 22), lugar(-1.35, 2.58, -3.2)], [K.torno([[.2, .0], [.2, .015], [.03, .1], [0, .1]], 22), lugar(-1.35, 3.2, -3.2)], ...[0, 1, 2].map(i => K.palo([-1.35 + .13 * sin(i * 2.1), 3.1, -3.2 + .13 * cos(i * 2.1)], [-1.35 + .15 * sin(i * 2.1), 3.22, -3.2 + .15 * cos(i * 2.1)], .008, 6))), mat.metal('#8d84a4')], [K.une(K.palo([-1.0, 2.75, -8.6], [-1.0, 3.75, -8.6], .02, 8), K.tubo(K.panza([-1.0, 3.7, -8.6], [.9, 3.72, -6.6], .1, 14), .005, { lados: 5 })), mat.metal('#cfc4de')]]); O.pon(C.calcetin('#e07a8a', .15), [-.32, 3.6, -7.9, PI / 2, .2, 0]); O.pon([[K.une(...[-.36, -.25, .3, .42].map((x, i) => [K.caja(.012, .07, .02, .003), lugar(x, 3.62 + .05 * i * .3, -7.9 + (x + .3) * 1.05)])), mat.madera('#d0aa84')]]);
+  const T = { zona: 'casco' }; O.pon([[K.une(K.palo([.9, 2.8, -6.6], [.9, 4.5, -6.6], .022, 10), K.palo([.62, 4.1, -6.6], [1.18, 4.1, -6.6], .009, 6), K.palo([.7, 4.32, -6.6], [1.1, 4.32, -6.6], .008, 6), [K.esfera(.04, 12), lugar(.9, 4.53, -6.6)]), mat.metal('#d9cfe6')], [K.une([K.torno([[.13, 0], [.13, .5], [.17, .51], [.17, .56], [.1, .56], [.1, .4]], 22), lugar(-1.35, 2.58, -3.2)], [K.torno([[.2, .0], [.2, .015], [.03, .1], [0, .1]], 22), lugar(-1.35, 3.2, -3.2)], ...[0, 1, 2].map(i => K.palo([-1.35 + .13 * sin(i * 2.1), 3.1, -3.2 + .13 * cos(i * 2.1)], [-1.35 + .15 * sin(i * 2.1), 3.22, -3.2 + .15 * cos(i * 2.1)], .008, 6))), mat.metal('#8d84a4')], [K.une(K.palo([-1.0, 2.75, -8.6], [-1.0, 3.75, -8.6], .02, 8), K.tubo(K.panza([-1.0, 3.7, -8.6], [.9, 3.72, -6.6], .1, 14), .005, { lados: 5 })), mat.metal('#cfc4de')]], null, T); O.pon(C.calcetin('#e07a8a', .15), [-.32, 3.6, -7.9, PI / 2, .2, 0], T); O.pon([[K.une(...[-.36, -.25, .3, .42].map((x, i) => [K.caja(.012, .07, .02, .003), lugar(x, 3.62 + .05 * i * .3, -7.9 + (x + .3) * 1.05)])), mat.madera('#d0aa84')]], null, T);
 
   // lo que no cupo en la mudanza
   const caja = cajaDe([-6.5, -2.6, 1.9], [7.5, 4.2, 12]), f = (id, partes, p, r, k = 1, op = {}) => F.pon(id, k === 1 ? partes : C.mueve(partes, 0, 0, 0, 0, 0, 0, k), null, p, { zona: 'fuera', r, caja, ...op });
@@ -206,7 +208,7 @@ export async function construir(S) {
   S.pieza(new THREE.PlaneGeometry(.26, .09), P.copiloto, { en: { x: 4.86, y: 1.0, z: -5.05, rx: -.18 }, zona: 'cuna', choca: false });
   { const q = absideF(1)(PI / 2, LAT.v(1.44) * 2); S.pieza(K.chapa(K.silueta('circulo', .3), .012, { huecos: [K.silueta('estrella', .15)], b: .002 }), mat.madera('#8467c4'), { en: K.contra(q.p.map((x, k) => x + q.n[k] * .035), q.n), zona: 'cuna', choca: false }); }
   const movil = movilCuna(S), radio = laRadio(S, est, cosas, () => corriente()), jugar = consolaViva(S, cosas, () => corriente());
-  const luna = S.movil(M.luzLuna(1.6, 'noche'), { en: { x: cosas.luna[0], y: cosas.luna[1], z: cosas.luna[2], ry: -.9 }, zona: 'cuna' });
+  const luna = S.movil(M.luzLuna(1.05, 'noche'), { en: { x: cosas.luna[0], y: cosas.luna[1], z: cosas.luna[2], ry: -.9 }, zona: 'cuna' });
 
   // la corriente: cada vaivén carga un sexto de noche
   let mece = 0, vel = 0, giro = 0, encendida = !!est.encendida, tope = 6, gravedad = 0, cruje = 6; const corriente = () => encendida || est.carga >= 3, motor = S.sonido.fondo({ tipo: 'maquina', fuerza: encendida ? .2 : 0, en: V3(.5, .4, -7.5), alcance: 14 });
@@ -220,7 +222,7 @@ export async function construir(S) {
   const delante = V3(0, 0, 0); S.usar({ id: 'mecerse', en: delante, radio: 1, texto: 'Mecerse', cuando: () => quien.asiento === 'sillon', hacer: () => empuja() });
   const asiento = (id, o) => S.asiento({ id, ...o, alSentarse() { quien.asiento = id; }, alLevantarse() { quien.asiento = null; } });
   asiento('sillon', { en: sillon, alto: 1.2, mira: V3(-.12, 1.3, -14), texto: 'Sentarse en el sillón' }); asiento('butaca', { en: F.de('butaca').g, alto: .78, mira: V3(0, 1, -2), texto: 'Sentarse en la butaca' });
-  asiento('litera', { en: V3(-4.98, 0, -5.02), alto: .84, mira: V3(-5.05, 2.3, -4.3), texto: 'Tumbarse a mirar el techo' });
+  asiento('litera', { en: V3(-4.78, .52, -4.9), alto: .34, mira: V3(-5.05, 2.3, -4.3), texto: 'Tumbarse a mirar el techo' });
   S.usar({ id: 'luna', en: luna, radio: 1.7, texto: 'Encender o apagar la luna', hacer() { S.sonido.golpe({ tipo: 'metal', en: luna.position, fuerza: .25, hz: 2.4 }); if (!corriente()) return S.aviso('Sin corriente. El sillón sabrá algo.'); luzNoche.enciende(!est.luna); } });
   const luzNoche = { objeto: luna, get encendida() { return corriente() && est.luna; }, enciende(si) { est.luna = si; S.guardar(); S.luces.poner('noche', si && corriente() ? 1 : 0, .5); S.emitir('luna', { encendida: si }); } };
   if (encendida) enciende(true); else { S.luces.poner('casa', 0, 0); S.luces.poner('proa', 0, 0); S.luces.poner('noche', corriente() && est.luna ? 1 : 0, 0); }
@@ -244,9 +246,10 @@ export async function construir(S) {
   };
 }
 function zonas(S) {
+  // qué se dibuja desde cada sitio: por la puerta de la calle solo se ve el eje de la nave, y desde dentro no se ve el casco
   const z = (id, nombre, a, b, eco, se_ve, exterior = false) => S.zona(id, { nombre, caja: [a, b], eco, se_ve, exterior }), casa = ['recibidor', 'cocina', 'cabina', 'litera', 'cuna'];
-  z('fuera', 'Junto a La Mecedora', [-14, -8, .1], [14, 9, 18], 0, [...casa, 'tejado'], true); z('recibidor', 'El recibidor', [-1.3, -.2, -2.28], [1.3, 2.6, .1], .1, [...casa, 'fuera']); z('cocina', 'La cocina', [-2.95, -.2, -6.73], [2.95, 2.8, -2.28], .16, [...casa, 'tejado']);
-  z('cabina', 'La cabina', [-2.8, -.2, -11.3], [2.8, 2.8, -6.73], .14, ['cocina', 'recibidor']); z('litera', 'La litera', [-6, -.2, -6.4], [-2.95, 2.6, -2.6], .06, ['cocina', 'cuna', 'recibidor']); z('cuna', 'El cuarto de la cuna', [2.95, -.2, -6.4], [6, 2.6, -2.6], .06, ['cocina', 'litera', 'recibidor']);
+  z('costado', 'Junto a La Mecedora', [-20, -20, -20], [20, 20, 20], 0, undefined, true); z('fuera', 'Junto a La Mecedora', [-3.8, -9, .1], [3.8, 10, 19], 0, ['casco', 'recibidor', 'cocina', 'cabina'], true); z('recibidor', 'El recibidor', [-1.3, -.2, -2.28], [1.3, 2.6, .1], .1, [...casa, 'fuera']); z('cocina', 'La cocina', [-2.95, -.2, -6.73], [2.95, 2.8, -2.28], .16, [...casa, 'fuera']);
+  z('cabina', 'La cabina', [-2.8, -.2, -11.3], [2.8, 2.8, -6.73], .14, ['cocina', 'recibidor', 'fuera']); z('litera', 'La litera', [-6, -.2, -6.4], [-2.95, 2.6, -2.6], .06, ['cocina', 'cuna']); z('cuna', 'El cuarto de la cuna', [2.95, -.2, -6.4], [6, 2.6, -2.6], .06, ['cocina', 'litera']);
   S.limite({ centro: { x: 0, y: .8, z: 1 }, radio: 15, blando: 5 }); S.libelula?.({ en: { x: 3.4, y: -1.2, z: 13.5, ry: .5 } }); S.salida({ en: V3(3.0, .3, 12.4), radio: 2.6, texto: 'Volver a la Libélula' });
 }
 /** Lo suelto de dentro y todo lo que se lee o se mira. */
@@ -271,7 +274,7 @@ function dentro(S, P, F) {
   mira('dibujos', [-2.0, 1.32, -6.14], 1.5, 'Mirar los dibujos', 'Dos personas grandes, una pequeña y un altavoz. El altavoz sale en todos.'); mira('ganchos', [-2.5, 1.34, -2.86], 1.5, 'Mirar los ganchos', 'Dos ganchos altos y uno bajo. Las tazas se han ido.');
   mira('hueco', [-3.72, 1.14, -3.05], 1.5, 'Mirar el hueco de la balda', 'Falta uno, del tamaño de un cuaderno. Alguien ha escrito: “Este se viene”.'); mira('cajon', [-3.7, .3, -5.86], 1.7, 'Mirar el cajón', 'El primer mes durmió en este cajón. El segundo, también.');
   mira('colgador', [-.95, 1.0, -.42], 1.5, 'Mirar el chubasquero', 'Tres perchas altas y una a la altura de la rodilla. Se ha quedado pequeño.'); mira('pared', [4.95, .5, -3.35], 1.6, 'Mirar la pared', 'Llega hasta donde llega el brazo. Nadie lo ha borrado.');
-  S.objeto({ id: 'cuento', partes: C.libro({ w: .15, h: .21, g: .026, c: '#86a2d8' }), en: { x: 2.12, y: .75, z: -5.98, rx: 0, ry: -1.2, rz: 0 }, zona: 'cocina', texto: 'Coger un cuento', titulo: 'Cuentos para dormir a una nave', nota: 'Falta el último. En la página en blanco pone: “Invéntatelo”.', llevar: true, textoLlevar: 'Llevárselo a bordo', textoDejar: 'Dejarlo en la caja' });
+  S.objeto({ id: 'cuento', partes: C.libro(.026, .21, .15, '#86a2d8'), en: { x: 2.12, y: .75, z: -5.98, rx: 0, ry: -1.2, rz: 0 }, zona: 'cocina', texto: 'Coger un cuento', titulo: 'Cuentos para dormir a una nave', nota: 'Falta el último. En la página en blanco pone: “Invéntatelo”.', llevar: true, textoLlevar: 'Llevárselo a bordo', textoDejar: 'Dejarlo en la caja' });
 }
 /** El móvil de la cuna: gira apenas, y cada figura tiene su nota. Las cinco son de la misma familia, así que en cualquier orden suenan bien. */
 function movilCuna(S) {
@@ -298,10 +301,10 @@ function consolaViva(S, cosas, corriente) {
 function globo() { const o = K.chapa(K.silueta('estrella', .21), .1, { b: .046 }); return [[K.une([o, lugar(0, 0, -.05)]), mat.metal('#e3bd77', { rugosidad: .22 })], [K.tubo(K.curva([[0, -.1, 0], [.02, -.3, .01], [-.015, -.45, 0], [.01, -.62, .01]], 16), .0018, { lados: 4 }), mat.tela('#ecaabb')]]; }
 function luces(S) {
   // con la nave dormida: el sol que entra por la proa, el resplandor de la nebulosa y unas guías de batería a ras de suelo
-  S.ambiente({ cielo: '#7a68c8', suelo: '#3a2c5c', fuerza: .8 }); S.sol({ dir: [-.42, .38, .82], color: '#b7a2ff', fuerza: .85, grosor: 14 }); S.sol({ dir: SOL, color: '#ffeedd', fuerza: 2.2, grosor: 2 });
+  S.ambiente({ cielo: '#7a68c8', suelo: '#3a2c5c', fuerza: .8 }); S.sol({ dir: [-.42, .38, .82], color: '#e2d2ff', fuerza: 1.5, grosor: 12 }); S.sol({ dir: SOL, color: '#ffeedd', fuerza: 2.2, grosor: 2 });
   const L = (g, x, y, z, color, fuerza, alcance, o) => S.luz({ grupo: g, x, y, z, color, fuerza, alcance, radio: .14, ...o }), luna = '#a497f0';
   L('base', 0, 2.2, -4.5, luna, 1.5, 7, { radio: .4 }); L('base', -5.2, 1.5, -4.5, luna, .75, 5, { radio: .3 }); L('base', 5.2, 1.6, -4.5, luna, .75, 5, { radio: .3 }); L('base', 0, 1.9, -.7, luna, .6, 4, { radio: .3 }); L('base', 0, 1.7, -9.4, '#d8a8c8', .9, 5, { radio: .4 });
   L('noche', 4.45, .66, -5.42, '#ffd08a', 1.5, 5); L('noche', -.9, .4, -6.2, '#ffc88a', .5, 2.6); L('noche', .9, .4, -2.7, '#ffc88a', .5, 2.6); L('noche', -3.5, .4, -5.6, '#ffc88a', .35, 2.4);
-  L('casa', 1.72, 1.5, -3.22, '#ffd6a2', 3.4, 7); L('casa', -2.1, 1.75, -3.13, '#ffe0b8', 1.4, 4.5); L('casa', 0, 1.95, -1.05, '#ffd6a2', 2.2, 5); L('casa', -3.45, 1.72, -5.75, '#ffcf98', 2, 5.5); L('casa', 0, 2.2, -5.75, '#ffdcb0', 2.2, 6); L('casa', 3.6, 1.9, -3.5, '#ffd6a2', 1.1, 4.5);
-  L('proa', -2.05, 1.8, -7.6, '#ffd2a0', 1.5, 5.5); L('proa', 2.05, 1.8, -7.6, '#ffd2a0', 1.5, 5.5); L('proa', 0, 1.15, -9.9, '#b9a4ff', .9, 3.5); L('proa', -.86, 1.85, .72, '#ffd09a', 2.2, 6); L('proa', -6.2, 2.45, -5.4, '#ff5a62', 1.1, 3.4); L('proa', 6.2, 2.45, -5.4, '#5affa0', 1.1, 3.4);
+  L('casa', 1.72, 1.5, -3.22, '#ffd6a2', 3.4, 7); L('casa', -2.1, 1.75, -3.13, '#ffe0b8', 1.4, 4.5); L('casa', 0, 1.95, -1.05, '#ffd6a2', 2.2, 5); L('casa', -3.45, 1.72, -5.75, '#ffcf98', 2, 5.5); L('casa', 0, 2.2, -5.75, '#ffdcb0', 2.2, 6); L('casa', 3.6, 1.9, -3.5, '#ffd6a2', .8, 4.5);
+  L('proa', -2.05, 1.8, -7.6, '#ffd2a0', 1.5, 5.5); L('proa', 2.05, 1.8, -7.6, '#ffd2a0', 1.5, 5.5); L('proa', 0, 1.15, -9.9, '#b9a4ff', .9, 3.5); L('proa', 0, 2.12, -9.1, '#ffdcb4', 2.3, 5, { radio: .3 }); L('proa', -.86, 1.85, .72, '#ffd09a', 2.2, 6); L('proa', -6.2, 2.45, -5.4, '#ff5a62', 1.1, 3.4); L('proa', 6.2, 2.45, -5.4, '#5affa0', 1.1, 3.4);
 }
