@@ -123,10 +123,10 @@ export function cercano(b, j, px, py, pz, s) {
     else if (d6 >= 0 && d5 <= d6) { u = 0; v = 1; }
     else {
       const vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4;
-      if (vc <= 0 && d1 >= 0 && d3 <= 0) { u = d1 / (d1 - d3); v = 0; }
-      else if (vb <= 0 && d2 >= 0 && d6 <= 0) { u = 0; v = d2 / (d2 - d6); }
-      else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / ((d4 - d3) + (d5 - d6)); u = 1 - w; v = w; }
-      else { const d = 1 / (va + vb + vc); u = vb * d; v = vc * d; }
+      if (vc <= 0 && d1 >= 0 && d3 <= 0) { u = d1 / (d1 - d3 || 1); v = 0; }
+      else if (vb <= 0 && d2 >= 0 && d6 <= 0) { u = 0; v = d2 / (d2 - d6 || 1); }
+      else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / ((d4 - d3) + (d5 - d6) || 1); u = 1 - w; v = w; }
+      else { const d = 1 / (va + vb + vc || 1); u = vb * d; v = vc * d; }
     }
   }
   s[0] = ax + bx * u + cx * v; s[1] = ay + by * u + cy * v; s[2] = az + bz * u + cz * v;

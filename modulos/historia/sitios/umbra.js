@@ -13,6 +13,7 @@ import { crearDibujo } from './umbra/dibujo.js';
 import { crearSonadas, ponHaciaPuerta } from './umbra/sonadas.js';
 import { crearSueno } from './umbra/sueno.js';
 import { crearDosel } from './umbra/dosel.js';
+import { crearResplandor } from './umbra/resplandor.js';
 import { crearPolvo, crearHuellas, crearSombras } from './umbra/polvo.js';
 import { piedra } from '../motor/formas.js';
 
@@ -60,7 +61,7 @@ export async function construir(S) {
   // ——— lo soñado ———
   ponHaciaPuerta(0.92, -0.39); const luzFarola = S.luzViva({ x: puntos.farola.x, y: puntos.farola.y + 2.72, z: puntos.farola.z, color: '#ffc27a', fuerza: 0, alcance: 10 }), luzPuerta = S.luzViva({ x: puntos.puerta.x - 0.92 * 0.9, y: puntos.puerta.y + 1.0, z: puntos.puerta.z + 0.39 * 0.9, color: '#dfe3ff', fuerza: 0, alcance: 6 }), luzNido = S.luzViva({ x: puntos.sonda.x, y: puntos.sonda.y + 2.3, z: puntos.sonda.z, color: '#ffcf73', fuerza: 0, alcance: 14 });
   const sonadas = await med('sonadas', () => crearSonadas(S, D, suelo, puntos, { respiro: pausa, granos: bajo ? 0.35 : 1, al(id, paso, o) { const v = lim(1 - o.d / 26); if (v > 0) S.sonido.ruido({ hz: paso === 'cae' ? 3600 : 1200, a: paso === 'cae' ? 900 : 3400, q: 0.7, dura: paso === 'cae' ? 1.5 : 0.9, fuerza: 0.030 * v, eco: 0, ataque: 0.05 }); S.emitir('sonada', { id, paso, veces: o.veces || 0 }); } }));
-  const polvo = crearPolvo(S, suelo, alto, bajo ? 300 : 900), huellas = crearHuellas(S, casillas, pisa), sombras = crearSombras(S, C, alto);
+  const polvo = crearPolvo(S, suelo, alto, bajo ? 300 : 900), huellas = crearHuellas(S, casillas, pisa), sombras = crearSombras(S, C, alto), resplandor = crearResplandor(S, suelo, puntos.sonda, bajo ? 30 : 80);
   const sueno = await med('sueno', () => crearSueno(S, { D, suelo, puntos, cosas, sonadas, atlas, alto, respiro: pausa, alCambiar(si) { huellas.olvida(); if (!si) S.sonido.ruido({ hz: 400, a: 90, dura: 1.2, fuerza: 0.05, eco: 0 }); } })); console.info('[umbra]', JSON.stringify(tiempos), m.I.length / 3, 'triángulos');
 
   // ——— las fichas ———
@@ -92,7 +93,7 @@ export async function construir(S) {
 
   const dPuerta = V3(); let kF = 0, kP = 0; return { puntos, piezas: { suelo, C, alto, D, sueno, sonadas, fichas: cosas.fichas, ponFicha: pon, sombras, polvo, huellas, cosas, cama, telefono, vaso: sueno.vaso, brillo, luzNido, papel, solEn, dosel, hojaDe, hojaRepaso }, actualizar(dt) {
     const lin = S.uniformes.uLinternaColor.value.x > 0.4, den = sueno.dentro; sueno.paso(dt); dosel.paso(dt, den); sonadas.paso(dt, { dormido: den, linterna: lin }); D.paso(dt); polvo.paso(dt); sombras.paso(dt); { const w = C.uPuertaA.value.w > 0 && dPuerta.copy(puntos.puerta).sub(S.camara.position).dot(S.capitan.mira) > -1.5, ve = den || w || sueno.uCine.value > 0.5; D.ver(ve); if (papel?.isObject3D) papel.visible = den || w; }
-    kF += ((den ? 0.32 * (sueno.tinta.activa ? 0.4 + 3 * (1 - sueno.tinta.claro) : 1) : sonadas.de.farola.ve) - kF) * (1 - Math.exp(-dt * 6)); luzFarola.fuerza = kF * 5.2; kP += ((den ? 0 : C.uPuertaA.value.w) - kP) * (1 - Math.exp(-dt * 6)); luzPuerta.fuerza = kP * 1.7; luzNido.fuerza = brillo.k * 5; C.uNido.value.set(puntos.sonda.x, puntos.sonda.y + 0.75, puntos.sonda.z, den ? 0 : brillo.k * 3);
+    kF += ((den ? 0.32 * (sueno.tinta.activa ? 0.4 + 3 * (1 - sueno.tinta.claro) : 1) : sonadas.de.farola.ve) - kF) * (1 - Math.exp(-dt * 6)); luzFarola.fuerza = kF * 5.2; kP += ((den ? 0 : C.uPuertaA.value.w) - kP) * (1 - Math.exp(-dt * 6)); luzPuerta.fuerza = kP * 1.7; luzNido.fuerza = brillo.k * 5; C.uNido.value.set(puntos.sonda.x, puntos.sonda.y + 0.75, puntos.sonda.z, den ? 0 : brillo.k * 3); resplandor.pon(den ? 0 : brillo.k);
     if ((timbre -= dt) <= 0) { timbre = 7.3; if (telefono.suena && !telefono.descolgado && !sueno.tinta.activa) llama(); }
     if (cama.t >= 0 && cama.tumbado) { cama.t += dt; if (den) { if (cama.t > 1.6) { cama.t = -1; sueno.despierta('cama'); } } else if (cama.t > 2.4) { cama.t = -1; if (cama.listo()) sueno.duerme('cama'); else { S.emitir('cama', { listo: false }); if (!cama.calla) S.aviso('Todavía no hay sueño. Faltan cosas por mirar.'); } } } void uOido; void uTel;
   } };

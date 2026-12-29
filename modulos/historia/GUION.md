@@ -95,7 +95,7 @@ Formato: **Pista** · **Sitio** · **Idea** (a qué se juega, y solo aquí) · *
   **y luego hay que quedarse sin tocar nada hasta que se cumple el compás**. El silencio también es parte.
 - **Encuentro.** Noventa centímetros, bombilla propia, miedo a la oscuridad. Lleva veinticinco ciclos subida ahí arriba sin mirar abajo. Al encenderse la lámpara grande se queda sin trabajo; el capitán le hace ver que una luz grande es para quien
   está lejos, y que para la escalera hace falta una pequeña. «¿Yo? ¿De escalera?» Baja encendiendo los escalones.
-- **Recuerdo.** Su bombilla vieja. Alumbra la entrada del cuarto de escucha.
+- **Recuerdo.** Su bombilla vieja. Alumbra desde el estante del cuarto de escucha.
 
 ### 2. Paciencia · «Piedra 1»
 - **Pista.** «Piedra 1, medición 324.NNN: igual.» El número es de verdad: 324.132 el 24 de diciembre de 2026 a las 12:00 UTC, y uno más cada hora en punto. Ada calcula cuántas le quedan para fiarse.
@@ -126,8 +126,8 @@ Formato: **Pista** · **Sitio** · **Idea** (a qué se juega, y solo aquí) · *
 ### 5. Polilla · «Luz. Luz. Luz.»
 - **Pista.** «Luz. Luz. Luz.» La más fácil de encontrar: está en Lumen, en la ruta de la nave, a nueve metros de la linterna del faro. Lo que no se sabe es por qué no para.
 - **Sitio.** `sitios/lumen.js`, con la misma torre que Telmo (`sitios/faro.js`) encendida y girando. Aquí todo es luz, y la escalera está limpia.
-- **Idea.** El revés del capítulo 1: apagar para ver. Polilla va a la luz más fuerte que tenga cerca. Con la linterna, con las persianas de la torre y con espejos se le va haciendo un camino de luces más pequeñas hasta que se posa.
-- **Encuentro.** Dos paneles pardos con ojos pintados. No sabe descansar: solo sabe ir. Posada por primera vez desde el 989, a la sombra de la barandilla: «Ah. También hay esto.» (La sombra.) Se queda, y ahora da una vuelta sí y otra no.
+- **Idea.** El revés del capítulo 1: apagar para ver. Polilla va a la luz más fuerte que tenga cerca. Se bajan las cinco persianas de cinta del balcón, se la llama desde la sombra con la linterna, se le cambia por un farol y se le baja la mecha a pulsos, hasta que se posa.
+- **Encuentro.** Dos paneles pardos con ojos pintados. No sabe descansar: solo sabe ir. Posada por primera vez desde el 989, a la sombra de las persianas: «Ah.» Sobre el mar helado van saliendo cien luces pequeñas, una por anotación de la bitácora; con la grande dada no se ven. «También hay esto.» Al subir las persianas pide que se quede una bajada: desde hoy el faro de Lumen guiña, y ella da una vuelta sí y otra no.
 - **De paso.** En la sala de la lámpara hay un paño doblado, húmedo. El cristal, limpio. Nadie comenta nada. Pulcro, por radio: «¡Bip! ¿Qué marca de paño es?»
 - **Recuerdo.** Un ojo pintado, de papel, que se gira hacia la luz que se encienda en el cuarto.
 - Tiene lo suyo: **Pulcro**, que daría lo que fuera por conocer a quien limpia ese cristal.
