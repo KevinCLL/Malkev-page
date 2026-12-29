@@ -56,7 +56,7 @@ export const capitulo = {
     if (!ya) Object.assign(J.puede, { cierra: false, abre: false }); C.musica(NOCHE); let cara = J.cara; C.vigila(() => { if (J.cara !== cara) C.musica((cara = J.cara) > 0 ? NOCHE : DIA); }); sonda.mirar(null); gato.sigue(true); if (ya) co.lapiz.en = null;
 
     // 1 · un barranco que es un pliegue
-    let manos = 0, caidas = 0; J.oyen.push((q, d) => { if (!C.vive) return; if (q === 'caida' && !caidas++ && !ya) C.aparte(() => C.radio([0.5, ['ada', 'Nadie se había caído nunca en el Atlas. Lo anoto.']])); if (q === 'coge' && !manos++) C.aviso(M.tactil ? 'Sin soltarla, anda hacia atrás. Para soltarla, vuelve a usarla.' : 'Sin soltarla, anda hacia atrás. Con la E la sueltas.'); else if (q === 'suelta' && d.id !== 'loma' && d.k > 0.04 && d.k < 0.97) C.aviso('Se queda como la dejas. Tira un poco más.'); });
+    let manos = 0, caidas = 0; J.oyen.push((q, d) => { if (!C.vive) return; if (q === 'caida' && !caidas++ && !ya) C.aparte(() => C.radio([0.5, ['ada', 'Nadie se había caído nunca en el Atlas. Lo anoto.']])); if (q === 'coge' && !manos++) C.aviso('Sin soltarla, anda hacia atrás.'); else if (q === 'suelta' && d.id !== 'loma' && d.k > 0.04 && d.k < 0.97) C.aviso('Se queda como la dejas. Tira un poco más.'); });
     await C.paso('barranco', async () => {
       C.rumbo('Cruza el barranco.');
       C.deCamino([
