@@ -25,7 +25,7 @@ export function crearSintonia(senales, { d = 0.5 } = {}) {
   const X = { d, v: 0, t: 0, quieta: 0, senal: null, k: 0, cogida: 0, claro: 0, ruido: 1, fija: null, senales: l,
     paso(dt, giro = 0) {
       X.t += dt; if (X.fija) { X.k += (1 - X.k) * (1 - Math.exp(-dt * 6)); X.ruido += (0 - X.ruido) * (1 - Math.exp(-dt * 4)); X.claro = 1; return X; }
-      const alreves = l.find(s => s.modo === 'reves' && s.abierta && Math.abs(X.d - s.x) < 0.085); if (alreves) giro = -giro;
+      for (const s of l) if (s.modo === 'reves') { const q = Math.abs(X.d - s.x); s.reves = s.abierta && q < (s.reves ? 0.13 : 0.085); if (s.reves) giro = -giro; }   // al entrar se da la vuelta, y no vuelve a su ser hasta salir del todo: se nota el rebote y se entiende
       const antes = X.d; X.d = lim(X.d + giro); X.v += ((dt > 0 ? (X.d - antes) / dt : 0) - X.v) * (1 - Math.exp(-dt * 12)); X.quieta = Math.abs(giro) > 0.00012 ? 0 : X.quieta + dt;
       let mejor = null; const otra = l.some(s => s.modo !== 'garabato' && Math.abs(X.d - s.x) < s.m.ancho * 1.7);
       for (const s of l) {

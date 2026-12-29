@@ -7,7 +7,7 @@ export const CAPITULOS = [
   { id: 'paciencia', listo: true, n: 2, titulo: 'Piedra 1', texto: () => `Piedra 1, medición ${medicion()}: igual.`, dial: 0.14, carga: () => import('./02-paciencia.js') },
   { id: 'marea', n: 3, titulo: 'La segunda parte', texto: 'No puedo hablar. Vamos por la segunda parte.', dial: 0.63, modo: 'callada', carga: () => import('./03-marea.js') },
   { id: 'cometa', n: 4, titulo: 'Despacio', texto: 'Por fin voy despacio. Qué bien se ve.', dial: 0.28, modo: 'deriva', carga: () => import('./04-cometa.js') },
-  { id: 'polilla', n: 5, titulo: 'Luz. Luz. Luz.', texto: 'Luz. Luz. Luz.', dial: 0.9, modo: 'repite', carga: () => import('./05-polilla.js') },
+  { id: 'polilla', listo: true, n: 5, titulo: 'Luz. Luz. Luz.', texto: 'Luz. Luz. Luz.', dial: 0.9, modo: 'repite', carga: () => import('./05-polilla.js') },
   { id: 'lirio', listo: true, n: 6, titulo: 'Cómo era la luz', texto: 'Aquí la luz es buena. Me quedo.', dial: 0.05, modo: 'cerrada', carga: () => import('./06-lirio.js') },
   { id: 'errante', n: 7, titulo: '¿Esto ya lo había visto?', texto: '¿Esto ya lo había visto? Da igual. Precioso.', dial: 0.5, modo: 'garabato', carga: () => import('./07-errante.js') },
   { id: 'duermevela', n: 8, titulo: 'Cinco minutos más', texto: 'Cinco minutos más.', dial: 0.71, modo: 'dormida', carga: () => import('./08-duermevela.js') },

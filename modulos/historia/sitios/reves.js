@@ -35,7 +35,7 @@ export async function construir(S) {
   const nave = libelula(S, mundo, NAVE, () => J.cara > 0 && !J.ocupado);
   // ——— lo que se ve ———
   if (!S.horno) {
-    vista = new Vista(S, hoja, mundo, { lado: S.calidad === 'bajo' ? 1024 : 2048 }); vista.cada = S.calidad === 'bajo' ? 3 : S.calidad === 'medio' ? 2 : 1; S.alAcabar(() => vista.dispose()); S.progreso(0.1, 'Sacando punta al lápiz'); D = await dibujar(S, vista); await S.respiro();
+    vista = new Vista(S, hoja, mundo, { lado: S.calidad === 'bajo' ? 1024 : 2048, miras: S.calidad === 'alto' ? 3 : 2 }); vista.cada = S.calidad === 'bajo' ? 3 : S.calidad === 'medio' ? 2 : 1; S.alAcabar(() => vista.dispose()); S.progreso(0.1, 'Sacando punta al lápiz'); D = await dibujar(S, vista); await S.respiro();
     S.propio(vista.cielo(), { cubre: true }); mundo.add(vista.suelo(tejerSuelo(plan).geometria())); const pag = vista.pagina(); S.propio(pag.m); J.hojaPagina = pag.pon; await S.respiro();
     deco = decorar(S, { hoja, mundo, vista, J, D, plan, pasos: [{ panel: PANEL.pico, x: 0.3, s: 259, r: 3.1 }, ...Object.values(J.pasos).flatMap(P => { const [x, s] = P.en(); return [P.trozo, P.trozo + 1, P.trozo - 1].map(panel => ({ panel, x, s, r: P.id === 'pico' ? 3 : HUECO })); })] }); for (const i in deco.topes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(deco.topes[i], 3)); g.computeVertexNormals(); estorbos.push(Object.assign(choque(g, `mundos-${i}`), { trozo: +i })); } pon(); alumbra(S, { hoja, mundo, vista, J });
     lapiz = crearLapiz({ S, J, D, estado }); lejos = crearLejos({ S, vista, r: S.azar('lejos') }); mundo.add(lejos.malla); oido = crearOido({ S, J, hoja });

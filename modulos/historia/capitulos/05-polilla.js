@@ -99,7 +99,7 @@ export const capitulo = {
       C.rumbo('Sube por el hielo barrido hasta el faro.'); C.pistas([[80, 'vega', 'El camino está barrido. Empieza al borde de la plataforma, mirando al faro.'], [170, 'ada', 'Mil ciclos, y alguien sigue barriendo este camino. Aprovéchalo.']]);
       C.deCamino([
         { tras: 4.5, di: [['sonda', 'Luz.', alto], ['sonda', 'Luz.', alto], ['sonda', 'Luz.', alto], 1.7, ['ada', 'Se cruza con la luz cuatro veces por vuelta. Dice tres. La cuarta se la calla.'], ['vega', 'Tres notas y un silencio. Lo lleva aprendido de la luz.']] },
-        { cuando: () => S.tiempo() - vuelo.sombra < 1.5, di: [['tuerca', 'Eso que te acaba de pasar por encima no era un pájaro.']] },
+        { cuando: () => S.tiempo() - vuelo.sombra < 1.5 && Math.hypot(S.capitan.pos.x - PLAT.x, S.capitan.pos.z - PLAT.z) > 11, di: [['tuerca', 'Eso que te acaba de pasar por encima no era un pájaro.']] },
         { cerca: puntoSendero(0.52), radio: 6, alto: 9, di: [['vega', 'Dicen que quien se pierde acaba viendo este faro. Por eso no se apaga nunca.']] },
         { cerca: puntoSendero(0.8), radio: 5, alto: 9, di: [['ada', 'Qué raro. Al pie del faro no llega la luz del faro.']] },
       ]);
@@ -117,10 +117,10 @@ export const capitulo = {
     // 3 · a nueve metros, y no oye
     await C.paso('llamar', async () => {
       C.rumbo('Sal al balcón y llama a Polilla.'); C.deCamino([{ tras: 1, di: [['ada', 'Ahí va. A nueve metros, una vuelta por compás. Y al revés que la luz.']] }]); C.pistas([[35, 'vega', 'Falta un cristal. Por ahí se sale al balcón.']]);
-      C.usa({ id: 'pano', en: puntos.pano, texto: 'Mirar el paño', radio: 1.7, tol: 0.4, cuando: () => !C.estado.pano, hacer(_, n) { C.aviso(n ? 'Sigue húmedo.' : 'Un paño doblado en cuatro. Está húmedo.'); if (!n) C.aparte(() => C.radio([1, ['pulcro', '¡Bip! ¿De qué marca es ese paño?']])); } });
-      const apaga = C.usa({ id: 'apagar', en: { x: 0, y: H + 0.62, z: 0 }, texto: 'Buscar cómo apagarlo', radio: 1.7, tol: 0.42, async hacer(_, n) { S.sonido.golpe({ tipo: 'metal', fuerza: 0.4, en: { x: 0, y: H + 0.6, z: 0 } }); await C.radio([n ? ['vega', 'No tiene interruptor. Nunca le ha hecho falta.'] : ['tuerca', 'Ni se te ocurra. Hay gente por ahí que todavía no sabe que se ha perdido.']]); } });
+      C.cosas.humedo = C.usa({ id: 'pano', en: puntos.pano, texto: 'Mirar el paño', radio: 1.7, tol: 0.4, cuando: () => !C.estado.pano, hacer(_, n) { C.aviso(n ? 'Sigue húmedo.' : 'Un paño doblado en cuatro. Está húmedo.'); if (!n) C.aparte(() => C.radio([1, ['pulcro', '¡Bip! ¿De qué marca es ese paño?']])); } });
+      C.usa({ id: 'apagar', en: { x: 0, y: H + 0.62, z: 0 }, texto: 'Buscar cómo apagarlo', radio: 1.95, tol: 0.42, atraves: true, cuando: () => Math.hypot(S.capitan.pos.x, S.capitan.pos.z) < 1.98, async hacer(_, n) { S.sonido.golpe({ tipo: 'metal', fuerza: 0.4, en: { x: 0, y: H + 0.6, z: 0 } }); await C.radio([n ? ['vega', 'No tiene interruptor. Nunca le ha hecho falta.'] : ['tuerca', 'Ni se te ocurra. Hay gente por ahí que todavía no sabe que se ha perdido.']]); } });
       const s = F.en(F.sale, TORRE.galeria - 0.08, H + 1.25); await C.toque({ id: 'llamar', en: s, texto: 'Llamar a Polilla', radio: 1.9, tol: 0.85, atraves: true, cuando: () => Math.hypot(S.capitan.pos.x, S.capitan.pos.z) > 1.75 }); C.rumbo(null);
-      await C.radio([['sonda', 'Luz.', alto], 0.8, ['tuerca', 'Con esa bombilla al lado, a ti ni te oye.'], ['vega', 'La grande no se apaga. Pero puede haber un sitio adonde no llegue.']]); void apaga;
+      await C.radio([['sonda', 'Luz.', alto], 0.8, ['tuerca', 'Con esa bombilla al lado, a ti ni te oye.'], ['vega', 'La grande no se apaga. Pero puede haber un sitio adonde no llegue.']]);
     }, { en: () => { const p = F.en(F.sale + 0.5, 1.62, H + 0.05); return { x: p.x, y: p.y, z: p.z, yaw: F.sale + Math.PI }; } });
 
     // 4 · cinco persianas de cinta
@@ -163,21 +163,20 @@ export const capitulo = {
 
     // 7 · lo que la grande no dejaba ver
     await C.paso('cien', async () => {
-      M.linterna(false, true); vuelo.manda = 'posada'; vuelo.mira = 'mar'; C.rumbo(null); C.pistas(null); viento.fuerza(0.12, 3); zumba.fuerza(0.12, 3); rueda.fuerza(0.04, 3); C.musica({ ...noche, fuerza: 0.12 }); luces.salen = 1 / B; luces.tope = 0.1; const a = centro(2), quita = C.vigila(() => { if (M.conLinterna) luces.ojos = Math.min(luces.ojos, 0.35); });
-      await C.espera(1.1); C.aparte(() => C.mira({ x: Math.sin(a) * 90, y: H - 6, z: Math.cos(a) * 90 }, 2.8)); C.aparte(() => C.anima(4, k => { luces.tope = 0.1 + 0.9 * k; })); let n = 0; const E = [523.3, 587.3, 698.5, 784, 880, 1046.5, 1174.7, 1318.5, 1568];
+      M.linterna(false, true); vuelo.manda = 'posada'; vuelo.mira = 'mar'; C.rumbo(null); C.pistas(null); viento.fuerza(0.12, 3); zumba.fuerza(0.12, 3); rueda.fuerza(0.04, 3); C.musica({ ...noche, fuerza: 0.12 }); luces.salen = 1 / B; luces.tope = 0.1; const quita = C.vigila(() => { if (M.conLinterna) luces.ojos = Math.min(luces.ojos, 0.35); });
+      await C.espera(1.1); { const c = S.capitan.pos, p = sonda.raiz.position, b = Math.atan2(p.x - c.x, p.z - c.z), f = Math.hypot(p.x - c.x, p.z - c.z) < 1.6 ? b + lim(giro(centro(2) - b), -0.52, 0.52) : centro(2); C.aparte(() => C.mira({ x: c.x + Math.sin(f) * 90, y: H - 6, z: c.z + Math.cos(f) * 90 }, 2.8)); } C.aparte(() => C.anima(4, k => { luces.tope = 0.1 + 0.9 * k; })); let n = 0; const E = [523.3, 587.3, 698.5, 784, 880, 1046.5, 1174.7, 1318.5, 1568];
       C.aparte(() => C.radio([4.6, ['sonda', 'Ah.', cerca]])); await C.anima(13, k => { luces.salen = Math.max(1 / B, k); const m = k * B | 0; if (m > n) { if (m % 3 === 0) { const p = luces.lista[luces.orden[Math.min(B, m) - 1]], d = Math.hypot(p.x, p.z), q = 6 / Math.max(d, 6); S.sonido.campana({ hz: E[(m * 5) % 9], dura: 2.2, fuerza: 0.02 + 0.05 * q, en: { x: p.x * Math.min(1, 14 / d), y: 9, z: p.z * Math.min(1, 14 / d) }, alcance: 60 }); } n = m; } }, k => 0.5 * k * k + 0.5 * k);
       quita(); C.musica(noche); await C.radio([0.6, ['sonda', 'También hay esto.', cerca], 1.2, ['ada', ultimas], ['vega', `${Cien} luces pequeñas. Con la grande dada no se ven.`], 0.8, ['ada', `La bitácora tiene ${cien} anotaciones, capitán.`], 1.7, ['tuerca', 'Hmpf. Alguien te lee.'], 2.2]);
     }, { hecho: () => { luces.tope = 1; luces.salen = 1; }, en: balcon(centro(2) + 0.55) });
 
     // 8 · lo que lleva dentro
-    const habla = ['sonda', null, null];
     await C.paso('tapa', async () => {
       vuelo.manda = 'posada'; C.rumbo('Habla con Polilla.'); vuelo.mira = 'capitan'; await C.toque({ id: 'polilla', en: sonda, texto: 'Hablar con Polilla', radio: 2.3, tol: 0.6, atraves: true }); C.rumbo(null);
       await C.charla([['sonda', 'Treinta y siete ciclos. Dando vueltas. Contenta.', { gesto: 'saludo' }], ['sonda', 'La grande. Muy grande. Tapa.'], ['ada', 'La vimos en la última ficha que mandó. Ciclo 989. Decía «luz».'], ['sonda', 'El gato. Ahí tumbado.', { mira: gato.raiz }]]);
       const r = await C.elige('sonda', '¿Qué está haciendo?', ['Dormir.', 'Nada.', 'Practicar.']);
       await C.charla([['sonda', ['¿Dormir? ¿Gratis? ¿Cualquiera?', 'Nada. Nada. Nada.', '¿Y se aprende? ¿Así? Ah.'][r], { gesto: r === 1 ? 'si' : 'duda' }], ['sputnik', ['Mrrp. «Se me da bien. Pregunta por ahí.»', 'Mrrp. «Lleva su tiempo hacerlo así de bien.»', 'Mrrp. «Mil horas al año. Y no doy clases.»'][r]], ['sonda', 'Quiero. Un poco. De eso.'], ['sonda', 'Espalda. Tapa. Mira.', { gesto: 'si' }]]);
       vuelo.mira = 'mar'; await C.espera(1.1); const p = sonda.raiz.position; await C.toque({ id: 'tapa', en: { x: p.x * 0.96, y: p.y + 0.34, z: p.z * 0.96 }, texto: 'Abrir la tapa', radio: 2.2, tol: 0.7, atraves: true }); S.sonido.golpe({ tipo: 'metal', en: p, fuerza: 0.3, hz: 2 }); await C.anima(0.8, k => { sonda.tapa = k; }); await C.espera(0.7); await C.pliegue(); C.aparte(() => C.anima(0.6, k => { sonda.tapa = 1 - k; })); vuelo.mira = 'capitan';
-      await C.charla([['tuerca', 'Mil años apagando la del pasillo y resulta que no era un descuido.'], 0.8, ['sonda', 'Dada. A propósito. Para alguien.'], ['vega', 'Para el que venga. No hace falta saber quién.'], ['sonda', 'Pues entonces. Que vuelva. La grande.', { gesto: 'si' }]]); void habla;
+      await C.charla([['tuerca', 'Mil años apagando la del pasillo y resulta que no era un descuido.'], 0.8, ['sonda', 'Dada. A propósito. Para alguien.'], ['vega', 'Para el que venga. No hace falta saber quién.'], ['sonda', 'Pues entonces. Que vuelva. La grande.', { gesto: 'si' }]]);
     }, { en: balcon(centro(2) + 0.55) });
 
     // 9 · cuatro para los demás y una para ella
@@ -190,11 +189,11 @@ export const capitulo = {
 
     // 10 · un ojo de papel
     await C.paso('ojo', async () => {
-      vuelo.manda = 'quinta'; vuelo.mira = 'capitan'; const a = centro(vuelo.quinta) + 0.12, s = F.en(a, 2.58, H + 0.02), o = C.cosas.recuerdo; await C.cerca(sonda, 2.4, 2.4); await C.charla([['sonda', 'Ojo. De papel. Toma.', { gesto: 'si' }]]); o.grupo.position.set(s.x, H + 1.1, s.z); o.grupo.visible = true; S.sonido.golpe({ tipo: 'tela', en: s, fuerza: 0.25, hz: 2.2 });
-      await C.anima(1.5, k => { const e = k * k * (3 - 2 * k); o.grupo.position.set(s.x + Math.sin(k * 9) * 0.07 * (1 - k), H + 1.1 - 1.08 * e, s.z + Math.cos(k * 7) * 0.07 * (1 - k)); }); C.rumbo('Coge el ojo de papel.'); C.pistas([[30, 'sputnik', 'Mrrp. «En el suelo. Te está mirando. A mí también, y no me importa.»']]); await C.coge(o); C.recuerdo(); C.rumbo(null);
+      vuelo.manda = 'quinta'; vuelo.mira = 'capitan'; const a = centro(vuelo.quinta) + 0.12, s = F.en(a, 2.72, 0), d = F.en(a - 0.17, 2.87, H + 1.058), o = C.cosas.recuerdo; await C.cerca(sonda, 2.4, 2.4); await C.charla([['sonda', 'Ojo. De papel. Toma.', { gesto: 'si' }]]); o.grupo.position.set(s.x, H + 1.62, s.z); o.grupo.visible = true; S.sonido.golpe({ tipo: 'tela', en: s, fuerza: 0.25, hz: 2.2 });
+      await C.anima(2.2, k => { const e = k * k * (3 - 2 * k), v = 1 - k; o.grupo.position.set(s.x + (d.x - s.x) * e + Math.sin(k * 11) * 0.07 * v, H + 1.62 + (d.y - H - 1.62) * e, s.z + (d.z - s.z) * e + Math.cos(k * 8) * 0.07 * v); o.grupo.rotation.z = Math.sin(k * 11) * 0.5 * v; }, k => k); C.rumbo('Coge el ojo de papel.'); C.pistas([[30, 'sputnik', 'Mrrp. «En la barandilla. Te está mirando. A mí también, y no me importa.»']]); await C.coge(o); C.recuerdo(); C.rumbo(null);
       await C.charla([['sonda', 'Tengo más. Pinto rápido.'], ['ada', 'Le quedan tres. Dice que ve de sobra.'], ['sonda', 'Luz. Luz. Nada.', { gesto: 'saludo' }]]); vuelo.mira = 'mar'; vuelo.manda = 'alterna'; gato.enPie(); gato.sigue(true);
     }, { hecho: () => { vuelo.quinta = C.estado.quinta ?? 4; vuelo.manda = 'alterna'; gato.enPie(); gato.sigue(true); }, en: balcon(centro(2)) });
-    if (C.estado.pano) piezas.suyo.visible = true; else C.usa({ id: 'dejar', en: puntos.pano, texto: 'Dejar el paño de Pulcro', radio: 1.8, tol: 0.42, cuando: () => !C.estado.pano, hacer() { C.estado.pano = true; C.guarda(); piezas.suyo.visible = true; S.sonido.golpe({ tipo: 'tela', en: puntos.pano, fuerza: 0.4 }); C.aviso('Encima del otro. Doblado en cuatro.'); C.aparte(() => C.radio([1, ['pulcro', '¡Bip! ¿En cuatro exactos?']])); } });
+    if (C.cosas.humedo) C.cosas.humedo.activo = false; if (C.estado.pano) piezas.suyo.visible = true; else C.usa({ id: 'dejar', en: puntos.pano, texto: 'Dejar el paño de Pulcro', radio: 1.8, tol: 0.42, cuando: () => !C.estado.pano, hacer() { C.estado.pano = true; C.guarda(); piezas.suyo.visible = true; S.sonido.golpe({ tipo: 'tela', en: puntos.pano, fuerza: 0.4 }); C.aviso('Encima del otro. Doblado en cuatro.'); C.aparte(() => C.radio([1, ['pulcro', '¡Bip! ¿En cuatro exactos?']])); } });
     C.rumbo('Vuelve a la Libélula cuando quieras.');
   },
   /** Cuando se vuelve de visita. */

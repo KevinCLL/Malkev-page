@@ -39,6 +39,7 @@ export function crearJuego({ S, hoja, mundo, trozos, pon, estado, avisa = () => 
     if (A) {
       const t = A.t, [x, s, y] = llano(t.trozo), dx = x - t.ra[0], ds = s - t.ra[1], q = (dx * t.dir[0] + ds * t.dir[1] - ASOMA - A.d) / t.largo, l = dx * t.dir[1] - ds * t.dir[0]; t.obj = lim(q);
       if (Math.abs(l) > 3.4 || q > 1.16 || q < -0.16 || Math.abs(y) > 2.4) J.suelta(true);
+      else if ([0, 1].some(e => { const l = Math.abs(t.k - e); if (l > 0.04) A[e] = true; return A[e] && t.obj === e && l < 0.012; })) J.suelta();   // al llegar al final se queda sola
       else {   // pesa: con ella en la mano se anda a la mitad. Y corre por su ranura: quien tira de lado acaba yendo recto
         const f = Math.exp(-dt * 9), a = J.rumbo(t.trozo, t.dir[1], -t.dir[0], p1), de = cap.vel.x * a.x + cap.vel.z * a.z, k = (-l * 0.9 - de) * (1 - Math.exp(-dt * 26)); cap.vel.x = cap.vel.x * f + a.x * k; cap.vel.z = cap.vel.z * f + a.z * k;
       }
@@ -77,16 +78,17 @@ export function crearJuego({ S, hoja, mundo, trozos, pon, estado, avisa = () => 
   // ——— resbalar: en llano es una canica que rueda por la hoja, y la hoja dice dónde queda eso ———
   const ejes = i => { m1.multiplyMatrices(W, hoja.M[i]); t1.setFromMatrixColumn(m1, 0); t2.setFromMatrixColumn(m1, 2).negate(); nn.setFromMatrixColumn(m1, 1).multiplyScalar(J.cara); };
   J.empieza = (x, s, vx = 0, vs = 0) => {
-    const D = J.desliza = { x, s, vx, vs, t: 0, v: 0, i: panelDe(x, s), ojo: 0 }; J.suelta(); avisa('resbala', { trozo: D.i, cara: J.cara });
+    const D = J.desliza = { x, s, vx, vs, t: 0, v: 0, i: panelDe(x, s), ojo: 0, hito: { x, s, t: 0 } }; J.suelta(); avisa('resbala', { trozo: D.i, cara: J.cara });
     lleva((dt, o, c) => {
       if (J.desliza !== D) return false; D.t += dt; const n = Math.max(1, Math.ceil(dt / 0.01)), h = dt / n, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw); let cuesta = 0;
       for (let k = 0; k < n; k++) {
-        D.i = panelDe(D.x, D.s); ejes(D.i); cuesta = Math.hypot(t1.y, t2.y); const g = 8.8; let ax = -g * t1.y, as = -g * t2.y; const wx = (o.x * cs - o.y * sn) * 5, wz = (-o.x * sn - o.y * cs) * 5; ax += wx * t1.x + wz * t1.z; as += wx * t2.x + wz * t2.z;
+        const i0 = D.i; D.i = panelDe(D.x, D.s); if (J.cara === REVES && D.i !== i0 && D.i + i0 === PANEL.bajada + PANEL.subida) { D.vs *= 0.58; D.vx *= 0.8; if (Math.abs(D.vs) > 1.2) S.sonido.golpe({ tipo: 'tela', fuerza: Math.min(0.8, Math.abs(D.vs) * 0.1), hz: 0.8 }); } ejes(D.i); cuesta = Math.hypot(t1.y, t2.y); const g = 8.8; let ax = -g * t1.y, as = -g * t2.y; const wx = (o.x * cs - o.y * sn) * 5, wz = (-o.x * sn - o.y * cs) * 5; ax += wx * t1.x + wz * t1.z; as += wx * t2.x + wz * t2.z;
         D.vx += ax * h; D.vs += as * h; const v = Math.hypot(D.vx, D.vs), roce = (cuesta > 0.5 ? 1.1 : 7.4) + v * v * (cuesta > 0.5 ? 0.044 : 0.02), q = Math.max(0, v - roce * h) / (v || 1); D.vx *= q; D.vs *= q; D.x += D.vx * h; D.s += D.vs * h; const [a, b] = alcance(D.s, 0.75); if (D.x < a) { D.x = a; D.vx = Math.max(0, D.vx) * 0.3; } if (D.x > b) { D.x = b; D.vx = Math.min(0, D.vx) * 0.3; } D.s = lim(D.s, 1.4, 258.4);
       }
       D.v = Math.hypot(D.vx, D.vs); D.cuesta = cuesta; J.punto(D.i, D.x, D.s, J.cara * GRUESO, c.pos); c.vel.copy(t1).multiplyScalar(D.vx).addScaledVector(t2, D.vs); D.ojo += ((cuesta > 0.5 ? 1 : 0) - D.ojo) * (1 - Math.exp(-dt * 4)); c.ojo = 1.65 - 0.62 * D.ojo; c.altura = c.pos.y; if (cuesta > 0.5 && D.v > 3 && !J.calma) mirar(c, D.t < 2.2 ? Math.atan2(-c.vel.x, -c.vel.z) : null, D.t < 3.2 ? -0.94 : null, dt, 1.7);
       if (cuesta < 0.62 && D.v < 1.9 && D.t > 0.3) { c.ojo = 1.65; c.vel.y = 0; J.desliza = null; avisa('para', { trozo: D.i, cara: J.cara }); return false; }
-      if (cuesta >= 0.62 && D.v < 0.12 && D.t > 1.2 && !D.quieto) { D.quieto = true; D.t = 0; } if (D.quieto && D.t > 0.9) { D.quieto = false; D.t = -9; c.ojo = 1.65; J.desliza = null; J.rescata(); return false; } return true;
+      // en el fondo de un barranco no se llega a ningún lado: si en un rato no se ha avanzado, vuelta arriba
+      const q = D.hito; if ((q.t += dt) > 1.5) { const l = Math.hypot(D.x - q.x, D.s - q.s); Object.assign(q, { x: D.x, s: D.s, t: 0 }); if (cuesta >= 0.62 && l < 1.3) { c.ojo = 1.65; J.desliza = null; J.rescata(); return false; } } return true;
     });
   };
   /** Un salto corto hasta un punto de la hoja, y desde ahí, resbalando. */
@@ -94,7 +96,9 @@ export function crearJuego({ S, hoja, mundo, trozos, pon, estado, avisa = () => 
   /** Lo acerca despacio a un punto de la hoja, sin quitarle la vista. Promesa. */
   J.acerca = (i, x, s, seg = 0.9) => new Promise(ok => { if (J.ocupado || J.desliza || J._lleva) return ok(false); const a = V(cap.pos.x, cap.pos.y, cap.pos.z), b = V(); let t = 0; lleva((dt, o, c) => { t = Math.min(1, t + dt / Math.max(seg, 0.05)); J.punto(i, x, s, J.cara * GRUESO, b); c.pos.lerpVectors(a, b, suave(t)); c.vel.set(0, 0, 0); if (t < 1) return true; ok(true); return false; }); });
   function pasoResbala() {
-    const a = J.aqui; if (!a || J.ocupado || J.desliza || J.cerrada || J.agarre || J._lleva) return; const y = a.y * J.cara; if (y < -0.35 || y > 0.55) return; ejes(a.i); if (nn.y > 0.62 || nn.y < 0.02) return; m1.multiplyMatrices(W, hoja.M[a.i]); t1.setFromMatrixColumn(m1, 0); t2.setFromMatrixColumn(m1, 2).negate(); J.empieza(a.x, a.s, cap.vel.dot(t1), cap.vel.dot(t2));
+    const a = J.aqui; if (!a || J.ocupado || J.desliza || J.cerrada || J.agarre || J._lleva) return; const y = a.y * J.cara; if (y < -0.35 || y > 0.55) return; ejes(a.i); if (nn.y > 0.62 || nn.y < 0.02) return; m1.multiplyMatrices(W, hoja.M[a.i]); t1.setFromMatrixColumn(m1, 0); t2.setFromMatrixColumn(m1, 2).negate();
+    let s = a.s; if (panelDe(a.x, s) !== a.i) for (const e of [0.12, -0.12, 0.25, -0.25, 0.45, -0.45]) if (panelDe(a.x, a.s + e) === a.i) { s = a.s + e; break; }   // justo en la arista, que cuente la cuesta y no el llano
+    J.empieza(a.x, s, cap.vel.dot(t1), cap.vel.dot(t2));
   }
 
   // ——— si se cae por un pliegue o se queda en el fondo de uno ———

@@ -5,11 +5,13 @@ import { Bvh, cercano } from './bvh.js';
 export const OJO = 1.65, RADIO = 0.34, ALTO = 1.8, ESCALON = 0.36;
 const v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Quaternion(), S = [0, 0, 0], lim = (x, a, b) => Math.min(b, Math.max(a, x));
 
+/** Quita los triángulos sin área (los polos de una esfera o una cápsula traen un montón): no tapan nada, y sin ancho no se puede dividir. */
+function conArea(t, s) { const n = t.length / 9, si = []; for (let i = 0; i < n; i++) { const q = i * 9, x = t[q + 3] - t[q], y = t[q + 4] - t[q + 1], z = t[q + 5] - t[q + 2], X = t[q + 6] - t[q], Y = t[q + 7] - t[q + 1], Z = t[q + 8] - t[q + 2]; if (Math.hypot(y * Z - z * Y, z * X - x * Z, x * Y - y * X) > 1e-10) si.push(i); } if (si.length === n || !si.length) return [t, s]; const T = new t.constructor(si.length * 9), U = s ? new s.constructor(si.length) : s; si.forEach((i, k) => { for (let j = 0; j < 9; j++) T[k * 9 + j] = t[i * 9 + j]; if (s) U[k] = s[i]; }); return [T, U]; }
 /** Todo lo que para al capitán. Lo quieto va en un árbol; cada móvil con `choca`, en el suyo, y se le pregunta en sus propias medidas. */
 export class Choques {
-  constructor(tris, suelos) { this.b = new Bvh(tris); this.suelos = suelos; this.moviles = []; this.golpe = { d: -1, nx: 0, ny: 1, nz: 0, suelo: 0, movil: null }; }
+  constructor(tris, suelos) { [tris, suelos] = conArea(tris, suelos); this.b = new Bvh(tris); this.suelos = suelos; this.moviles = []; this.golpe = { d: -1, nx: 0, ny: 1, nz: 0, suelo: 0, movil: null }; }
   /** `tris` en coordenadas del grupo. */
-  movil(grupo, tris, suelo = 0) { const m = { grupo, b: new Bvh(tris), suelo, M: new THREE.Matrix4(), I: new THREE.Matrix4(), e: 1, antes: new THREE.Matrix4(), radio: 0, c: new THREE.Vector3() }; const N = m.b.nodos; m.c.set((N[0] + N[3]) / 2, (N[1] + N[4]) / 2, (N[2] + N[5]) / 2); m.radio = Math.hypot(N[3] - N[0], N[4] - N[1], N[5] - N[2]) / 2; m.cw = new THREE.Vector3(); this.moviles.push(m); this._pon(m); m.antes.copy(m.M); return m; }
+  movil(grupo, tris, suelo = 0) { [tris] = conArea(tris); const m = { grupo, b: new Bvh(tris), suelo, M: new THREE.Matrix4(), I: new THREE.Matrix4(), e: 1, antes: new THREE.Matrix4(), radio: 0, c: new THREE.Vector3() }; const N = m.b.nodos; m.c.set((N[0] + N[3]) / 2, (N[1] + N[4]) / 2, (N[2] + N[5]) / 2); m.radio = Math.hypot(N[3] - N[0], N[4] - N[1], N[5] - N[2]) / 2; m.cw = new THREE.Vector3(); this.moviles.push(m); this._pon(m); m.antes.copy(m.M); return m; }
   _pon(m) { m.grupo.updateWorldMatrix(true, false); m.M.copy(m.grupo.matrixWorld); m.I.copy(m.M).invert(); m.e = m.M.getMaxScaleOnAxis(); m.cw.copy(m.c).applyMatrix4(m.M); }
   refresca() { for (const m of this.moviles) { m.antes.copy(m.M); this._pon(m); m.vale = m.grupo.choca !== false && m.grupo.visible; } }
   rayo(x, y, z, dx, dy, dz, max = 100) {
@@ -68,6 +70,7 @@ export class Capitan {
   paso(dt, o, ch) {
     this.transito = Math.max(0, this.transito - dt * 2.6); if (this.quieto) o = NADA;
     if (this.andares && (this.modo === 'andar' || this.modo === 'flotar')) this.andares(dt, o, this); else if (this.modo === 'andar') this._anda(dt, o, ch); else if (this.modo === 'flotar') this._flota(dt, o, ch); else if (this.modo === 'escala') this._trepa(dt, o); else if (this.modo === 'sentado') { const m = Math.abs(o.x) + Math.abs(o.y); if (m < 0.3 && !o.salta) this.suelto = true; else if (this.suelto && this.transito <= 0 && (m > 0.5 || o.salta)) this.levanta(); }
+    if (!(Math.abs(this.pos.x + this.pos.y + this.pos.z + this.vel.x + this.vel.y + this.vel.z) < 1e9)) { this.vel.set(0, 0, 0); this.coloca(this.seguro.x, this.seguro.y, this.seguro.z, this.yaw, this.pitch); }   // un número roto no se arregla solo: se vuelve al último sitio bueno
     if (this.pos.y < this.fondo) { this.cae(); const e = this.seguroEn; if (e?.m.vale) this.seguro.copy(e.p).applyMatrix4(e.m.M); this.coloca(this.seguro.x, this.seguro.y, this.seguro.z, this.yaw, this.pitch); }
     this._camara(dt);
   }

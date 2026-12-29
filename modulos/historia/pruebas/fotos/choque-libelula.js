@@ -1,0 +1,3 @@
+// anillo
+const M = window.motor, { PLAT } = await import('/modulos/historia/sitios/lumen.js'), L = M.sitio.piezas.libelula, malos = []; const e = (t, c) => window.dispatchEvent(new KeyboardEvent(t, { code: c, bubbles: true })); const w = L.raiz ? L.raiz.position : PLAT, out = [];
+for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, x = PLAT.x + Math.sin(a) * 4.9, z = PLAT.z + Math.cos(a) * 4.9; sitio.poner(x, PLAT.y + 0.05, z, a, 0); e('keydown', 'KeyW'); for (let t = 0; t < 90; t++) M.avanzar(1 / 30, false); e('keyup', 'KeyW'); const p = M.capitan.pos; if (!Number.isFinite(p.x + p.y + p.z)) malos.push(i); else out.push(+Math.hypot(p.x - PLAT.x, p.z - PLAT.z).toFixed(1)); } return { malos, out };

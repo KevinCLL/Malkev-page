@@ -1,7 +1,7 @@
 # Contrato de los sitios que se exploran por dentro (historia de las trece sondas)
 
-Versión 0.5 · 29 de diciembre de 2026 · la mantiene el hilo «Crear la historia de las trece sondas».
-**Lo nuevo de la 0.5 está en `CONTRATO-CAPITULOS.md`, sección 9.** La 0.4, en la sección 11: personajes y sondas ya hechos, huecos, rayos de sol, suelos que se curvan, sin aire, luz por zonas. Lo de la 0.3 sigue valiendo tal cual; solo conviene volver a hornear.
+Versión 0.7 · 29 de diciembre de 2026 · la mantiene el hilo «Crear la historia de las trece sondas».
+**Lo nuevo de la 0.7 está al final, en la sección 12.** Lo de la 0.5 y la 0.6, en `CONTRATO-CAPITULOS.md`, secciones 9 y 10. La 0.4, en la sección 11: personajes y sondas ya hechos, huecos, rayos de sol, suelos que se curvan, sin aire, luz por zonas. Lo de la 0.3 sigue valiendo tal cual; solo conviene volver a hornear.
 Lo marcado con ✔ no va a cambiar. Lo marcado con ~ puede ganar opciones, pero lo que pone aquí seguirá valiendo.
 
 Un **sitio** es un faro, una ciudad, un pecio o cualquier lugar en el que se entra andando. Lo construye un módulo pequeño y lo
@@ -299,3 +299,17 @@ En S: `S.libelula({ en, zona, salida })`, `S.cielo({ … })`, `S.marNiebla({ …
 ### Banco
 `&luz=otro.luz.json` usa la luz de otro fichero: sirve para probar un sitio con personajes puestos (`pruebas/telmo-gato.js`) sin volver a hornear.
 
+## 12. Lo nuevo de la 0.7
+
+Nada de esto cambia lo que ya funciona, y no hay que volver a hornear.
+
+- **Un faro que gira** (`ficha.faro: true` y `S.faro({ … })`; ejemplo en `sitios/lumen.js`): dos haces que barren el sitio, con persianas y una silueta que se cruza. Si la ficha no lo pide, el sombreador es el de siempre.
+- `S.luz({ …, lejos: true })`: la luz quieta que se tiene que ver desde muy lejos sin pasar por el horno de cerca.
+- `S.linterna()`: ¿lleva el capitán la linterna encendida?
+- `S.usar({ …, mantener: 1, anillo: () => 0..1 })`: el aro enseña lo que diga la función y mantener pulsado no dispara nada. El capítulo lo lee con `M._bajado` y `M.mirando?.id` (ejemplo: la mecha, en `capitulos/05-polilla.js`).
+- `plancha(forma, { cantos: (p, q) => sí o no })`: qué bordes llevan canto. Un canto enterrado entre dos muros se ve de lado como una raya de puntos: mejor quitarlo.
+- Dos muros en curva que se tocan de canto, con filas distintas, dejan una rendija de puntos. Se arregla solapándolos medio centésimo de radián (`sitios/faro.js`).
+- Un muro redondo sale mucho más barato con `torno(…, { a0, a1 })` por sectores y una `plancha` pequeña en cada puerta que con una sola plancha: en el faro, de 43.000 triángulos a 8.000.
+- `sonda.cara` es ya el punto vivo de la cara. Los avisos y la radio no se pisan en el móvil, y con los dedos hay un botón de pausa arriba a la derecha: no pongas nada ahí.
+- Los triángulos de choque sin área (los polos de una esfera o de una cápsula) se descartan solos: andar de frente contra uno rompía la posición del capitán.
+- El `hz` de `S.sonido.golpe` es un multiplicador (1 = el suyo), no hercios.

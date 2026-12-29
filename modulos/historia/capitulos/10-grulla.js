@@ -56,7 +56,7 @@ export const capitulo = {
     if (!ya) Object.assign(J.puede, { cierra: false, abre: false }); C.musica(NOCHE); let cara = J.cara; C.vigila(() => { if (J.cara !== cara) C.musica((cara = J.cara) > 0 ? NOCHE : DIA); }); sonda.mirar(null); gato.sigue(true); if (ya) co.lapiz.en = null;
 
     // 1 · un barranco que es un pliegue
-    let manos = 0; J.oyen.push((q, d) => { if (!C.vive) return; if (q === 'coge' && !manos++) C.aviso(M.tactil ? 'Sin soltarla, anda hacia atrás. Para soltarla, vuelve a usarla.' : 'Sin soltarla, anda hacia atrás. Con la E la sueltas.'); else if (q === 'suelta' && d.id !== 'loma' && d.k > 0.04 && d.k < 0.97) C.aviso('Se queda como la dejas. Tira un poco más.'); });
+    let manos = 0, caidas = 0; J.oyen.push((q, d) => { if (!C.vive) return; if (q === 'caida' && !caidas++ && !ya) C.aparte(() => C.radio([0.5, ['ada', 'Nadie se había caído nunca en el Atlas. Lo anoto.']])); if (q === 'coge' && !manos++) C.aviso(M.tactil ? 'Sin soltarla, anda hacia atrás. Para soltarla, vuelve a usarla.' : 'Sin soltarla, anda hacia atrás. Con la E la sueltas.'); else if (q === 'suelta' && d.id !== 'loma' && d.k > 0.04 && d.k < 0.97) C.aviso('Se queda como la dejas. Tira un poco más.'); });
     await C.paso('barranco', async () => {
       C.rumbo('Cruza el barranco.');
       C.deCamino([
@@ -98,7 +98,7 @@ export const capitulo = {
       let volteado = J.cara < 0, bajado = false, salta = 0; const pasos = [J.pasos.loma, J.pasos['loma-izquierda']], c = S.capitan.pos, v = V(THREE), d = Q => v.setFromMatrixPosition(Q.g.matrixWorld).distanceTo(c), cercano = () => d(pasos[0]) < d(pasos[1]) ? pasos[0] : pasos[1];
       C.vigila(() => { if (C.enPaso !== 'dorso') return; if (J.desliza?.i === oreja && J.desliza.v > 4) salta = 1; const i = J.aqui?.i ?? 0; C.rumbo(J.ocupado || J.desliza ? null : J.cara > 0 ? i === pico ? null : doblada() ? 'Sigue el doblez hasta el borde de la hoja.' : 'Vuelve a doblar la meseta.' : i < pico ? 'Baja por la cuesta hasta la otra punta.' : 'Da la vuelta por el borde.'); });
       // Sputnik pasa primero, andando por el canto
-      C.aparte(async () => { await C.hasta(() => J.cara > 0 && !J.ocupado && doblada() && gato.visible && gato.modo === 'sigue' && d(cercano()) < 9); if (C.enPaso !== 'dorso') return; await co.porElCanto(cercano()); if (!volteado) await C.radio([['sputnik', 'Mrrau. «Aquí debajo también hay suelo.»', medio('desde debajo')]]); });
+      C.aparte(async () => { await C.hasta(() => J.cara > 0 && !J.ocupado && doblada() && gato.visible && gato.modo === 'sigue' && d(cercano()) < 9); if (C.enPaso !== 'dorso') return; await co.porElCanto(cercano()); if (!volteado) await C.radio([['sputnik', 'Mrrau. «Aquí debajo también hay suelo.»']]); });
       co.delante = q => q === 'para' ? 3.2 : q === 'cara' ? 1.7 : 0; const oye = q => { if (!C.vive || C.enPaso !== 'dorso') return; if (q === 'cara' && J.cara < 0) volteado = true; if (q === 'para' && J.cara < 0 && J.aqui?.i === pico && salta) bajado = true; }; J.oyen.push(oye);
       C.deCamino([
         { cuando: () => J.cara < 0 && !J.ocupado, tras: 0.9, di: [['vega', 'Estás de pie en el mapa. El cielo de antes lo tienes debajo.'], ['ada', 'Hoja Revel, por delante. Hola. A esta sí la conozco.']] },

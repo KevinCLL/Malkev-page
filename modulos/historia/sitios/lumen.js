@@ -173,7 +173,7 @@ export async function construir(S) {
   const FL = 120; S.luz({ x: 0, y: L.y, z: 0, color: '#fff7e1', fuerza: FL, alcance: 6000, grupo: 'faro', radio: 0.42, lejos: true });
   S.luz({ x: 0, y: H + 2.32, z: 0, color: '#fff1c8', fuerza: 2.4, alcance: 5, radio: 0.25, cono: [0.3, 0.74] }); S.luz({ x: 0, y: H + 1.9, z: 0, color: '#b9a0ff', fuerza: 0.5, alcance: 4, radio: 0.3, hacia: [0, 1, 0], cono: [0.6, 1.3], sinSombra: true });
   for (let i = 0; i < 5; i++) S.luz({ x: 0, y: 0.9 + i * 2.7, z: 0, color: '#9fe8dc', fuerza: 0.22, alcance: 5, grupo: 'eter', radio: 0.09, sinSombra: true }); S.luz({ x: 0, y: 1.9, z: 1.0, color: '#ffd9a4', fuerza: 0.7, alcance: 9, radio: 0.12 });
-  S.exposicion(0.55, 2.7); S.niebla({ color: '#352b58', desde: 60, hasta: 620 });
+  F.tubo.forEach(t => { t.brillo = 0.5; }); S.exposicion(0.55, 2.7); S.niebla({ color: '#352b58', desde: 60, hasta: 620 });
   const cielo = S.cielo({ arriba: '#07050f', horizonte: '#352b58', abajo: '#1d1733', caida: 4.2, estrellas: 3400, brillo: 0.7, titilan: true, suelo: -0.05, nebulosa: { fuerza: 0.08, a: '#5a4488', b: '#a98fd0', eje: [0.3, 0.5, 0.8] }, planetas: [{ dir: PABILO.toArray(), radio: 0.95, a: '#a89fc4', b: '#fbf7ff', brillo: 1.5 }], luzPlanetas: V(0.2, 0.75, 0).addScaledVector(HOR, -0.7).toArray(), ventana: VENTANA });
   const aro = S.horno ? null : S.propio(anillo(cielo.ruido), { cubre: true }), agua = S.horno ? null : S.propio(mar(S, cielo, S.azar('mar')), { zona: '' }); agua?.aro(LUZARO, V(0.863, 0.76, 1).multiplyScalar(0.17));
 
@@ -195,7 +195,7 @@ export async function construir(S) {
       // el farol
       const q = farol.luz, tem = q * (0.93 + 0.05 * Math.sin(t * 11.3) + 0.04 * Math.sin(t * 17.9 + 1)); llama.visible = q > 0.004; llama.brillo = 0.35 + 0.65 * q; llama.scale.set(0.45 + 0.6 * q, 0.25 + 0.9 * tem, 0.45 + 0.6 * q); lf.fuerza = tem * 0.95; df.pon(0, { k: q > 0.004 ? 0.1 + tem * 0.5 : 0, tam: 0.22 + 0.4 * q });
       // los ojos se hacen a lo oscuro en unos segundos, y lo pierden en uno
-      const cr = lim(mio * 3) + lim(lf.fuerza * 2.2 / (1 + c.distanceToSquared(farol.foco) * 0.08)) + (S.linterna?.() ? 1 : 0) + (dc < 2 && c.y > H - 1 ? 1 : 0); luces.ojos = lim(luces.ojos + (cr > 0.06 ? -dt / 0.9 : dt / 6.5)); const o = luces.ojos * luces.ojos * (3 - 2 * luces.ojos); if (dc > 1.95) S.exposicion(0.55, mez(1.05, 1.85, o)); else S.exposicion(0.55, 2.4);
+      const cr = lim(mio * 3) + lim(lf.fuerza * 2.2 / (1 + c.distanceToSquared(farol.foco) * 0.08)) + (S.linterna?.() ? 1 : 0) + (dc < 2 && c.y > H - 1 ? 1 : 0); luces.ojos = lim(luces.ojos + (cr > 0.06 ? -dt / 0.9 : dt / 6.5)); const o = luces.ojos * luces.ojos * (3 - 2 * luces.ojos); if (dc > 1.95) S.exposicion(0.55, mez(1.05, 1.85, o)); else S.exposicion(0.5, c.y > H - 0.4 ? 1.5 : 0.8);
       for (let i = 0; i < cien; i++) { const s = lim((luces.salen * 1.08 - turno[i]) * 12), k = (0.045 + 0.95 * o * luces.tope) * s, v = 0.9 + 0.1 * Math.sin(t * (1.3 + sitios[i].semilla * 2) + i); chispa.pon(i, { k: k * v }); col.pon(i, lim(o * 1.25 - 0.25) * luces.tope * s * v * sitios[i].sube); }
       charco?.pon(0.1 + 0.9 * o * luces.tope, luces.salen); if (cielo) { cielo.puntos.uniforms.uBrillo.value = 0.62 + 0.8 * o; cielo.boveda.uniforms.uNube.value = 0.08 + 0.13 * o; aroU.uK.value = 0.24 + 0.1 * o; }
     },
