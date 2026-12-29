@@ -7,6 +7,18 @@ import { LADO } from './plano.js';
 export const cerca = (x, c) => x - LADO * Math.round((x - c) / LADO);
 /** Los uniform de la arena que hacen falta para alumbrar igual que ella. */
 export const lucesDe = (arena) => { const u = arena.uniformes; return { uSolN: u.uSolN, uSolC: u.uSolC, uLunaN: u.uLunaN, uLunaC: u.uLunaC, uCieloA: u.uCieloA, uSueloA: u.uSueloA, uRuido: { value: ruidoComun() } }; };
+/** La luz de lo que se mueve lejos del campamento, donde no hay nada horneado: el cielo, el suelo, Violante y Crítico, con la duna que los tape. Entre los 30 y los 44 metros se pasa de una a otra. */
+export function luzDeFuera(S, arena, alto) {
+  const u = arena.uniformes, A = Array.from({ length: 6 }, () => new THREE.Vector3()), D = new THREE.Vector4(), E = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], luma = (c) => c.x * 0.2126 + c.y * 0.7152 + c.z * 0.0722; let dentro = false;
+  const llega = (p, d) => { let k = 1; for (let i = 1, t = 1.2; i <= 9; i++, t *= 1.55) { const s = p.y + d.y * t - alto(p.x + d.x * t, p.z + d.z * t); k = Math.min(k, 0.5 + s / (0.06 * t + 0.2)); if (k <= 0) return 0; } return Math.min(1, k); };
+  S.alumbra((p, amb, dir) => {
+    if (dentro) return false; const r = Math.hypot(p.x - LADO * Math.round(p.x / LADO), p.z - LADO * Math.round(p.z / LADO)), k = Math.max(0, Math.min(1, (r - 30) / 14)); if (k <= 0) return false;
+    const sol = u.uSolN.value, luna = u.uLunaN.value, cs = u.uSolC.value, cl = u.uLunaC.value, ks = luma(cs) > 0.002 && sol.y > 0 ? llega(p, sol) : 0, kl = luma(cl) > 0.002 ? llega(p, luna) : 0, W = k < 1 ? A : amb;
+    E.forEach(([x, y, z], i) => W[i].lerpVectors(u.uSueloA.value, u.uCieloA.value, y * 0.5 + 0.5).addScaledVector(cs, ks * Math.max(0, x * sol.x + y * sol.y + z * sol.z)).addScaledVector(cl, kl * Math.max(0, x * luna.x + y * luna.y + z * luna.z)));
+    const L = W.map(luma), dx = L[0] - L[1], dy = L[2] - L[3], dz = L[4] - L[5], m = Math.hypot(dx, dy, dz) || 1, s = L.reduce((a, b) => a + b, 0) || 1; D.set(dx / m, dy / m, dz / m, Math.min(1, m / s * 1.6));
+    if (k < 1) { dentro = true; S.luzEn(p, amb, dir); dentro = false; const e = k * k * (3 - 2 * k); amb.forEach((v, i) => v.lerp(A[i], e)); dir?.lerp(D, e); } else dir?.copy(D); return true;
+  });
+}
 export const GLSL_NOCHE = (glsl) => /* glsl */`
 ${glsl}
 uniform vec3 uSolN,uSolC,uLunaN,uLunaC,uCieloA,uSueloA; uniform sampler2D uRuido;

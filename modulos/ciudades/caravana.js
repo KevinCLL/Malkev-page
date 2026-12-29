@@ -7,6 +7,7 @@ import { levantar, alturaDe } from './caravana/dunas.js';
 import { texturas, trocear, crearManta, suelo } from './caravana/manta.js';
 import { crearArena } from './caravana/arena.js';
 import { crearOcaso } from './caravana/ocaso.js';
+import { luzDeFuera } from './caravana/noche.js';
 import { nuevasLonas } from './caravana/lonas.js';
 import { sueloHorno, crearSombras } from './caravana/sombras.js';
 import { casas } from './caravana/casas.js';
@@ -41,7 +42,8 @@ export async function construir(S) {
   const manta = crearManta(trozos, bajo ? [24, 60, 120, 240] : [36, 85, 170, 330]), arena = crearArena(S, cielo, { A: T.A, B: T.B, sol: VIOLANTE, luna: CRITICO, manta }); S.propio(arena.malla); S.alAcabar(() => arena.suelta()); K.arena = arena; K.alto = (x, z) => alto(x, z) + arena.bulto(x, z); K.cielo = cielo; arena.sigue(ficha.entrada.x, ficha.entrada.z, true);
   const ocaso = K.ocaso = crearOcaso(S, { cielo, arena });
   K.piezas.arena = arena; K.piezas.cielo = cielo; K.piezas.ocaso = ocaso; crearSombras(S, { arena, suelos }); { const { uCuerA, uCuerB, uCuerCaja, uFuegoP } = arena.uniformes; K.lonas = L.junta({ uCuerA, uCuerB, uCuerCaja, uFuegoP }); K.lonas.uFlor.value.set(K.flor.x, K.flor.z, K.flor.r, 0); }
-  const fuego = K.fuego = crearHoguera(S, K); huellasViejas(K); K.piezas.hoguera = fuego; K.piezas.casas = K.casas; K.piezas.alto = K.alto; borde(S, K);
+  luzDeFuera(S, arena, alto);
+  const fuego = K.fuego = crearHoguera(S, K); huellasViejas(K); K.piezas.hoguera = fuego; K.piezas.casas = K.casas; K.piezas.alto = K.alto; K.piezas.teatro = K.teatro; borde(S, K);
   S.progreso(0.45, 'Llamando a la gente'); await gente(S, K); K.piezas.gente = K.gente; S.progreso(0.6, 'Encendiendo faroles'); K.piezas.faroles = K.faroles = await faroles(S, K); vida(S, K); usos(S, K);
   return { puntos: K.puntos, piezas: K.piezas, actualizar(dt, t) { cielo.actualizar(dt); ocaso.actualizar(dt); fuego.actualizar(dt); const c = S.capitan.pos; arena.sigue(c.x, c.z); for (const f of K.cada) f(dt, t); } };
 }

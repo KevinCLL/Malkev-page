@@ -9,7 +9,7 @@ import { cerca } from './noche.js';
 const SUBE = [7, -1, -11, -23, -27, -9, 38, 70], GIRA = [30, 22, 12, 2, -8, -14, -18, -20], G = Math.PI / 180;
 
 export function crearBallena(S, { arena, alto, polvo }) {
-  const L = 27, c = crearCetaceo(S, { largo: L, luz: '#9db8ff', semilla: 'la del cuento', tono: '#262c56', iris: '#dba24a' }), u = c.uniformes, luna = new THREE.Color(), son = S.sonido, az = S.azar('la ballena de la duna'), B = arena.uniformes.uBulto.value, uB = arena.uniformes.uBultos;
+  const L = 27, c = crearCetaceo(S, { largo: L, luz: '#9db8ff', semilla: 'la del cuento', tono: '#262c56', iris: '#dba24a' }), u = c.uniformes, luna = V(), son = S.sonido, az = S.azar('la ballena de la duna'), B = arena.uniformes.uBulto.value, uB = arena.uniformes.uBultos;
   u.uSolDir = { value: arena.uniformes.uLunaN.value }; u.uSolColor = { value: luna }; u.uGrupos = { value: new THREE.Vector4(1, 1, 1, 1) }; c.objeto.visible = false; S.propio(c.objeto, { zona: '' }); const luz = S.luzViva({ x: 0, y: -50, z: 0, color: '#8fb4ff', fuerza: 0, alcance: 17 });
   const topes = [[0.10, 2.3], [0.24, 2.7], [0.38, 2.6], [0.50, 2.2], [0.60, 1.6]].map(([s, r]) => { const m = S.movil([[torno([[r, -3], [r, 0], [r * 0.86, r * 0.5], [r * 0.5, r * 0.86], [0, r]], 12), { tipo: 'liso', color: '#262c56' }]], null, { choca: true, invisible: true, en: { x: 0, y: -60, z: 0 }, id: 'lomo' }); m.visible = false; return { s, m }; });
   // reposo, en su propio marco: el morro hacia +X y quien mira, en +Z
