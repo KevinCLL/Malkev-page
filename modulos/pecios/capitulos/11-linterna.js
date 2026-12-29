@@ -233,7 +233,7 @@ async function dentro(C, pasa) {
     C.rumbo('Coge el carrete.'); C.pistas([[35, 'vega', 'Hay una mesa a la derecha, bajo la bombilla. Encima, el carrete.']]); await C.hasta(() => carrete.lleva);
   }, { hecho: () => carrete.coge() });
   for (const [i, s] of CAMINO.entries()) await C.paso(s, async () => {
-    let era = ''; const quita = C.vigila(() => { const q = bombillas.con(s) ? 'ya' : cruces.dentro ? era : sala() === s ? 'cuelga' : !bombillas.con(sala()) ? 'otra' : sala() === 'rellano' && !i ? 'abre' : 'sigue'; if (q === era) return; era = q; C.rumbo({ ya: null, cuelga: 'Cuelga una bombilla.', otra: 'Cuelga una bombilla, o vuelve por donde venías.', abre: 'Abre el armario.', sigue: 'Sigue a Sputnik.' }[q]); C.pistas(q === 'cuelga' ? AYUDA[s] : q === 'sigue' ? [[35, 'sputnik', 'Mau. «Es la puerta donde estoy sentado. Siempre es esa.»']] : null); });
+    let era = ''; const quita = C.vigila(() => { const q = bombillas.con(s) ? 'ya' : cruces.dentro ? era : sala() === s ? 'cuelga' : !bombillas.con(sala()) ? 'otra' : sala() === 'rellano' && !i ? 'abre' : 'sigue'; if (q === era) return; era = q; C.rumbo({ ya: null, cuelga: 'Cuelga una bombilla.', otra: 'Cuelga una bombilla, o vuelve por donde venías.', abre: 'Abre el armario.', sigue: 'Sigue a Sputnik.' }[q]); C.pistas(q === 'cuelga' ? AYUDA[s] : q === 'sigue' ? [[35, 'sputnik', 'Mau. «Es la puerta donde estoy sentado. Siempre es esa.»']] : q === 'abre' ? [[35, 'vega', 'Enfrente, donde está el gato. Pone «Armario», y con luz los letreros no mienten.']] : null); });
     await C.hasta(() => bombillas.con(s)); quita();
   }, { hecho: () => bombillas.cuelga(s), en: () => i ? entra(CAMINO[i - 1]) : { x: 0, y: 0, z: -1.15, yaw: 0 } });
 
@@ -320,7 +320,8 @@ async function dentro(C, pasa) {
   }, { hecho: () => { if (E.abre) caja.abre(); }, en: ante });
 
   // ——— un momento ———
-  const seFue = () => { carrete.posa(null); sonda.visible = false; sonda.foco = foco.v = 0; lleva3(null); for (const m of nuevas) m.visible = false; recuerdo.grupo.visible = false; caja.libre = fondo.libre = true; gastadas(); abierto.visible = cerrado.visible = false; };
+  /** Ya no está. Su foco solo se entera mientras se la ve: se apaga donde nadie mira y después se quita. */
+  const seFue = () => { carrete.posa(null); fija = null; sonda.foco = foco.v = 0; sonda.en({ x: X0, y: -40, z: 0 }); C.aparte(async () => { await C.espera(0.2); sonda.visible = false; }); lleva3(null); for (const m of nuevas) m.visible = false; recuerdo.grupo.visible = false; caja.libre = fondo.libre = true; gastadas(); abierto.visible = cerrado.visible = false; };
   await C.paso('adios', async () => {
     foco.v = 0.3; C.rumbo(null); C.M.enCharla = true; fija = recuerdo.grupo.position; await va([[-0.72, -4.2]]); await encara(recuerdo.grupo.position, 0.6); C.M.enCharla = false; await C.espera(0.4); await alCapitan();
     await habla([['sonda', 'Toma. Es para ti.'], ['sonda', 'La cerré el primer día, para quien viniera.', { mira: recuerdo.grupo }]]); recuerdo.usar.activo = true; C.rumbo('Coge la caja pequeña.'); C.pistas([[25, 'sonda', 'La del lazo. Encima de las pilas.']]); fija = recuerdo.grupo.position; await C.coge(recuerdo); C.recuerdo(); C.rumbo(null); C.pistas(null); recuerdo.usar.activo = false; await alCapitan();
