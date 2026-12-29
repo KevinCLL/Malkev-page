@@ -1,4 +1,0 @@
-<!doctype html><body style="margin:0;background:#221a3a"><canvas id=h width=800 height=1000></canvas><div id=p></div><script type=module>
-import { pintaHoja, papelDe, CELDAS } from '/modulos/historia/historia/pliegues.js';
-const g=document.getElementById('h').getContext('2d'); const t=performance.now(); pintaHoja(g,{lado:200}); document.title=(performance.now()-t).toFixed(0)+' ms'; const p=document.getElementById('p'); for(const id of ['farolillo','lirio']) p.append(papelDe(id,{ancho:400})); window.listo=1;
-</script>

@@ -66,10 +66,15 @@ const RECETAS = {
     for (let i = 0; i < h.length; i++) h[i] = bu(a.d1[i]) * 0.55 + bu(b.d1[i]) * 0.32 + bu(c.d1[i]) * 0.16;
     return { h, k: 15, c: i => 0.12 + h[i] * 0.42 + (n[i] - 0.5) * 0.5, r: i => 0.4 + (n[i] - 0.5) * 0.6 + h[i] * 0.1 };
   },
-  hielo: L => {   // grietas finas dentro de un vidrio desigual
-    const w = ruido(L, 71, 4, 4, 5), c = celdas(L, 72, 7), n = ruido(L, 73, 16, 16, 4), h = new Float32Array(L * L), g = new Float32Array(L * L);
-    for (let i = 0; i < h.length; i++) { const d = c.d2[i] - c.d1[i] + (n[i] - 0.5) * 0.16; g[i] = suave(0.05, 0, Math.abs(d)); h[i] = w[i] * 0.9 - g[i] * 0.3; }
-    return { h, k: 10, c: i => 0.38 + (w[i] - 0.5) * 0.8 + g[i] * 0.55, r: i => 0.42 + g[i] * 0.55 + (n[i] - 0.5) * 0.5 };
+  hielo: L => {   // hielo viejo: nubes de aire, tajos con su velo a un lado y burbujas en fila
+    const w = ruido(L, 71, 4, 4, 5), n = ruido(L, 73, 14, 14, 4), q = ruido(L, 74, 3, 3, 4), r = azar(75), v = new Float32Array(L * L), g = new Float32Array(L * L), h = new Float32Array(L * L), u = L / 512, en = (x, y) => (((y | 0) % L + L) % L) * L + ((x | 0) % L + L) % L;
+    for (let k = 0; k < 17; k++) {   // cada tajo es una línea fina; por un lado se le ve la cara, que se apaga poco a poco
+      let x = r() * L, y = r() * L, a = r() * 6.283; const largo = (90 + r() * r() * 420) * u, cv = (r() - 0.5) * 0.007 / u, f = 0.45 + r() * 0.55, velo = (6 + r() * 30) * u, lado = r() < 0.5 ? 1 : -1;
+      for (let i = 0; i < largo; i++, a += cv + (r() - 0.5) * 0.05) { x += Math.cos(a); y += Math.sin(a); const k = en(x, y), t = Math.sin(i / largo * 3.1416) * suave(0.34, 0.5, n[k]); if (t < 0.03) continue; g[k] = Math.max(g[k], f * t); g[en(x + 0.8, y)] = Math.max(g[en(x + 0.8, y)], f * t * 0.5); const px = -Math.sin(a) * lado, py = Math.cos(a) * lado; for (let d = 1; d < velo * t; d++) { const o = en(x + px * d, y + py * d), b = f * 0.5 * t * (1 - d / (velo * t)) * (0.5 + n[o]); if (b > v[o]) v[o] = b; } }
+    }
+    for (let k = 0; k < 46; k++) { let x = r() * L, y = r() * L; const m = 2 + r() * 12 | 0; for (let i = 0; i < m; i++) { const R = (0.7 + r() * 1.7) * u; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (a * a + b * b < R * R) v[en(x + a, y + b)] = Math.max(v[en(x + a, y + b)], 0.5); y += (3 + r() * 9) * u; x += (r() - 0.5) * 4 * u; } }
+    for (let i = 0; i < h.length; i++) h[i] = w[i] * 0.8 + q[i] * 0.5 - g[i] * 0.16;
+    return { h, k: 10, c: i => 0.34 + (w[i] - 0.5) * 0.7 + (q[i] - 0.5) * 0.4 + g[i] * 0.42 + v[i] * 0.42, r: i => 0.40 + g[i] * 0.3 + v[i] * 0.35 + (n[i] - 0.5) * 0.45 };
   },
   papel: L => { const a = ruido(L, 81, 30, 30, 4, 0.7), b = ruido(L, 82, 3, 3, 4); return { h: a, k: 5, c: i => 0.5 + (a[i] - 0.5) * 0.7 + (b[i] - 0.5) * 0.9, r: i => 0.5 + (a[i] - 0.5) * 0.4 }; },
   arena: L => {   // ondas del viento y grano

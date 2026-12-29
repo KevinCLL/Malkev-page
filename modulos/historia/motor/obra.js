@@ -112,6 +112,8 @@ export class TablaPiezas {
   textura() { const h = Math.max(1, Math.ceil(this.n / 128)), a = new Float32Array(256 * h * 4); a.set(this.t.a.subarray(0, this.t.n)); const x = new THREE.DataTexture(a, 256, h, THREE.RGBAFormat, THREE.FloatType); x.needsUpdate = true; return x; }
 }
 
+/** En centésimas, y sin quedarse justo en el filo entre dos. */
+const cm = x => { const k = x * 100, r = Math.round(k); return Math.abs(Math.abs(k - Math.trunc(k)) - 0.5) < 1e-3 ? Math.trunc(k) : r; };
 export class Obra {
   constructor({ finura = 0.5, celda = 30 } = {}) { this.finura = finura; this.celda = celda; this.piezas = []; this.tabla = new TablaPiezas(); this.tejido = new Tejido(); this.luces = []; this.grupos = ['base']; this.choques = new Tira(Float32Array, 9 * 4096); this.suelos = new Tira(Uint8Array, 4096); this.cerrada = false; }
   grupo(g = 'base') { let i = this.grupos.indexOf(g); if (i < 0) { if (this.grupos.length >= 4) throw new Error(`no caben más de 4 grupos de luz: «${g}»`); i = this.grupos.push(g) - 1; } return i; }
@@ -131,7 +133,9 @@ export class Obra {
     }
     this.tejido.cierra(); this.choques = this.choques.fin(); this.suelos = this.suelos.fin(); this.cerrada = true;
     // la huella de todo: si no casa con la del fichero de luz, es que el sitio ha cambiado desde que se horneó
-    let h = 2166136261; const pos = this.tejido.pos; for (let i = 0; i < pos.length; i++) h = Math.imul(h ^ Math.round(pos[i] * 500), 16777619); for (const l of this.luces) for (const x of Object.values(l)) for (const y of [].concat(x)) h = Math.imul(h ^ (typeof y === 'number' ? Math.round(y * 1000) : String(y).length), 16777619);
+    // (en milímetros y con sitio para el redondeo: el seno y el coseno no dan el mismo último decimal en todas partes)
+    let h = 2166136261; const pos = this.tejido.pos, mete = x => { h = Math.imul(h ^ x, 16777619); }; for (const p of this.piezas) { const a = p.r.v0 ?? 0, z = p.r.v1 ?? a; let sx = 0, sy = 0, sz = 0; for (let i = a; i < z; i++) { sx += pos[i * 3]; sy += pos[i * 3 + 1]; sz += pos[i * 3 + 2]; } const n = Math.max(1, z - a); mete(z - a); mete(cm(sx / n)); mete(cm(sy / n)); mete(cm(sz / n)); }
+    for (const l of this.luces) for (const x of Object.values(l)) for (const y of [].concat(x)) mete(typeof y === 'number' ? cm(y) : String(y).length);
     this.huella = `${this.tejido.vertices}-${(h >>> 0).toString(36)}`; return this;
   }
   /** Las mallas: una por zona (y por trozo de terreno, si el sitio es grande) y clase. `luz` trae los bytes de cada grupo y la dirección. */

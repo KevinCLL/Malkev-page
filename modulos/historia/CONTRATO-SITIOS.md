@@ -1,7 +1,7 @@
 # Contrato de los sitios que se exploran por dentro (historia de las trece sondas)
 
-Versión 0.4 · 29 de diciembre de 2026 · la mantiene el hilo «Crear la historia de las trece sondas».
-**La 0.4 está en la sección 11**: personajes y sondas ya hechos, huecos, rayos de sol, suelos que se curvan, sin aire, luz por zonas. Lo de la 0.3 sigue valiendo tal cual; solo conviene volver a hornear.
+Versión 0.5 · 29 de diciembre de 2026 · la mantiene el hilo «Crear la historia de las trece sondas».
+**Lo nuevo de la 0.5 está en `CONTRATO-CAPITULOS.md`, sección 9.** La 0.4, en la sección 11: personajes y sondas ya hechos, huecos, rayos de sol, suelos que se curvan, sin aire, luz por zonas. Lo de la 0.3 sigue valiendo tal cual; solo conviene volver a hornear.
 Lo marcado con ✔ no va a cambiar. Lo marcado con ~ puede ganar opciones, pero lo que pone aquí seguirá valiendo.
 
 Un **sitio** es un faro, una ciudad, un pecio o cualquier lugar en el que se entra andando. Lo construye un módulo pequeño y lo

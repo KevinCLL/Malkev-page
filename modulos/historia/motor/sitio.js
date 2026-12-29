@@ -26,7 +26,7 @@ class Papel {
 
 export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, respiro = async () => {}, progreso = () => {} }) {
   const vivo = !!motor, obra = new Obra({ finura: ficha.finura ?? 0.5, celda: ficha.celda ?? 30 }), papel = new Papel(ficha.papel ?? 2048);
-  const R = { obra, papel, moviles: [], vivas: [], usables: [], zonas: [], propios: [], oidos: new Map(), pantallas: [], tareas: new Set(), asientos: [], fondos: [], niebla: null, salidas: [], flotantes: [], grupos: { base: { v: 1, a: 1, s: 1 } }, haces: [], sombras: [], alAcabar: [], rayos: [], huecos: [], figuras: [], alumbra: null, alPisar: null, horneados: 0 };
+  const R = { obra, papel, moviles: [], vivas: [], usables: [], zonas: [], propios: [], oidos: new Map(), pantallas: [], tareas: new Set(), asientos: [], fondos: [], niebla: null, salidas: [], flotantes: [], grupos: { base: { v: 1, a: 1, s: 1 } }, haces: [], sombras: [], alAcabar: [], rayos: [], huecos: [], figuras: [], alumbra: null, alPisar: null, alTrasladar: [], horneados: 0 };
   const nada = () => {}, S = { ficha, paleta: PALETA, estado, guardar, glsl: ficha.rayos ? GLSL + glslRayos(Math.min(ficha.rayos, RAYOS_MAX)) : GLSL, uniformes: motor?.uniformes ?? {}, calidad: motor?.calidad ?? 'alto', azar, respiro, progreso, lineal, matriz, THREE, horno: !vivo };
 
   // ——— geometría ———
@@ -84,6 +84,14 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   S.andares = f => { if (vivo) { motor.capitan.andares = f; motor.capitan.girada = !!f; if (!f) motor.capitan.base.identity(); } };
   /** Aviso de cada pisada: `f({ quien: 'capitan' | 'gato', en, yaw, pie: −1 | 1, fuerza, suelo })`. Para dejar huellas propias. */
   S.alPisar = f => { R.alPisar = f; };
+  /** Lleva al capitán de un sitio a otro que se ve igual, en plena marcha y sin que se note: `de` y `a` son la misma pieza en los dos sitios ({ x, y, z, ry } o Matrix4). El gato va con él, o se le pone al lado si se había quedado atrás. */
+  S.traslada = ({ de, a }) => vivo && motor.traslada(new THREE.Matrix4().multiplyMatrices(matriz(a), matriz(de).clone().invert()));
+  /** Para lo que tenga que seguir al capitán en un traslado: `f(T, dondeEstaba)`. */
+  S.alTrasladar = f => { R.alTrasladar.push(f); };
+  /** Para los pies del capitán (sigue mirando). Quien ata, desata. */
+  S.atar = si => { if (vivo) motor.atado = !!si; };
+  /** Quita o pone el aire en marcha: sin él, todo suena sordo y se oye la respiración del casco. */
+  S.vacio = si => { if (vivo) motor.sonido.vacio(!!si); };
   S.pisa = d => R.alPisar?.(d); S.tiempo = () => motor?.tiempo ?? 0;
   /** Cosas ya hechas que sirven en más de un sitio. En el horno no pintan nada. */
   S.libelula = op => ponerLibelula(S, op);

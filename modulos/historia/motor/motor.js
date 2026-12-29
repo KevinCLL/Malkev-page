@@ -59,6 +59,8 @@ export function crearMotor({ lienzo, contenedor, audio = null, calidad = 'alto',
   M.rumbo = (x, y, z) => { const d = V3(x, y, z); if (capitan.girada) d.applyQuaternion(capitan.base.clone().invert()); return [Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z))]; };
   M.mirarPunto = (p, seg) => { const c = camara.position; return M.mirarA(...M.rumbo(p.x - c.x, p.y - c.y, p.z - c.z), seg); };
   M.gravedad = (g, seg = 0) => { if (seg <= 0) { gObj = null; capitan.gravedad(g); } else gObj = { a: capitan.g, b: g, t: 0, s: seg }; M.g = g; }; M.niebla = o => { const c = new THREE.Color(o.color); uniformes.uNieblaColor.value.set(c.r, c.g, c.b).multiplyScalar(o.fuerza ?? 1); uniformes.uNieblaDist.value.set(o.desde ?? 0, o.hasta ?? 0); };
+  /** Cambia al capitán de sitio en marcha, sin fundido: `T` es lo que lleva del punto de salida al de llegada. */
+  M.traslada = T => { const antes = capitan.pos.clone(), g = capitan.traslada(T); uniformes.uLinternaDir.value.applyQuaternion(g); if (girar) girar.y0 += Math.atan2(T.elements[8], T.elements[10]); for (const f of sitio?.R.alTrasladar || []) f(T, antes); pasoZonas(false); return true; };
   M.faro = o => { faro = o; if (o) uniformes.uFaroColor.value.set(...(o.rgb || [1, 0.97, 0.88])); else uniformes.uFaroPos.value.w = 0; }; const dormirMundo = s => new Promise(ok => { if (s <= 0) return ok(); esperas.push({ t: s, ok }); }); const esperas = []; M.espera = dormirMundo;
 
   // ——— pausa y ajustes ———

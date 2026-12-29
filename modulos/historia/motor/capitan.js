@@ -41,10 +41,10 @@ export class Choques {
 export class Capitan {
   constructor(camara) {
     this.camara = camara; this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.g = 1; this.modo = 'andar'; this.enSuelo = false; this.suelo = 0; this.andar = 3.1; this.correr = 5.4; this.quieto = false;
-    this.ojo = OJO; this.balanceo = 0; this.fase = 0; this.hundido = 0; this.vhund = 0; this.altura = 0; this.seguro = new THREE.Vector3(); this.tSeguro = 0; this.apoyo = null; this.limite = null; this.mira = new THREE.Vector3(0, 0, -1); this.calma = false; this.avance = 0; this.asiento = null; this.escala = null; this.transito = 0; this.desde = new THREE.Vector3(); this.pisa = () => {}; this.cae = () => {}; this.fondo = -1e9; this.cabeza = new THREE.Vector3();
+    this.ojo = OJO; this.balanceo = 0; this.fase = 0; this.hundido = 0; this.vhund = 0; this.altura = 0; this.seguro = new THREE.Vector3(); this.seguroEn = null; this.tSeguro = 0; this.apoyo = null; this.limite = null; this.mira = new THREE.Vector3(0, 0, -1); this.calma = false; this.avance = 0; this.asiento = null; this.escala = null; this.transito = 0; this.desde = new THREE.Vector3(); this.pisa = () => {}; this.cae = () => {}; this.fondo = -1e9; this.cabeza = new THREE.Vector3();
     this.base = new THREE.Quaternion(); this.girada = false; this.andares = null;   // `base`: hacia dónde cae «arriba» (S.andares); quieta, no cambia nada
   }
-  coloca(x, y, z, yaw = this.yaw, pitch = 0) { this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = pitch; this.altura = y; this.seguro.copy(this.pos); this.apoyo = null; if (this.modo === 'sentado' || this.modo === 'escala') this.modo = this.g > 0.02 ? 'andar' : 'flotar'; this.asiento = null; this.escala = null; this.transito = 0; this.camaraYa(); }
+  coloca(x, y, z, yaw = this.yaw, pitch = 0) { this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = pitch; this.altura = y; this.seguro.copy(this.pos); this.seguroEn = null; this.apoyo = null; if (this.modo === 'sentado' || this.modo === 'escala') this.modo = this.g > 0.02 ? 'andar' : 'flotar'; this.asiento = null; this.escala = null; this.transito = 0; this.camaraYa(); }
   get sentado() { return this.modo === 'sentado'; }
   gira(dyaw, dpitch) { this.yaw += dyaw; this.pitch = lim(this.pitch + dpitch, -1.5, 1.5); }
   gravedad(g) { this.g = g; if (this.modo === 'andar' && g <= 0.02) { this.modo = 'flotar'; this.enSuelo = false; } else if (this.modo === 'flotar' && g > 0.02) { this.modo = 'andar'; this.altura = this.pos.y; } }
@@ -53,6 +53,11 @@ export class Capitan {
   trepa(e) { this.escala = e; this.modo = 'escala'; this.vel.set(0, 0, 0); const l = w.subVectors(e.arriba, e.abajo).length(); e.k = lim(v.subVectors(this.pos, e.abajo).dot(w) / (l * l), 0.02, 0.98); this.desde.copy(this.camara.position); this.transito = 1; }
   suelta(k = 0) { const e = this.escala; if (!e) return; this.modo = this.g > 0.02 ? 'andar' : 'flotar'; this.escala = null; if (k > 0) this.pos.copy(e.arriba).addScaledVector(e.hacia, 0.62); else if (k < 0) this.pos.copy(e.abajo).addScaledVector(e.hacia, -0.35); this.altura = this.pos.y; this.desde.copy(this.camara.position); this.transito = 1; e.alSoltar?.(); }
 
+  /** Lo lleva a otra parte tal como va (velocidad, mirada y vaivén del paso), con el cambio T: si los dos sitios se ven iguales, no se nota. */
+  traslada(T) {
+    T.decompose(v, q, w); const e = T.elements, giro = Math.atan2(e[8], e[10]), y0 = this.pos.y; this.pos.applyMatrix4(T); this.vel.applyQuaternion(q); this.desde.applyMatrix4(T); this.altura += this.pos.y - y0; if (this.girada) this.base.premultiply(q); else this.yaw += giro;
+    this.seguro.copy(this.pos); this.seguroEn = null; this.apoyo = null; if (this.vuelta) this.vuelta.applyMatrix4(T); this._camara(0); return q;
+  }
   /** Si se apoya en algo que se mueve, va con ello. Hay que llamarlo después de choques.refresca(). */
   arrastra(ch) {
     const a = this.apoyo; if (!a || this.modo !== 'andar') return; const m = a.movil; if (!m.vale) { this.apoyo = null; return; }
@@ -63,7 +68,7 @@ export class Capitan {
   paso(dt, o, ch) {
     this.transito = Math.max(0, this.transito - dt * 2.6); if (this.quieto) o = NADA;
     if (this.andares && (this.modo === 'andar' || this.modo === 'flotar')) this.andares(dt, o, this); else if (this.modo === 'andar') this._anda(dt, o, ch); else if (this.modo === 'flotar') this._flota(dt, o, ch); else if (this.modo === 'escala') this._trepa(dt, o); else if (this.modo === 'sentado' && (Math.abs(o.x) + Math.abs(o.y) > 0.5 || o.salta) && this.transito <= 0) this.levanta();
-    if (this.pos.y < this.fondo) { this.cae(); this.coloca(this.seguro.x, this.seguro.y, this.seguro.z, this.yaw, this.pitch); }
+    if (this.pos.y < this.fondo) { this.cae(); const e = this.seguroEn; if (e?.m.vale) this.seguro.copy(e.p).applyMatrix4(e.m.M); this.coloca(this.seguro.x, this.seguro.y, this.seguro.z, this.yaw, this.pitch); }
     this._camara(dt);
   }
   _anda(dt, o, ch) {
@@ -80,7 +85,7 @@ export class Capitan {
       this._pisa(ch, h);
     }
     const d = Math.hypot(this.pos.x - x0, this.pos.z - z0); if (this.enSuelo) { this.avance += d; const z = o.corre ? 1.28 : 0.86; if (this.avance > z) { this.avance %= z; this.pisa(this.suelo, o.corre ? 1 : 0.6); } } else this.avance = 0.4;
-    this.rapidez = d / dt; if (this.enSuelo && (this.tSeguro += dt) > 0.8 && !this.apoyo) { this.tSeguro = 0; this.seguro.copy(this.pos); }
+    this.rapidez = d / dt; if (this.enSuelo && (this.tSeguro += dt) > 0.8) { this.tSeguro = 0; const m = this.apoyo?.movil; if (!m) { this.seguro.copy(this.pos); this.seguroEn = null; } else this.seguroEn = { m, p: this.pos.clone().applyMatrix4(m.I) }; }
   }
   _pisa(ch) {
     const { x, y, z } = this.pos, subida = this.enSuelo ? ESCALON + 0.04 : 0.12, bajada = this.enSuelo ? 0.42 : 0.02; let mejor = -1e9, su = 0, mo = null;

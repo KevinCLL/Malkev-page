@@ -69,5 +69,9 @@ export function ponerGato(S, { en = { x: 0, y: 0, z: 0 }, zona = '', sigue = fal
     let o = null; if (mirada) o = mirada.isObject3D ? mirada.getWorldPosition(ojo) : ojo.copy(mirada); else if (!anda && ocio !== 'lava') { const t = (S.tiempo?.() ?? quietoT) % 9; if (g.interes && t < 6.2) o = ojo.set(g.interes.x, g.interes.y, g.interes.z); else if (t > 4.2) o = ojo.copy(S.camara.position); } m.mirar(o); corto -= dt; ronca -= dt; m.update(dt, { velocidad: v, hablando: corto > 0 });
   }
   if (mimos) S.usar({ id: 'gato', en: raiz, radio: 1.45, tol: 0.3, texto: 'Acariciar a Sputnik', cuando: () => g.visible && !anda && !vuelo && modo !== 'salta' && modo !== 've' && ronca <= 0, hacer() { if (ocio === 'lava') { ocio = 'sentado'; m.setEstado('sentado'); idea = 9; } g.ronronea(3); g.alAcariciar?.(); S.emitir('acariciar', {}); } });
+  const tq = new THREE.Quaternion(); S.alTrasladar?.((T, antes) => {   // si iba cerca cambia de sitio con el capitán; si se había quedado atrás, aparece a su lado
+    if (modo !== 'sigue') return; const giro = Math.atan2(T.elements[8], T.elements[10]); if (P.distanceTo(antes) < 5) { P.applyMatrix4(T); for (const r of rastro) r.applyMatrix4(T); raiz.rotation.y += giro; if (vuelo) { vuelo.a.applyMatrix4(T); vuelo.b.applyMatrix4(T); } alturaS = P.y; }
+    else { rastro.length = 0; const c = cap.pos, y = Math.atan2(cap.mira.x, cap.mira.z) + Math.PI; P.set(c.x + Math.sin(y + 0.4) * 0.8, c.y, c.z + Math.cos(y + 0.4) * 0.8); alturaS = P.y; raiz.rotation.y = y + Math.PI; vuelo = null; } f.sonda = 0; void tq;
+  });
   raiz.userData.centro = V(0, 0.28, 0); const suelta = S.cada(paso); return g;
 }

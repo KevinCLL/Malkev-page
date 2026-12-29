@@ -42,7 +42,7 @@ export function levantarFaro(S, op = {}) {
   { const g = new THREE.CylinderGeometry(T.r0 + 0.05, T.r0 + 0.05, 2, 12, 1, true, P.alta - 0.36, 0.72); S.choque(g, { en: { y: 1 } }); }
 
   // ——— arriba ———  el suelo de la sala, con el hueco por el que llega la escalera
-  const abre = 3.3, y = H, gr = 0.16, losa = rectangulo(-Math.PI, T.pozo - 0.02, Math.PI, T.galeria); { const a1 = Math.PI - 0.55, a0 = a1 - abre; losa.holes.push(rectangulo(a0, T.pozo + 0.03, a1, RI(H) - 0.02).extractPoints(1).shape.reduce((h, p, i) => (i ? h.lineTo(p.x, p.y) : h.moveTo(p.x, p.y), h), new THREE.Path())); F.giroLosa = fin - a1; }
+  const abre = 3.78, y = H, gr = 0.16, losa = rectangulo(-Math.PI, T.pozo - 0.02, Math.PI, T.galeria); { const a1 = Math.PI - 0.55, a0 = a1 - abre; losa.holes.push(rectangulo(a0, T.pozo + 0.03, a1, RI(H) - 0.02).extractPoints(1).shape.reduce((h, p, i) => (i ? h.lineTo(p.x, p.y) : h.moveTo(p.x, p.y), h), new THREE.Path())); F.giroLosa = fin - a1; }
   S.pieza(plancha(losa, { fino: 0.34, curva: (a, r, z, v) => { const t = a + F.giroLosa; return v.set(Math.sin(t) * r, y - z * gr, Math.cos(t) * r); } }), 'piedra-farera', { fino: 0.45, ...Z('sala') });
   S.pieza(torno([[RE(H - 0.9) - 0.02, H - 0.9], [RE(H) + 0.35, H - 0.45], [T.galeria - 0.1, H - gr], [T.galeria + 0.04, H - gr + 0.02], [T.galeria + 0.04, H + 0.03], [T.galeria - 0.06, H + 0.03]], 56), metal, { fino: 0.7, ...Z('fuera') });
   // barandilla del hueco
