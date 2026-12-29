@@ -11,7 +11,7 @@ const v2 = a => `vec2(${a.map(x => x.toFixed(6)).join(', ')})`;
 /** Lo que comparten el suelo, la tinta, el cielo del sueño, el polvo y lo soñado. */
 const COMUN = (glsl, k) => /* glsl */`
 ${glsl}
-uniform float uSueno, uTinta, uTecho; uniform vec4 uPuertaA, uPuertaB; uniform sampler2D tRelieve, tAlto, tMate, tGrano; uniform vec4 uMapa; uniform vec4 uCuerA[${CUERPOS}], uCuerB[${CUERPOS}]; uniform vec4 uCuerCaja, uMancha;
+uniform float uSueno, uTinta, uTecho, uCharco; uniform vec4 uPuertaA, uPuertaB; uniform sampler2D tRelieve, tAlto, tMate, tGrano; uniform vec4 uMapa; uniform vec4 uCuerA[${CUERPOS}], uCuerB[${CUERPOS}]; uniform vec4 uCuerCaja, uMancha;
 const vec3 PAPEL = vec3(.90, .875, .86), TINTA = vec3(.0105, .0072, .020);
 vec2 enMapa(vec3 p){ vec2 q = p.xz - vec2(${CX.toFixed(2)}, ${CZ.toFixed(2)}); return vec2(dot(q, ${v2(EA)}), dot(q, ${v2(EB)}))*uMapa.z + .5; }
 float azar(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }
@@ -49,7 +49,7 @@ const vec2 SOL0 = ${v2([EB[0] * VIENTO[0] + EB[1] * VIENTO[1], EB[1] * VIENTO[0]
 /** Una raya de lápiz donde f pasa por un entero: w, lo que cambia f en un píxel. */
 float raya(float f, float w, float g){ float d = abs(fract(f + .5) - .5); return (1. - smoothstep(w*(g - .5), w*(g + .7), d))*(1. - smoothstep(.16, .42, w)); }
 void main(){
-  vec2 uv = enMapa(vW); vec4 R = texture2D(tRelieve, uv); vec4 M = uMapa.w > .5 ? texture2D(tMate, uv) : vec4(.92, .5, 1., 1.); vec3 V = uCam - vW; float d = max(length(V), 1e-3); V /= d; float sue = mundo(vW);
+  vec2 uv = enMapa(vW); vec4 R = texture2D(tRelieve, uv); vec4 M = uMapa.w > .5 ? texture2D(tMate, uv) : vec4(.92, .5, 0., 1.); vec3 V = uCam - vW; float d = max(length(V), 1e-3); V /= d; float sue = mundo(vW);
   vec2 q0 = vec2(dot(vW.xz, ${v2(VIENTO)}), dot(vW.xz, ${v2([-VIENTO[1], VIENTO[0]])})), q1 = vec2(q0.x*.966 - q0.y*.259, q0.x*.259 + q0.y*.966), q2 = vec2(q0.x*.94 + q0.y*.342, -q0.x*.342 + q0.y*.94);
   vec4 a = texture2D(tGrano, q0*uEsc.x), b = texture2D(tGrano, q1*uEsc.y + .37), c = texture2D(tGrano, q2*uEsc.z + .61); float ny = inversesqrt(1. + dot(R.xy, R.xy)), cae = 1. - smoothstep(.875, .955, ny);
   vec2 sa = (a.xy - .5)*(2.4*uFuerza.x*(1. - cae*.8)), sb = (b.xy - .5)*(2.4*uFuerza.y), sc = (c.xy - .5)*(2.4*uFuerza.z), b0 = vec2(sb.x*.966 + sb.y*.259, sb.y*.966 - sb.x*.259), c0 = vec2(sc.x*.94 - sc.y*.342, sc.x*.342 + sc.y*.94), s = sa + b0 + c0;
@@ -83,6 +83,7 @@ void main(){
     float ho = (1. - smoothstep(.50, .80, ve))*(uMapa.w > .5 ? 1. : 0.), hx = dot(vW.xz, vec2(.83, .55))*9. + (c.w - .5)*2.4, hw = fwidth(hx); lapiz = max(lapiz, (1. - smoothstep(.10, .30, abs(fract(hx) - .5)))*ho*.36*grano*(1. - smoothstep(.25, .8, hw))); lapiz *= exp(-d*.010);
     vec3 pap = PAPEL*(1. + gr*.05 - dentro*.05); col = mix(col, bruma(pap*E*mix(vec3(1.), vec3(.22, .20, .28), lapiz) + pap*luzViva(vW, Nd)*.8, d), sue);
   }
+  if (uCharco > .01 && uMapa.w > .5) { float q = length(vW.xz - uMancha.xy)*(1. + (c.w - .5)*.55) + (b.w - .5)*.5 + (a.w - .5)*.22, w = 1. - smoothstep(uCharco - .10 - .04*uCharco, uCharco + .03, q); col = mix(col, tintada(normalize(vec3(0., 1., 0.) + (N - vec3(0., 1., 0.))*.35), V), w); }
   if (uTinta > -50.) { float lj = smoothstep(40., 160., d), m = vW.y - nivel(vW) - .015 - (b.w - .5)*(.05 + 5.*lj) - (c.w - .5)*(.05 + 9.*lj); col = mix(tintada(normalize(vec3(0., 1., 0.) + (N - vec3(0., 1., 0.))*.12), V), col, smoothstep(.0, .05 + lj*2., m)); }
   gl_FragColor = vec4(min(max(col, 0.), 48.), 1.);
 }`;
@@ -90,7 +91,7 @@ void main(){
 /** Prepara los uniform que comparten todos y los materiales del suelo. */
 export function crearSuelo(S, { cerca, lejos, grano, huella, pisa, sombra, kSombra = 1 }) {
   const u = value => ({ value }), U = S.uniformes, c = h => new THREE.Vector3(...S.lineal(h)), cuer = () => u(Array.from({ length: CUERPOS }, () => new THREE.Vector4(0, -90, 0, 0)));
-  const comun = { ...U, tMate: u(cerca.mate), tGrano: u(grano), tSombra: u(sombra), uSueno: u(0), uTinta: u(-99), uTecho: u(-9), uPuertaA: u(new THREE.Vector4()), uPuertaB: u(new THREE.Vector4(1, 0, 0.5, 2.1)), uCuerA: cuer(), uCuerB: cuer(), uCuerCaja: u(new THREE.Vector4(0, 0, -1, 0)), uMancha: u(new THREE.Vector4(0, 0, 0, 0)) };
+  const comun = { ...U, tMate: u(cerca.mate), tGrano: u(grano), tSombra: u(sombra), uSueno: u(0), uTinta: u(-99), uTecho: u(-9), uPuertaA: u(new THREE.Vector4()), uPuertaB: u(new THREE.Vector4(1, 0, 0.5, 2.1)), uCuerA: cuer(), uCuerB: cuer(), uCuerCaja: u(new THREE.Vector4(0, 0, -1, 0)), uMancha: u(new THREE.Vector4(0, 0, 0, 0)), uCharco: u(0) };
   const deCerca = { tRelieve: u(cerca.relieve), tAlto: u(cerca.alto), uMapa: u(new THREE.Vector4(CX, CZ, 1 / LADO, 1)) }, deLejos = { tRelieve: u(lejos.relieve), tAlto: u(lejos.alto), uMapa: u(new THREE.Vector4(CX, CZ, 1 / LADO_L, 0)) };
   const GL = COMUN(S.glsl, kSombra), mat = (vs, fs, mas = {}, op = {}) => { const m = new THREE.ShaderMaterial({ vertexShader: vs.replace('//COMUN', GL), fragmentShader: fs.replace('//COMUN', GL), uniforms: { ...comun, ...deCerca, ...mas }, toneMapped: false, ...op }); return m; };
   const f = FRAG(S.glsl, kSombra), e = 1 / TESELA, colores = { uNegra: u(c('#1b1626')), uClara: u(c('#7d7394')), tPisa: u(pisa), tHuella: u(huella) }, op = { blending: THREE.NoBlending };
