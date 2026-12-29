@@ -60,6 +60,11 @@ export function crearCable(S, { tramos = 5, nudos = 37, cada = 3, radio = .0085,
     /** Lo deja puesto de golpe, al volver a entrar. */
     pon(p, medios, holgura) { const i = cable.cuelga(p, medios, holgura), t = L[i]; if (!t) return -1; const f = t.fijos; for (let k = 0; k < f.length; k++) { f[k].k = 1; if (k) for (let j = f[k - 1].i; j <= f[k].i; j++) pone(t, j, A.lerpVectors(f[k - 1].p, f[k].p, (j - f[k - 1].i) / max(1, f[k].i - f[k - 1].i))); } t.largo = t.meta; return i; },
     suelta() { mano = null; const t = L[n]; if (t) { t.meta = .3; } },
+    /** Recoge del tramo k en adelante: desaparecen, y el siguiente que se tienda será el k. */
+    corta(k = 0) { mano = null; for (let i = k; i < tramos; i++) { const t = L[i]; t.vivo = t.puesto = false; t.fijos = []; t.meta = null; t.v = t.a = 0; t.quieto = 0; pos.fill(0, i * VT * 3, (i + 1) * VT * 3); } n = min(n, k); aP.needsUpdate = true; },
+    /** Cómo está ahora el tramo i, y volver a dejarlo así como el siguiente: para cambiar de sala sin que el cable caiga otra vez. */
+    copia(i) { const t = L[i]; return { p: t.p.slice(), fijos: t.fijos, largo: t.largo, meta: t.meta }; },
+    pega(o, v = 1) { const t = L[n]; if (!t) return -1; t.p.set(o.p); t.q.set(o.p); t.fijos = o.fijos.map(f => ({ ...f, k: 1 })); t.largo = o.largo; t.meta = o.meta; t.vivo = t.puesto = true; t.quieto = 0; t.v = t.a = v; t.pinta = 2; mano = null; n++; return n - 1; },
     enciende(i, v, s = .5) { const t = L[i]; if (t) { t.a = v; t.s = s; if (s <= 0) t.v = v, t.pinta = 2; } },
     /** Dónde está ahora la bombilla j del tramo i. */
     donde(i, j, sal) { const t = L[i], k = min(N - 1, 1 + j * cada) * 3; return sal.set(t.p[k], t.p[k + 1], t.p[k + 2]); }, bombillas: nb,
