@@ -8,7 +8,7 @@ const cosA = (g0, g1) => k => -Math.acos(lim(mez(Math.cos(g0 * GR), Math.cos(g1 
 export const TIRADORES = {
   barranco: { trozo: PANEL.margen, ra: [1.2, 25.6], hacia: [0.12, -1], largo: 7, k0: 0, angulo: cosA(62, -CERRADO), topes: [0, 1], caras: [1] },
   ladera: { trozo: PANEL.bosque, ra: [-6, 66.6], hacia: [-0.05, -1], largo: 7, k0: 0, angulo: senA(60, 0), topes: [0, 1], caras: [1] },
-  loma: { trozo: PANEL.mesa, ra: [6, 93.6], hacia: [0.06, -1], largo: 7, k0: 0.5, angulo: senA(-42, 42), topes: [0, 0.5, 1], caras: [1, -1] },
+  loma: { trozo: PANEL.mesa, ra: [6, 93.6], hacia: [0.06, -1], largo: 7, k0: 0.5, angulo: senA(-42, 42), topes: [0, 0.5, 1], caras: [1] },
 };
 const ASOMA = 1.25, MANO = 0.95;
 
