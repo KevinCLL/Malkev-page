@@ -99,7 +99,7 @@ export const capitulo = {
 
   // ——— lo que el capítulo pone en el sitio ———
   preparar(S, { puntos }) {
-    const p = puntos.sonda, sonda = crearSonda(S, 'marea', { en: { x: p.x, y: p.y, z: p.z, ry: -2.2 }, zona: 'sala' }), gato = ponerGato(S, { en: { x: -0.8, y: 0.35, z: 2.2, ry: Math.PI } }), recuerdo = crearRecuerdo(S, 'marea', { en: { x: 9, y: 1, z: -66, e: 2 }, oculto: true, tam: 0.16, radio: 2.8 });
+    const p = puntos.sonda, sonda = crearSonda(S, 'marea', { en: { x: p.x, y: p.y, z: p.z, ry: -2.2 }, zona: 'sala' }), gato = ponerGato(S, { en: { x: -0.8, y: 0.35, z: 2.2, ry: Math.PI } }), recuerdo = crearRecuerdo(S, 'marea', { en: { x: 9, y: 1, z: -66, e: 3 }, oculto: true, tam: 0.115, radio: 2.8 });
     const cabo = adujar(S, { x: -26.15, y: 0, z: -4.35, ry: 0.5 }), focos = ['#3fedff', '#4f7dff', '#ff61e1'].map(color => S.luzViva({ color, fuerza: 0, alcance: 13 })), late = S.luzViva({ color: '#bff4ff', fuerza: 0, alcance: 9 }), agua = S.luzViva({ color: '#9fe8ff', fuerza: 0, alcance: 46 }), halos = S.destellos(10, '#8fe9ff', { zona: 'sala' }), motas = S.destellos(9, '#ffc9ee');
     return { sonda, gato, recuerdo, cabo, focos, late, agua, halos, motas };
   },
@@ -176,7 +176,7 @@ export const capitulo = {
       for (let i = 0; i < 3; i++) { foco[i] *= Math.exp(-dt * 0.42); const q = cantores[i].q, f = cosas.focos[i]; f.x = q.p.x + ALTO[i] + 0.9; f.y = 0.9; f.z = q.p.z + (i - 1) * 0.7; f.fuerza = foco[i] * oscura; q.c.uniformes.uVela.value = 0.22 + (0.9 + foco[i] * 0.12) * oscura; }
       if (oscura > 0.02) for (let i = 0; i < boca.length; i++) if (boca[i] > 0) { boca[i] = Math.max(0, boca[i] - dt * 0.33); organo[i].luz(1.7 * suave(Math.min(1, boca[i] * 1.2))); }
       // el agua alumbra la bóveda desde abajo, del color de lo que acaba de sonar: una luz muy honda, para que llegue igual a todas partes
-      let m = 0.001; for (let j = 0; j < 3; j++) { golpe[j] *= Math.exp(-dt * 0.62); agua[j] += (golpe[j] - agua[j]) * (1 - Math.exp(-dt * 3)); m = Math.max(m, agua[j]); } const l = cosas.agua; l.x = POZO.x; l.y = -8; l.z = POZO.z; l.rgb = agua.map(v => v / m); l.fuerza = 62 * m / (1 + 0.16 * m) * oscura;
+      let m = 0.001; for (let j = 0; j < 3; j++) { golpe[j] *= Math.exp(-dt * 0.62); agua[j] += (golpe[j] - agua[j]) * (1 - Math.exp(-dt * 3)); m = Math.max(m, agua[j]); } const l = cosas.agua; l.x = POZO.x; l.y = -8; l.z = POZO.z; l.rgb = agua.map(v => v / m); l.fuerza = 78 * m / (1 + 0.16 * m) * oscura;
     };
     /** Toca una nota y la enseña: garganta y lomo si la canta alguien, la boca del tubo si es del órgano, un anillo en el agua y una luz de Marea, que va siguiendo la partitura. */
     const da = ([, v, m, pulsos, f], fuerza = 1) => {
@@ -190,7 +190,7 @@ export const capitulo = {
 
     // ——— lo que corre en cada fotograma ———
     C.vigila((dt, t = 0) => {
-      flota(dt, t); cuerdas(dt); conSilencio(dt); luces(dt); calla(lleva === 1 || enSilencios() || !!pieza && rPozo() < 25 || C.enPaso === 'ensayo' && enSala());
+      flota(dt, t); cuerdas(dt); conSilencio(dt); luces(dt); calla(lleva === 1 || enSilencios() || !!par || !!pieza && rPozo() < 25 || C.enPaso === 'ensayo' && enSala());
       // si el sonido nace tarde, o alguien toca el volumen, el silencio sigue siendo silencio
       if (son.master !== bus) { bus = son.master; if (mudo) ponNivel(0); } if (mudo && (tMudo -= dt) < 0) { tMudo = 0.5; ponNivel(0.1); }
     });
@@ -253,10 +253,10 @@ export const capitulo = {
     // 5 · donde se guarda lo que no suena
     await paso('callada', async () => {
       C.aparte(escaquea); boya.mira = CORO; boya.sigue = false; boya.meta = CASA; C.rumbo('Busca la cúpula que falta.');
-      C.pistas([[24, 'tuerca', 'Hace rato que no oigo al gato. Y eso que al gato no se le oye.'], [52, 'pulcro', '¡Bip! ¡Hay pelos en la casa de las conchas! ¡Once! ¡Y van hacia dentro!'], [90, 'ada', 'La casa de las conchas es la primera, a la izquierda del muelle. Al fondo tiene otra cortina.']]);
-      C.deCamino([{ cerca: { x: -19.1, z: -12.5 }, radio: 6.4, tras: 0.6, di: [['ada', 'Aquí guardan todo lo que ha sonado alguna vez.'], 0.6, ['vega', '¿Y lo que no?']] }]);
-      await C.hasta(enSilencios); C.rumbo(null); C.pistas(null); C.deCamino(null); await C.espera(1.4); C.aparte(() => C.radio([[sinVoz('tuerca'), '(…)'], [sinVoz('pulcro'), '¡(…)!']]));
-      await C.hasta(() => enSilencios() && Math.hypot(capi.pos.x - CESTA.x, capi.pos.z - CESTA.z) < 2.6); await C.espera(2.2); await C.hasta(() => !hud.habla); if (gato.modo === 'sigue') enCesta(); gato.enPie(); gato.mira(M.camara);
+      const enConchas = () => Math.hypot(capi.pos.x + 19.1, capi.pos.z + 12.5) < 10; C.pistas([[24, () => { if (!enConchas()) radio([['tuerca', 'Hace rato que no oigo al gato. Y eso que al gato no se le oye.']]); }], [52, 'pulcro', '¡Bip! ¡Hay pelos en la casa de las conchas! ¡Once! ¡Y van hacia dentro!'], [90, 'ada', 'La casa de las conchas es la primera, a la izquierda del muelle. Al fondo tiene otra cortina.']]);
+      C.deCamino([{ cerca: { x: -19.1, z: -12.5 }, radio: 6.4, tras: 0.6, cuando: () => !hud.habla, di: [['ada', 'Aquí guardan todo lo que ha sonado alguna vez.'], 0.6, ['vega', '¿Y lo que no?']] }]);
+      await C.hasta(enSilencios); C.rumbo(null); C.pistas(null); C.deCamino(null); await C.espera(1.4); const callan = C.radio([[sinVoz('tuerca'), '(…)'], [sinVoz('pulcro'), '¡(…)!']]);
+      await C.hasta(() => enSilencios() && Math.hypot(capi.pos.x - CESTA.x, capi.pos.z - CESTA.z) < 2.6); await C.loQueSea([callan, C.espera(9)]); await C.espera(1.2); await C.hasta(() => !hud.habla); if (gato.modo === 'sigue') enCesta(); gato.enPie(); gato.mira(M.camara);
       await C.charla([['sputnik', 'Mrrp. «La cuarta cúpula es esta.»'], ['sputnik', 'Mrrau. «No se la llevó la marea. Es que no hace ruido.»']], { mira: false }); C.aparte(async () => { await C.vivo(gato.salta({ x: CESTA.x + 0.55, y: 0.02, z: CESTA.z - 0.75 }, { alto: 0.25 })); gato.sienta(); }); await C.espera(1.4); C.aviso('El gato dormía en un cabo de amarre. Lleva recogido muchísimo tiempo.');
       C.rumbo('Escucha los silencios de la balda.'); C.pistas([[22, 'sputnik', 'Mau. «El rosa del fondo está nuevo. No lo ha usado nadie.»']]); if (!est.oido) { await C.evento('silencio', d => d.i === 2); C.rumbo(null); C.pistas(null); await C.espera(3.4); est.oido = 1; C.guarda(); }
       await C.charla([['sputnik', 'Mrrau. «Un silencio al final. Lo sabe cualquiera que duerma.»']], { mira: false }); C.rumbo('Llévate el silencio sin estrenar.');
@@ -307,7 +307,7 @@ export const capitulo = {
 
     // 9 · un hola para llevar
     await paso('caracola', async () => {
-      boya.sigue = false; const g = cosas.recuerdo.grupo, a = aparta(lim(azimut(), -1.9, 1.9)); if (boya.alza) await C.vivo(baja()); boya.meta = sobre(a + (a > 0 ? -0.3 : 0.3), 8.1); let trae = true; C.vigila(() => { if (!trae) return; const e = q.c.eje[0]; g.position.set(e.x, e.y + 0.1, e.z); }); g.visible = false; C.aparte(async () => { await C.hasta(() => q.saca > -2 && q.p.x !== nido.x); g.visible = true; }); await C.vivo(sube(a, 1.75, 8.45));
+      boya.sigue = false; const g = cosas.recuerdo.grupo, a = aparta(lim(azimut(), -1.9, 1.9)); if (boya.alza) await C.vivo(baja()); boya.meta = sobre(a + (a > 0 ? -0.3 : 0.3), 8.1); let trae = true; C.vigila(() => { if (!trae) return; const e = q.c.eje[0]; g.position.set(e.x, e.y - 0.125, e.z); g.rotation.set(0.12, Math.atan2(capi.pos.x - e.x, capi.pos.z - e.z), 0, 'YXZ'); }); g.visible = false; C.aparte(async () => { await C.hasta(() => q.saca > -2 && q.p.x !== nido.x); g.visible = true; }); await C.vivo(sube(a, 1.75, 8.45));
       C.rumbo('Coge la caracola.'); C.pistas([[20, 'sputnik', 'Mrrp. «Te ha traído algo del fondo. A mí nunca me traen nada del fondo.»']]); await C.coge(cosas.recuerdo); trae = false; C.recuerdo(); C.rumbo(null); C.pistas(null); for (const [m, f] of [[1, 0.42], [2, 0.16], [3, 0.07]]) S.sonido.tono({ hz: 40 * m, dura: 5, forma: m === 1 ? 'triangle' : 'sine', fuerza: f, ataque: 0.8 });
       await C.charla([['ada', 'Es el saludo. Cuarenta hercios. Para decir hola sin abrir la boca.'], ...dice({ gesto: 'saludo' }, 6)]); C.aparte(() => C.vivo(aCasa()));
     }, { en: delante });
