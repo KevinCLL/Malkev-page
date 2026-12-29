@@ -94,7 +94,7 @@ export function atlas(S) {
  * Para la historia: el cuaderno de guardia, abierto por donde se ha escrito hoy.
  *   parteDeHoy({ entradas: [{ hora: 'A la una', texto, vista: 'paraguas' }], ultima: 'Novedad.' }) → canvas para C.lee({ dibujo })
  */
-export function parteDeHoy({ entradas = [], ultima = '', antes = 'Sin novedad.', ciclo = 2026 } = {}) {
+export function parteDeHoy({ entradas = [], ultima = '', antes = 'Sin novedad.', ciclo = 1026 } = {}) {
   const W = 640, H = 430, e = 2, c = document.createElement('canvas'); c.width = W * e; c.height = H * e; const x = c.getContext('2d'); x.scale(e, e); const suya = MANOS.limpia, mia = MANOS.redonda, tinta = '#2e2c38', lila = '#5d34a8', g = (a, b, l) => { const q = x.createLinearGradient(a, 0, b, 0); l.forEach(([k, s]) => q.addColorStop(k, s)); return q; };
   x.fillStyle = '#4a2a8c'; x.beginPath(); x.roundRect(2, 6, W - 4, H - 10, 10); x.fill(); for (const s of [0, 1]) { x.fillStyle = '#d8cdb2'; x.fillRect(s ? W / 2 : 14, 18, W / 2 - 14, H - 32); x.fillStyle = '#f4efe2'; x.fillRect(s ? W / 2 : 10, 13, W / 2 - 10, H - 32); }
   x.fillStyle = g(W / 2 - 46, W / 2 + 46, [[0, 'rgba(70,50,60,0)'], [.5, 'rgba(70,50,60,.34)'], [1, 'rgba(70,50,60,0)']]); x.fillRect(W / 2 - 46, 13, 92, H - 32); x.strokeStyle = 'rgba(93,52,168,.16)'; x.lineWidth = 1; for (let y = 78; y < H - 30; y += 34) { x.beginPath(); x.moveTo(26, y); x.lineTo(W / 2 - 24, y); x.stroke(); }
