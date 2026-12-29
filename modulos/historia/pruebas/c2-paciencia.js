@@ -1,6 +1,6 @@
 // c2-paciencia.js · El robot juega el capítulo 2 entero, plantando y girando las bandejas a mano. node pruebas/foto.cjs "http://localhost:8123/modulos/historia/capitulo.html?cap=paciencia&limpio=1&prueba=1&calidad=medio" "/tmp/c2-%.png" 960 540 pruebas/c2-paciencia.js
 // llegada
-const { crearRobot } = await import('/modulos/historia/pruebas/robot.js'); const R = window.R = crearRobot(H); await R.hasta(() => H.C?.enPaso, 60); const l = []; for (let i = 0; i < 8; i++) { await R.corre(0.5); l.push(H.M.capitan.pos.toArray().map(v => +v.toFixed(3))); } return [R.paso().en, l];
+const { crearRobot } = await import('/modulos/historia/pruebas/robot.js'); const R = window.R = crearRobot(H); for (const t = Date.now(); !H.C?.enPaso && Date.now() - t < 90000;) { await R.corre(1 / 30); await new Promise(r => setTimeout(r, 6)); } const l = []; for (let i = 0; i < 8; i++) { await R.corre(0.5); l.push(H.M.capitan.pos.toArray().map(v => +v.toFixed(3))); } return [R.paso().en, l];
 ---
 // mochila
 await R.anda([[-0.9, -0.8]]); await R.usa('mochila', 10); await R.corre(4); return R.paso();

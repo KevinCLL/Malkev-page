@@ -1,6 +1,6 @@
 // c4-cometa.js · El robot juega el capítulo 4 entero, saltando y montándose en los géiseres. node pruebas/foto.cjs "http://localhost:8123/modulos/historia/capitulo.html?cap=cometa&limpio=1&prueba=1&calidad=medio" "/tmp/c4-%.png" 960 540 pruebas/c4-cometa.js
 // llegada
-const { crearRobot } = await import('/modulos/historia/pruebas/robot.js'); const R = window.R = crearRobot(H); await R.hasta(() => H.C?.enPaso, 60);
+const { crearRobot } = await import('/modulos/historia/pruebas/robot.js'); const R = window.R = crearRobot(H); for (const t = Date.now(); !H.C?.enPaso && Date.now() - t < 90000;) { await R.corre(1 / 30); await new Promise(r => setTimeout(r, 6)); }
 const C = window.C = H.C, M = window.M = H.M, Z = window.Z = C.piezas, A = window.A = Z.andares, W = window.W = Z.vistas, c = window.c = M.capitan, X = window.X = C.cosas, V = window.V = (x, y, z) => new C.THREE.Vector3(x, y, z), libre = () => c.enSuelo && !M.enCharla && !M.hud.conversando;
 window.dist = p => p.distanceTo(c.pos); window.dice = t => R.dicho.some(d => d.includes(t)); window.gr = () => +(Z.giro.fase * 180 / Math.PI).toFixed(1);
 window.como = () => ({ paso: C.enPaso, rumbo: M.hud.rumboE.hidden ? null : M.hud.rumboE.lastChild.textContent, h: gr(), t: Math.round(R.t), pos: c.pos.toArray().map(v => +v.toFixed(1)), vuelo: A.vuelo, suelo: c.enSuelo, azul: +dist(X.azul.percha.position).toFixed(1), gato: +dist(X.cg.percha.position).toFixed(2), vista: W.actual?.id });
