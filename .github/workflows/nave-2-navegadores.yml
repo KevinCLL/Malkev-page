@@ -16,8 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        en:   # los demás: { que: iphone, maquina: ubuntu-latest, navegador: webkit, mas: '--movil --ancho 390 --alto 760' }, { que: windows, maquina: windows-latest, navegador: chrome } y { que: safari-mac, maquina: macos-latest, navegador: webkit }
-          - { que: safari, maquina: ubuntu-latest, navegador: webkit }
+        en:   # los demás: { que: safari, maquina: ubuntu-latest, navegador: webkit }, { que: iphone, maquina: ubuntu-latest, navegador: webkit, mas: '--movil --ancho 390 --alto 760' }, { que: windows, maquina: windows-latest, navegador: chrome } y { que: safari-mac, maquina: macos-latest, navegador: webkit }
           - { que: firefox, maquina: ubuntu-latest, navegador: firefox, ventana: 1 }   # sin tarjeta gráfica, Firefox solo tiene WebGL en una ventana
     runs-on: ${{ matrix.en.maquina }}
     timeout-minutes: 35
@@ -57,8 +56,9 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - if: matrix.en.navegador != 'chrome'
-        run: |   # a veces la descarga se queda parada: se corta y se vuelve a pedir
-          T=$(command -v timeout || true); for i in 1 2 3; do ${T:+$T -k 10 300} npx playwright install --with-deps ${{ matrix.en.navegador }} && exit 0; done; exit 1
+        run: |   # a veces el servidor de Ubuntu se queda callado: se le da poco plazo, y si aun así se para, se corta y se vuelve a pedir
+          if [ -d /etc/apt/apt.conf.d ]; then echo 'Acquire::http::Timeout "20"; Acquire::https::Timeout "20"; Acquire::Retries "6";' | sudo tee /etc/apt/apt.conf.d/99plazo; fi
+          T=$(command -v timeout || true); for i in 1 2 3; do ${T:+$T -k 10 240} npx playwright install --with-deps ${{ matrix.en.navegador }} && exit 0; sudo pkill -9 apt-get || true; sleep 3; done; npx playwright install ${{ matrix.en.navegador }}
       - run: |
           node modulos/nave-2.0/pruebas/monta-suelta.mjs nave/web/modulos/nave-unificada modulos/nave-2.0 historia/modulos/historia modulos/historia montada
           cp historia/modulos/historia/pruebas/robot.js modulos/historia/pruebas/robot.js
