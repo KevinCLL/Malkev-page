@@ -40,9 +40,8 @@ const COLOR = { g: 'azul', p: 'cian', r: 'magenta', o: 'ambar', e: 'azul', w: 'm
 
 /** Quién suena y cómo. Se apoya en el sonido del motor: sus dos caminos, el seco y el de la sala. */
 function crearVoces(son, donde) {
-  const vivo = () => son.ctx && son.ctx.state === 'running' && !son.mudo;
   function toca({ f0, de = f0, seg, fuerza, en, ataque = 1, cola = 1.8, par, vibra = 0, corte = 6, eco = 0.8, aire = 0, retraso = 0 }) {
-    if (!vivo()) return; const c = son.ctx, t = c.currentTime + 0.03 + retraso, fin = t + seg + cola * 2.6, g = c.createGain(), fl = c.createBiquadFilter(), p = c.createStereoPanner(), e = c.createGain();
+    if (!son.vivo) return; const c = son.ctx, t = c.currentTime + 0.03 + retraso, fin = t + seg + cola * 2.6, g = c.createGain(), fl = c.createBiquadFilter(), p = c.createStereoPanner(), e = c.createGain();
     p.pan.value = donde(en); fl.type = 'lowpass'; fl.Q.value = 0.6; fl.frequency.setValueAtTime(f0 * corte * 0.35, t); fl.frequency.linearRampToValueAtTime(f0 * corte, t + ataque * 1.5); fl.frequency.setTargetAtTime(f0 * corte * 0.4, t + seg, cola * 0.6);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(fuerza * 0.72, t + ataque * 0.6); g.gain.linearRampToValueAtTime(fuerza, t + ataque * 1.5); g.gain.setTargetAtTime(0, t + Math.max(seg, ataque * 1.5), cola * 0.42);
     fl.connect(g); g.connect(p); p.connect(son.seco); e.gain.value = eco; p.connect(e); e.connect(son.eco);
@@ -53,11 +52,11 @@ function crearVoces(son, donde) {
   const canta = (graveza) => (f0, seg, f, en, o = {}) => toca({ f0, de: f0 * 0.943, seg, fuerza: 0.17 * f * graveza, en, ataque: 0.95, cola: 1.7, vibra: 0.0075, corte: 7, eco: 0.9, par: [[1, 0.55, 'triangle', -4], [1, 0.5, 'triangle', 5], [2, 0.2], [3, 0.07]], ...o });
   const cupula = (f0, seg, f, en, o = {}) => toca({ f0, seg, fuerza: 0.15 * f, en, ataque: 1.7, cola: 2.4, corte: 5, eco: 1, par: [[1, 0.6, 'triangle'], [2, 0.34], [3, 0.12], [4, 0.05]], ...o });
   return {
-    vivo, toca, g: canta(1.25), p: canta(1), r: canta(0.72), e: cupula, w: cupula, n: cupula,
+    g: canta(1.25), p: canta(1), r: canta(0.72), e: cupula, w: cupula, n: cupula,
     o: (f0, seg, f, en, o = {}) => toca({ f0, seg, fuerza: 0.085 * f, en, ataque: 0.22, cola: 1.1, corte: 9, eco: 0.8, aire: 0.5, vibra: 0.002, par: [[1, 0.7], [2, 0.3], [3, 0.13], [4, 0.05]], ...o }),
     c: (f0, seg, f, en, o = {}) => toca({ f0, seg: Math.min(seg, 0.35), fuerza: 0.06 * f, en, ataque: 0.02, cola: 2.6, corte: 12, eco: 1, par: [[1, 0.8], [2.01, 0.22], [3.03, 0.08], [5.2, 0.025]], ...o }),
     /** El cabo y la cúpula a la vez. Si no son la misma nota, laten: tantos golpes por segundo como hercios las separan. */
-    par() { if (!vivo()) return null; const c = son.ctx, t = c.currentTime, g = c.createGain(), fl = c.createBiquadFilter(), p = c.createStereoPanner(), e = c.createGain(), os = []; g.gain.value = 0; fl.type = 'lowpass'; fl.frequency.value = 1100; fl.connect(g); g.connect(p); p.connect(son.seco); e.gain.value = 0.35; p.connect(e); e.connect(son.eco); for (const k of [0, 1]) for (const [m, v] of [[1, 0.62], [2, 0.24], [3, 0.09]]) { const o = c.createOscillator(), a = c.createGain(); o.frequency.value = 200 * m; a.gain.value = v * 0.5; o.connect(a); a.connect(fl); o.start(t); os.push([o, k, m]); }
+    par() { if (!son.vivo) return null; const c = son.ctx, t = c.currentTime, g = c.createGain(), fl = c.createBiquadFilter(), p = c.createStereoPanner(), e = c.createGain(), os = []; g.gain.value = 0; fl.type = 'lowpass'; fl.frequency.value = 1100; fl.connect(g); g.connect(p); p.connect(son.seco); e.gain.value = 0.35; p.connect(e); e.connect(son.eco); for (const k of [0, 1]) for (const [m, v] of [[1, 0.62], [2, 0.24], [3, 0.09]]) { const o = c.createOscillator(), a = c.createGain(); o.frequency.value = 200 * m; a.gain.value = v * 0.5; o.connect(a); a.connect(fl); o.start(t); os.push([o, k, m]); }
       return { pon(f0, mal, v, en) { const t = c.currentTime; for (const [o, k, m] of os) o.frequency.setTargetAtTime(Math.max(30, f0 + k * mal) * m, t, 0.07); g.gain.setTargetAtTime(v, t, 0.15); p.pan.setTargetAtTime(donde(en), t, 0.1); }, para() { g.gain.setTargetAtTime(0, c.currentTime, 0.3); setTimeout(() => { for (const [o] of os) try { o.stop(); o.disconnect(); } catch { /* ya parado */ } }, 2200); } }; },
   };
 }
@@ -68,6 +67,9 @@ function adujar(S, en) {
   const u = p[p.length - 1]; for (const [x, y, z] of [[u.x * 1.1 - 0.12, 0.2, u.z * 1.25], [u.x * 1.2 - 0.3, 0.06, u.z * 1.5], [u.x - 0.62, 0.04, u.z * 1.45], [u.x - 0.95, 0.04, u.z * 1.1]]) p.push(V(x, y, z));
   return S.movil([[tubo(p, 0.034, { lados: 7, trozos: 260 }), { tipo: 'tela', color: '#7a693c', rugosidad: 0.95 }], [new THREE.SphereGeometry(0.062, 12, 9).translate(p[p.length - 1].x, 0.055, p[p.length - 1].z), { tipo: 'tela', color: '#7a693c', rugosidad: 0.95 }]], null, { en, zona: 'silencios', id: 'cabo-recogido' });
 }
+
+/** Para medir cuánto suena sin tener que oírla: pruebas/marea-volumen.html. */
+export const musica = { crearVoces, SEGUNDA, TERCERA, COMPAS, PULSO, hz };
 
 export const capitulo = {
   id: 'marea', n: 3, titulo: 'La segunda parte', sonda: 'marea', recuerdo: 'marea',
@@ -127,10 +129,10 @@ export const capitulo = {
       boya.sopla = Math.max(0, boya.sopla - dt); sonda.helice = 0.12 + boya.v * 1.9; sonda.burbujas = lim(boya.v * 0.7 + (boya.sopla > 0 ? 1 : 0)); const g = sonda.raiz.rotation.y; for (let i = 0; i < 10; i++) { destello[i] *= Math.exp(-dt * 0.8); const a = (i + 0.5) * TAU / 10 + g, k = brillo(i, t); cosas.halos.pon(i, { x: p.x + Math.sin(a) * 0.315, y: p.y + 0.16, z: p.z + Math.cos(a) * 0.315, tam: 0.07 + 0.09 * lim(k), k: 0.55 * lim(k - 0.1) }); } boya.fiesta *= Math.exp(-dt * 0.55);
     };
     /** Lo que dice: burbujas, luces y un paréntesis. */
-    const pompas = (n = 5) => { boya.sopla = 0.4 + n * 0.16; boya.fiesta = 1; for (let i = 0; i < n; i++) { const h = 340 + 62 * ((i * 5) % 7); S.sonido.tono({ hz: h, a: h * 1.9, dura: 0.14, fuerza: 0.055, retraso: i * 0.15 + 0.05 * ((i * 3) % 4), en: boyaP, eco: 1, alcance: 24 }); } }, dice = (o = {}, n = 5) => [() => { pompas(n); }, ['sonda', '(…)', o]]; cosas.dice = dice;
+    const pompas = (n = 5) => { boya.sopla = 0.4 + n * 0.16; boya.fiesta = 1; for (let i = 0; i < n; i++) { const h = 340 + 62 * ((i * 5) % 7); S.sonido.tono({ hz: h, a: h * 1.9, dura: 0.14, fuerza: 0.055, retraso: i * 0.15 + 0.05 * ((i * 3) % 4), en: boyaP, eco: 1, alcance: 24 }); } }, dice = (o = {}, n = 5) => [() => { pompas(n); }, ['sonda', '(…)', o]]; cosas.dice = dice; cosas.boya = boya;
 
     // ——— las tres cúpulas: el torno hasta media agua, y lo último a mano y de oído ———
-    const T = Object.fromEntries(Object.values(cabos).map(E => [E.id, { E, noray: E.nudo.clone(), fase: E.puesta ? 'puesta' : E.k >= 0.74 ? 'noray' : 'torno', calma: 0, bien: 0, t: 0, n: 0 }])), lista = Object.values(T), puestas = () => lista.filter(q => q.fase === 'puesta').length, ultima = q => lista.every(o => o === q || o.fase === 'puesta'), arg = V(), mano = V(), punto = new THREE.Object3D(); let coge = null, par = null, onda = 0, late = 0;
+    const T = Object.fromEntries(Object.values(cabos).map(E => [E.id, { E, noray: E.nudo.clone(), fase: E.puesta ? 'puesta' : E.k >= 0.74 ? 'noray' : 'torno', calma: 0, bien: 0, t: 0, n: 0 }])), lista = Object.values(T), puestas = () => lista.filter(q => q.fase === 'puesta').length, ultima = q => lista.every(o => o === q || o.fase === 'puesta'), arg = V(), mano = V(), punto = new THREE.Object3D(); cosas.cupulas = T; let coge = null, par = null, onda = 0, late = 0;
     const coger = q => { coge = q; q.fase = 'mano'; q.t = q.bien = 0; q.n++; q.vuelve = null; q.E.ocupado = true; S.sonido.golpe({ tipo: 'tela', en: q.noray, fuerza: 0.6 }); par ||= voces.par(); }, vuelve = q => { q.vuelve = { de: q.E.nudo.clone(), k: 0 }; S.sonido.golpe({ tipo: 'tela', en: q.noray, fuerza: 0.7 }); }, soltar = escapa => { const q = coge; if (!q) return; coge = null; q.calma = 0; q.fase = ultima(q) && q.t > 2.5 ? 'sola' : 'noray'; vuelve(q); if (escapa) C.aviso('El cabo se te ha escapado. Ha vuelto solo a su noray.'); };
     for (const q of lista) { const u = usable('coro-torno-' + q.E.id); if (u) u.cuando = () => q.fase === 'torno' && !q.E.ocupado && !coge; C.usa({ id: 'cabo-' + q.E.id, en: V(q.noray.x, 0.5, q.noray.z), texto: 'Coger el cabo', radio: 2.3, tol: 0.55, atraves: true, cuando: () => C.enPaso === 'cupulas' && !coge && (q.fase === 'noray' || q.fase === 'sola'), hacer: () => coger(q) }); }
     C.usa({ id: 'soltar', en: punto, texto: 'Soltar el cabo', radio: 4, tol: 2, atraves: true, cuando: () => !!coge && coge.t > 0.6, hacer: () => soltar(false) });
@@ -144,7 +146,7 @@ export const capitulo = {
         if (q.fase === 'torno' && E.k >= 0.74 && !E.ocupado) { q.fase = 'noray'; suelta('mano', ['tuerca', 'Lo último, a mano. Un torno no tiene oído.']); }
         if (q === coge) {
           const c = M.camara; c.updateMatrixWorld(); q.t += dt; mano.set(0.27, -0.33, -0.62).applyMatrix4(c.matrixWorld); gancho(q); const d = largo(mano, q), x = q.x = d - TIRA[E.id], sola = ultima(q), mal = sola ? -(3 + 1.25 * Math.max(0, d)) : Math.abs(x) < 0.4 ? x * 0.9 : Math.sign(x) * (2.6 * Math.abs(x) + 0.9 * x * x), a = tiembla(q, dt, mal, lim(q.t / 0.8)); suena = true;
-          mano.y += 0.022 * a * Math.sin(onda); mano.x += 0.012 * a * Math.sin(onda * 0.71); E.nudo.lerp(mano, 1 - Math.exp(-dt * 16)); if (d > 10.5) { soltar(true); continue; }
+          /* el chicote queda fuera de cuadro: se ve entrar el cabo en la mano, no dónde se acaba */ mano.set(0.4, -0.5, -0.12).applyMatrix4(c.matrixWorld); mano.y += 0.03 * a * Math.sin(onda); mano.x += 0.014 * a * Math.sin(onda * 0.71); E.nudo.lerp(mano, 1 - Math.exp(-dt * 16)); if (d > 10.5) { soltar(true); continue; }
           if (!sola) { q.bien = Math.abs(x) < 0.5 && Math.hypot(capi.vel.x, capi.vel.z) < 0.6 ? q.bien + dt : Math.max(0, q.bien - dt * 2); if (q.bien > 1.6) { coge = null; llega(q); vuelve(q); suelta('afina', ['ada', 'Ahora. Ya no son dos notas.']); } }
         } else if (q.fase === 'sola') { gancho(q); suena = true; q.calma = Math.min(1, q.calma + dt / 7); tiembla(q, dt, -3 * (1 - q.calma) ** 1.6, 1 - 0.25 * q.calma); if (q.calma >= 1) { llega(q); q.solo = true; } }
         else if (q.fase === 'viene') { gancho(q); suena = true; q.v = Math.min(1, q.v + dt / 5.6); E.ocupado = true; E.k = Math.min(0.9999, q.k0 + (1 - q.k0) * suave(q.v)); E.tenso = 1 - 0.35 * q.v; par?.pon(E.hz * 2, 0, 0.24 * (1 - q.v * 0.5), arg); if (q.v >= 1) { E.pon(1); E.golpe = 1; E.ocupado = false; q.fase = 'puesta'; E.toca(); } }
@@ -198,13 +200,15 @@ export const capitulo = {
 
     // 2 · la sala de ensayo
     await paso('encuentro', async () => {
-      C.rumbo('Sigue la música hasta la cúpula grande.'); C.pistas([[55, 'vega', 'Es la más alta, al otro lado de la plaza. Se oye desde aquí.']]); C.deCamino([{ cerca: { x: 0, z: -49 }, radio: 8.5, di: [['ada', 'Están ensayando. De aquí en adelante, bajito.'], ['pulcro', '¡Bip! ¡Entendido!'], ['ada', 'Más.'], ['pulcro', '(¡bip!)']] }]);
-      await C.hasta(() => enSala() && dSonda() < 7.2); C.rumbo(null); C.pistas(null); boya.mira = null; boya.sigue = true; await C.hasta(() => dSonda() < 4.4 || !enSala()); await C.espera(0.8);
+      C.rumbo('Sigue la música hasta la cúpula grande.'); C.pistas([[55, 'vega', 'Es la más alta, al otro lado de la plaza. Se oye desde aquí.']]); let bajito = null; C.deCamino([{ cerca: { x: 0, z: -49 }, radio: 15, cuando: () => !hud.habla, di: () => { bajito = C.radio([['ada', 'Están ensayando. De aquí en adelante, bajito.'], ['pulcro', '¡Bip! ¡Entendido!'], ['ada', 'Más.'], ['pulcro', '(¡bip!)']], { siempre: false }); } }]);
+      await C.hasta(() => enSala() && dSonda() < 7.2); C.rumbo(null); C.pistas(null); C.deCamino(null); boya.mira = null; boya.sigue = true; await C.hasta(() => dSonda() < 4.4 || !enSala()); await C.loQueSea([bajito, C.espera(7)]); await C.espera(0.8);
       await C.charla([...dice({ gesto: 'saludo' }, 6), ['ada', 'Es ella. Marea Lenta. Eso no sé traducirlo: eran luces.']]);
       const r = est.hola = await C.elige('sonda', '(…)', ['Hola, Marea.', '¿No puedes hablar?', 'Callar también.']);
       await C.charla([...(r === 2 ? [1.6, () => { pompas(9); }, 1.6, ['ada', 'Se ha puesto contentísima. Por fin alguien le sigue la conversación.']] : [...dice({ gesto: r ? 'no' : 'saludo' }), ['ada', r ? 'Eso ha sido un no. Muy redondo.' : 'Eso ha sido un hola. Creo. Tenía forma de hola.']]), ['ada', 'Le pidieron silencio hasta el final de la pieza. Y ahí sigue, por educación.'], ['tuerca', '¿Y cuándo es el final?'], ['ada', 'Está en la pared, junto a la puerta por la que has entrado. Es ese cabo.']]);
       C.rumbo('Lee la partitura, junto a la puerta.'); C.pistas([[40, 'ada', 'Donde la bola rosa. Un nudo es una nota.']]); await C.evento('nota', d => d.id === 'coro-partitura'); C.rumbo(null); C.pistas(null); await C.hasta(() => !hud.abiertos.size); await C.espera(0.5);
-      await C.charla([['tuerca', 'Ocho nudos en veintinueve ciclos. He visto óxido con más prisa.'], ['ada', 'No pasan de nudo hasta que la nota sale bien.'], ['tuerca', 'Pues ahí se les ha caído alguno. Hay un hueco.'], ['ada', 'El final lo cantan las cúpulas. Y andan sueltas: esperan a que la marea las junte.'], ['tuerca', 'Si hay tornos. ¿Por qué no tiran del cabo?'], ['ada', 'No tienen manos.'], ['sputnik', 'Mau. «Yo tengo cuatro. No cuentes conmigo.»']], { mira: false });
+      await C.charla([['tuerca', 'Ocho nudos en veintinueve ciclos. He visto óxido con más prisa.'], ['ada', 'No pasan de nudo hasta que la nota sale bien.']], { mira: false });
+      C.rumbo('Mira el cabo, detrás de la bola rosa.'); C.pistas([[20, 'ada', 'Más arriba, en la pared. Va a la altura de la puerta.']]); await C.mirada(bola.punto(0.516), { ang: 0.2, seg: 0.9, atraves: true }); C.rumbo(null); C.pistas(null);
+      await C.charla([['tuerca', 'Ahí se les ha caído alguno. Hay un hueco.'], ['ada', 'El final lo cantan las cúpulas. Y andan sueltas: esperan a que la marea las junte.'], ['tuerca', 'Si hay tornos. ¿Por qué no tiran del cabo?'], ['ada', 'No tienen manos.'], ['sputnik', 'Mau. «Yo tengo cuatro. No cuentes conmigo.»']], { mira: false });
     }, { en: { x: 0, y: 0, z: -39.5, yaw: 0 } });
 
     // 3 · tres cúpulas, tres notas
@@ -298,7 +302,7 @@ export const capitulo = {
     // 9 · un hola para llevar
     await paso('caracola', async () => {
       boya.sigue = false; const g = cosas.recuerdo.grupo, a = lim(azimut(), -1.9, 1.9); if (boya.alza) await C.vivo(baja()); boya.meta = sobre(a + (a > 0 ? -0.3 : 0.3), 8.1); let trae = true; C.vigila(() => { if (!trae) return; const e = q.c.eje[0]; g.position.set(e.x, e.y + 0.1, e.z); }); g.visible = false; C.aparte(async () => { await C.hasta(() => q.saca > -2 && q.p.x !== nido.x); g.visible = true; }); await C.vivo(sube(a, 1.75, 8.45));
-      C.rumbo('Coge la caracola.'); C.pistas([[20, 'sputnik', 'Mrrp. «Te ha traído algo del fondo. A mí nunca me traen nada del fondo.»']]); await C.coge(cosas.recuerdo); trae = false; C.recuerdo(); C.rumbo(null); C.pistas(null); for (const [m, f] of [[1, 0.6], [2, 0.22], [3, 0.1]]) S.sonido.tono({ hz: 40 * m, dura: 5, forma: m === 1 ? 'triangle' : 'sine', fuerza: f, ataque: 0.8 });
+      C.rumbo('Coge la caracola.'); C.pistas([[20, 'sputnik', 'Mrrp. «Te ha traído algo del fondo. A mí nunca me traen nada del fondo.»']]); await C.coge(cosas.recuerdo); trae = false; C.recuerdo(); C.rumbo(null); C.pistas(null); for (const [m, f] of [[1, 0.42], [2, 0.16], [3, 0.07]]) S.sonido.tono({ hz: 40 * m, dura: 5, forma: m === 1 ? 'triangle' : 'sine', fuerza: f, ataque: 0.8 });
       await C.charla([['ada', 'Es el saludo. Cuarenta hercios. Para decir hola sin abrir la boca.'], ...dice({ gesto: 'saludo' }, 6)]); C.aparte(() => C.vivo(aCasa()));
     }, { en: delante });
     boya.sigue = true; C.rumbo('Vuelve a la Libélula. O quédate un rato a escuchar.');
