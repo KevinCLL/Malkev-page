@@ -1,8 +1,9 @@
 // ceniza.js · El polo de Ceniza: un cráter de 60 m con el borde al sol y el fondo a oscuras desde siempre. Ahí abajo, una sonda mide una piedra.
-// El suelo lo pinta ceniza/suelo.js con la forma de ceniza/relieve.js; las bandejas que llevan la luz están en ceniza/bandejas.js.
+// El suelo lo pinta ceniza/suelo.js con la forma de ceniza/relieve.js; las bandejas que llevan la luz están en ceniza/bandejas.js. Lo que es solo números lo hace ceniza/cuentas.js en otro hilo, mientras dura el viaje.
 import * as THREE from 'three';
 import * as RE from './ceniza/relieve.js';
-import { tejerGrano, tejerHuellas, tejerBandejas, pintarNumeros } from './ceniza/grano.js';
+import { aparte } from '../motor/aparte.js';
+import { texturaGrano, texturaHuellas, texturaBandejas, pintarNumeros } from './ceniza/grano.js';
 import { crearSuelo, texturasCerca, texturaLejos, piedra, CELDA, LH, CUERPOS } from './ceniza/suelo.js';
 import { ponerLibelula } from '../motor/libelula.js';
 import { crearBandejas } from './ceniza/bandejas.js';
@@ -14,7 +15,9 @@ export const ficha = {
   entrada: { x: 0.07, y: 0, z: 0.06, yaw: 0 }, fondo: -40, andar: 2.9, correr: 5.2,
 };
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), suave = (a, b, x) => { const t = lim((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const deListas = (P, I, extra = {}) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); for (const k in extra) g.setAttribute(k, extra[k]); return g; };
+const deListas = (P, I, extra = {}) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new (Array.isArray(P) ? THREE.Float32BufferAttribute : THREE.BufferAttribute)(P, 3)); g.setIndex(Array.isArray(I) ? I : new THREE.BufferAttribute(I, 1)); for (const k in extra) g.setAttribute(k, extra[k]); return g; };
+const cuentas = aparte(new URL('./ceniza/cuentas.js', import.meta.url), () => import('./ceniza/cuentas.js')), tamanos = calidad => calidad === 'bajo' ? { nl: 512, ng: 256 } : { nl: RE.NL, ng: 512 };
+export const adelanta = ({ calidad }) => { const { nl, ng } = tamanos(calidad); cuentas.pide('cerca').pide('dibujos').pide('lejos', nl).pide('grano', ng); };
 
 export async function construir(S) {
   const pausa = S.respiro, vivo = !S.horno, tiempos = {}, med = async (n, f) => { const t = performance.now(), r = await f(); tiempos[n] = Math.round(performance.now() - t); return r; };
@@ -22,22 +25,7 @@ export async function construir(S) {
   S.sol({ dir: RE.SOL, color: '#fff0dd', fuerza: 3, grosor: 1.3 }); S.ambiente({ cielo: '#8f9bc8', suelo: '#8a8a92', fuerza: 0.05, minimo: 0.018 }); S.exposicion(0.54, 2.9);
 
   // ——— el relieve ———
-  const { malla, fino } = await med('levantar', () => RE.levantar(pausa)); S.progreso(0.25, 'Levantando el cráter'); const alto = (x, z) => RE.altura(malla, x, z);
-  // rocas: de lo que saltó del cráter grande, y las que han ido rodando a la grieta
-  const r = RE.dado(612), rocas = [], pon = (x, z, R, hundida = 0.38) => { rocas.push({ x, z, R, y: alto(x, z) - R * hundida, giro: r() * 6.28, inc: (r() - 0.5) * 0.9, ex: 0.8 + r() * 0.5, ey: 0.62 + r() * 0.34, ez: 0.8 + r() * 0.5, tono: r() }); };
-  const G = {}; for (let i = 0; i < 1500 && rocas.length < 250; i++) {
-    const a = r() * 6.283, d = 62 * Math.sqrt(r()), x = RE.CX + Math.sin(a) * d, z = RE.CZ + Math.cos(a) * d, R = 0.13 * Math.pow(1 - r() * 0.988, -0.62), g = RE.cercaGrieta(x, z, G), dh = Math.hypot(x - RE.HOYO.x, z - RE.HOYO.z); const cerca = Math.exp(-(((d - 31.5) / 5) ** 2)) + 0.22 + (d < 17 ? 0.25 : 0); if (R > 1.7 || r() > cerca) continue;
-    if (Math.hypot(x, z) < 3.2 + R || Math.hypot(x - 3.6, z - 3) < 6 + R || (d > 23 && d < 31 && z < RE.CZ && R > 0.3) || dh < 6.5) continue; if (g.d < g.W + 0.5 + R && !(R < 0.42 && g.d > g.W * 0.55)) continue; if (g.d > g.W && g.d < g.W + 3.4 && R > 0.25) continue; pon(x, z, R);
-  }
-  // las que numeró Paciencia, de la 9 a la 1: de fuera adentro. [x, z, radio, número, hacia dónde mira la pintura]
-  const NUM = [[5.7, -12.4, 0.62, 9, -0.43], [8.6, -25.5, 0.7, 8, -0.15], [12.4, -36.2, 0.66, 7, -0.28], [14.6, -46.8, 0.78, 6, -0.16], [13.6, -57.6, 0.74, 5, -0.3], [-4.6, -52.2, 0.66, 4, 1.33], [-3.75, -45.5, 0.46, 3, 2.93], [2.9, -36.6, 0.62, 2, 3.72]]; for (const [x, z, R, n, cara] of NUM) { pon(x, z, R, 0.24); Object.assign(rocas[rocas.length - 1], { num: n, cara, inc: 0.12 }); }
-  pon(RE.HOYO.x, RE.HOYO.z, 0.50, -0.02); const P1 = Object.assign(rocas[rocas.length - 1], { num: 1, cara: 1.62, inc: 0.05, giro: 0.4, ex: 0.94, ey: 0.80, ez: 0.88, tono: 0.35 });
-  for (const [x, z, R] of [[-12.9, -37.2, 0.95], [-11.6, -31.4, 1.15], [-13.4, -33.6, 0.62], [-4.4, -48.1, 0.6], [15.5, -52.2, 1.2], [-20.5, -51, 1.5], [21.5, -37, 1.35], [4.5, -61, 0.9]]) pon(x, z, R, 0.3);
-  pon(-1.50, -2.68, 0.46, 0.16); Object.assign(rocas[rocas.length - 1], { inc: 0.05, giro: 0.9, ex: 1, ey: 0.9, ez: 0.8 });
-  const BX = -7.0, BZ = -32.5; pon(BX, BZ, 0.72, 0.1); const banco = Object.assign(rocas[rocas.length - 1], { inc: 0.02, giro: 0.7, ex: 1.06, ey: 0.60, ez: 0.92, tono: 0.62 });
-  const O = Float32Array.from(fino), M = RE.N + 1; for (const q of rocas) { if (q.R < 0.15) continue; const R = q.R * 0.93, n = Math.ceil(R * 1.3 / RE.PASO), ci = Math.round((q.x - RE.X0) / RE.PASO), cj = Math.round((q.z - RE.Z0) / RE.PASO); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const I = ci + i, J = cj + j; if (I < 0 || J < 0 || I > RE.N || J > RE.N) continue; const d = Math.hypot(RE.X0 + I * RE.PASO - q.x, RE.Z0 + J * RE.PASO - q.z) / R; if (d < 1) O[J * M + I] = Math.max(O[J * M + I], q.y + Math.sqrt(1 - d * d) * R * q.ey); } }
-  const sombra = await med('sombras', async () => RE.sombras(O, M, RE.PASO)); await pausa(); const reb = await med('rebote', () => RE.rebote(malla, sombra, pausa)); S.progreso(0.45, 'Buscando dónde no ha dado nunca el sol');
-  const error = (x, z) => { const d = Math.hypot(x - RE.CX, z - RE.CZ); return d < 33 ? 0.032 : 0.04 + (d - 33) * 0.0025; }, m = await med('mallar', () => RE.mallar(malla, error, pausa)), gSuelo = deListas(m.P, m.I); S.choque(gSuelo, { suelo: 8 });
+  cuentas.respiro = pausa; if (vivo) adelanta(S); S.progreso(0.05, 'Levantando el cráter'); const m = await med('cerca', () => cuentas.da('cerca')), { malla, fino, rocas, sombra, luz, hielo } = m; S.progreso(0.45, 'Buscando dónde no ha dado nunca el sol'); const alto = (x, z) => RE.altura(malla, x, z), M = RE.N + 1, P1 = rocas.find(q => q.num === 1), banco = rocas.at(-1), gSuelo = deListas(m.P, m.I); S.choque(gSuelo, { suelo: 8 });
   // para chocar con las rocas basta una versión tosca; las pequeñas se pisan sin notarlas
   const enMundo = (q, f) => new THREE.Matrix4().compose(V3(q.x, q.y, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q.inc, q.giro, q.inc * 0.6)), V3(q.R * q.ex, q.R * q.ey, q.R * q.ez).multiplyScalar(f)), formas = Array.from({ length: 7 }, (_, i) => [1, 2, 3, 9].map(d => piedra(RE.dado(900 + i), d)));
   for (const q of rocas) if (q.R > 0.24) { const f = formas[Math.floor(q.tono * 6.99)][0]; S.choque(deListas(f.P, f.I), { en: enMundo(q, 1), suelo: 13 }); }
@@ -47,12 +35,11 @@ export async function construir(S) {
   if (!vivo) return { puntos };
 
   // ——— lo que se ve ———
-  const cerca = await med('texturas', () => texturasCerca({ fino, sombra, ...reb }, pausa)); S.progreso(0.6, 'Barriendo el horizonte'); const bajo = S.calidad === 'bajo', nl = bajo ? 512 : RE.NL, H = await med('lejania', () => RE.lejania(pausa, nl)), lejos = await med('texturaLejos', async () => texturaLejos(H, RE.sombras(H, nl, RE.LADO_L / nl), nl, pausa));
-  const grano = await med('grano', () => tejerGrano(bajo ? 256 : 512, pausa)); grano.anisotropy = bajo ? 2 : 8; const huella = tejerHuellas(), bandeja = tejerBandejas(), numeros = pintarNumeros(), casillas = new Uint8Array(LH * LH * 4), pisa = new THREE.DataTexture(casillas, LH, LH); pisa.magFilter = pisa.minFilter = THREE.NearestFilter; pisa.needsUpdate = true; S.progreso(0.8, 'Dejando el suelo sin pisar');
+  const bajo = S.calidad === 'bajo', { nl, ng } = tamanos(S.calidad), cerca = texturasCerca(m), { huella: hu, bandeja: ba } = await med('dibujos', () => cuentas.da('dibujos')); S.progreso(0.6, 'Barriendo el horizonte'); const { H, R } = await med('lejos', () => cuentas.da('lejos', nl)), lejos = texturaLejos(R, nl);
+  const grano = texturaGrano(await med('grano', () => cuentas.da('grano', ng)), ng); cuentas.respiro = null; grano.anisotropy = bajo ? 2 : 8; const huella = texturaHuellas(hu), bandeja = texturaBandejas(ba), numeros = pintarNumeros(), casillas = new Uint8Array(LH * LH * 4), pisa = new THREE.DataTexture(casillas, LH, LH); pisa.magFilter = pisa.minFilter = THREE.NearestFilter; pisa.needsUpdate = true; S.progreso(0.8, 'Dejando el suelo sin pisar');
   const suelo = crearSuelo(S, { cerca, lejos, grano, huella, bandeja, pisa, numeros }), texturas = [numeros, cerca.relieve, cerca.alto, cerca.mate, lejos, grano, huella, bandeja, pisa]; S.alAcabar(() => { for (const t of texturas) t.dispose(); });
   { // el terreno, en 5 × 5 trozos para no dibujar lo que queda a la espalda
-    const T = Array.from({ length: 25 }, () => []), P = m.P, I = m.I; for (let i = 0; i < I.length; i += 3) { const x = (P[I[i] * 3] + P[I[i + 1] * 3] + P[I[i + 2] * 3]) / 3, z = (P[I[i] * 3 + 2] + P[I[i + 1] * 3 + 2] + P[I[i + 2] * 3 + 2]) / 3; T[Math.min(4, Math.floor((x - RE.X0) / RE.LADO * 5)) + 5 * Math.min(4, Math.floor((z - RE.Z0) / RE.LADO * 5))].push(I[i], I[i + 1], I[i + 2]); }
-    for (const t of T) { const de = new Map(), Q = [], J = t.map(i => { let j = de.get(i); if (j === undefined) { de.set(i, j = Q.length / 3); Q.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); } return j; }), g = deListas(Q, J); g.computeBoundingSphere(); S.propio(new THREE.Mesh(g, suelo.suelo)); } gSuelo.dispose();
+    for (const { P, I } of m.trozos) { const g = deListas(P, I); g.computeBoundingSphere(); S.propio(new THREE.Mesh(g, suelo.suelo)); } gSuelo.dispose();
     for (const { P: Q, I: J } of RE.mallarLejos(H, nl, malla, bajo ? { porGajo: 32, anillos: 36 } : undefined)) { const g = deListas(Q, J); g.computeBoundingSphere(); S.propio(new THREE.Mesh(g, suelo.fuera)); }
   }
   { // las rocas, juntas por trozos de 32 m
@@ -87,7 +74,7 @@ export async function construir(S) {
   S.alPisar(({ quien, en, yaw, pie, fuerza }) => { const s = Math.sin(yaw), c = Math.cos(yaw), gato = quien === 'gato', l = gato ? 0 : 0.105 * pie, x = en.x + c * l, z = en.z - s * l; apunta(marca(x, z, yaw, gato ? 3 : pie > 0 ? 2 : 1)); if (gato) polvo.salta(x, z, 0, 0, 2, 0.35); else polvo.salta(x, z, S.capitan.vel.x * 0.14, S.capitan.vel.z * 0.14, bajo ? 6 : 16, 0.55 + 0.5 * (fuerza ?? 0.6)); });
 
   // ——— la luz de lo que se mueve, y la del ojo ———
-  const reE = (x, z) => { const i = Math.round((x - RE.X0) / RE.PK), j = Math.round((z - RE.Z0) / RE.PK); return i < 0 || j < 0 || i > RE.K || j > RE.K ? 0.012 : reb.luz[j * (RE.K + 1) + i]; }, solEn = p => { const i = Math.round((p.x - RE.X0) / RE.PASO), j = Math.round((p.z - RE.Z0) / RE.PASO); if (i < 0 || j < 0 || i > RE.N || j > RE.N) return 1; const o = j * M + i; return suave(sombra.baja[o], Math.max(sombra.alta[o], sombra.baja[o] + 0.02), p.y); };
+  const reE = (x, z) => { const i = Math.round((x - RE.X0) / RE.PK), j = Math.round((z - RE.Z0) / RE.PK); return i < 0 || j < 0 || i > RE.K || j > RE.K ? 0.012 : luz[j * (RE.K + 1) + i]; }, solEn = p => { const i = Math.round((p.x - RE.X0) / RE.PASO), j = Math.round((p.z - RE.Z0) / RE.PASO); if (i < 0 || j < 0 || i > RE.N || j > RE.N) return 1; const o = j * M + i; return suave(sombra.baja[o], Math.max(sombra.alta[o], sombra.baja[o] + 0.02), p.y); };
   const sol = V3(...S.lineal('#fff0dd')).multiplyScalar(5.5); const alumbra = (p, a, d) => { const s = solEn(p), e = reE(p.x, p.z), f = 0.0035 + e * 0.6; for (let i = 0; i < 6; i++) a[i].set(f * sol.x * 0.5, f * sol.y * 0.5, f * sol.z * 0.55); a[4].addScaledVector(sol, s * RE.SOL[2] * 0.5); a[2].addScaledVector(sol, s * RE.SOL[1] + e * 0.3 + s * 0.012); a[5].addScaledVector(sol, e * 0.8 + s * 0.012); a[3].addScaledVector(sol, s * 0.02); d.set(RE.SOL[0], RE.SOL[1], RE.SOL[2], s * 0.9); return true; }; S.alumbra(alumbra);
 
   // ——— por dónde corre un rayo: el relieve punto a punto, y las rocas ———
@@ -97,7 +84,7 @@ export async function construir(S) {
     for (const q of duras) { vo.subVectors(q.c, o); const s = vo.dot(d); if (s < 0 || s - q.r > L || vo.lengthSq() - s * s > q.r * q.r) continue; vo.copy(o).applyMatrix4(q.I); const c = vo.lengthSq() - 1; vd.copy(d).applyMatrix3(m3.setFromMatrix4(q.I)); const A2 = vd.lengthSq(), B2 = vo.dot(vd), D2 = B2 * B2 - A2 * c; if (D2 < 0) continue; const u = (-B2 - Math.sqrt(D2)) / A2; if (u > 0.05 && u < L) { L = u; if (n) n.copy(vo).addScaledVector(vd, u).applyMatrix3(m3.transpose()).normalize(); } } return L;
   }
   const m3 = new THREE.Matrix3(), piedra1 = { centro: V3(P1.x, P1.y + 0.02, P1.z), radio: 0.43, da(k, rgb, d) { this.k = k; if (d) this.de.copy(d).negate(); }, k: 0, de: V3(1, 0.1, 0) }, bandejas = crearBandejas(S, { suelo, alto, solEn, marcha, alumbra, diana: piedra1 });
-  crearEscarcha(S, suelo, { hielo: reb.hielo, alto, n: bajo ? 350 : 1500, libre: (x, z) => { for (const q of rocas) if ((q.x - x) ** 2 + (q.z - z) ** 2 < (q.R * 1.05) ** 2) return false; return Math.hypot(x - RE.HOYO.x, z - RE.HOYO.z) > 1.3 || Math.random() < 0; } }); const traje = crearTraje(S, suelo); bandejas.soloEspejo.push(traje.malla);
+  crearEscarcha(S, suelo, { hielo, alto, n: bajo ? 350 : 1500, libre: (x, z) => { for (const q of rocas) if ((q.x - x) ** 2 + (q.z - z) ** 2 < (q.R * 1.05) ** 2) return false; return Math.hypot(x - RE.HOYO.x, z - RE.HOYO.z) > 1.3 || Math.random() < 0; } }); const traje = crearTraje(S, suelo); bandejas.soloEspejo.push(traje.malla);
 
   // ——— la piedra 1: la luz le va quitando la escarcha, y lo que se suelta salta en chispas ———
   const UR = suelo.roca.uniforms, tibia = { k: +S.estado.deshielo || 0, con: false, cuenta: 0, pon(k) { tibia.k = k; UR.uDeshielo.value = k; if (k > 0 && !tibia.con && !S.estado.luzDe) UR.uLuzDe.value.set(0.96, 0.05, -0.27).normalize(); } }, chispa = V3(), eje1 = V3(P1.R * P1.ex, P1.R * P1.ey, P1.R * P1.ez); UR.uDeshielo.value = tibia.k; if (Array.isArray(S.estado.luzDe)) UR.uLuzDe.value.fromArray(S.estado.luzDe);
@@ -108,7 +95,7 @@ export async function construir(S) {
     while (tibia.cuenta > 1) { tibia.cuenta--; for (let i = 0; i < 12; i++) { chispa.set(Math.random() * 2 - 1, Math.random() * 1.6 - 0.6, Math.random() * 2 - 1).normalize(); if (Math.abs(chispa.dot(UR.uLuzDe.value) * 0.5 + 0.5 - 1.22 + tibia.k * 1.12) < 0.09) break; } const v = 0.10 + 0.42 * Math.random(), up = 0.25 + 0.65 * Math.random(); polvo.uno(P1.x + chispa.x * eje1.x * 0.95, P1.y + chispa.y * eje1.y * 0.95, P1.z + chispa.z * eje1.z * 0.95, chispa.x * v, chispa.y * v * 0.5 + up, chispa.z * v, 2 * up / 3.728 + 0.12 + (Math.random() < 0.3 ? 10 : 0)); }
     if (tibia.k >= 1) { S.estado.deshielo = 1; S.estado.luzDe = UR.uLuzDe.value.toArray().map(v => +v.toFixed(4)); S.guardar(); S.emitir('piedra', { paso: 'tibia', k: 1 }); }
   }
-  const cima = P1.y + P1.R * P1.ey * 0.86; puntos.tibia = V3(P1.x, cima, P1.z); const asiento = S.asiento({ id: 'piedra-banco', en: { x: BX, y: banco.y + banco.R * banco.ey * 0.88, z: BZ }, mira: { x: P1.x, y: P1.y + 0.5, z: P1.z }, texto: 'Sentarse a esperar', radio: 1.9 });
+  const cima = P1.y + P1.R * P1.ey * 0.86; puntos.tibia = V3(P1.x, cima, P1.z); const asiento = S.asiento({ id: 'piedra-banco', en: { x: banco.x, y: banco.y + banco.R * banco.ey * 0.88, z: banco.z }, mira: { x: P1.x, y: P1.y + 0.5, z: P1.z }, texto: 'Sentarse a esperar', radio: 1.9 });
   S.limite({ centro: { x: 0, y: 0, z: -38 }, radio: 52, blando: 9 }); console.info('[ceniza]', JSON.stringify(tiempos), m.I.length / 3, 'triángulos', rocas.length, 'rocas');
   return { puntos, piezas: { suelo, marca, solEn, alto, marcha, bandejas, polvo, piedra1, lib, mochila, alfombra, sombras, tibia, asiento }, actualizar(dt) { bandejas.actualizar(dt); deshiela(dt); alfombra.paso(dt); sombraCapitan(dt); traje.frente.copy(S.capitan.mira); polvo.paso(dt); } };
 }

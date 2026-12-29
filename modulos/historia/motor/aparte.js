@@ -9,7 +9,7 @@ export function aparte(url, enPagina, { paciencia = 20000, caduca = 240000, abre
   const cierra = () => { hilo?.terminate(); hilo = null; }, falla = () => { roto = true; cierra(); for (const f of esperan.values()) f(null); esperan.clear(); };
   function manda(nombre, args) {
     if (roto) return Promise.resolve(null);
-    try { if (!hilo) { hilo = abre(); hilo.onmessage = ({ data: { id, r, mal } }) => { const f = esperan.get(id); esperan.delete(id); f?.(mal ? null : { r }); if (!esperan.size) cierra(); }; hilo.onerror = hilo.onmessageerror = e => { e.preventDefault?.(); falla(); }; } const id = ++n; return new Promise(ok => { esperan.set(id, ok); hilo.postMessage({ id, url: String(url), nombre, args }); }); } catch { falla(); return Promise.resolve(null); }
+    try { if (!hilo) { hilo = abre(); hilo.onmessage = ({ data: { id, r, mal } }) => { const f = esperan.get(id); esperan.delete(id); if (mal) console.warn('[aparte]', String(url).split('/').slice(-2).join('/'), mal); f?.(mal ? null : { r }); if (!esperan.size) cierra(); }; hilo.onerror = hilo.onmessageerror = e => { e.preventDefault?.(); falla(); }; } const id = ++n; return new Promise(ok => { esperan.set(id, ok); hilo.postMessage({ id, url: String(url), nombre, args }); }); } catch { falla(); return Promise.resolve(null); }
   }
   const clave = (nombre, args) => nombre + JSON.stringify(args), A = {
     respiro: null,
