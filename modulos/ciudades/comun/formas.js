@@ -222,7 +222,7 @@ export function cascara(perfil, { n = 64, paso = 0.35, huecos = [], dentro = fal
   for (let j = 0; j <= m; j++) for (let i = 0; i < n; i++) { let a = i / n * TAU, s = j / m * tot, h = -1; H.forEach((q, k) => { const u = dif(a, q.az) * q.r0 / q.ra, v = (s - q.s0) / q.rb, l = Math.hypot(u, v); if (l < 1) { h = k; a = q.az + u / Math.max(l, 1e-3) * q.ra / q.r0; s = q.s0 + v / Math.max(l, 1e-3) * q.rb; } }); const p = punto(a, s), N = normal(a, s); b.v(p.x, p.y, p.z, N.x, N.y, N.z); P.push(h); }
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const i1 = (i + 1) % n, q = [j * n + i, (j + 1) * n + i, (j + 1) * n + i1, j * n + i1]; if (P[q[0]] >= 0 && q.every((k) => P[k] === P[q[0]])) continue; dentro ? b.q(q[0], q[3], q[2], q[1]) : b.q(...q); }
   const sobre = (h, t, ro, sube = 0) => { const a = h.az + Math.cos(t) * ro * h.ra / h.r0, s = h.s0 + Math.sin(t) * ro * h.rb; return punto(a, s).addScaledVector(normal(a, s), sube); };
-  return { geo: derecha(b.geo()), punto, normal, deY, cercos: H.map((h) => ({ ...h, centro: punto(h.az, h.s0), normal: normal(h.az, h.s0), borde: (k = 24, ro = 1, sube = 0) => Array.from({ length: k }, (_, i) => sobre(h, i / k * TAU, ro, sube)), vidrio: (bulto = 0.1, k = 20) => rejilla(k, 3, (u, v) => sobre(h, u * TAU, Math.max(0.02, v) * 1.01, bulto * (1 - v * v)), { cierraU: true }) })) };
+  return { geo: derecha(b.geo()), punto, normal, deY, cercos: H.map((h) => ({ ...h, centro: punto(h.az, h.s0), normal: normal(h.az, h.s0), borde: (k = 24, ro = 1, sube = 0) => Array.from({ length: k }, (_, i) => sobre(h, i / k * TAU, ro, sube)), vidrio: (bulto = 0.1, k = 20) => rejilla(k, 3, (u, v) => { const r = 0.02 + 0.98 * v; return sobre(h, u * TAU, r * 1.01, bulto * (1 - r * r)); }, { cierraU: true }) })) };
 }
 
 /**

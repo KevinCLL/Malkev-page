@@ -8,7 +8,7 @@ import { crearBrillos, crearCausticas } from './efectos.js';
 import { V, TAU, suave, torno } from './comun/formas.js';
 import { M } from './coro/materiales.js';
 import { MAR, G, PLAZA, SALA, CONCHAS, TALLER, MIRADOR, DESPENSA, TERRAZA, SUELTAS, SUELTA, EMBARCADERO } from './coro/plano.js';
-import { balsa, pasarela, levantar, polar, LUZ } from './coro/obra.js';
+import { balsa, pasarela, levantar, polar, LUZ, PIELES } from './coro/obra.js';
 import { calle, embarcadero, terraza } from './coro/calle.js';
 import { sala } from './coro/sala.js';
 import { conchas, SILENCIOS } from './coro/conchas.js';
@@ -22,14 +22,14 @@ export const ficha = { id: 'coro', nombre: 'Primera Voz', clase: 'ciudad', mundo
 const SOL = [-0.83, 0.155, -0.54];
 
 /** La sala tiene dos puertas y es grande: su zona, a mano. */
-function zonaSala(S) { for (const [i, z] of [[0, SALA.z + SALA.R + 4.6], [1, SALA.z - SALA.R - 3.6]]) S.zona(`umbral-sala${i || ''}`, { nombre: 'Primera Voz', caja: [[-6, -3, z - 4.4], [6, 6, z + 4.4]], dentro: (p) => Math.hypot(p.x - SALA.x, p.z - SALA.z) > SALA.R + 0.6, exterior: true, eco: 0.25, reflejo: 'calle', se_ve: ['calle', 'sala'] }); }
+function zonaSala(S) { for (const [i, z] of [[0, SALA.z + SALA.R + 4.6], [1, SALA.z - SALA.R - 3.6]]) S.zona(`umbral-sala${i || ''}`, { nombre: 'Primera Voz', caja: [[-6, -3, z - 4.4], [6, 6, z + 4.4]], dentro: (p) => Math.hypot(p.x - SALA.x, p.z - SALA.z) > SALA.R + 0.6, exterior: true, eco: 0.25, reflejo: 'calle', se_ve: () => ['calle', 'sala', ...PIELES] }); }
 
 export const construir = (S) => ciudad(S);
 /** La ciudad entera, o solo unas partes (`solo: ['conchas', …]`) para probarlas con su luz en unos segundos. */
 export async function ciudad(S, solo = null) {
   const si = (p) => !solo || solo.includes(p);
   // --- hora lila: el sol se está poniendo al noroeste y las lámparas ya están encendidas
-  S.sol({ dir: SOL, color: '#ffbf8f', fuerza: 3.1, grosor: 3, grupo: 'sol' }); S.ambiente({ cielo: '#9a97dc', suelo: '#40508f', fuerza: 0.62 });
+  S.sol({ dir: SOL, color: '#ffbf8f', fuerza: 3.1, grosor: 3, grupo: 'sol' }); S.ambiente({ cielo: '#9a97dc', suelo: '#40508f', fuerza: 0.62, grupo: 'sol' });
   S.progreso(0.02, 'Poniendo el mar'); const cielo = await crearCielo(S, { semilla: 'thalassa', soles: [{ dir: SOL, color: '#ffc79a', grados: 0.54, fuerza: 3, agranda: 2 }], nubes: { cantidad: 0.75, velos: 0.8 }, nebulosa: { fuerza: 0.5 }, estrellas: { cuantas: 3000 }, ventana: [0.42, 0.36, -0.83], planetas: [{ dir: [0.55, 0.40, -0.72], grados: 1.4, colores: ['#9a86b8', '#cdbbe6', '#6d5f8c'], velo: 0.8, fuerza: 1.4 }], agua: { y: MAR, claro: '#2f7fa8', hondo: '#0a2148' } }); S.propio(cielo.objeto, { cubre: true });
   const anexo = { x: CONCHAS.x + Math.cos(CONCHAS.az) * SILENCIOS.d, z: CONCHAS.z + Math.sin(CONCHAS.az) * SILENCIOS.d, R: SILENCIOS.R, alto: SILENCIOS.alto }, fijas = [SALA, CONCHAS, TALLER, MIRADOR, DESPENSA, anexo], cupMar = fijas.map((c) => ({ x: c.x, y: 0, z: c.z, r: c.R + 0.5, h: c.alto + 0.4 })), bordes = [...cupMar.map((c, i) => ({ x: c.x, z: c.z, r: c.r + 0.4, hueco: i === 0 ? SALA.pozo : i === 2 ? 1.3 : 0 })), { x: PLAZA.x, z: PLAZA.z, r: PLAZA.R, hueco: PLAZA.r }, { x: EMBARCADERO.x, z: EMBARCADERO.z, r: EMBARCADERO.R }, { x: TERRAZA.x, z: TERRAZA.z, r: TERRAZA.R }, { x: 0, z: 1, x2: 0, z2: -14, r: 1.6 }, { x: 0, z: -42, x2: 0, z2: -49, r: 2.4 }];
   const sueltas = Object.entries(SUELTAS).map(([id, c]) => ({ id, ...c })), nCup = cupMar.length, nBor = bordes.length; for (const c of sueltas) { cupMar.push({ x: c.lejos.x, z: c.lejos.z, r: SUELTA.R + 0.4, h: SUELTA.alto + 0.3 }); bordes.push({ x: c.lejos.x, z: c.lejos.z, r: SUELTA.R + 0.8 }); }
@@ -54,7 +54,7 @@ export async function ciudad(S, solo = null) {
   if (si('vida')) { lejos(S, K); K.soplos = []; for (let i = 0; i < 10; i++) K.soplos.push(K.brillos.push({ tipo: 'vaho', x: 0, y: -50, z: 0, dir: [(i % 5 - 2) * 0.35, 3.4 + 0.5 * (i % 3), 0.2], tam: 1.8, color: '#e6d6f4', fuerza: 0.5, fase: (i % 5) / 5, k: 0 }) - 1); }
   S.propio(K.telas.malla(S)); const br = crearBrillos(S, K.brillos); S.propio(br.objeto); K.br = br;
   if (si('vida') && !S.horno) vida(S, K);
-  if (si('sala')) zonaSala(S); S.zona('calle', { nombre: 'Primera Voz', caja: [[-120, -20, -200], [120, 60, 60]], exterior: true, se_ve: [] });
+  if (si('sala')) zonaSala(S); S.zona('calle', { nombre: 'Primera Voz', caja: [[-120, -20, -200], [120, 60, 60]], exterior: true, se_ve: () => [...PIELES] });
   S.exposicion(0.7, 1.7);
   return {
     actualizar(dt, t) { cielo.actualizar(dt); mar.noche(cielo.hora); for (const f of K.cada) f(dt, t); },
