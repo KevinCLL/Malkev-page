@@ -14,7 +14,8 @@ R.dicho.length = 0; const t = R.t; await R.corre(9); return [R.paso(), H.donde];
 await R.hasta(() => H.donde !== 'viaje' || (H.C?.cosas?.mundo && R.t > 0 && H.M.camara.position.length() > 0 && R.dicho.length >= 3), 60, 1 / 20); await R.corre(4); return [R.dicho, H.donde];
 ---
 // llega
-const t = R.t; await R.hasta(() => H.donde === 'sitio' && H.C?.enPaso, 90, 1 / 20); await R.corre(2); return [R.paso(), R.t - t];
+// montar un sitio tarda segundos de verdad: se espera con el reloj de la pared, no con el del robot
+const t = R.t, t0 = performance.now(); while (!(H.donde === 'sitio' && H.C?.enPaso)) { if (performance.now() - t0 > 60000) throw new Error('no llega'); await new Promise(r => setTimeout(r, 15)); await R.corre(1 / 20, 1 / 20); } await R.corre(2); return [R.paso(), R.t - t];
 ---
 // vuelta
 H.P.termina(quien); H.P.pliegue(quien); H.P.recuerdo(quien); R.dicho.length = 0; H.sal(true); await R.hasta(() => H.donde === 'cuarto' && H.C?.cap?.id === 'cuarto' && H.M.sitio?.ficha.id === 'cuarto', 60); await R.corre(4); return R.paso();

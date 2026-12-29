@@ -10,7 +10,7 @@ export const echa = (S, partes, M, op = {}) => { for (const [g, m, en] of partes
 
 /** Una silla. `alto`: del asiento. `c`: su color. `ancha`: lo ancho del asiento. */
 export function silla({ alto = 0.46, c = '#7a5fb0', ancha = 0.56, respaldo = 0.62, banda = true, madera = '#8a674f' }) {
-  const m = { base: 'madera', color: madera, rugosidad: 0.55, grano: 0.9 }, p = { base: 'madera', color: c, rugosidad: 0.5, grano: 0.9 }, l = [], f = ancha * 0.92, k = ancha / 2 - 0.035, q = f / 2 - 0.035, t = [];
+  const m = { base: 'madera', color: madera, rugosidad: 0.55, grano: 0.3 }, p = { base: 'madera', color: c, rugosidad: 0.5, grano: 0.3 }, l = [], f = ancha * 0.92, k = ancha / 2 - 0.035, q = f / 2 - 0.035, t = [];
   l.push([cajaRedonda(ancha, 0.045, f, 0.018, 1), p, Tr(0, alto - 0.0225, 0)]); for (const s of [-1, 1]) for (const z of [-1, 1]) t.push([cil(0.017, 0.024, alto - 0.03, 7), Tr(s * (k + 0.02 * (alto > 0.5 ? 1 : 0.5)), (alto - 0.03) / 2, z * q, z * 0.03, 0, -s * 0.04)]);
   if (alto > 0.3) for (const [y, z] of [[0.42, 1], [0.3, -1]]) t.push([cil(0.012, 0.012, k * 2, 6).rotateZ(PI / 2), Tr(0, alto * y, z * q)]); if (alto > 0.6) t.push([cajaRedonda(k * 2 + 0.03, 0.03, 0.12, 0.01, 1), Tr(0, alto * 0.46, q + 0.05)]);
   for (const s of [-1, 1]) t.push([cil(0.018, 0.015, respaldo, 7), Tr(s * k, alto + respaldo / 2 - 0.02, -q - 0.02, -0.12)]); if (banda) l.push([cajaRedonda(k * 2 + 0.07, 0.17, 0.026, 0.012, 1), p, Tr(0, alto + respaldo - 0.1, -q - 0.056, -0.12)]); for (const x of [-0.3, 0, 0.3]) t.push([cil(0.009, 0.009, respaldo - 0.17, 5), Tr(x * k * 1.4, alto + respaldo / 2 - 0.1, -q - 0.02, -0.1)]);

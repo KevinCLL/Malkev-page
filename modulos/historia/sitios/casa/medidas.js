@@ -39,3 +39,7 @@ export const LLEGADA_Y = -4.15;
 export const tinta = (c, r, k = 0.1) => { const q = new THREE.Color(c); return `#${q.multiplyScalar(1 + (r() - 0.5) * 2 * k).getHexString()}`; };
 /** Un color por trozo: `cual(x, y, z)` dice en qué trozo cae el punto. Para juntar cien tablas en una pieza sin que salgan iguales. */
 export const porTrozos = (c, cual, k = 0.12) => { const q = new THREE.Color(c); const b = [q.r, q.g, q.b].map(v => v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055); return (x, y, z, nx, ny, nz) => { const i = cual(x, y, z, nx, ny, nz) | 0, h = Math.sin(i * 127.1 + 311.7) * 43758.5453, f = 1 + (h - Math.floor(h) - 0.5) * 2 * k, h2 = Math.sin(i * 269.5 + 183.3) * 43758.5453, w = (h2 - Math.floor(h2) - 0.5) * 0.05; return [lim(b[0] * f * (1 + w)), lim(b[1] * f), lim(b[2] * f * (1 - w))]; }; };
+/** Le da la vuelta a una pieza de izquierda a derecha, sin dejarla del revés. */
+export const espejo = g => { g.scale(-1, 1, 1); const I = g.index.array; for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; } return g; };
+/** Un suelo o un tablero de n tablas a lo largo de x, vistas solo por arriba (el resto lo pone una caja lisa debajo): la centésima parte de triángulos que con cantos redondos. */
+export const tablas = (l, a, n, junta, rend = 0.006) => junta(Array.from({ length: n }, (_, i) => [new THREE.PlaneGeometry(l, a / n - rend).rotateX(-PI / 2), Tr(0, 0, -a / 2 + (i + 0.5) * a / n)]));

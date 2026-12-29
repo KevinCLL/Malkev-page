@@ -9,7 +9,7 @@ const CSS = `
 .hs-mira{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#efe9ff;opacity:.5;transition:opacity .2s,transform .2s}
 .hs-mira.on{opacity:.95;transform:scale(1.7)}
 .hs-aro{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;opacity:0;transition:opacity .15s}.hs-aro.on{opacity:1}
-.hs-accion{position:absolute;left:50%;top:calc(50% + 46px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:8px 14px 8px 9px;border:1px solid var(--hs-a);border-radius:999px;background:var(--hs-panel);font:600 14px/1.25 var(--fm);letter-spacing:.02em;white-space:nowrap}
+.hs-accion{position:absolute;left:50%;top:calc(50% + 46px);transform:translateX(-50%);touch-action:none;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:8px 14px 8px 9px;border:1px solid var(--hs-a);border-radius:999px;background:var(--hs-panel);font:600 14px/1.25 var(--fm);letter-spacing:.02em;white-space:nowrap}
 .hs kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border:1px solid var(--hs-linea);border-radius:6px;background:#241a42;color:var(--hs-g);font:600 12px/1 var(--fm)}
 .hs-tactil .hs-accion{top:auto;bottom:calc(150px + env(safe-area-inset-bottom,0px));padding:12px 18px}.hs-tactil .hs-accion kbd{display:none}
 .hs-rumbo{position:absolute;left:calc(18px + env(safe-area-inset-left,0px));top:calc(16px + env(safe-area-inset-top,0px));max-width:min(340px,calc(100vw - 110px));padding:9px 14px 10px;border:1px solid var(--hs-linea);border-left:3px solid var(--hs-c,var(--hs-a));border-radius:4px 12px 12px 4px;background:var(--hs-panel)}

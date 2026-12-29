@@ -57,6 +57,8 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
     S.pieza(plano(ancho, alto, d), m, { en, zona, choca: false, fino: 9, sombra: false });
   };
   S.pantalla = ({ ancho, alto, en, pintar, cadaMs = 250, px = 220, brillo = 1.1, zona, mate = {} }) => { const w = Math.round(ancho * px), h = Math.round(alto * px), m = S.lamina(w, h, (g, a, b) => pintar(g, a, b, 0), { brillo, rugosidad: 0.25, ...mate }); S.pieza(plano(ancho, alto), m, { en, zona, choca: false, fino: 9, sombra: false }); const p = { m: m.lamina, pintar, cada: cadaMs / 1000, t: 0, en: matriz(en), activa: true, repinta: false }; R.pantallas.push(p); return p; };
+  /** Las pantallas del sitio, por si una lámina con otra forma quiere repintarse como ellas: { m, pintar, cada, t, en, activa, repinta }. */
+  S.pantallas = R.pantallas;
   S.propio = (o, op = {}) => { if (!vivo) return o; o.userData.zona = op.zona || ''; R.propios.push(o); if (op.cubre) o.traverse(x => { x.renderOrder = -50 + (x.renderOrder % 10); x.frustumCulled = false; }); return o; };
 
   // ——— luz ———
@@ -119,7 +121,7 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   };
   S.salida = ({ en, radio = 2, texto = 'Volver a la Libélula', cuando = null }) => { const u = S.usar({ id: 'salida', en, radio, texto, cuando, hacer() { motor.salir(); } }); R.salidas.push(u); return u; };
   S.asiento = ({ id, en, mira = null, texto = 'Sentarse', radio = 1.7, alto = 0.78, alSentarse = null, alLevantarse = null }) => {
-    const obj = en?.isObject3D ? en : null, base = obj ? V3(0, alto, 0) : V3(en.x, en.y + alto, en.z), a = { id, objeto: obj, punto(p) { p.copy(base); if (obj) obj.localToWorld(p); return p; }, gira: obj ? q => { obj.getWorldQuaternion(q); const e = giroSolo(q); return e; } : null, alLevantarse() { S.emitir('levantarse', { id }); alLevantarse?.(); } };
+    if (Array.isArray(mira)) mira = V3(...mira); const obj = en?.isObject3D ? en : null, base = obj ? V3(0, alto, 0) : V3(en.x, en.y + alto, en.z), a = { id, objeto: obj, punto(p) { p.copy(base); if (obj) obj.localToWorld(p); return p; }, gira: obj ? q => { obj.getWorldQuaternion(q); const e = giroSolo(q); return e; } : null, alLevantarse() { S.emitir('levantarse', { id }); alLevantarse?.(); } };
     const u = S.usar({ id, en: obj || V3(en.x, en.y + 0.25, en.z), radio, texto, cuando: () => !motor.capitan.sentado, hacer() { if (mira) { const p = a.punto(V3()), m = mira.isObject3D ? mira.getWorldPosition(V3()) : mira; motor.mirarA(...motor.rumbo(m.x - p.x, m.y - p.y, m.z - p.z), 0.6); } motor.capitan.sienta(a); S.emitir('sentarse', { id }); alSentarse?.(); } }); u.asiento = a; R.asientos.push(a); return u;
   };
   S.escala = ({ abajo, arriba, texto = 'Trepar', hacia = null, radio = 1.5, alSoltar = null, id = 'escala' }) => {
