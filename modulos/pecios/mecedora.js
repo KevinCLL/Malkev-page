@@ -11,7 +11,7 @@ import { sueltos, cajaDe } from './sueltos.js';
 import { crearCielo } from '../historia/motor/cielo.js';
 const { lugar, por, mezcla } = K, { PI, sin, cos, abs, max, min } = Math, TAU = PI * 2;
 
-export const ficha = { id: 'mecedora', nombre: 'La Mecedora', clase: 'pecio', mundo: null, gravedad: 0, entorno: 'espacio', entrada: { x: 1.6, y: .3, z: 11.5, yaw: .12 } };
+export const ficha = { id: 'mecedora', nombre: 'La Mecedora', clase: 'pecio', mundo: null, gravedad: 0, entorno: 'espacio', entrada: { x: 1.6, y: .3, z: 11.5, yaw: .12 }, ventana: [.30, .07, -1] };
 
 const hoja = (w, h, m) => [[new THREE.PlaneGeometry(w, h), m]];
 
@@ -169,7 +169,7 @@ export async function construir(S) {
   S.progreso(.3, 'Ahuecando las paredes'); salas(S, S.azar('mecedora-salas')); await S.respiro();
   S.progreso(.55, 'Contando las tazas'); const P = papeles(S); await S.respiro(); const cosas = amueblar(S, P, F); await S.respiro();
   S.progreso(.8, 'Dejando flotar lo que sobra'); fuera(S, P, F); await S.respiro(); dentro(S, P, F); const E = puerta(S, est);
-  S.propio(crearCielo({ arriba: '#0a0720', horizonte: '#1d1238', abajo: '#120a26', caida: 1.6, estrellas: 2600, semilla: 41, nebulosa: { a: '#5a3fa8', b: '#d07ab0', eje: [.3, .82, .48], fuerza: .55 }, sol: { dir: SOL, color: '#fff0dc', fuerza: .5 }, planetas: [{ dir: [-.46, -.03, -1], radio: 13, a: '#a86f9c', b: '#f0c3a4', eje: [.32, 1, .22], anillo: 2.1, brillo: .75 }, { dir: [.5, .3, -1], radio: 1.5, a: '#8d84b8', b: '#d9d2f0' }] }, S.uniformes).grupo, { cubre: true });
+  S.propio(crearCielo({ ventana: ficha.ventana, arriba: '#0a0720', horizonte: '#1d1238', abajo: '#120a26', caida: 1.6, estrellas: 2600, semilla: 41, nebulosa: { a: '#5a3fa8', b: '#d07ab0', eje: [.3, .82, .48], fuerza: .55 }, sol: { dir: SOL, color: '#fff0dc', fuerza: .5 }, planetas: [{ dir: [-.46, -.03, -1], radio: 13, a: '#a86f9c', b: '#f0c3a4', eje: [.32, 1, .22], anillo: 2.1, brillo: .75 }, { dir: [.5, .3, -1], radio: 1.5, a: '#8d84b8', b: '#d9d2f0' }] }, S.uniformes).grupo, { cubre: true });
   luces(S); zonas(S, () => E.k > .01);
 
   // lo que se mueve porque alguien lo mueve

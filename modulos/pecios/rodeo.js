@@ -13,7 +13,7 @@ import { crearCielo } from '../historia/motor/cielo.js';
 import { casco, salas, SALAS, S5, A, en, RM, W, CZ, BOCA, VENTANA, G, PASO, TONOS, dentroF, cascoF, vPatio, vFuera } from './rodeo-casa.js';
 const { lugar, por, mezcla, topa, suave } = K, { PI, sin, cos, abs, max, min, round, atan2, hypot, exp } = Math, TAU = PI * 2, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-export const ficha = { id: 'rodeo', nombre: 'El Rodeo', clase: 'pecio', mundo: 'La boca del atajo', gravedad: 0, entorno: 'espacio', entrada: { x: 2.4, y: -.4, z: 11.5, yaw: .2 } };
+export const ficha = { id: 'rodeo', nombre: 'El Rodeo', clase: 'pecio', mundo: 'La boca del atajo', gravedad: 0, entorno: 'espacio', entrada: { x: 2.4, y: -.4, z: 11.5, yaw: .2 }, ventana: [.887, .05, .461] };
 
 /* ---------------------------------------------------------- dar la vuelta */
 const P = (gr, r, y) => A(G(gr), r, y), VP = (gr, r, y) => V3(...P(gr, r, y)), Me = (gr, r, y, giro = PI, rx = 0, rz = 0) => en(G(gr), r, y, giro, rx, rz), sitio = (gr, r, y, giro = PI, rx = 0, rz = 0) => [...P(gr, r, y), rx, -G(gr) + giro, rz];
@@ -196,7 +196,7 @@ export async function construir(S) {
   const est = S.estado; est.cable ??= 0; est.puerta ??= 0; const F = sueltos(S);
   S.progreso(.05, 'Buscando el camino más largo'); casco(S, S.azar('rodeo')); await S.respiro(); S.progreso(.3, 'Dando la vuelta'); salas(S, S.azar('rodeo-salas')); await S.respiro();
   S.progreso(.55, 'Tachando atajos'); const T = papeles(S); await S.respiro(); const H = amueblar(S, T); await S.respiro(); S.progreso(.8, 'Soltando amarras, pero poco'); fuera(S, T, F); await S.respiro(); dentro(S, F); const E = puerta(S, T, est);
-  S.propio(crearCielo({ arriba: '#06101f', horizonte: '#10263f', abajo: '#071320', caida: 1.4, estrellas: 2600, semilla: 208, nebulosa: { a: '#1f5f74', b: '#7a5fd0', eje: [-.4, .8, .45], fuerza: .5 }, sol: { dir: SOL, color: '#fff0d0', fuerza: .5 }, planetas: [{ dir: [-.62, .16, -1], radio: 4.2, a: '#2c6e7a', b: '#8cc4bd', eje: [.2, 1, .1], brillo: .7 }] }, S.uniformes).grupo, { cubre: true });
+  S.propio(crearCielo({ ventana: ficha.ventana, arriba: '#06101f', horizonte: '#10263f', abajo: '#071320', caida: 1.4, estrellas: 2600, semilla: 208, nebulosa: { a: '#1f5f74', b: '#7a5fd0', eje: [-.4, .8, .45], fuerza: .5 }, sol: { dir: SOL, color: '#fff0d0', fuerza: .5 }, planetas: [{ dir: [-.62, .16, -1], radio: 4.2, a: '#2c6e7a', b: '#8cc4bd', eje: [.2, 1, .1], brillo: .7 }] }, S.uniformes).grupo, { cubre: true });
   const C0 = VP(-44, 12.4, BOCA.y + .05), agujero = crearAgujero(S, { centro: C0.toArray(), radio: 3 }); luces(S, C0);
   let encendida = !!est.encendida; const corriente = () => encendida, volante = S.movil(M.volanteBoca(), { en: H.valvula, zona: 'proa' }), boca = ojo(S, est, corriente, volante), tob = atajo(S, T, est), { pasos, cajon } = tocar(S, T, H, F, est, corriente); zonas(S, { calle: () => E.k > .01, atajo: () => tob.abierto, boca: () => boca.k > .02 });
 
