@@ -66,7 +66,7 @@ export function nombre(S, texto, w, h, { color = '#4a3a86', fondo = null, px = 3
  */
 export function vida(S, o, P) {
   const { raiz, cuerpo, cabeza, ojos, antena, luces = [], quien, giro = 1.0, alza = 0.55, vaiven = 0.008, sentido = V(0, 0.9, 0) } = P, y0 = cuerpo.position.y, az = S.azar(quien.nombre), cen = V(), dif = V(), q = new THREE.Quaternion(), antes = V(), vel = V(), vel0 = V();
-  let yaw = 0, pitch = 0, oy = 0, op = 0, t = az() * 20, parp = 2 + az() * 3, pk = 0, obj = null, casa = null, ge = null, gt = 0, habla = 0, hk = 0, salta = 0, miraT = 0, mx = 0, my = 0, listo = false;
+  let yaw = 0, pitch = 0, oy = 0, op = 0, t = az() * 20, parp = 2 + az() * 3, pk = 0, obj = null, casa = null, ge = null, gt = 0, habla = 0, hk = 0, salta = 0, miraT = 0, mx = 0, my = 0, listo = false, fuera = false; // fuera: ya no se la ve y su luz propia, tampoco
   Object.assign(o, {
     raiz, quien, abierto: 1, ventana: P.ventana ?? null, luz: 1, visible: true,
     /** Mira despacio hacia un punto (x, y, z, o un Vector3, o algo que se mueve). Con null vuelve a lo suyo: a la ventana, si el sitio la tiene. */
@@ -84,7 +84,7 @@ export function vida(S, o, P) {
     paso,
   }); Object.defineProperty(o, 'cara', { get: () => cabeza.getWorldPosition(new THREE.Vector3()), configurable: true, enumerable: true });
   function paso(dt) {
-    t += dt; const f = o.figura; if (f) f.visible = o.visible; if (!o.visible) return; const callada = !(S.quienHabla?.() === quien); habla = hacia(habla, callada ? 0 : 1, 9, dt); hk += dt * (7 + 5 * Math.sin(t * 2.3)); const pulso = habla * (0.5 + 0.5 * Math.sin(hk * 2.1)) * (0.6 + 0.4 * Math.sin(hk * 0.9));
+    t += dt; const f = o.figura; if (f) f.visible = o.visible; if (!o.visible) { if (!fuera) { fuera = true; P.paso?.(0, t, { habla: 0, pulso: 0 }); } return; } fuera = false; const callada = !(S.quienHabla?.() === quien); habla = hacia(habla, callada ? 0 : 1, 9, dt); hk += dt * (7 + 5 * Math.sin(t * 2.3)); const pulso = habla * (0.5 + 0.5 * Math.sin(hk * 2.1)) * (0.6 + 0.4 * Math.sin(hk * 0.9));
     // a dónde mira
     raiz.updateWorldMatrix(true, false); let ob = obj; if (!ob && o.ventana) ob = casa ||= V(...o.ventana).normalize(); cabeza.getWorldPosition(cen); let wy = 0, wp = 0; if (ob) { if (ob.isObject3D) ob.getWorldPosition(dif).sub(cen); else if (ob === casa) dif.copy(casa); else dif.copy(ob).sub(cen); raiz.getWorldQuaternion(q).invert(); dif.applyQuaternion(q); wy = Math.atan2(dif.x, dif.z); wp = Math.atan2(dif.y, Math.hypot(dif.x, dif.z)); if (ob === casa && Math.abs(wy) > 2.4) { wy = 0; } }
     if ((miraT -= dt) <= 0) { miraT = 0.7 + az() * 2.4; mx = (az() - 0.5) * (ob ? 0.16 : 0.5); my = (az() - 0.5) * (ob ? 0.1 : 0.24); }

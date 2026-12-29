@@ -164,4 +164,5 @@ Copia a `/mnt/project-files/modulos/historia/` tu capítulo y lo que toque de tu
 - **Un capítulo terminado se vuelve a abrir por su primer sitio**, aunque se acabara en otro.
 - **`donde: '…'` en cada sitio de `sitios`**: el renglón que sale bajo el nombre al llegar o al retomar allí. Sin él sale el de `mundo.donde`, que suele hablar del primero.
 - **`C.paso(id, f, { en })`**: ponlo siempre que el paso empiece lejos de la entrada. Sin `en`, quien retome justo ahí aparece en la puerta del sitio.
+- **`viaje.visita`**: lo que se habla de camino cuando el capítulo ya está hecho y se vuelve a ver a la sonda. Si no se pone, sale una frase suelta de alguien de a bordo.
 - **`pagina-capitulos.cjs` va por partes**: `SOLO=marea,linterna node pruebas/pagina-capitulos.cjs …`. En tres a la vez tarda un minuto.

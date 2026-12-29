@@ -94,16 +94,27 @@ export const viajeA = () => MODULO;
 export const capituloDe = cap => ({ id: 'viaje', titulo: cap.titulo, sonda: cap.sonda, preparar(S, { puntos }) {
   const m = cap.mundo || {}, gato = ponerGato(S, { en: puntos.copiloto, zona: 'cabina' }), mundo = crearMundo(S, m), estelas = crearEstelas(S); gato.sienta(); gato.mira(puntos.mundo); return { gato, mundo, estelas };
 } });
+/** De qué se habla de camino a un sitio que ya se conoce. Un capítulo puede traer lo suyo en `viaje.visita`. */
+const DE_VISITA = [
+  [['vega', 'Este rumbo ya está hecho. Cuatro grados a la derecha y dejarse caer.']],
+  [['vega', 'No hacía falta motivo para volver. Me gusta que no lo haya.']],
+  [['tuerca', 'Hmpf. De visita. Bien. Llévate algo. Yo qué sé. Un tornillo.']],
+  [['ada', 'Perdona, estaba en el ciclo 640. Nadie apuntaba las visitas. Esta la apunto yo.']],
+  [['pulcro', '¡Bip! ¡De visita se va con las botas limpias! ¡Las he contado! ¡Dos!']],
+  [['sputnik', 'Mrrau. «Yo ya sé dónde me siento allí.»']],
+];
 export async function vuela(C, cap) {
   const { S, M, piezas, cosas } = C, { hud } = M, { mundo, estelas, gato } = cosas, G = piezas.mando, m = cap.mundo || {}, tinte = m.aspecto?.aire === false ? '#030206' : m.aspecto?.aire || m.aspecto?.c || '#b9a6ff'; let salta, saltado = false; const salto = new Promise(ok => { salta = () => { saltado = true; ok(); }; });
   M.atado = true; M.capitan.sienta(piezas.asiento); M.capitan.transito = 0; piezas.destino({ nombre: (m.nombre || '').toUpperCase(), donde: m.donde || '', k: 0 }); S.luces.poner('cabina', 0, 0); S.luces.poner('hangar', 0.9, 0); S.luces.poner('mundo', 0, 0); piezas.tirada(cap.dado ?? cap.n ?? 20); mundo.pon(0); estelas.v = 0; piezas.abre(0); piezas.atras(0);
   const motor = S.sonido.fondo({ tipo: 'maquina', fuerza: 0 }), viento = S.sonido.fondo({ tipo: 'viento', fuerza: 0 }); hud.suelto('Saltar el viaje', 'Q', salta); M.alDejar = salta; await C.muestra();
   const tos = f => { S.sonido.tono({ hz: 48, a: 150 * f, dura: 0.9, forma: 'sawtooth', fuerza: 0.09, ataque: 0.05 }); S.sonido.ruido({ hz: 260, a: 700 * f, q: 0.8, dura: 0.9, fuerza: 0.16, ataque: 0.1 }); };
+  // arranca siempre al segundo intento, menos una vez; y con unos cuantos viajes hechos ya no se entretiene tanto en el hangar
+  const visita = C.partida.fin(cap.id), aUna = !!cap.viaje?.aLaPrimera && !visita, r = !aUna && C.partida.hechos.length >= 2 ? 0.6 : 1;
   const vuelo = async () => {
-    await C.espera(0.7); S.sonido.golpe({ tipo: 'metal', fuerza: 0.3, hz: 2.6 }); tos(0.7); piezas.golpe(0.5); S.luces.poner('cabina', 0.55, 0.08); await C.anima(0.55, k => { G.viva = k * 0.6; }); S.luces.poner('cabina', 0, 0.12); G.viva = 0; S.sonido.golpe({ tipo: 'madera', fuerza: 0.4 }); await C.espera(1.1);
-    S.sonido.golpe({ tipo: 'metal', fuerza: 0.35, hz: 2.6 }); tos(1.25); piezas.golpe(0.9); S.luces.poner('cabina', 1, 0.5); motor.fuerza(0.55, 0.6); C.aparte(() => C.anima(0.9, k => { G.viva = k; })); await C.espera(1.1);
-    S.sonido.golpe({ tipo: 'metal', fuerza: 0.9, hz: 0.5 }); S.sonido.ruido({ hz: 130, q: 0.7, dura: 1.8, fuerza: 0.3, ataque: 0.25 }); await C.anima(1.7, k => piezas.abre(suave(k))); G.empuje = 1; motor.fuerza(0.8, 0.8); S.luces.poner('hangar', 0, 1.9); piezas.golpe(-1.4); await C.anima(1.9, k => piezas.atras(18 * k * k * k)); estelas.v = 1; G.empuje = 0.45; motor.fuerza(0.4, 2); viento.fuerza(0.08, 2);
-    let hablado = false; const l = cap.viaje?.charla || [], de = M.reloj?.() ?? 0; void de; if (l.length) C.radio(l).then(() => { hablado = true; }); else hablado = true; let t = 0, k = 0; const dura = 8 + l.length * 1.4;
+    await C.espera(0.7 * r); if (!aUna) { S.sonido.golpe({ tipo: 'metal', fuerza: 0.3, hz: 2.6 }); tos(0.7); piezas.golpe(0.5); S.luces.poner('cabina', 0.55, 0.08); await C.anima(0.55, k => { G.viva = k * 0.6; }); S.luces.poner('cabina', 0, 0.12); G.viva = 0; S.sonido.golpe({ tipo: 'madera', fuerza: 0.4 }); await C.espera(1.1 * r); } else await C.espera(0.5);
+    S.sonido.golpe({ tipo: 'metal', fuerza: 0.35, hz: 2.6 }); tos(1.25); piezas.golpe(0.9); S.luces.poner('cabina', 1, 0.5); motor.fuerza(0.55, 0.6); C.aparte(() => C.anima(0.9, k => { G.viva = k; })); await C.espera(1.1 * r);
+    S.sonido.golpe({ tipo: 'metal', fuerza: 0.9, hz: 0.5 }); S.sonido.ruido({ hz: 130, q: 0.7, dura: 1.8, fuerza: 0.3, ataque: 0.25 }); await C.anima(1.7 * r, k => piezas.abre(suave(k))); G.empuje = 1; motor.fuerza(0.8, 0.8); S.luces.poner('hangar', 0, 1.9); piezas.golpe(-1.4); await C.anima(1.9 * (r + 1) / 2, k => piezas.atras(18 * k * k * k)); estelas.v = 1; G.empuje = 0.45; motor.fuerza(0.4, 2); viento.fuerza(0.08, 2);
+    let hablado = false; const l = (visita ? cap.viaje?.visita || DE_VISITA[Math.random() * DE_VISITA.length | 0] : cap.viaje?.charla) || []; if (l.length) C.radio(l).then(() => { hablado = true; }); else hablado = true; let t = 0, k = 0; const dura = 8 + l.length * 1.4;
     await C.hasta(dt => { t += dt; const tope = hablado ? 1 : 0.9, meta = Math.min(tope, t / dura); k += (meta - k) * (1 - Math.exp(-dt * 2.2)); mundo.pon(k * 0.78); piezas.destino({ k: k * 0.94 }); S.luces.poner('mundo', 0.5 * k * k, 0.3); return hablado && k > 0.985; });
     G.empuje = 0.9; piezas.golpe(0.8); viento.fuerza(0.55, 1.6); hud.quitaSuelto(); await C.anima(3.4, q => { mundo.pon(0.78 + 0.22 * q * q); estelas.v = 1 + q * 2; piezas.destino({ k: 0.94 + 0.06 * q }); S.luces.poner('mundo', 0.5 + 0.5 * q, 0.2); M.sacude = 0.004 * q; if (q > 0.62 && !piezas.velando) { piezas.velando = true; M.velo(1, 1.15, tinte); } });
   };
