@@ -65,7 +65,7 @@ export const capitulo = {
     let dijo = 0; const elige = (t, l, o, q = 'sonda') => async () => { dijo = await C.elige(q, t, l, o); }, segun = (l, o, q = 'sonda') => () => C.decir(q, l[dijo], o), habla = (l, o) => C.charla(l, o), quieta = l => C.charla(l, { mira: false }), Q = { mira: false };
     const pestanea = async (veces = 1, cae = 0.12) => { for (let i = 0; i < veces; i++) { ojos.v = 1 / cae; ojos.a = [0, 0]; await C.espera(cae + 0.05); ojos.a = [1, 1]; await C.espera(cae + 0.12); } };
     // desde el 202 no ha dado un paso: anda a saltitos, con las tres patas a la vez
-    { let d = 0, n = 0; sonda.anda = q => { d += q; const k = (d / 0.21) % 1; sonda.raiz.position.y = 0.045 * Math.sin(PI * k); sonda.raiz.rotation.z = 0.05 * Math.sin(PI * 2 * d / 0.42); if (Math.floor(d / 0.21) > n) { n = Math.floor(d / 0.21); son.golpe({ tipo: 'madera', hz: 2.4 + 0.3 * (n % 2), fuerza: 0.16, en: sonda.raiz.position }); } }; }
+    { let d = 0, n = 0; sonda.anda = q => { d += q; const k = (d / 0.21) % 1; sonda.raiz.position.y = 0.045 * Math.sin(PI * k); sonda.raiz.rotation.z = 0.05 * Math.sin(PI * 2 * d / 0.42); if (Math.floor(d / 0.21) > n) { n = Math.floor(d / 0.21); son.golpe({ tipo: 'madera', hz: 2.4 + 0.3 * (n % 2), fuerza: 0.3, en: sonda.raiz.position }); } }; }
     const va = async (p, v = 0.55) => { await sonda.ve(p, v); sonda.raiz.position.y = 0; sonda.raiz.rotation.z = 0; };
 
     C.vigila((dt, t) => {
@@ -137,8 +137,8 @@ export const capitulo = {
       await C.espera(0.7);
       await quieta([elige('El relevo se hace diciendo quién mira. ¿Quién mira?', ['Yo.', 'Yo y un gato.', 'Todos los de la radio.'], Q), segun(['«Yo.» Con eso basta.', 'Cuatro ojos. Consta.', 'Cinco voces y un maullido. Consta.']), 0.8, ['sonda', 'Sin novedad. Guardia entregada.']]);
       // mil trescientos ochenta y seis ciclos después del último: el parpadeo
-      M.enCharla = true; await C.espera(0.6); son.ruido({ hz: 520, a: 190, dura: 1.1, q: 7, fuerza: 0.09, en: sonda.cara }); ojos.v = 0.85; ojos.a = [0, 0]; await C.espera(1.35); son.golpe({ tipo: 'metal', hz: 6, fuerza: 0.12, en: sonda.cara }); await C.espera(1.5); ojos.v = 1.3; ojos.a = [1, 1]; await C.espera(1.1); M.enCharla = false;
-      await quieta([['sonda', 'Ah.'], 0.9]); guardia = false; M.enCharla = true; son.ruido({ hz: 300, a: 420, dura: 1.6, q: 5, fuerza: 0.07, en: sonda.raiz.position }); sonda.mirar(sala); await C.vivo(sonda.encara(sala, 2.6)); await C.espera(0.4); sonda.mirar(V(2.2, 1.9, -13)); await C.espera(1.1); sonda.mirar(V(-3.2, 2, -12.6)); await C.espera(1.1); sonda.mirar(sala); await pestanea(2); M.enCharla = false;
+      M.enCharla = true; C.musica(null); await C.espera(1.6); son.ruido({ hz: 520, a: 190, dura: 1.1, q: 4, fuerza: 1.1, en: sonda.cara }); ojos.v = 0.85; ojos.a = [0, 0]; await C.espera(1.35); son.golpe({ tipo: 'metal', hz: 5, fuerza: 0.6, en: sonda.cara }); await C.espera(1.5); ojos.v = 1.3; ojos.a = [1, 1]; await C.espera(1.1); M.enCharla = false; C.musica(despierta);
+      await quieta([['sonda', 'Ah.'], 0.9]); guardia = false; M.enCharla = true; son.ruido({ hz: 300, a: 420, dura: 1.6, q: 3.5, fuerza: 0.7, en: sonda.raiz.position }); sonda.mirar(sala); await C.vivo(sonda.encara(sala, 2.6)); await C.espera(0.4); sonda.mirar(V(2.2, 1.9, -13)); await C.espera(1.1); sonda.mirar(V(-3.2, 2, -12.6)); await C.espera(1.1); sonda.mirar(sala); await pestanea(2); M.enCharla = false;
       await quieta([['sonda', 'Hay una habitación.'], 1.5, ['sonda', '¿Desde cuándo?'], ['tuerca', 'Desde hace once ciclos. Acabada, desde hace un rato.'], 1.3, ['sonda', 'Precioso.'], 0.6]); ojos.suyos = true; sonda.mirar(null);
     }, { hecho: () => { sonda.en({ x: P.x, y: 0, z: P.z, ry: -0.35 }); guardia = false; ojos.suyos = true; }, en: { x: -0.9, y: 0, z: -14.9, yaw: 0.25 } });
 
@@ -162,7 +162,7 @@ export const capitulo = {
         if (E.parte[h.id]) continue; if (!cat.mirando) { C.rumbo(`${h.rumbo.slice(0, -1)} por el catalejo.`); await C.hasta(() => cat.mirando); }
         if (!pedida) C.radio([() => cat.id === h.id ? null : C.decir('sonda', h.pide, { espera: false })]); pedida = false; C.rumbo(h.rumbo); C.pistas([[25, 'vega', 'Los números están en el borde del cristal, alrededor del agujero.'], [60, 'sonda', 'Es una cosa pequeña. Está quieta. Casi todas lo están.']]);
         await C.hasta(() => cat.id === h.id); C.rumbo(null); C.pistas(null); await C.espera(0.7); const sigue = HORAS.slice(i + 1).find(x => !E.parte[x.id]), cierra = q => () => { ojos.suyos = false; ojos.v = 1.2; ojos.a = q; };
-        await quieta([elige(i ? '¿Qué apunto?' : '¿Qué hay? Con sus palabras. Va al parte.', h.dice, Q), segun(h.oye), () => { E.parte[h.id] = { hora: h.hora, texto: h.dice[dijo], vista: h.id }; C.guarda(); son.ruido({ hz: 2600, a: 1700, dura: 0.5, q: 1.3, fuerza: 0.05, en: puntos.cuaderno }); }, ...(i === 0 ? [['sonda', 'Voy a cerrar un ojo. Por turnos.'], cierra([0, 1])] : i === 1 ? [['sonda', 'Cierro el otro. Solo por probar.'], cierra([0, 0])] : []), ...(sigue ? [['sonda', sigue.pide]] : [])]); pedida = !!sigue; C.radio([copia[i], ...(i === 1 ? [['tuerca', 'A rayas. Hmpf. Ese es mío.']] : [])]);
+        await quieta([elige(i ? '¿Qué apunto?' : '¿Qué hay? Con sus palabras. Va al parte.', h.dice, Q), segun(h.oye), () => { E.parte[h.id] = { hora: h.hora, texto: h.dice[dijo], vista: h.id }; C.guarda(); son.ruido({ hz: 2600, a: 1700, dura: 0.5, q: 1.3, fuerza: 0.2, en: puntos.cuaderno }); }, ...(i === 0 ? [['sonda', 'Voy a cerrar un ojo. Por turnos.'], cierra([0, 1])] : i === 1 ? [['sonda', 'Cierro el otro. Solo por probar.'], cierra([0, 0])] : []), ...(sigue ? [['sonda', sigue.pide]] : [])]); pedida = !!sigue; C.radio([copia[i], ...(i === 1 ? [['tuerca', 'A rayas. Hmpf. Ese es mío.']] : [])]);
       }
       await C.radio([]); await C.espera(1.6); await quieta([['sonda', 'He tenido los dos ojos cerrados un rato.'], 0.8, ['sonda', 'No se ha caído nada.']]); ojos.v = 1.4; ojos.a = [1, 1]; ojos.suyos = true; llama = 3; await C.espera(0.8); cat.sale();
     }, { hecho: () => { cat.libre = true; cat.reloj(1); }, en: { x: 0.62, y: 0, z: -15.2, yaw: 0 } });
@@ -193,10 +193,10 @@ export const capitulo = {
       await quieta([1.2, ['ada', 'De ahí no sale nada. Lo ponen todos los libros.'], ['vega', 'Eso se mueve. Hacia fuera. Hacia ti.'], 0.8, ['tuerca', 'Esa luz la conozco. Hmpf. Es mi pila de más.'], ['sonda', 'Quite el ojo. Ya se ve sin cristal.']]); viene(); cat.sale(); cat.libre = false; cat.cosa('luz', { e: 0 });
       await llega(false);
       await quieta([['linterna', '¡Guau!', FUERA], 1, ['sonda', 'Alto. ¿Quién va?'], () => { busca(); }, ['linterna', '¿Y ahí dentro qué hay?', FUERA], ['sonda', 'Una habitación. Es nueva. Procedencia.'], ['linterna', 'De ahí.', { ...FUERA, gesto: 'si' }], 1, ['sonda', 'De ahí no sale nada.'], 0.8, ['linterna', 'Ya. He salido yo.', FUERA]]);
-      await C.espera(2.2); await quieta([['sonda', 'No hay casilla.'], 1.4]);
+      C.musica(null); await C.espera(2.2); await quieta([['sonda', 'No hay casilla.'], 1.4]);
       // la primera palabra nueva desde el 989
-      sonda.mirar(null); await C.vivo(sonda.encara(cap.pos, 1.3)); M.enCharla = true; for (const [h, d] of [[2600, 0.34], [2300, 0.2], [2500, 0.42], [2200, 0.3]]) { son.ruido({ hz: h, a: h * 0.7, dura: d, q: 1.4, fuerza: 0.075, en: sonda.cara }); await C.espera(d + 0.16); } await C.espera(0.7); M.enCharla = false;
-      await habla([['sonda', 'Novedad.'], 2.4, () => pestanea(1), 0.5, ['sonda', 'Es broma.'], 2.2, () => pestanea(2), 0.4, ['sonda', 'No.', { gesto: 'no' }], 1.3, ['sonda', 'Es verdad.', { gesto: 'salto' }]]); son.campana({ hz: 1174.66, fuerza: 0.14, dura: 3, en: sonda.cara }); ojos.suyos = true; E.novedad = 1; C.guarda(); await C.espera(1.2);
+      sonda.mirar(null); await C.vivo(sonda.encara(cap.pos, 1.3)); M.enCharla = true; for (const [h, d] of [[2600, 0.34], [2300, 0.2], [2500, 0.42], [2200, 0.3]]) { son.ruido({ hz: h, a: h * 0.7, dura: d, q: 1.4, fuerza: 0.26, en: sonda.cara }); await C.espera(d + 0.16); } await C.espera(0.7); M.enCharla = false;
+      await habla([['sonda', 'Novedad.'], 2.4, () => pestanea(1), 0.5, ['sonda', 'Es broma.'], 2.2, () => pestanea(2), 0.4, ['sonda', 'No.', { gesto: 'no' }], 1.3, ['sonda', 'Es verdad.', { gesto: 'salto' }]]); son.campana({ hz: 1174.66, fuerza: 0.14, dura: 3, en: sonda.cara }); ojos.suyos = true; C.musica(despierta); E.novedad = 1; C.guarda(); await C.espera(1.2);
     }, { hecho: () => { sonda.en({ x: P.x, y: 0, z: P.z, ry: 0.5 }); cat.libre = true; }, en: { x: 0.2, y: 0, z: -14.6, yaw: 0.1 } });
 
     // 9 · el parte de hoy
@@ -225,10 +225,10 @@ export const capitulo = {
     async function llega(ya) {
       const a = V(5.4, 14.5, -58), b = V(-3.4, 5.2, -30), c = V(-0.45, 0.72, -17.75), q = V(), flota = () => { let f = 0; C.vigila(dt => { if (!linterna.visible || linterna.yendo) return; f += dt; pone(tmp.set(c.x + 0.05 * Math.sin(f * 0.7), c.y + 0.045 * Math.sin(f * 1.3), c.z), 0.35, 0.05 * Math.sin(f * 0.9)); }); }; astro.visible = linterna.visible = true; linterna.foco = 1; linterna.mirar(null);
       if (ya) { pone(c, 0.35); flota(); return; }
-      M.enCharla = true; ojos.suyos = false; ojos.v = 12; ojos.a = [1.1, 1.1]; sonda.mirar(b); son.ruido({ hz: 240, a: 1300, dura: 4.4, q: 1.1, fuerza: 0.1, ataque: 2.4, en: V(0, 1.5, -17) }); for (const [i, hz] of [587.33, 739.99, 880, 1174.66].entries()) son.tono({ hz, dura: 2.6, ataque: 0.5, fuerza: 0.05, retraso: 0.9 * i, en: V(0, 2, -17) });
+      M.enCharla = true; ojos.suyos = false; ojos.v = 12; ojos.a = [1.1, 1.1]; sonda.mirar(b); son.ruido({ hz: 240, a: 1300, dura: 4.4, q: 1.1, fuerza: 1, ataque: 2.4, en: V(0, 1.5, -17) }); for (const [i, hz] of [587.33, 739.99, 880, 1174.66].entries()) son.tono({ hz, dura: 2.6, ataque: 0.5, fuerza: 0.05, retraso: 0.9 * i, en: V(0, 2, -17) });
       C.mira(V(0.9, 5.2, -30), 1.1); C.aparte(async () => { await C.vivo(va(V(0.6, 0, -14.55), 1.7)); await C.vivo(va(V(-0.45, 0, -15.2), 1.7)); await C.vivo(va(V(P.x, 0, P.z), 1.5)); await C.vivo(sonda.encara(V(-0.6, 0, -30), 0.35)); sonda.mirar(linterna.raiz); });
       let girado = false; await C.anima(4.6, k => { const s = k * k * (3 - 2 * k), u = 1 - s; q.set(0, 0, 0).addScaledVector(a, u * u).addScaledVector(b, 2 * u * s).addScaledVector(c, s * s); q.y += 0.12 * Math.sin(k * 26) * (1 - k); pone(q, mezcla(1.5, 0.35, suave(0.55, 1, k)), 0.5 * (1 - s)); if (k > 0.5 && !girado) { girado = true; C.mira(V(-0.6, 1.35, -17.4), 1.6); } }, k => k);
-      son.golpe({ tipo: 'vidrio', hz: 0.7, fuerza: 0.4, en: V(-0.45, 1.3, -16.9) }); await C.anima(0.7, k => { pone(tmp.set(c.x, c.y, c.z - 0.22 * Math.sin(PI * k) * (1 - k * 0.5)), 0.35); }, k => k); flota(); await C.espera(0.4); M.enCharla = false;
+      son.golpe({ tipo: 'vidrio', hz: 0.7, fuerza: 0.8, en: V(-0.45, 1.3, -16.9) }); await C.anima(0.7, k => { pone(tmp.set(c.x, c.y, c.z - 0.22 * Math.sin(PI * k) * (1 - k * 0.5)), 0.35); }, k => k); flota(); await C.espera(0.4); M.enCharla = false;
     }
     /** El foco recorre la habitación, y Sputnik detrás. */
     function busca() {
@@ -241,7 +241,7 @@ export const capitulo = {
     }
     /** Y se va a ver qué tiene dentro lo demás. */
     async function marcha() {
-      linterna.yendo = true; linterna.mirar(null); const a = linterna.raiz.position.clone(), b = V(3.2, 2.4, -24), c = V(16, 11, -52), q = V(); son.ruido({ hz: 900, a: 260, dura: 2.6, q: 1, fuerza: 0.07, en: V(0.5, 1.5, -17) }); sonda.mirar(linterna.raiz); await C.anima(3.4, k => { const s = k * k, u = 1 - s; q.set(0, 0, 0).addScaledVector(a, u * u).addScaledVector(b, 2 * u * s).addScaledVector(c, s * s); pone(q, mezcla(0.35, 1.4, s) * (1 - suave(0.86, 1, k)), -0.4 * s); }, k => k); linterna.visible = astro.visible = false; linterna.foco = 0; brilla.value = 0; sonda.mirar(null);
+      linterna.yendo = true; linterna.mirar(null); const a = linterna.raiz.position.clone(), b = V(3.2, 2.4, -24), c = V(16, 11, -52), q = V(); son.ruido({ hz: 900, a: 260, dura: 2.6, q: 1, fuerza: 0.4, en: V(0.5, 1.5, -17) }); sonda.mirar(linterna.raiz); await C.anima(3.4, k => { const s = k * k, u = 1 - s; q.set(0, 0, 0).addScaledVector(a, u * u).addScaledVector(b, 2 * u * s).addScaledVector(c, s * s); pone(q, mezcla(0.35, 1.4, s) * (1 - suave(0.86, 1, k)), -0.4 * s); }, k => k); linterna.visible = astro.visible = false; linterna.foco = 0; brilla.value = 0; sonda.mirar(null);
     }
   },
 

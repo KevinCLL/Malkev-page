@@ -56,10 +56,14 @@ Seis cajas de mudanza en la última órbita tranquila de El Abismo: la entrada, 
 **Piezas**
 
 - `invento`: `empuja()`, `coge(id)` y `pone(id)` con `ficha`, `via` o `canica`, `levanta()`, `paso` (0 a 4), `fase`, `corre` y `donde` (los sitios que importan). `encendida`: si ya se ve El Abismo.
-- `medias`: lista de `{ id, nombre, hecha, puesta, llevada, grupo }`. `manos.lleva`: qué se lleva, o null; `manos.suelta()` lo devuelve a su sitio.
-- `catalejo`: `entra()`, `sale()`, `mirando`, `enfocado`, `izquierdo` y `derecho` (0 a 2 cada ocular), `hacia` ([giro, alzada]) y `ve` (qué se tiene en el centro). `cosa(id, { x, y, e })` mueve, agranda o apaga (`e: 0`) algo de lo que se ve; `luz` viene apagada y es para el capítulo.
-- `silueta(k, x, y)`: alguien detrás de la sábana mientras está colgada, de 0 a 1.
+- `acaba()`: lo deja todo encendido, la sábana en el suelo y El Abismo a la vista. Para quien retoma un capítulo por la mitad.
+- `medias`: lista de `{ id, nombre, hecha, puesta, llevada, grupo }`. `manos.lleva`: qué se lleva, o null; `manos.suelta()` lo devuelve a su sitio; `manos.acaba(id)` lo deja terminado y en la estantería.
+- `catalejo`: `entra()`, `sale()`, `mirando`, `enfocado`, `izquierdo` y `derecho` (0 a 2 cada ocular), `hacia` ([giro, alzada]) y `ve` (qué se tiene en el centro). `cosa(id, { x, y, e })` mueve, agranda o apaga (`e: 0`) algo de lo que se ve; `luz` viene apagada y es para el capítulo. Con `callado = true` no comenta lo que enseña, y con `libre = false` no se puede mirar. `reloj(1)` saca doce horas rayadas alrededor del agujero; `donde(id)` dice en qué dirección está algo ([derecha, arriba]), `falta(x, y)` cuánto queda para tenerlo en el centro, en radianes, e `id` qué se está viendo.
+- `silueta(k, x, y)`: la sombra de Vigía-3 detrás de la sábana mientras está colgada, de 0 a 1. `sabana.gesto(x, y, luz)` le mueve la cabeza (en metros) y le enciende la bolita de la antena. `sabana.vista`: si ya ha caído.
+- `foco`: un haz de luz apagado (`S.rayo`) para lo que alumbre desde fuera por el ventanal: `activo`, `desde` y `mira(p)`. Tiene que salir de 1,2 m de altura o más, o lo tapa la barandilla.
 - `cuaderno`: el móvil del cuaderno abierto. Con `S.estado.sinCuaderno = true` ya no se ofrece leerlo.
+
+**Para dibujar fuera**: `trasterillo(THREE)`, de `trastero-lejos.js`, es la nave con El Abismo detrás para verla crecer desde la Libélula (radio 1, 2.262 triángulos). `parteDeHoy({ entradas: [{ hora, texto, vista }], ultima })`, de `trastero-papeles.js`, es la hoja del cuaderno de guardia para `C.lee({ dibujo })`. `abismoSuelto()`, de `abismo.js`, es El Abismo en un plano, sin sitio alrededor.
 
 ## Dentro del agujero
 
