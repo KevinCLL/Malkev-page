@@ -28,24 +28,25 @@ export async function faroles(S, K) {
 
   for (let i = 0; i < FAROLES; i++) {
     const [piel, dibujo, colores] = PINTAS[(i * 3) % PINTAS.length], c2 = i % 2 === 1, g = crearReptil(S, K, { nombre: `farol ${i}`, molde: `farol-${i % 3}`, alto: 1.42 + 0.045 * ((i * 5) % 4), piel, dibujo, colores, rep: 0.55, cresta: ['puntas', 'flecos', 'perlas'][i % 3], ropa: 'poncho', vara: c2 ? 2 : 1, fardo: [0.9, 1.0, 0.82][i % 3], tocado: [null, 'panuelo', 'sombrero'][i % 3], colorFardo: [['#b5452f', '#2f3f86', '#e6b45a', '#5a2f6b'], ['#2b6f68', '#c98a3a', '#8c2f4a', '#7a5a3a'], ['#5a2f6b', '#b5452f', '#e9d7b0', '#2f3f86']][i % 3] });
-    g.objetos.forEach((o) => S.propio(o, { zona: '' })); g.manta = S.sombra?.(0.5, 0.45); if (g.manta) S.propio(g.manta, { zona: '' }); g.grupo.visible = true; g.reposo = null; g.guia({ x: 0, z: 0, ry: 0 }); F.push({ i, figura: g, pos: g.st, get yaw() { return g.st.ry; }, luz: 1, anda: true, farol: g.farol, d: 0, resta: i % 3, dt: 0 }); if (i % 3 === 2) await S.respiro();
+    g.objetos.forEach((o) => S.propio(o, { zona: '' })); g.manta = S.sombra?.(0.5, 0.45); if (g.manta) S.propio(g.manta, { zona: '' }); g.grupo.visible = true; g.reposo = null; g.guia({ x: 0, z: 0, ry: 0 }); F.push({ i, figura: g, pos: g.st, get yaw() { return g.st.ry; }, luz: 1, anda: true, farol: g.farol, d: 0, resta: i % 3, dt: 0, k: 0, m: null }); if (i % 3 === 2) await S.respiro();
   }
   const bri = S.destellos(FAROLES * 2, C1, { zona: '' }), uF = K.arena.uniformes.uFarol.value, a = { x: 0, z: 0 }, b = { x: 0, z: 0 }; let t = 0;
   const cerca = (x, c) => x - LADO * Math.round((x - c) / LADO);
   const coloca = (dt, ya = false) => {
     const cx = cap.pos.x, cz = cap.pos.z, noche = suave(0.25, 0.9, K.ocaso?.hora ?? 0);
     for (const f of F) {
-      const s = S0 - f.i * HUECO - 0.25 * Math.sin(f.i * 2.7), g = f.figura; en(s, a); en(s - 0.5, b); const ry = Math.atan2(a.x - b.x, a.z - b.z), lado = 0.16 * Math.sin(f.i * 4.1), X = a.x + Math.cos(ry) * lado, Z = a.z - Math.sin(ry) * lado; const x = cerca(X, cx), z = cerca(Z, cz), d = f.d = Math.hypot(x - cx, z - cz); g.st.guia.x = x; g.st.guia.z = z; if (Math.hypot(a.x - b.x, a.z - b.z) > 0.01) g.st.guia.ry = ry; f.dt += dt; f.anda = marcha > 0.05;
+      const s = S0 - f.i * HUECO - 0.25 * Math.sin(f.i * 2.7), g = f.figura; en(s, a); en(s - 0.5, b); const ry = Math.atan2(a.x - b.x, a.z - b.z), lado = 0.16 * Math.sin(f.i * 4.1), X = a.x + Math.cos(ry) * lado, Z = a.z - Math.sin(ry) * lado; const x = cerca(X, cx), z = cerca(Z, cz), d = f.d = Math.hypot(x - cx, z - cz); g.st.guia.x = x; g.st.guia.z = z; if (Math.hypot(a.x - b.x, a.z - b.z) > 0.01) { let r2 = ry; const m = F.encara; f.k += ((m ? 1 : 0) - f.k) * (ya ? 1 : Math.min(1, dt * 1.8)); if (m) f.m = m; if (f.k > 0.004 && f.m) { const q = Math.atan2(cerca(f.m.x, x) - x, cerca(f.m.z, z) - z) - ry; r2 += Math.atan2(Math.sin(q), Math.cos(q)) * f.k; } g.st.guia.ry = r2; } f.dt += dt; f.anda = marcha > 0.05;
       const cada = d < 22 ? 1 : d < 55 ? 2 : 4; if (ya || ++f.resta % cada === 0) { const lejos = d > 150; g.grupo.visible = !lejos; if (!lejos || ya) g.actualizar(Math.max(0.001, Math.min(0.1, f.dt))); else { g.st.x = x; g.st.z = z; g.st.y = alto(x, z); g.farol.set(x + Math.sin(ry) * 0.6, g.st.y + 1.45, z + Math.cos(ry) * 0.6); } f.dt = 0; }
       const L = g.farol, k = f.luz * (0.94 + 0.06 * Math.sin(t * 7.3 + f.i * 2.1)); g.uniformes.uFarolK.value = 1.7 * k; uF[f.i].set(L.x, L.y - 0.08, L.z, k * (0.35 + 1.25 * noche)); const m = 0.55 + 0.012 * d; bri.pon(f.i, { x: L.x, y: L.y - 0.07, z: L.z, tam: m * (0.75 + 0.35 * noche), color: f.i % 2 ? C2 : C1, k: k * (0.22 + 0.42 * noche) * suave(1.0, 5, d) });
       bri.pon(FAROLES + f.i, { x: L.x, y: L.y - 0.07, z: L.z, tam: 0.10 + 0.0045 * d, color: '#ffe2ad', k: k * 1.3 * suave(24, 60, d) });
     }
   };
-  F.guia = null; F.cabeza = cab; F.ultimo = F[FAROLES - 1]; F.largo = (FAROLES - 1) * HUECO; Object.defineProperty(F, 'marcha', { get: () => marcha, set: (v) => { marcha = tope(v, 0, 3); } });
+  /** `F.encara = { x, z }`: se vuelven todos hacia ese punto, sin moverse del sitio. null: otra vez hacia delante. */
+  F.guia = F.encara = null; F.cabeza = cab; F.ultimo = F[FAROLES - 1]; F.largo = (FAROLES - 1) * HUECO; Object.defineProperty(F, 'marcha', { get: () => marcha, set: (v) => { marcha = tope(v, 0, 3); } });
   /** Coloca la fila con el último en (x, z) y los demás delante, mirando a `yaw` (el del capitán: 0 es el norte). */
-  F.pon = ({ x, z, yaw = 0 }) => { const dx = -Math.sin(yaw), dz = -Math.cos(yaw), L = F.largo; S0 = LARGO * PASO; ult = LARGO; cab.x = x + dx * L; cab.z = z + dz * L; cab.yaw = yaw; for (let i = 0; i < LARGO; i++) { const k = ult - LARGO + 1 + i, d = L - (ult - k) * PASO; HX[k & (LARGO - 1)] = x + dx * d; HZ[k & (LARGO - 1)] = z + dz * d; } enSuRuta = false; coloca(0.001, true); };
+  F.pon = ({ x, z, yaw = 0 }) => { F.encara = null; for (const f of F) f.k = 0; const dx = -Math.sin(yaw), dz = -Math.cos(yaw), L = F.largo; S0 = LARGO * PASO; ult = LARGO; cab.x = x + dx * L; cab.z = z + dz * L; cab.yaw = yaw; for (let i = 0; i < LARGO; i++) { const k = ult - LARGO + 1 + i, d = L - (ult - k) * PASO; HX[k & (LARGO - 1)] = x + dx * d; HZ[k & (LARGO - 1)] = z + dz * d; } enSuRuta = false; coloca(0.001, true); };
   /** Vuelven a su vuelta de siempre. Hazlo cuando nadie mire. */
-  F.sal = () => { F.guia = null; enSuRuta = true; marcha = 1; siembra(sr); coloca(0.001, true); };
+  F.sal = () => { F.guia = F.encara = null; enSuRuta = true; marcha = 1; siembra(sr); coloca(0.001, true); };
   K.cada.push((dt) => {
     t += dt; const ve = F.guia ? F.guia(dt, cab, F) : null; let v = PASEO * marcha;
     if (ve) { v = ve.v ?? v; let g = ve.yaw - cab.yaw; g = Math.atan2(Math.sin(g), Math.cos(g)); const m = (ve.giro ?? 0.30) * dt; cab.yaw += tope(g, -m, m); cab.x -= Math.sin(cab.yaw) * v * dt; cab.z -= Math.cos(cab.yaw) * v * dt; S0 += v * dt; apunta(); }

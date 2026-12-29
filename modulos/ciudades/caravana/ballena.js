@@ -24,13 +24,13 @@ export function crearBallena(S, { arena, alto, polvo }) {
   const posa = (hondo, tt) => { const res = 0.10 * Math.sin(tt * 0.62) - hondo; for (let i = 0; i < 9; i++) { aMundo(R[i], c.eje[i]); const s = i / 8; c.eje[i].y += res * (s < 0.7 ? 1 : 1 - 0.5 * (s - 0.7) / 0.3) + (i > 5 ? 0.22 * Math.sin(tt * 0.45 + 1) * (s - 0.6) * 3 : 0); } for (let i = 0; i < 9; i++) { const a = c.eje[Math.max(0, i - 1)], b = c.eje[Math.min(8, i + 1)], T = V().subVectors(a, b).normalize(), d = c.dorso[i].set(0, 1, 0); d.addScaledVector(T, -d.dot(T)).normalize(); if (i > 6) { const at = V(T.x, 0, T.z).normalize(); d.lerp(at, i === 7 ? 0.35 : 0.0).normalize(); } } u.uAleteo.value = Math.sin(tt * 0.3) * 0.10; };
   const alrededor = (k) => { const l = []; for (const [i, r, h] of [[0, 2.6, 0.45], [1, 3.4, 0.62], [3, 3.8, 0.70], [4, 3.6, 0.72], [8, 2.6, 0.7]]) { const p = c.eje[i]; l.push([p.x, p.z, r, h * k]); } bultos(l); };
   const api = {
-    nombre: 'ballena', luz, radio: 12, get lista() { return fase === 'quieta'; }, get fase() { return fase; }, centro, cetaceo: c, canta,
+    nombre: 'ballena', luz, radio: 12, /** Dónde ha quedado al final: si hay alguien en medio, se aparta un poco. */ get puesto() { return { x: base.x, z: base.z, ry: base.ry }; }, get lista() { return fase === 'quieta'; }, get fase() { return fase; }, centro, cetaceo: c, canta,
     pon({ x, z, ry }) { Object.assign(base, { x, z, ry, y: alto(x, z) }); },
     /** Viene, salta y se queda. La promesa se cumple cuando ya no se mueve más que para respirar. */
     llega() { fase = 'viene'; t = 0; av = 0; salto[0] = salto[1] = 0; c.objeto.visible = true; u.uVela.value = 0.25; return new Promise((ok) => { hecho = ok; }); },
     ya() { fase = 'quieta'; fuera = 1; c.objeto.visible = true; u.uVela.value = 0.62; for (const { m } of topes) m.visible = true; posa(0, 0); alrededor(1); pontopes(); },
     /** Dónde sentarse a su lado y qué se puede hacer con ella. */
-    sitio() { const p = aMundo(V(4.6, 0, 6.6), V()), m = aMundo(V(5.2, 0.9, 2.6), V()); p.y = alto(p.x, p.z); return { en: p, mira: m, toca: aMundo(V(3.4, 1.5, 3.1), V()), texto: 'Tocarle el lomo', suelta: aMundo(V(8.2, 0, 7.2), V()) }; },
+    sitio() { const p = aMundo(V(4.6, 0, 6.6), V()), e = c.eje[1], m = V(e.x + Math.sin(base.ry) * 2.2, e.y + 0.1, e.z + Math.cos(base.ry) * 2.2); p.y = alto(p.x, p.z); return { en: p, mira: m, toca: aMundo(V(3.4, 1.5, 3.1), V()), texto: 'Tocarle el lomo', suelta: aMundo(V(8.2, 0, 7.2), V()) }; },
     toca() { c.nota(1.8, 0.30); S.espera(0.5).then(() => canta(1.0)); u.uParpado.value = 1; },
     /** Se hunde donde está. */
     vete() { if (fase === 'no') return; fase = 'baja'; t = 0; for (const { m } of topes) m.visible = false; canta(0.8); },

@@ -21,7 +21,7 @@ import { usos } from './caravana/usos.js';
 import { LLANOS } from './caravana/plano.js';
 
 export const ficha = {
-  id: 'caravana', nombre: 'Campamento de la Caravana', clase: 'ciudad', mundo: 'duna-violeta', gravedad: 0.86, entorno: 'propio', polvo: 0.5, ladoPolvo: 26, celda: 24, finura: 0.55, papel: 2048, ventana: VENTANA, fondo: -60, sondas: 1600,
+  id: 'caravana', nombre: 'El campamento de la Caravana', clase: 'ciudad', mundo: 'duna-violeta', gravedad: 0.86, entorno: 'propio', polvo: 0.5, ladoPolvo: 26, celda: 24, finura: 0.55, papel: 2048, ventana: VENTANA, fondo: -60, sondas: 1600,
   entrada: { x: 1.5, y: 0, z: 27, yaw: 0.02, pitch: 0.03 },
 };
 const TOL = [0.022, 0.07, 0.24, 0.8, 2.4], FAL = [0.1, 0.3, 0.9, 2.2, 5];
