@@ -385,6 +385,8 @@ export function losa(x0, x1, z0, z1, h = 0.02, b = 0.006, j = 0.003) {
   [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([nx, nz], k) => { const m = (k + 1) % 4, n = [nx * .7, .7, nz * .7], v = [M.v(q[k][0], h, q[k][1], ...n), M.v(q[m][0], h, q[m][1], ...n), M.v(r[m][0], h - b, r[m][1], ...n), M.v(r[k][0], h - b, r[k][1], ...n)]; M.quad(...v); });
   return M.geo();
 }
+/** El hueco de una pared, algo mayor que la puerta: su canto queda dentro del marco y no asoma. */
+export const holgado = a => a && ({ ...a, ancho: a.ancho + .05, alto: a.alto + .025, curva: a.curva + .025 });
 /** Tablas verticales de pared, una geometría por tabla, con la forma de la sección y sus arcos de puerta. En z = 0 mirando a +Z. */
 export function tablas(sec, puertas = [], { paso = 0.19, g = 0.018, b = 0.006, x0 = -sec.W, x1 = sec.W, y0 = 0, y1 = 9 } = {}) {
   const cortes = [x0, ...puertas.flatMap(p => [p.x - p.ancho / 2, p.x + p.ancho / 2]).filter(x => x > x0 && x < x1), x1], r = [];

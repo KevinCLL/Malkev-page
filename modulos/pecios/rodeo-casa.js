@@ -137,7 +137,7 @@ function suelo(O, s, azar) {
 }
 export const PASO = { ancho: 1.06, alto: 2.12, curva: .33 };
 function tabiques(S, O, azar) {
-  const pared = (s, M, arco, tintes, zona) => { for (const g of K.tablas(s.sec, arco ? [arco] : [], { paso: .22 })) { g.computeBoundingBox(); const h = g.boundingBox.max.y - g.boundingBox.min.y; O.pon(g, mat.madera(tono(tintes[azar() * tintes.length | 0], (azar() - .5) * .08), { grano: 2.2 }), M, { zona, fino: h < .7 ? .13 : .4 }); } O.pon(K.tabique(s.sec, arco ? [arco] : [], { nx: 10, ny: 3 }), mat.mate('#3b4a63'), M, { zona, choca: true }); };
+  const pared = (s, M, puerta, tintes, zona, arco = K.holgado(puerta)) => { for (const g of K.tablas(s.sec, arco ? [arco] : [], { paso: .22 })) { g.computeBoundingBox(); const h = g.boundingBox.max.y - g.boundingBox.min.y; O.pon(g, mat.madera(tono(tintes[azar() * tintes.length | 0], (azar() - .5) * .08), { grano: 2.2 }), M, { zona, fino: h < .7 ? .13 : .4 }); } O.pon(K.tabique(s.sec, arco ? [arco] : [], { nx: 10, ny: 3 }), mat.mate('#3b4a63'), M, { zona, choca: true }); };
   const tinte = { recibidor: TONOS.papel, mapas: ['#8b6a4f', '#7d5d45', '#97755a'], cambusa: ['#e8d8bd', '#dfcba9', '#efe3cd'], taller: ['#b7b09f', '#a9a292', '#c4bdac'], proa: ['#3a4f86', '#324673', '#435a95'] };
   for (let k = 0; k < 4; k++) {
     const s = SALAS[k], q = SALAS[k + 1], sube = q.y - s.y, a0 = { x: 0, ...PASO, alto: PASO.alto + sube }, a1 = { x: 0, ...PASO };
