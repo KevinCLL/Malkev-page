@@ -53,13 +53,18 @@ export function casco(S, azar) {
   boca(S, O); mirador(S, O);
 }
 /** Los ojos de buey: al patio, para ver la nave entera sin moverse de una sala, y dos hacia fuera. */
-S5.recibidor.ojos = [{ fi: G(15), r: .3, patio: true, y: 1.5 }]; S5.mapas.ojos = [{ fi: G(81), r: .36, patio: true, y: 1.5 }]; S5.cambusa.ojos = [{ fi: G(154), r: .3, patio: true, y: 1.45 }, { fi: G(152), r: .36, y: 1.5 }]; S5.taller.ojos = [{ fi: G(219), r: .3, patio: true, y: 1.5 }]; S5.proa.ojos = [{ fi: G(295), r: .34, patio: true, y: 1.5 }];
+S5.recibidor.ojos = [{ fi: G(15), r: .3, patio: true, y: 1.5 }]; S5.mapas.ojos = [{ fi: G(81), r: .36, patio: true, y: 1.5 }]; S5.cambusa.ojos = [{ fi: G(154), r: .3, patio: true, y: 1.45 }, { fi: G(152), r: .3, y: 1.25 }]; S5.taller.ojos = [{ fi: G(219), r: .3, patio: true, y: 1.5 }]; S5.proa.ojos = [{ fi: G(295), r: .34, patio: true, y: 1.5 }];
 for (const s of SALAS) for (const o of s.ojos) { const a = s.fuera, v = a.v(o.y), lo = a.v(.75), hi = a.v(s.id === 'recibidor' ? 2.0 : 1.62); o.t = o.patio ? (v - lo) / (hi - lo) : 1 - (v - lo) / (hi - lo); }
-export const aroOjo = (r, h) => K.torno([[r, -h], [r + .05, -h], [r + .05, h], [r, h], [r, -h]], 30), brida = r => K.torno([[r - .015, 0], [r + .1, 0], [r + .1, .018], [r + .085, .03], [r, .03], [r - .015, .018], [r - .015, 0]], 30), bulon = K.cupula(.012, 7, 2);
+export const aroOjo = (r, h) => K.torno([[r, -h], [r + .014, -h], [r + .014, h], [r, h], [r, -h]], 30), brida = r => K.torno([[r - .015, 0], [r + .1, 0], [r + .1, .018], [r + .085, .03], [r, .03], [r - .015, .018], [r - .015, 0]], 30), bulon = K.cupula(.012, 7, 2);
+/** Dobla una pieza plana (en XY, con Z hacia la sala) para que siga la curva de la pared alrededor de un punto. */
+export function drapea(g, F, v, fi, y, lado, r) {
+  g = g.clone(); const P = g.attributes.position, N = g.attributes.normal, e = .004, s = lado === 'patio' ? -1 : 1, V = (x, h) => F(fi + s * x / r, v(y + h));
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), h = P.getY(i), z = P.getZ(i), f = V(x, h), a = V(x + e, h).p, b = V(x, h + e).p, T = V3(...a).sub(V3(...f.p)).normalize(), B = V3(...b).sub(V3(...f.p)).normalize(), n = V3().addScaledVector(T, N.getX(i)).addScaledVector(B, N.getY(i)).addScaledVector(V3(...f.n), N.getZ(i)).normalize(); P.setXYZ(i, ...f.p.map((c, k) => c + f.n[k] * z)); N.setXYZ(i, n.x, n.y, n.z); } return g;
+}
 function ojos(S, O) {
   for (const s of SALAS) for (const o of s.ojos) {
     const F = dentroF(s), C = cascoF(s), p = F(o.fi, o.patio ? vPatio(s, o.y) : vFuera(s, o.y)).p, q = C(o.fi, o.patio ? s.fuera.v(o.y) : 1 - s.fuera.v(o.y)).p, d = V3(...q).sub(V3(...p)), h = d.length(), m = p.map((x, i) => (x + q[i]) / 2), N = d.clone().normalize().toArray(), z = { zona: s.id };
-    O.pon(aroOjo(o.r, h / 2 + .03), mat.metal('#a9b4c0'), K.orienta(m, N), z); for (const [c, k] of [[p, -1], [q, 1]]) { const M = K.orienta(c.map((x, i) => x + N[i] * k * .032), N.map(x => x * k)); O.pon(brida(o.r), mat.laton('#c9a067'), M, z); for (let i = 0; i < 8; i++) O.pon(bulon, mat.laton('#a9824e'), por(M, lugar(sin(i * PI / 4) * (o.r + .058), .026, cos(i * PI / 4) * (o.r + .058))), z); }
+    O.pon(aroOjo(o.r, h / 2 + .045), mat.metal('#a9b4c0'), K.orienta(m, N), z); { const v = y => o.patio ? vPatio(s, y) : vFuera(s, y), lado = o.patio ? 'patio' : 'fuera', R = o.patio ? RM - W : RM + W, D = g => drapea(g, F, v, o.fi, o.y, lado, R); O.pon(D(K.une([brida(o.r), lugar(0, 0, .022, PI / 2)])), mat.laton('#c9a067'), null, z); O.pon(D(K.une(...Array.from({ length: 8 }, (_, i) => [bulon, lugar(sin(i * PI / 4) * (o.r + .058), cos(i * PI / 4) * (o.r + .058), .05, PI / 2)]))), mat.laton('#a9824e'), null, z); } for (const [c, k] of [[q, 1]]) { const M = K.orienta(c.map((x, i) => x + N[i] * k * .032), N.map(x => x * k)); O.pon(brida(o.r), mat.laton('#c9a067'), M, z); for (let i = 0; i < 8; i++) O.pon(bulon, mat.laton('#a9824e'), por(M, lugar(sin(i * PI / 4) * (o.r + .058), .026, cos(i * PI / 4) * (o.r + .058))), z); }
     S.cristal(K.disco(o.r + .01, 28), { color: '#cfeeff', opacidad: .05, en: K.orienta(m, N), zona: s.id, choca: true }); o.centro = m; o.n = N;
   }
 }
@@ -106,7 +111,7 @@ export function salas(S, azar) {
       if (z === 'recibidor' && i === 1) { fondo(F, a, b, V(s.H - .3), V(2.16), 3, 4, z); hoja(2.2, 2.75, q.tec(), { nu }); continue; }
       if (z === 'proa' && i === 1) { fondo(F, a, b, V(VENTANA.y0 - .05), 1, 10, 3, z); fondo(F, a, b, V(2.34), V(VENTANA.y1 + .05), 10, 2, z); for (let k = 0; k < 4; k++) listo(F, VENTANA.a[k], VENTANA.a[k + 1], V(VENTANA.y0 - .07), V(.02), z, q.zoc()); continue; }
       if (z === 'proa' && i === 3) { mamparo(O, s); fondo(F, a, b, V(2.62), V(2.2), 4, 2, z); continue; }
-      fondo(F, a, b, V(y2), 1, nu, 8, z); hoja(.01, y1 - .012, q.zoc(), { nu }); if (ojoF && i === 2) hoja(y1 + .012, y2, q.par(), { hueco: { r: ojoF.r + .02, n: 34, t: (V(ojoF.y) - V(y2)) / (V(y1 + .012) - V(y2)) }, nu: 3 }); else hoja(y1 + .012, y2, q.par(), { nu, nv: 7 });
+      if (ojoF && i === 2) { O.pon(K.panel(F, { u0: a, u1: b, v0: V(y2), v1: 1, nu: 3, nv: 6, grosor: -.012, junta: 0, bisel: .001, hueco: { r: ojoF.r + .04, n: 28, t: (V(ojoF.y) - V(y2)) / (1 - V(y2)) } }), mat.mate('#3b4a63'), null, { zona: z, choca: true }); } else fondo(F, a, b, V(y2), 1, nu, 8, z); hoja(.01, y1 - .012, q.zoc(), { nu }); if (ojoF && i === 2) hoja(y1 + .012, y2, q.par(), { hueco: { r: ojoF.r + .02, n: 34, t: (V(ojoF.y) - V(y2)) / (V(y1 + .012) - V(y2)) }, nu: 3 }); else hoja(y1 + .012, y2, q.par(), { nu, nv: 7 });
     }
     const tramos = z === 'recibidor' ? [[u0, G(-6.4)], [G(6.4), u1]] : z === 'proa' ? [[u0, G(305.4)], [G(326.6), u1]] : [[u0, u1]]; for (const [a, b] of tramos) for (const y of [.03, y1, y2 + .02]) if (!(z === 'proa' && a === u0 && y > 1)) junquillo(F, a, b, vFuera(s, y), z, q.jun);
     // techo: gajos entre meridianos

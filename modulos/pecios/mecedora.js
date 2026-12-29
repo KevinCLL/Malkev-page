@@ -170,7 +170,7 @@ export async function construir(S) {
   S.progreso(.55, 'Contando las tazas'); const P = papeles(S); await S.respiro(); const cosas = amueblar(S, P, F); await S.respiro();
   S.progreso(.8, 'Dejando flotar lo que sobra'); fuera(S, P, F); await S.respiro(); dentro(S, P, F); const E = puerta(S, est);
   S.propio(crearCielo({ arriba: '#0a0720', horizonte: '#1d1238', abajo: '#120a26', caida: 1.6, estrellas: 2600, semilla: 41, nebulosa: { a: '#5a3fa8', b: '#d07ab0', eje: [.3, .82, .48], fuerza: .55 }, sol: { dir: SOL, color: '#fff0dc', fuerza: .5 }, planetas: [{ dir: [-.46, -.03, -1], radio: 13, a: '#a86f9c', b: '#f0c3a4', eje: [.32, 1, .22], anillo: 2.1, brillo: .75 }, { dir: [.5, .3, -1], radio: 1.5, a: '#8d84b8', b: '#d9d2f0' }] }, S.uniformes).grupo, { cubre: true });
-  luces(S); zonas(S);
+  luces(S); zonas(S, () => E.k > .01);
 
   // lo que se mueve porque alguien lo mueve
   const cab = { zona: 'cabina' }, sillon = S.movil(M.sillon(), { en: { x: -.12, y: 0, z: -8.42 }, ...cab }), rueda = S.movil(M.volante(), { en: { x: .42, y: .3, z: -7.42 }, ...cab }), biela = S.movil([[K.une(K.palo([0, 0, 0], [0, 0, 1], .011, 8), [K.esfera(.022, 10), lugar()], [K.esfera(.022, 10), lugar(0, 0, 1)]), mat.laton()]], { en: { x: .3, y: .2, z: -7.8 }, ...cab });
@@ -215,11 +215,13 @@ export async function construir(S) {
     piezas: { movil, radio, luzNoche, sillon: { objeto: sillon, empuja, enciende, get carga() { return est.carga; }, set tope(n) { tope = n; } }, cesta, sueltos: F, puerta: E, get encendida() { return encendida; } },
   };
 }
-function zonas(S) {
-  // qué se dibuja desde cada sitio: por la puerta de la calle solo se ve el eje de la nave, y desde dentro no se ve el casco
+function zonas(S, abierta) {
   const z = (id, nombre, a, b, eco, se_ve, exterior = false) => S.zona(id, { nombre, caja: [a, b], eco, se_ve, exterior }), casa = ['recibidor', 'cocina', 'cabina', 'litera', 'cuna'];
   z('costado', 'Junto a La Mecedora', [-20, -20, -20], [20, 20, 20], 0, undefined, true); z('fuera', 'Junto a La Mecedora', [-3.8, -9, .1], [3.8, 10, 19], 0, ['casco', 'recibidor', 'cocina', 'cabina'], true); z('recibidor', 'El recibidor', [-1.3, -.2, -2.28], [1.3, 2.6, .1], .1, [...casa, 'fuera']); z('cocina', 'La cocina', [-2.95, -.2, -6.73], [2.95, 2.8, -2.28], .16, [...casa, 'fuera']);
   z('cabina', 'La cabina', [-2.8, -.2, -11.3], [2.8, 2.8, -6.73], .14, ['cocina', 'recibidor', 'fuera']); z('litera', 'La litera', [-6, -.2, -6.4], [-2.95, 2.6, -2.6], .06, ['cocina', 'cuna']); z('cuna', 'El cuarto de la cuna', [2.95, -.2, -6.4], [6, 2.6, -2.6], .06, ['cocina', 'litera']);
+  // por dónde se ve de un sitio a otro
+  const h = (a, b, en, ancho, alto, abierto = null) => S.hueco?.({ entre: [a, b], en, ancho, alto, abierto }), siempre = (a, b) => h(a, b, lugar(0, 0, 0), 90, 90); siempre('costado', 'fuera'); siempre('costado', 'casco'); h('costado', 'recibidor', lugar(0, 1.1, -.03), 1.3, 2.3, abierta); h('recibidor', 'cocina', lugar(0, 1.15, -2.28), 1.3, 2.4); h('cocina', 'cabina', lugar(0, 1.15, -6.73), 1.3, 2.4); h('cocina', 'litera', lugar(-2.95, 1.15, -4.5, 0, PI / 2), 1.3, 2.4); h('cocina', 'cuna', lugar(2.95, 1.15, -4.5, 0, PI / 2), 1.3, 2.4);
+  for (const [q, s] of [['litera', -1], ['cuna', 1]]) h(q, 'costado', lugar(s * 5.85, 1.44, -4.5, 0, PI / 2), .75, .75); h('cocina', 'costado', lugar(0, 2.85, -4.5, PI / 2), 1, 1); for (const [a, w] of [[27, 1.35], [53, 1.35], [90, 2.3], [127, 1.35], [153, 1.35]]) { const f = a * PI / 180; h('cabina', 'costado', lugar(-2.68 * cos(f), 1.6, -8.4 - 2.6 * sin(f), 0, Math.atan2(-cos(f), -sin(f))), w, 1.45); }
   S.limite({ centro: { x: 0, y: .8, z: 1 }, radio: 15, blando: 5 }); S.libelula?.({ en: { x: 3.4, y: -1.2, z: 13.5, ry: .5 }, zona: 'fuera', salida: false }); S.salida({ en: V3(3.0, .3, 12.4), radio: 2.6, texto: 'Volver a la Libélula' });
 }
 /** Lo suelto de dentro y todo lo que se lee o se mira. */
