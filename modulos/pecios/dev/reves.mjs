@@ -1,0 +1,18 @@
+#!/usr/bin/env node
+// reves.mjs · Busca piezas vueltas del revés: las que miran hacia dentro y se ven huecas o negras. No viaja a la nave.
+//   node dev/reves.mjs rodeo.js
+const T = process.env.TALLER || '/tmp/taller'; process.env.MALKEVNIA_THREE ||= T + '/malkevnia-unificada/three';
+await import(T + '/modulos/historia/horno/tres.mjs'); const { crearS } = await import(T + '/modulos/historia/motor/sitio.js'), path = await import('node:path'), url = await import('node:url');
+const m = await import(url.pathToFileURL(path.resolve(process.argv[2])).href), { S, R } = crearS({ ficha: m.ficha }), movs = []; { const f = S.movil; S.movil = (g, mt, op = {}) => { const l = Array.isArray(g) ? g : [[g, mt]], o = Array.isArray(g) && mt && !op.en && (mt.en || mt.zona || mt.choca !== undefined || mt.flota) ? mt : op; movs.push([l, o]); return f(g, mt, op); }; }
+await m.construir(S);
+/** Por cada trozo suelto (caras que comparten puntos), lo que mira hacia fuera menos lo que mira hacia dentro. */
+function mira(g) {
+  const P = g.attributes.position, I = g.index ? g.index.array : Array.from({ length: P.count }, (_, i) => i), clave = new Map(), id = new Int32Array(P.count), padre = []; for (let i = 0; i < P.count; i++) { const k = [P.getX(i), P.getY(i), P.getZ(i)].map(v => Math.round(v * 2e4)).join(); if (!clave.has(k)) { clave.set(k, padre.length); padre.push(padre.length); } id[i] = clave.get(k); }
+  const raiz = a => { while (padre[a] !== a) a = padre[a] = padre[padre[a]]; return a; }; for (let i = 0; i < I.length; i += 3) { const a = raiz(id[I[i]]); padre[raiz(id[I[i + 1]])] = a; padre[raiz(id[I[i + 2]])] = a; }
+  const isl = new Map(), lados = new Map(); for (let i = 0; i < I.length; i += 3) { const r = raiz(id[I[i]]), q = isl.get(r) || { vol: 0, area: 0, n: 0, c: [0, 0, 0], t: [] }; isl.set(r, q); const [a, b, c] = [0, 1, 2].map(k => [P.getX(I[i + k]), P.getY(I[i + k]), P.getZ(I[i + k])]); q.t.push([a, b, c]); q.n++; for (let k = 0; k < 3; k++) q.c[k] += (a[k] + b[k] + c[k]) / 3; for (const [u, v] of [[0, 1], [1, 2], [2, 0]]) { const x = id[I[i + u]], y = id[I[i + v]], k = x < y ? x + ',' + y : y + ',' + x; lados.set(k, (lados.get(k) || 0) + (x < y ? 1 : -1)); } }
+  const abiertos = new Map(); for (const [k, v] of lados) if (v) { const r = raiz(+k.split(',')[0]); abiertos.set(r, (abiertos.get(r) || 0) + 1); }
+  return [...isl].map(([r, q]) => { const C = q.c.map(v => v / q.n); for (const [a, b, c] of q.t) { const u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], p = a.map((v, k) => v - C[k]); q.vol += (n[0] * p[0] + n[1] * p[1] + n[2] * p[2]) / 6; q.area += Math.hypot(...n) / 2; } return { vol: q.vol, area: q.area, n: q.n, abierto: (abiertos.get(r) || 0) / q.n }; });
+}
+const mal = {}; const mirar = (g, zona, mt, d) => { for (const q of mira(g)) if (q.n > 7 && q.abierto < .05 && q.vol < -1e-9) { const k = [zona || '·', mt?.tipo, mt?.color, q.n].join(' '); (mal[k] ||= { veces: 0, area: 0, donde: d }).veces++; mal[k].area += q.area; } };
+for (const p of R.obra.piezas) mirar(p.geo, p.zona, p.mt, [12, 13, 14].map(i => p.M.elements[i].toFixed(1)).join(' ')); for (const [l, o] of movs) for (const [g, mt] of l) mirar(g, 'móvil ' + (o.id || '') + (o.zona || ''), mt, ''); const l = Object.entries(mal).sort((a, b) => b[1].area - a[1].area);
+console.log(l.length ? `${m.ficha.id}: ${l.length} piezas del revés` : `${m.ficha.id}: ninguna pieza del revés`); for (const [k, v] of l.slice(0, 60)) console.log(`  ${k} · ${v.veces} veces · ${v.area.toFixed(3)} m² · ${v.donde}`);

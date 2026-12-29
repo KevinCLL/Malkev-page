@@ -7,43 +7,13 @@ import * as C from './cosas.js';
 import * as M from './mecedora-muebles.js';
 import { papeles } from './mecedora-papeles.js';
 import { casco, salas, REC, LAT, Z, PALETA, NOGAL, cocF, ladoF, absideF } from './mecedora-casa.js';
+import { sueltos, cajaDe } from './sueltos.js';
 import { crearCielo } from '../historia/motor/cielo.js';
 const { lugar, por, mezcla } = K, { PI, sin, cos, abs, max, min } = Math, TAU = PI * 2;
 
 export const ficha = { id: 'mecedora', nombre: 'La Mecedora', clase: 'pecio', mundo: null, gravedad: 0, entorno: 'espacio', entrada: { x: 1.6, y: .3, z: 11.5, yaw: .12 } };
 
 const hoja = (w, h, m) => [[new THREE.PlaneGeometry(w, h), m]];
-
-/* ------------------------------------------------------- cosas que flotan */
-/** Lo que no está sujeto flota hasta que vuelve la gravedad; entonces cada cosa cae a su sitio, y no al suelo. */
-function sueltos(S) {
-  const L = [], q = new THREE.Quaternion(), v = new THREE.Vector3(), eje = new THREE.Vector3(); let posadas = false;
-  return {
-    pon(id, partes, casa, aire, op = {}) {
-      const en = { x: aire[0], y: aire[1], z: aire[2] }, cosa = op.ficha && S.objeto({ id, partes: C.compacta(partes), en, zona: op.zona, ...op.ficha }), g = cosa ? cosa.grupo : S.movil(C.compacta(partes), { en, zona: op.zona, id });
-      const a = S.azar(id), o = { id, g, op, cosa, p: new THREE.Vector3(...aire), aire: new THREE.Vector3(...aire), vel: new THREE.Vector3(), casa: casa && lugar(...casa), cp: new THREE.Vector3(), cq: new THREE.Quaternion(), giro: new THREE.Vector3(a() - .5, a() - .5, a() - .5).normalize(), w: .05 + a() * .12, f: a() * TAU, k: 0, espera: .2 + a() * 1.6, r: op.r || .16 };
-      if (o.casa) o.casa.decompose(o.cp, o.cq, v); o.aq = new THREE.Quaternion().setFromEuler(op.calma ? new THREE.Euler(.1, op.calma, -.08) : new THREE.Euler(a() * 6, a() * 6, a() * 6)); g.quaternion.copy(o.aq); L.push(o); return g;
-    },
-    /** yaEstaba: al volver a entrar con la nave encendida, todo está ya en su sitio. */
-    posar(yaEstaba) { posadas = true; if (yaEstaba) for (const o of L) if (o.casa) { o.k = 1; o.g.position.copy(o.cp); o.g.quaternion.copy(o.cq); } },
-    de: id => L.find(x => x.id === id),
-    tocar(id, fuerza = .5) { const o = L.find(x => x.id === id); if (o) o.vel.addScaledVector(S.capitan.mira, fuerza), o.w = min(1.6, o.w + .5); },
-    actualizar(dt, t, sentado) {
-      for (const o of L) {
-        if (sentado === o.id) { o.vel.multiplyScalar(Math.exp(-dt)); mueve(o, dt, t, true); continue; }
-        if (o.cosa && (o.cosa.enMano || o.cosa.llevado)) { o.p.copy(o.cosa.casa?.p || o.p); continue; }
-        if (posadas && o.casa) { if (o.k >= 1) continue; if ((o.espera -= dt) > 0) { mueve(o, dt, t); continue; } if (!o.de) { o.de = o.g.position.clone(); o.dq = o.g.quaternion.clone(); } o.k = min(1, o.k + dt / (1.5 + (o.op.lento || 0))); const k = K.suave(0, .82, o.k), bote = o.k > .82 ? .018 * sin((o.k - .82) / .18 * PI) : 0; o.g.position.lerpVectors(o.de, o.cp, k); o.g.position.y += bote + .12 * sin(k * PI) * (o.de.y < o.cp.y ? 1 : .2); o.g.quaternion.slerpQuaternions(o.dq, o.cq, K.suave(0, .9, o.k)); if (o.k >= 1) { o.g.position.copy(o.cp); o.g.quaternion.copy(o.cq); S.sonido.golpe({ tipo: o.op.suena || 'madera', en: o.g.position }); } continue; }
-        mueve(o, dt, t);
-      }
-    },
-  };
-  function mueve(o, dt, t, encima) {
-    v.copy(S.capitan.cabeza || S.capitan.pos); v.y -= .3; const d = o.p.distanceTo(v), R = o.r + .42; if (!encima && d < R && d > 1e-3) o.vel.addScaledVector(v.sub(o.p).negate().normalize(), (R - d) * 5 * dt), o.w = min(1.2, o.w + dt);
-    o.vel.addScaledVector(v.copy(o.aire).sub(o.p), dt * .12); o.vel.multiplyScalar(Math.exp(-dt * .5)); if (o.vel.lengthSq() > 1.4) o.vel.setLength(1.18); o.p.addScaledVector(o.vel, dt); if (o.op.caja) o.p.clamp(o.op.caja[0], o.op.caja[1]); o.w = max(.04, o.w - dt * .05);
-    o.g.position.copy(o.p); o.g.position.y += .025 * sin(t * .5 + o.f); if (o.op.calma) { o.g.rotation.set(.1 + .07 * sin(t * .21), o.op.calma + .12 * sin(t * .09), -.08 + .06 * sin(t * .17)); return; } eje.copy(o.giro); q.setFromAxisAngle(eje, o.w * dt); o.g.quaternion.premultiply(q);
-  }
-}
-const cajaDe = (a, b) => [new THREE.Vector3(...a), new THREE.Vector3(...b)];
 
 /* ------------------------------------------------------------- amueblar */
 function amueblar(S, P, F) {
@@ -250,7 +220,7 @@ function zonas(S) {
   const z = (id, nombre, a, b, eco, se_ve, exterior = false) => S.zona(id, { nombre, caja: [a, b], eco, se_ve, exterior }), casa = ['recibidor', 'cocina', 'cabina', 'litera', 'cuna'];
   z('costado', 'Junto a La Mecedora', [-20, -20, -20], [20, 20, 20], 0, undefined, true); z('fuera', 'Junto a La Mecedora', [-3.8, -9, .1], [3.8, 10, 19], 0, ['casco', 'recibidor', 'cocina', 'cabina'], true); z('recibidor', 'El recibidor', [-1.3, -.2, -2.28], [1.3, 2.6, .1], .1, [...casa, 'fuera']); z('cocina', 'La cocina', [-2.95, -.2, -6.73], [2.95, 2.8, -2.28], .16, [...casa, 'fuera']);
   z('cabina', 'La cabina', [-2.8, -.2, -11.3], [2.8, 2.8, -6.73], .14, ['cocina', 'recibidor', 'fuera']); z('litera', 'La litera', [-6, -.2, -6.4], [-2.95, 2.6, -2.6], .06, ['cocina', 'cuna']); z('cuna', 'El cuarto de la cuna', [2.95, -.2, -6.4], [6, 2.6, -2.6], .06, ['cocina', 'litera']);
-  S.limite({ centro: { x: 0, y: .8, z: 1 }, radio: 15, blando: 5 }); S.libelula?.({ en: { x: 3.4, y: -1.2, z: 13.5, ry: .5 } }); S.salida({ en: V3(3.0, .3, 12.4), radio: 2.6, texto: 'Volver a la Libélula' });
+  S.limite({ centro: { x: 0, y: .8, z: 1 }, radio: 15, blando: 5 }); S.libelula?.({ en: { x: 3.4, y: -1.2, z: 13.5, ry: .5 }, zona: 'fuera', salida: false }); S.salida({ en: V3(3.0, .3, 12.4), radio: 2.6, texto: 'Volver a la Libélula' });
 }
 /** Lo suelto de dentro y todo lo que se lee o se mira. */
 function dentro(S, P, F) {
