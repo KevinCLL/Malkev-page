@@ -1,10 +1,10 @@
-// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|sonido|aviso|callados|esc|arranque|roto|capitulo … --guion pruebas/aledanos.cjs
+// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|tropiezo|sonido|aviso|callados|esc|arranque|roto|capitulo … --guion pruebas/aledanos.cjs
 const fs = require('fs'), path = require('path'), HIST = ['../../historia/pruebas', '../comun/pruebas'].map(d => path.join(__dirname, d)).find(d => fs.existsSync(d + '/robot.js')), ROBOT = fs.readFileSync(HIST + '/robot.js', 'utf8');
 module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   let mal = 0; const bien = (si, que, mas = '') => { if (!si) mal++; console.log(seg(), si ? '✓' : '✗ FALLA', que, mas); }, PRE = process.env.PRE || '';
   const ver = (x, z, y = 0.05, p = -0.1) => page.evaluate(([x, z, y, p]) => { const M = window.Malkevnia; M.teleport(x, z, y); M.player.pitch = p; }, [x, z, y, p]);
   const anda = async ms => { const t = Date.now(); while (Date.now() - t < ms) { await pasos(1); await espera(30); } };
-  const hasta = async (f, tope = 90, arg) => { const t = Date.now(); while (!await page.evaluate(f, arg)) { if (Date.now() - t > tope * 1000) { await foto(PRE + 'atasco'); throw new Error('no llega: ' + String(f).slice(0, 160)); } await pasos(1); await espera(40); } return (Date.now() - t) / 1000; };
+  const hasta = async (f, tope = 90, arg) => { const t = Date.now(); while (!await page.evaluate(f, arg)) { if (Date.now() - t > tope * 1000 * (+process.env.LENTO || 1)) { await foto(PRE + 'atasco'); throw new Error('no llega: ' + String(f).slice(0, 160)); } await pasos(1); await espera(40); } return (Date.now() - t) / 1000; };
   const tecla = async c => { await page.keyboard.down(c); await espera(60); await page.keyboard.up(c); };
   const pide = () => page.evaluate(() => performance.getEntriesByType('resource').filter(r => /modulos\/(historia|pecios|ciudades)\//.test(r.name)).map(r => [r.name.replace(/.*modulos\//, ''), r.initiatorType, Math.round(r.transferSize / 1024)]));
   const abre = async () => { await ver(21.6, 11.4); await pasos(4); await tecla('KeyE'); await hasta(() => !!window.Malkevnia.modos.instancia?.historia, 120); await hasta(() => !!document.querySelector('.mk-modo') && +getComputedStyle(document.getElementById('fade')).opacity < 0.02, 60); await espera(1800); await pasos(3); await page.evaluate(() => { window.H = Malkevnia.modos.instancia.historia; }); };
@@ -19,6 +19,11 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
       bien(pronto === 1, 'de paso no se trae nada'); bien(b.length > 30, 'parado cerca, se trae lo que hace falta', `${b.length} ficheros, ${b.reduce((s, x) => s + x[2], 0)} KB`); console.log('   ', JSON.stringify(b.map(x => x[0] + ' ' + x[2])));
       bien(i1[0] === i0[0], 'sin preparar programas', JSON.stringify([i0, i1])); console.log('    tareas largas mientras se trae:', JSON.stringify(lt.slice(0, 20)), 'suma', lt.reduce((s, x) => s + x[1], 0));
       await ver(21.6, 11.4); await pasos(4); const t = Date.now(); await tecla('KeyE'); await hasta(() => !!window.Malkevnia.modos.instancia?.historia, 120); const c = await pide(); console.log('    abre en', ((Date.now() - t) / 1000).toFixed(1), 's; pedidos ahora', c.length - b.length); console.log('   ', JSON.stringify(c.slice(b.length).map(x => x[0] + ' ' + x[2])));
+    },
+    /** Si se corta la red mientras se van trayendo los ficheros, al volver la red se entra igual. */
+    async tropiezo() {
+      let cortes = 0; const corta = r => { cortes++; r.abort(); }; await page.route(/modulos\/historia\/(abordo|historia\/|motor\/|sitios\/)/, corta); await ver(21.6, 12.2); for (const t = Date.now(); cortes < 8 && Date.now() - t < 25000;) await anda(500); bien(cortes > 3, 'se ha intentado sin red', cortes + ' cortes'); await page.unroute(/modulos\/historia\/(abordo|historia\/|motor\/|sitios\/)/);
+      await abre(); bien(await page.evaluate(() => H.donde === 'cuarto' && !H.fallo), 'y con la red de vuelta, se entra'); await sale();
     },
     /** Un solo interruptor para las dos: lo que se cambia dentro vale fuera, y al revés. */
     async sonido() {

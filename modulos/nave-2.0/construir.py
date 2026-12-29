@@ -391,11 +391,14 @@ def sin_comentarios(texto: str) -> str:
 def llevar_historia(dist: Path, reg: dict):
     """La historia de las trece sondas. Sigue los import (también los de import() y new URL) desde modulos/historia/montaje.js y se lleva justo eso, esté
     en la carpeta que esté. De los capítulos, solo los que tienen `listo: true` en capitulos/indice.js: a los demás se les quita el camino, y la radio
-    los da por perdidos. Al final escribe en montaje.js lo que se puede ir trayendo cuando el capitán se queda delante del panel."""
+    los da por perdidos. Lo que va después de los trece no viaja hasta que están todos. Al final escribe en montaje.js lo que se puede ir trayendo
+    cuando el capitán se queda delante del panel."""
     entrada = MODULOS / 'historia' / 'montaje.js'
     if not entrada.is_file():
         return
     base, indice, hechos, capitulos = MODULOS.resolve(), 'historia/capitulos/indice.js', {}, []
+    filas = re.findall(r"^\s*\{ id: '.*$", (base / indice).read_text(encoding='utf-8'), re.M)
+    reserva = set() if all(re.search(r'\blisto:\s*true\b', f) for f in filas) else {'historia/capitulos/14-casa.js', 'historia/historia/ultima.js'}
 
     def sin_listo(m):
         listo = re.search(r'\blisto:\s*true\b', m[0])
@@ -428,6 +431,7 @@ def llevar_historia(dist: Path, reg: dict):
         texto = origen.read_text(encoding='utf-8')
         if r == indice:
             texto = re.sub(r"^\s*\{ id: '.*$", sin_listo, texto, flags=re.M)
+        texto = re.sub(r"import\('(\.[^']+)'\)", lambda m: 'Promise.resolve(null)' if os.path.normpath(os.path.join(os.path.dirname(r), m[1])) in reserva else m[0], texto)
         destino.write_text(texto, encoding='utf-8')
         hechos[r] = texto
         cola += pide(r)

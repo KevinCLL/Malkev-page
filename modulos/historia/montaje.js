@@ -186,12 +186,13 @@ export default async function montar(M) {
   }
 
   // ——— parado cerca del panel, se van trayendo los ficheros, de uno en uno y sin ejecutar nada ———
-  let traidos = false;
+  // `modulepreload` solo en Chrome: si uno se pierde, Safari lo da por fallado para siempre, también al recargar la página.
+  let traidos = false; const CHROME = /Chrome\//.test(navigator.userAgent);
   async function adelanta() {
     if (traidos || navigator.connection?.saveData) return; traidos = true; const rato = () => new Promise(r => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1200 }) : setTimeout(r, 120)));
     for (const f of ALADO) {
       await rato(); if (fuera) return; const u = new URL(f, import.meta.url).href;
-      if (!/\.m?js$/.test(f)) { fetch(u, { priority: 'low' }).then(r => r.blob()).catch(() => {}); continue; }
+      if (!CHROME || !/\.m?js$/.test(f)) { await fetch(u, { priority: 'low' }).then(r => r.blob()).catch(() => {}); continue; }
       const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = u; l.fetchPriority = 'low'; await new Promise(r => { l.onload = l.onerror = r; document.head.append(l); });
     }
   }

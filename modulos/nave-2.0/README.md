@@ -25,7 +25,7 @@ Aquí están los seis ficheros de la capa que cambian, enteros, y `cambios.diff`
 
        MALKEVNIA_PIEZAS=/ruta/piezas python3 construir.py --dist /ruta/nave-2.0
 
-Al acabar, la línea `historia: 190 ficheros, capítulos …` dice qué capítulos han entrado: **los que tengan `listo: true` en `capitulos/indice.js`**, sin tocar nada más. `construir.py` sigue los `import` desde `montaje.js` y se lleva solo lo que hace falta, también de `pecios/` y `ciudades/`. A los capítulos que no están listos les quita el camino, y la radio los da por perdidos.
+Al acabar, la línea `historia: … ficheros, capítulos …` dice qué capítulos han entrado: **los que tengan `listo: true` en `capitulos/indice.js`**, sin tocar nada más. `construir.py` sigue los `import` desde `montaje.js` y se lleva solo lo que hace falta, también de `pecios/` y `ciudades/`. A los capítulos que no están listos les quita el camino, y la radio los da por perdidos. Hay dos ficheros que solo viajan cuando están los trece: son los de `reserva`, en `llevar_historia`, los mismos que aparta `construir.mjs`.
 
 En `version.json` no puede haber nada en `omitidas`, y en `parches_perdidos` solo lo que ya había en la 1.9.9.
 
@@ -55,9 +55,10 @@ Con `humo/visita.cjs` de la nave, desde la carpeta de `malkevnia-unificada/`, y 
     node humo/visita.cjs URL --preset bajo --antes $P/antes.js --guion $P/union.cjs          entra, juega el principio, sale a medias, vuelve y sigue
       … --movil --ancho 844 --alto 390            en un móvil        DIRECTO=1 … --hash historia     por el enlace
       HASTA=vueltas VUELTAS=10 …                  entra y sale diez veces, y dice la memoria
-    PARTE=capitulo … --guion $P/aledanos.cjs      un capítulo entero y lo que deja a bordo (también adelanto, sonido, esc; aviso y arranque con su `--antes`)
+    PARTE=capitulo … --guion $P/aledanos.cjs      un capítulo entero y lo que deja a bordo (también adelanto, sonido, callados, esc y roto; aviso y arranque con su `--antes`)
     … --guion $P/cuaderno.cjs                     el diario, la misión y los logros, con partidas puestas a mano
     … --antes $P/antes-partida.js --guion $P/capitulos.cjs      abre cada capítulo desde a bordo (CAPS=vigia,sextante)
+    … --guion $P/criba.cjs                        lo que cuesta dibujar el panel desde toda la nave, y si se nota cuando se quita
     node $P/cortina.cjs URL CARPETA && python3 $P/cortina.py CARPETA      lo que se ve al entrar y al salir, para buscar destellos
 
 Las de la propia nave valen también para la historia: `humo/destino.cjs URL historia`, `humo/esc-pronto.cjs URL historia` y `PARES='historia>modo=atlas'` con `guiones/de-viaje-a-viaje.cjs`.
@@ -68,4 +69,4 @@ Las de la propia nave valen también para la historia: `humo/destino.cjs URL his
 - **`.cm-root`.** `motor/mandos.js` busca su caja táctil por esa clase, y la primera del documento es la de la nave. `abordo.js` se la esconde mientras se crea la historia; si algún día la busca dentro de su contenedor, eso sobra.
 - **`M.preparada`** no existe cuando se montan las extensiones: se pone justo después del aviso `loaded`.
 - **`diario.note`** solo escribe en una anotación que ya existe. Las nuevas se crean con `importJSON({ diario: […] }, { modo: 'fusionar' })`.
-- **Los avisos de logros** se callan dentro de la historia con `M.logros.hold(true)` después del evento `mode`, porque el propio módulo los suelta con él.
+- **Los avisos de logros.** El módulo de logros los suelta con cada cambio de viaje, aunque se le haya pedido que esperen. Por eso `montaje.js` se queda con su `hold` mientras se está en la historia y se lo devuelve al volver.

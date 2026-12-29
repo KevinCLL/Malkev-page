@@ -11,7 +11,7 @@
  # arreglos de una línea que ya se han pedido al hilo del módulo: (fichero de la build, texto roto, texto bueno, motivo).
  # En cuanto el módulo trae el suyo, el texto roto deja de aparecer y el parche no hace nada (se puede borrar).
  PARCHES = [
-@@ -382,6 +384,73 @@
+@@ -382,6 +384,77 @@
      return rotas
  
  
@@ -22,11 +22,14 @@
 +def llevar_historia(dist: Path, reg: dict):
 +    """La historia de las trece sondas. Sigue los import (también los de import() y new URL) desde modulos/historia/montaje.js y se lleva justo eso, esté
 +    en la carpeta que esté. De los capítulos, solo los que tienen `listo: true` en capitulos/indice.js: a los demás se les quita el camino, y la radio
-+    los da por perdidos. Al final escribe en montaje.js lo que se puede ir trayendo cuando el capitán se queda delante del panel."""
++    los da por perdidos. Lo que va después de los trece no viaja hasta que están todos. Al final escribe en montaje.js lo que se puede ir trayendo
++    cuando el capitán se queda delante del panel."""
 +    entrada = MODULOS / 'historia' / 'montaje.js'
 +    if not entrada.is_file():
 +        return
 +    base, indice, hechos, capitulos = MODULOS.resolve(), 'historia/capitulos/indice.js', {}, []
++    filas = re.findall(r"^\s*\{ id: '.*$", (base / indice).read_text(encoding='utf-8'), re.M)
++    reserva = set() if all(re.search(r'\blisto:\s*true\b', f) for f in filas) else {'historia/capitulos/14-casa.js', 'historia/historia/ultima.js'}
 +
 +    def sin_listo(m):
 +        listo = re.search(r'\blisto:\s*true\b', m[0])
@@ -59,6 +62,7 @@
 +        texto = origen.read_text(encoding='utf-8')
 +        if r == indice:
 +            texto = re.sub(r"^\s*\{ id: '.*$", sin_listo, texto, flags=re.M)
++        texto = re.sub(r"import\('(\.[^']+)'\)", lambda m: 'Promise.resolve(null)' if os.path.normpath(os.path.join(os.path.dirname(r), m[1])) in reserva else m[0], texto)
 +        destino.write_text(texto, encoding='utf-8')
 +        hechos[r] = texto
 +        cola += pide(r)
@@ -85,7 +89,7 @@
  def poner_parches(dist: Path, reg: dict) -> set:
      """Pone los PARCHES que encajen y devuelve cuáles. Se llama dos veces (con los módulos recién copiados y tras el canon,
      que cambia textos), así que un parche ya puesto no se repite."""
-@@ -511,6 +580,7 @@
+@@ -511,6 +584,7 @@
      'modulos/camarote': 'camarote montaje',
      'modulos/civilizaciones': 'civilizaciones',
      'modulos/cuerpo-fps': 'cuerpo-fps montaje vestidor',
@@ -93,7 +97,7 @@
      'modulos/iluminacion': 'comun guardado iluminacion luces montaje motor nave pantalla parches plano postproceso reflejos sombras volumetricos',
      'modulos/kallax-3d': 'kallax-3d',
      'modulos/libreria-3d': 'libreria-3d montaje',
-@@ -603,13 +673,14 @@
+@@ -603,13 +677,14 @@
      # 2. universo y módulos
      copiar_arbol(UNIVERSO, dist / 'universo-3d', reg['piezas'], 'universo-3d')
      for m in sorted(p for p in MODULOS.iterdir() if p.is_dir()):
