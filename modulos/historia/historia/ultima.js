@@ -40,7 +40,7 @@ export const CHARLA_DESPUES = {
 export function prepara(S, { puntos, piezas, cosas, partida: P, vuelve }) {
   const d = P.d, e = P.cap('cuarto').estado, casita = crearCasita(S, { casilla: MESA.casilla, zona: 'cuarto' }), doblada = (e.casa || 0) >= 1 || d.final;
   const o = { casita, brujula: null, tarjeta: null, ocupada: false, fija: false, get puesta() { return casita.visible && !o.ocupada; } };
-  if (doblada) { casita.vuelta(1).dobla(1).luz(1).en(SUELO_CASA); if (vuelve === 'casa') casita.visible = false; } else casita.visible = false;
+  if (doblada) { casita.vuelta(1).dobla(1).luz(1).en(SUELO_CASA); if (d.final ? vuelve === 'casa' : P.hecho('casa', 'hoja')) casita.visible = false; } else casita.visible = false;
   // la brújula de Errante: en el estante o, si ya dijo por dónde, en la mesa hasta que se vuelva
   if (!cosas.recuerdos.errante) cosas.recuerdos.errante = crearRecuerdo(S, 'errante', { en: piezas.estante.hueco('errante'), llevar: false, zona: 'cuarto' }); o.brujula = cosas.recuerdos.errante; if (e.casa === 2 && !d.final) o.enMesa = true;
   if (o.enMesa) { o.brujula.grupo.position.set(BRUJULA.x, BRUJULA.y, BRUJULA.z); o.brujula.grupo.rotation.set(0, BRUJULA.ry, 0); }

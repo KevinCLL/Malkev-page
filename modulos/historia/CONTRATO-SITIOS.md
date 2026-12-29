@@ -150,7 +150,7 @@ Todo va con el reloj del motor, así que se para en la pausa: no uses `setTimeou
 
 Sonido: `S.sonido.tono({ hz, dura, forma, fuerza, en })`, `S.sonido.golpe({ tipo: 'metal' | 'madera' | 'agua' | 'tela' | 'piedra', en })` y
 `S.sonido.fondo({ tipo: 'mar' | 'viento' | 'maquina' | 'fuego' | 'hielo' | 'voces', fuerza, en, alcance })`. Todo sintetizado, sin ficheros.
-`S.sonido.campana({ hz, fuerza, en })` para lo que resuena y `S.sonido.musica({ raiz: 43.65, acordes: [[0,7,12,16], …], compas: 7.3, densidad: 0.5, brillo: 0.4, fuerza: 0.5 })` para un fondo tranquilo que no se repite (`null` lo calla).
+`S.sonido.campana({ hz, fuerza, en })` para lo que resuena y `S.sonido.musica({ raiz: 43.65, acordes: [[0,7,12,16], …], compas: 7.3, densidad: 0.5, brillo: 720, fuerza: 0.4 })` para un fondo tranquilo que no se repite (`null` lo calla). `brillo` son hercios, hasta dónde se abre el filtro: con 400 suena apagada, con 720 normal y con 1100 clara.
 
 ## 6 bis. Dibujos propios ✔
 
