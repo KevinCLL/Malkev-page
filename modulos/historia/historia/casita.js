@@ -15,15 +15,17 @@ const PAREDES = {
   delante: { c: [1, 1, 3, 2], g: [2, 2], de: 'fachada', eje: 'x', a: -PI / 6, t: [0.48, 0.7] }, detras: { c: [1, 0, 3, 1], g: [2, 1], de: 'delante', eje: 'x', a: -PI * 2 / 3, t: [0.58, 0.88] }, porche: { c: [3, 2, 4, 3], g: [3, 3], de: 'fachada', eje: 'z', a: 0.42, t: [0.8, 1] },
 };
 
-export function crearCasita(S, { en = {}, casilla = 0.125, zona = '', px = 116, cuales = undefined } = {}) {
+export function crearCasita(S, { en = {}, casilla = 0.125, zona = '', px = 116, cuales = undefined, tinte = '#a698ae' } = {}) {
   const c = casilla, raiz = new THREE.Group(), cuerpo = new THREE.Group(), N = {}, W = Math.round(px * 4), H = Math.round(px * 5); raiz.add(cuerpo); raiz.rotation.order = cuerpo.rotation.order = 'YXZ';
-  const hoja = S.lamina(W, H, (g, w) => { g.fillStyle = '#efe6d2'; g.fillRect(-2, -2, W + 4, H + 4); pintaHoja(g, { lado: w / 4, cuales }); }, { rugosidad: 0.94, dosCaras: true, brillo: 1 });
+  const hoja = S.lamina(W, H, (g, w) => { g.fillStyle = '#efe6d2'; g.fillRect(-2, -2, W + 4, H + 4); pintaHoja(g, { lado: w / 4, cuales }); }, { rugosidad: 0.94, brillo: 1, tinte });
+  // el revés: papel en blanco, con las juntas de los trece y lo dibujado, que se adivina a contraluz
+  const reves = S.lamina(168, 210, (g, w, h) => { g.fillStyle = '#efe6d2'; g.fillRect(-2, -2, w + 4, h + 4); g.save(); g.globalAlpha = 0.13; pintaHoja(g, { lado: w / 4, cuales }); g.restore(); g.strokeStyle = 'rgba(120,96,140,.34)'; g.lineWidth = 1; for (const p of Object.values(PAREDES)) { const [a, b, x, y] = p.c, q = w / 4; for (let i = a; i < x; i++) for (let j = b; j < y; j++) g.strokeRect(i * q + 0.5, j * q + 0.5, q - 1, q - 1); } }, { rugosidad: 0.96, brillo: 5.5, tinte });
   // en plano, con lo dibujado hacia abajo: x de la hoja a la derecha, el pie de la hoja al fondo
   const X = u => (u - 2) * c, Z = v => (3.5 - v) * c;
   for (const [id, p] of Object.entries(PAREDES)) {
     const n = N[id] = new THREE.Group(), [x0, y0, x1, y1] = p.c, [gx, gy] = p.g, P = [], U = [], I = [], q = 3; const nx = (x1 - x0) * q, ny = (y1 - y0) * q;
     for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = x0 + i / q, v = y0 + j / q; P.push(X(u) - X(gx), 0, Z(v) - Z(gy)); U.push(u / 4, 1 - v / 5); if (i < nx && j < ny) { const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1; I.push(a, d, b, b, d, e); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); n.userData.partes = [[g, hoja, null]]; n.userData.brillo = 0; const de = p.de && PAREDES[p.de]; if (de) { n.position.set(X(gx) - X(de.g[0]), 0, Z(gy) - Z(de.g[1])); N[p.de].add(n); } else cuerpo.add(n);
+    const cara = i => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(i); g.computeVertexNormals(); return g; }, J = []; for (let i = 0; i < I.length; i += 3) J.push(I[i], I[i + 2], I[i + 1]); n.userData.partes = [[cara(I), hoja, null], [cara(J), reves, null]]; n.userData.brillo = 0; const de = p.de && PAREDES[p.de]; if (de) { n.position.set(X(gx) - X(de.g[0]), 0, Z(gy) - Z(de.g[1])); N[p.de].add(n); } else cuerpo.add(n);
   }
   // la ventana, la redonda y la rendija de la puerta: por ahí sale la luz
   const claro = S.lamina(72, 60, (g, w, h) => { const d = g.createRadialGradient(w / 2, h * 0.62, 2, w / 2, h / 2, w * 0.66); d.addColorStop(0, '#fff0c8'); d.addColorStop(1, '#ffb45a'); g.fillStyle = d; g.fillRect(-2, -2, w + 4, h + 4); g.strokeStyle = '#8a4e2c'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke(); g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2); }, { brillo: 2.6, rugosidad: 0.9 });
@@ -36,7 +38,7 @@ export function crearCasita(S, { en = {}, casilla = 0.125, zona = '', px = 116, 
     /** Media vuelta por el borde de abajo, como se le da a un papel. */
     vuelta(k) { kv = k; cuerpo.rotation.x = PI * (1 - k); return o; },
     dobla(k) { kd = k; for (const [id, w] of Object.entries(PAREDES)) if (w.eje) { const antes = N[id].rotation[w.eje] / w.a, v = doblez(...w.t, k); N[id].rotation[w.eje] = w.a * v; if (pasos && antes < 0.5 && v >= 0.5) pasos(id); } o.luz(kl); return o; }, sonidos(f) { pasos = f; return o; },
-    luz(k) { kl = k; for (const n of Object.values(N)) n.userData.brillo = k * 0.34; for (const l of luces) { l.visible = k > 0.01 && raiz.visible; l.userData.brillo = k; } if (!raiz.visible) return o; raiz.updateWorldMatrix(true, true); ventana.getWorldPosition(p); q.set(0, -1, 0).transformDirection(ventana.matrixWorld); viva.x = p.x + q.x * 0.09; viva.y = p.y + q.y * 0.09; viva.z = p.z + q.z * 0.09; viva.fuerza = 0.16 * k * (c / 0.125); halo.pon(0, { x: p.x + q.x * 0.012, y: p.y + q.y * 0.012, z: p.z + q.z * 0.012, tam: c * 2.6, k: k * 0.4 }); return o; },
+    luz(k) { kl = k; for (const n of Object.values(N)) n.userData.brillo = k * 0.07; for (const l of luces) { l.visible = k > 0.01 && raiz.visible; l.userData.brillo = k; } if (!raiz.visible) return o; raiz.updateWorldMatrix(true, true); ventana.getWorldPosition(p); q.set(0, -1, 0).transformDirection(ventana.matrixWorld); viva.x = p.x + q.x * 0.09; viva.y = p.y + q.y * 0.09; viva.z = p.z + q.z * 0.09; viva.fuerza = 0.16 * k * (c / 0.125); halo.pon(0, { x: p.x + q.x * 0.012, y: p.y + q.y * 0.012, z: p.z + q.z * 0.012, tam: c * 2.6, k: k * 0.4 }); return o; },
     get ventana() { return ventana.getWorldPosition(new THREE.Vector3()); },
   };
   o.vuelta(1); o.dobla(0); o.luz(0); o.en(en); return o;

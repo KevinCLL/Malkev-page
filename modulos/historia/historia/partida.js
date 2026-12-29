@@ -5,6 +5,8 @@
 export const ORDEN = ['farolillo', 'paciencia', 'marea', 'cometa', 'polilla', 'lirio', 'errante', 'duermevela', 'nana', 'grulla', 'linterna', 'vigia', 'sextante'];
 /** El orden en que salieron, que es también el de sus luces en la radio y el de las frases del papel. */
 export const CICLOS = { lirio: 199, paciencia: 200, farolillo: 201, vigia: 202, marea: 203, cometa: 204, grulla: 205, errante: 206, duermevela: 207, linterna: 208, nana: 209, polilla: 210, sextante: 211 };
+/** Capítulos que no salen en la radio, pero se guardan igual. */
+const FUERA = ['casa'], VALE = id => ORDEN.includes(id) || FUERA.includes(id);
 export const SALIDA = Object.keys(CICLOS).sort((a, b) => CICLOS[a] - CICLOS[b]);
 const II = ORDEN.slice(1, 6), III = ORDEN.slice(6, 10), NUEVA = () => ({ v: 1, empezada: false, prologo: 0, caps: {}, pliegues: [], recuerdos: [], cuarto: {}, vistos: {}, actual: null, titulo: null, final: false, t: 0 });
 const obj = x => x && typeof x === 'object' && !Array.isArray(x);
@@ -13,7 +15,7 @@ export function abrirPartida({ almacen = null, clave = 'malkevnia.historia.v1', 
   if (!almacen) try { almacen = window.localStorage; } catch { almacen = null; }
   let d = NUEVA(), pide = 0, ultimo = ''; const viaje = {};
   /** Lo guardado puede venir de otra versión o estar roto: se coge lo que se entienda y lo demás vuelve a su sitio. */
-  function lee(t) { const n = NUEVA(); let g = null; try { g = t ? JSON.parse(t) : null; } catch { /* roto: se empieza de cero */ } if (!obj(g)) return n; for (const k of Object.keys(n)) if (g[k] !== undefined && (n[k] === null || typeof g[k] === typeof n[k]) && Array.isArray(g[k]) === Array.isArray(n[k])) n[k] = g[k]; for (const k of Object.keys(n.caps)) if (!ORDEN.includes(k) || !obj(n.caps[k])) delete n.caps[k]; n.pliegues = [...new Set(n.pliegues)].filter(x => ORDEN.includes(x)); n.recuerdos = [...new Set(n.recuerdos)].filter(x => ORDEN.includes(x)); if (n.actual && !ORDEN.includes(n.actual)) n.actual = null; return n; }
+  function lee(t) { const n = NUEVA(); let g = null; try { g = t ? JSON.parse(t) : null; } catch { /* roto: se empieza de cero */ } if (!obj(g)) return n; for (const k of Object.keys(n)) if (g[k] !== undefined && (n[k] === null || typeof g[k] === typeof n[k]) && Array.isArray(g[k]) === Array.isArray(n[k])) n[k] = g[k]; for (const k of Object.keys(n.caps)) if (!VALE(k) || !obj(n.caps[k])) delete n.caps[k]; n.pliegues = [...new Set(n.pliegues)].filter(x => ORDEN.includes(x)); n.recuerdos = [...new Set(n.recuerdos)].filter(x => ORDEN.includes(x)); if (n.actual && !VALE(n.actual)) n.actual = null; if (typeof n.titulo !== 'string') n.titulo = null; return n; }
   try { d = lee(ultimo = almacen?.getItem(clave)); } catch { /* sin sitio donde guardar: vale para esta visita */ }
   const P = {
     get d() { return d; }, clave,

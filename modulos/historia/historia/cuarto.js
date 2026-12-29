@@ -41,18 +41,20 @@ function holograma(S, M, id, p) {
 
 const CUANTAS = ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce'];
 export async function abreCuarto(H, { monta, cargaCapitulo, viene = null }) {
-  const { M, P } = H, { hud } = M, d = P.d, yo = P.cap('cuarto'), tactil = M.tactil;
+  const { M, P } = H, { hud } = M, d = P.d, yo = P.cap('cuarto'), tactil = M.tactil; if (d.actual && P.fin(d.actual)) d.actual = null;
   const primera = d.prologo < 1, vuelve = viene && P.fin(viene) && !P.cap(viene).vuelta ? viene : null, puede = id => P.abierto(id) && !!de(id).listo, quedan = () => CAPITULOS.filter(c => puede(c.id) && !P.fin(c.id));
+  // con las trece encontradas pasa algo más, y va aparte para que nadie lo cargue antes de tiempo
+  const U = P.casa && P.hechos.length === CAPITULOS.length ? await import('./ultima.js') : null; let hay = null;
 
   const CUARTO = { id: 'cuarto', titulo: 'La radio', color: '#b59bff', preparar(S, { puntos, piezas }) {
     const gato = ponerGato(S, { en: puntos.caja, zona: 'cuarto' }); gato.tumba(); const cosas = { gato, vega: holograma(S, M, 'vega', puntos.vega), ada: holograma(S, M, 'ada', puntos.ada), recuerdos: {} };
-    for (const id of d.recuerdos) cosas.recuerdos[id] = crearRecuerdo(S, id, { en: piezas.estante.hueco(id), llevar: false, zona: 'cuarto', oculto: id === vuelve });
+    const foco = () => S.linterna() ? S.camara.position : hay?.casita.visible && S.luces.vale('lampara') < 0.5 ? puntos.mesa : S.luces.vale('lampara') > 0.3 ? puntos.lampara : puntos.radio; for (const id of d.recuerdos) cosas.recuerdos[id] = crearRecuerdo(S, id, { en: piezas.estante.hueco(id), llevar: false, zona: 'cuarto', oculto: id === vuelve, mira: foco });
     if (vuelve && d.pliegues.includes(vuelve)) { const p = papelDe(vuelve, { ancho: 260 }); cosas.papel = S.movil(new THREE.PlaneGeometry(0.125, 0.125).rotateX(-Math.PI / 2), { ...S.lamina(250, 250, (g, w, h) => g.drawImage(p, 0, 0, w, h), { rugosidad: 0.95, tinte: '#a99bb4' }), dosCaras: true }, { en: { x: 0, y: 1.2, z: 1.7 }, choca: false, zona: 'cuarto' }); cosas.papel.visible = false; }
-    return cosas;
+    if (U) hay = cosas.ultima = U.prepara(S, { puntos, piezas, cosas, partida: P, vuelve }); return cosas;
   } };
   const C = await monta({ cap: CUARTO, modulo: () => import('../sitios/cuarto.js'), luz: new URL('../sitios/cuarto.luz.json', import.meta.url).href, nombre: primera ? '' : 'El cuarto de escucha', carga: 'El cuarto de escucha', medio: 'por el interfono', rapido: true }); if (!C) return;
   const { S, puntos, piezas, cosas, gato } = C, { vega, ada } = cosas, { radio, hoja, carta, campana } = piezas, luz = (g, v, s = 0.8) => S.luces.poner(g, v, s);
-  const hechos = () => P.hechos.length, pinta = () => { hoja.pon(d.pliegues.filter(x => x !== vuelve || P.cap(x).vuelta)); carta.pon({ vistas: P.hechos, lineas: hechos() >= 9 }); };
+  const dichos = q => d.final && U ? U.CHARLA_DESPUES[q] : CHARLA[q], hechos = () => P.hechos.length, pinta = () => { hoja.pon((yo.estado.casa || 0) >= 1 ? [] : d.pliegues.filter(x => x !== vuelve || P.cap(x).vuelta)); carta.pon({ vistas: P.hechos, lineas: hechos() >= 9, casa: d.final && !!yo.estado.contado }); };
 
   // ——— el cuarto, como toque ———
   luz('lampara', primera ? 0 : 1, 0); luz('estante', primera ? 0 : 1, 0); luz('radio', primera ? 0.12 : 0.55, 0); pinta(); radio.viva(false); radio.aguja(yo.estado.d ?? 0.5); if (!primera) { vega.pon(true); ada.pon(true); ada.estado('actividad', 'leer'); }
@@ -60,8 +62,8 @@ export async function abreCuarto(H, { monta, cargaCapitulo, viene = null }) {
   S.sonido.fondo({ tipo: 'maquina', fuerza: 0.1 }); C.musica(primera ? null : { raiz: 110, compas: 14.6, brillo: 460, fuerza: 0.2, densidad: 0.25, acordes: [[-12, 0, 7, 15], [-9, 3, 7, 12], [-16, -4, 3, 12], [-14, -2, 5, 10]] });
 
   // ——— las trece luces ———
-  let X = null, luces = {}, juntas = primera ? 1 : 0; for (const c of CAPITULOS) luces[c.id] = 0;
-  S.cada(dt => { const late = nana.late, e = 1 - Math.exp(-dt * 9); for (const c of CAPITULOS) { let k = P.fin(c.id) ? 0.62 + 0.2 * late : puede(c.id) ? 0.1 + 0.75 * late : 0.02 + 0.12 * late; k = Math.max(k, juntas * late * 3.2); if (X) k = X.senal?.id === c.id ? Math.max(X.k * (0.6 + 0.4 * late), X.fija ? 1 : 0) * (X.senal.abierta ? 1 : 0.3) : k * 0.35; luces[c.id] += (k - luces[c.id]) * e; radio.luz(c.id, luces[c.id]); } });
+  let X = null, luces = {}, juntas = primera ? 1 : 0, llama = null; for (const c of CAPITULOS) luces[c.id] = 0;
+  S.cada(dt => { const late = nana.late, e = 1 - Math.exp(-dt * 9); for (const c of CAPITULOS) { let k = P.fin(c.id) ? 0.62 + 0.2 * late : puede(c.id) ? 0.1 + 0.75 * late : 0.02 + 0.12 * late; k = Math.max(k, juntas * late * 3.2, llama === c.id ? 1 : 0); if (X) k = X.senal?.id === c.id ? Math.max(X.k * (0.6 + 0.4 * late), X.fija ? 1 : 0) * (X.senal.abierta ? 1 : 0.3) : k * 0.35; luces[c.id] += (k - luces[c.id]) * e; radio.luz(c.id, luces[c.id]); } });
 
   // ——— la radio ———
   const signos = '·:-=+*·:', cara = { senal: null };
@@ -100,23 +102,26 @@ export async function abreCuarto(H, { monta, cargaCapitulo, viene = null }) {
     else { if (!P.empezado(id)) await C.con(cap, () => cap.pista?.(C)); else await C.charla([['vega', 'Allí se quedó todo como estaba. La Libélula, también.']]); d.actual = id; P.guarda(); if (d.prologo < 2) { d.prologo = 2; P.guarda(); } r = await C.elige('vega', '¿Bajamos al hangar?', ['Vamos', 'Un momento']); }
     if (r === 0) return hangar(id); if (mio === turno) M.capitan.levanta(); if (d.actual) rumbo();
   }
-  const rumbo = () => { if (d.actual) C.rumbo('La Libélula espera. Sal por la puerta.'); else if (quedan().length && !hechos()) C.rumbo('Siéntate a la radio.'); else C.rumbo(null); };
+  const rumbo = () => { if (d.actual) C.rumbo(d.actual === 'casa' ? 'Hacia donde huele. Sal por la puerta.' : 'La Libélula espera. Sal por la puerta.'); else if (quedan().length && !hechos()) C.rumbo('Siéntate a la radio.'); else C.rumbo(null); };
   /** A la Libélula. Sputnik ya está dentro. */
   async function hangar(id) { M.enCharla = true; S.sonido.golpe({ tipo: 'metal', en: puntos.puerta, fuerza: 0.5 }); gato.gesto('saludo'); return H.capitulo(id); }
 
   // ——— lo demás del cuarto ———
   S.usar({ id: 'hangar', en: puntos.puerta, texto: 'Bajar al hangar', radio: 1.8, cuando: () => !!d.actual, hacer: () => hangar(d.actual) }); S.usar({ id: 'salida', en: puntos.puerta, texto: 'Salir al pasillo', radio: 1.8, cuando: () => !d.actual, hacer: () => H.sal() });
-  C.usa({ id: 'hoja', en: puntos.mesa, texto: 'Mirar los papeles', radio: 1.5, tol: 0.4, cuando: () => d.pliegues.length > 0, hacer: () => { const k = document.createElement('canvas'), e = Math.min(2, window.devicePixelRatio || 1); k.width = 440 * e; k.height = 550 * e; k.style.width = '440px'; pintaHoja(k.getContext('2d'), { lado: 110 * e, cuales: d.pliegues }); k.setAttribute('aria-label', 'Los papeles que se tienen, cada uno en su sitio de la hoja.'); return C.lee({ dibujo: k, texto: d.pliegues.length < 13 ? `${CUENTA[d.pliegues.length]} de trece. Las líneas siguen más allá del borde.` : 'Los trece trozos.', boton: 'Dejarlos' }); } });
+  C.usa({ id: 'hoja', en: puntos.mesa, texto: 'Mirar los papeles', radio: 1.5, tol: 0.4, cuando: () => d.pliegues.length > 0 && !hay?.casita.visible, hacer: () => { const k = document.createElement('canvas'), e = Math.min(2, window.devicePixelRatio || 1); k.width = 440 * e; k.height = 550 * e; k.style.width = '440px'; pintaHoja(k.getContext('2d'), { lado: 110 * e, cuales: d.pliegues }); k.setAttribute('aria-label', 'Los papeles que se tienen, cada uno en su sitio de la hoja.'); return C.lee({ dibujo: k, texto: d.pliegues.length < 13 ? `${CUENTA[d.pliegues.length]} de trece. Las líneas siguen más allá del borde.` : 'Los trece trozos.', boton: 'Dejarlos' }); } }); if (U) C.usa({ id: 'casita', en: { x: puntos.mesa.x, y: puntos.mesa.y + 0.1, z: puntos.mesa.z }, texto: 'Mirar la casita', radio: 1.5, tol: 0.4, cuando: () => hay.puesta && listaRadio.ya, hacer: () => U.mira(C, { hangar }) });
   C.usa({ id: 'carta', en: puntos.carta, texto: 'Mirar la carta', radio: 1.9, tol: 0.5, hacer: () => C.lee({ dibujo: carta.dibujo(520), texto: hechos() ? 'Las que ya se han encontrado llevan su chincheta.' : 'Trece círculos vacíos. Nadie sabe quién los dibujó.', boton: 'Dejarla' }) });
-  C.usa({ id: 'interfono', en: puntos.interfono, texto: 'Llamar por el interfono', radio: 1.6, cuando: () => d.prologo > 0, hacer: (_, n) => C.charla([[n % 2 ? 'pulcro' : 'tuerca', CHARLA[n % 2 ? 'pulcro' : 'tuerca'][(n >> 1) % CHARLA[n % 2 ? 'pulcro' : 'tuerca'].length]]]) });
-  C.usa({ id: 'campana', en: campana.punto, texto: 'Tirar de la campana', radio: 1.9, hacer: async (_, n) => { campana.mueve(1); for (let i = 0; i < 3; i++) S.sonido.campana({ hz: [1318.5, 1046.5, 880][i], dura: 3, fuerza: 0.1, retraso: 0.06 + i * 0.9, en: campana.punto }); await C.espera(3.6); if (!n && ada.raiz.visible) await C.charla([['ada', 'No contesta nadie. De momento.']]); } });
-  for (const [id, a, p] of [['vega', vega, puntos.vega], ['ada', ada, puntos.ada]]) C.usa({ id, en: { x: p.x, y: 1.35, z: p.z }, texto: `Hablar con ${a.quien.nombre}`, radio: 1.8, tol: 0.4, cuando: () => a.raiz.visible && !X && d.prologo > 0, hacer: async (_, n) => { const q = quedan(); if (id === 'vega' && !n) await C.charla([[id, d.actual ? 'La Libélula ya tiene el rumbo. Es la puerta, y luego todo seguido.' : q.length ? manera(q) : 'Las demás llegan rotas. Dales tiempo. A mí me gusta cómo suenan.']]); else await C.charla([[id, CHARLA[id][(n + (id === 'vega' ? 0 : 1) + hechos()) % CHARLA[id].length]]]); } });
+  C.usa({ id: 'interfono', en: puntos.interfono, texto: 'Llamar por el interfono', radio: 1.6, cuando: () => d.prologo > 0, hacer: (_, n) => { const q = n % 2 ? 'pulcro' : 'tuerca', l = dichos(q); return C.charla([[q, l[(n >> 1) % l.length]]]); } });
+  C.usa({ id: 'campana', en: campana.punto, texto: 'Tirar de la campana', radio: 1.9, hacer: async (_, n) => { campana.mueve(1); for (let i = 0; i < 3; i++) S.sonido.campana({ hz: [1318.5, 1046.5, 880][i], dura: 3, fuerza: 0.1, retraso: 0.06 + i * 0.9, en: campana.punto }); await C.espera(3.6); if (d.final && U) { nana.fuerza(0.25, 1); await U.contestan(C, n, { suena: id => { llama = id; } }); llama = null; nana.fuerza(0.8, 3); } else if (!n && ada.raiz.visible) await C.charla([['ada', 'No contesta nadie. De momento.']]); } });
+  for (const [id, a, p] of [['vega', vega, puntos.vega], ['ada', ada, puntos.ada]]) C.usa({ id, en: { x: p.x, y: 1.35, z: p.z }, texto: `Hablar con ${a.quien.nombre}`, radio: 1.8, tol: 0.4, cuando: () => a.raiz.visible && !X && d.prologo > 0, hacer: async (_, n) => { const q = quedan(); if (id === 'vega' && !n) await C.charla([[id, d.actual ? 'La Libélula ya tiene el rumbo. Es la puerta, y luego todo seguido.' : q.length ? manera(q) : 'Las demás llegan rotas. Dales tiempo. A mí me gusta cómo suenan.']]); else { const l = dichos(id); await C.charla([[id, l[(n + (d.final ? 0 : (id === 'vega' ? 0 : 1) + hechos())) % l.length]]]); } } });
   M.on?.('sitio', e => { if (!C.vive || e.id !== 'sillon') return; if (e.evento === 'sentarse') { nana.fuerza(1.7, 2); S.luces.poner('lampara', 0.45, 2); } else if (e.evento === 'levantarse') { nana.fuerza(0.8, 2); S.luces.poner('lampara', 1, 1.2); } });
 
   // quien habla se lleva la mirada, si no está ya delante
   const cara3 = new THREE.Vector3(); C.alDecir = q => { const a = cosas[q]?.h ? cosas[q].raiz.position : q === 'tuerca' || q === 'pulcro' ? puntos.radio : q === 'sputnik' || q === 'gato' ? null : puntos.radio; if (!a || !M.enCharla || M.enMano) return; cara3.set(a.x, cosas[q]?.h ? 1.42 : a.y, a.z).sub(M.camara.position).normalize(); if (cara3.dot(M.capitan.mira) < (M.capitan.sentado ? 0.95 : 0.8)) M.mirarPunto(new THREE.Vector3(a.x, cosas[q]?.h ? 1.42 : a.y, a.z), 0.8); };
+  /** Algo que sale de las manos del capitán y se posa en `a`. */
+  function lanza(o, a, seg, vueltas = 0) { const c = M.camara, de0 = c.position.clone().addScaledVector(M.capitan.mira, 0.5), q = new THREE.Vector3(); de0.y -= 0.22; o.visible = true; return C.anima(seg, k => { const s = suave(k); q.lerpVectors(de0, a, s); q.y += Math.sin(Math.PI * s) * 0.16; o.position.copy(q); o.rotation.set((1 - s) * 0.7, (a.ry || 0) + (1 - s) * vueltas, 0); }); }
   await C.muestra(vuelve ? { x: 0.05, y: 0, z: 1.62, yaw: 0, pitch: -0.25 } : null);
-  if (primera) await prologo(); else if (vuelve) await regreso(vuelve); else if (viene && !P.fin(viene)) C.radio([['vega', 'Allí se queda todo como está. Cuando quieras.']]); rumbo(); listaRadio.ya = true;
+  if (primera) await prologo(); else if (vuelve) await regreso(vuelve); else if (viene && !P.fin(viene)) C.radio([['vega', viene === 'casa' ? 'Ya se te oye otra vez. ¿Has vuelto a por algo?' : 'Allí se queda todo como está. Cuando quieras.']]);
+  if (U) await U.sigue(C, { luz, nana, hangar, lanza, pinta }); rumbo(); listaRadio.ya = true;
 
   /** La primera vez: un cuarto a oscuras que nadie recordaba, y trece luces que laten a la vez. */
   async function prologo() {
@@ -131,8 +136,7 @@ export async function abreCuarto(H, { monta, cargaCapitulo, viene = null }) {
   }
   /** De vuelta con lo de un capítulo: el papel a la mesa, el recuerdo al estante, y lo que se diga. */
   async function regreso(id) {
-    const cap = await C.vivo(cargaCapitulo(id)), p = cosas.papel, r = cosas.recuerdos[id], c = M.camara; M.enCharla = true;
-    const lanza = (o, a, seg, vueltas = 0) => { const de0 = c.position.clone().addScaledVector(M.capitan.mira, 0.5); de0.y -= 0.22; const q = new THREE.Vector3(); o.visible = true; return C.anima(seg, k => { const s = suave(k); q.lerpVectors(de0, a, s); q.y += Math.sin(Math.PI * s) * 0.16; o.position.copy(q); o.rotation.set((1 - s) * 0.7, (a.ry || 0) + (1 - s) * vueltas, 0); }); };
+    const cap = await C.vivo(cargaCapitulo(id)), p = cosas.papel, r = cosas.recuerdos[id]; if (id === 'casa') { P.cap(id).vuelta = 1; P.guarda(); return; } M.enCharla = true;
     await C.espera(0.5); if (p) { C.mira(puntos.mesa, 0.8); await C.espera(0.5); S.sonido.golpe({ tipo: 'tela', en: puntos.mesa, fuerza: 0.4 }); await lanza(p, hoja.casilla(id), 1.7, 1.6); S.sonido.ruido({ hz: 2400, q: 0.7, dura: 0.12, fuerza: 0.05, en: puntos.mesa }); P.cap(id).vuelta = 1; pinta(); await C.espera(0.25); p.visible = false; } else { P.cap(id).vuelta = 1; pinta(); }
     if (r) { const h = piezas.estante.hueco(id), a = Object.assign(new THREE.Vector3(h.x, h.y, h.z), { ry: h.ry || 0 }); C.mira(a, 0.9); await C.espera(0.5); await lanza(r.grupo, a, 1.6, 2.2); S.sonido.campana({ hz: 1760, dura: 1.6, fuerza: 0.05, en: a }); }
     P.guarda(); nana.voces(P.hechos); await C.espera(0.7); M.enCharla = false; C.mira({ x: 0, y: 1.4, z: -1.6 }, 1);

@@ -35,7 +35,7 @@ export function crearHistoria({ salir = () => {}, almacen = null, clave, textoSa
 
   /** El sitio de un capítulo, tal como se dejó. */
   H.capitulo = async (id, { viaje = true } = {}) => {
-    const cap = await cargaCapitulo(id); if (!cap) return hud.aviso('Esa señal llega demasiado débil. Prueba otro día.'); P.d.actual = id; P.guarda(); H.cap = cap;
+    const cap = await cargaCapitulo(id); if (!cap) return hud.aviso('Esa señal llega demasiado débil. Prueba otro día.'); if (!P.fin(id)) { P.d.actual = id; P.guarda(); } H.cap = cap;
     // un capítulo puede tener varios sitios: `sitios: { uno: { sitio, luz, preparar }, … }`; se empieza por el primero y se retoma en el último pisado
     const yo = P.cap(id), todos = cap.sitios || { '': cap }, donde = todos[yo.donde] ? yo.donde : Object.keys(todos)[0], ahi = todos[donde], trozo = (k, s) => ({ modulo: s.sitio, luz: s.luz, preparar: s.preparar || cap.preparar, estado: cap.sitios ? yo.sitio[k] ||= {} : yo.sitio });
     const alCambiar = async (k, { velo, seg, solo }) => { const s = todos[k]; if (!s) throw new Error(`«${id}» no tiene ningún sitio «${k}»`); if (solo) { pideLuz(s.luz); s.sitio(); return null; } const t = ++turno, c = cortina = hud.cortina('', { color: velo, entra: seg }); M.atado = true; await c.cubre; if (t !== turno) return null; const r = await trae(t, c, { cap, ...trozo(k, s) }); if (!r) return null; M.atado = false; M.velo(0, 0); return { ...r, async alMostrar() { quita(c); if (s.nombre) hud.lugar(s.nombre, '', 4200); await M.espera(0.7); } }; };

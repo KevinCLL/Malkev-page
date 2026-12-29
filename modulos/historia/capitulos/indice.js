@@ -18,4 +18,6 @@ export const CAPITULOS = [
   { id: 'sextante', n: 13, titulo: 'Todo cuadra, menos lo bonito', texto: 'Revisado. Todo cuadra, menos lo bonito.', dial: 0.97, modo: 'corrige', carga: () => import('./13-sextante.js') },
 ];
 export const textoDe = c => typeof c.texto === 'function' ? c.texto() : c.texto;
-export const de = id => CAPITULOS.find(c => c.id === id);
+/** El que no sale en la radio: se abre cuando ya no queda ninguno. */
+export const CASA = { id: 'casa', n: 14, titulo: '¡A merendar!', carga: () => import('./14-casa.js') };
+export const de = id => id === CASA.id ? CASA : CAPITULOS.find(c => c.id === id);
