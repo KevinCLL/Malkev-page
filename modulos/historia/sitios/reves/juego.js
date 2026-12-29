@@ -109,14 +109,27 @@ export function crearJuego({ S, hoja, mundo, trozos, pon, estado, avisa = () => 
   // ——— juntar las dos esquinas ———
   /** El capitán, de pie en el pico, tira de la esquina: la hoja se alisa, se levanta entera y baja hasta la otra punta. Acaba con él en tierra. */
   J.cierra = (dura = 17) => new Promise(ok => {
-    if (J.cerrada || J.ocupado) return ok(false); J.ocupado = true; J.suelta(); const a = J.aqui && J.aqui.i === PANEL.pico ? J.aqui : { x: 3, s: 253 }, R = { x: a.x, s: a.s, k: 0, t: 0 }; J.viaje = R; avisa('cierra', {});
+    if (J.cerrada || J.ocupado) return ok(false); J.ocupado = true; J.suelta(); const a = J.aqui && J.aqui.i === PANEL.pico ? J.aqui : { x: 3, s: 253 }, R = { x: a.x, s: a.s, k: 0, t: 0, guia: J.calma ? null : { anda: true, mira: true, yaw: null, pitch: 0, vy: 0, vp: 0, suma: 0, pasos: 0 } }; J.viaje = R; avisa('cierra', {});
     lleva((dt, o, c) => {
-      // andar por el balcón mientras va: despacio y sin salirse
-      const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), r = 1.5, wx = (o.x * cs - o.y * sn) * r, wz = (-o.x * sn - o.y * cs) * r; ejes(PANEL.pico); const vx = wx * t1.x + wz * t1.z, vs = wx * t2.x + wz * t2.z, x = R.x + vx * dt, s = R.s + vs * dt; if (dentro(TROZOS[PANEL.pico], x, s, 0.42)) { R.x = x; R.s = s; } c.rapidez = Math.hypot(vx, vs); c.avance += c.rapidez * dt; if (c.avance > 0.86) { c.avance = 0; c.pisa(c.suelo, 0.5); }
-      R.t += dt; const u = lim(R.t / dura), v = suave(u) * 0.55 + u * u * (3 - 2 * u) * (0.45); J.cierre = v; J.punto(PANEL.pico, R.x, R.s, GRUESO, c.pos); c.altura = c.pos.y; c.vel.set(0, 0, 0);
+      // andar por el balcón mientras va, sin salirse
+      const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), r = 2.4, wx = (o.x * cs - o.y * sn) * r, wz = (-o.x * sn - o.y * cs) * r, x0 = R.x, s0 = R.s; ejes(PANEL.pico); const vx = wx * t1.x + wz * t1.z, vs = wx * t2.x + wz * t2.z, x = R.x + vx * dt, s = R.s + vs * dt; if (dentro(TROZOS[PANEL.pico], x, s, 0.42)) { R.x = x; R.s = s; }
+      guiaPies(R, dt, o); c.rapidez = Math.hypot(R.x - x0, R.s - s0) / Math.max(dt, 1e-4); c.avance += c.rapidez * dt; if (c.avance > 0.86) { c.avance = 0; c.pisa(c.suelo, 0.5); }
+      R.t += dt; const u = lim(R.t / dura), v = suave(u); J.cierre = v; J.punto(PANEL.pico, R.x, R.s, GRUESO, c.pos); c.altura = c.pos.y; c.vel.set(0, 0, 0); guiaVista(R, dt, c);
       if (u < 1) return true; J.cierre = 1; J.cerrada = true; J.ocupado = false; J.viaje = null; estado.cerrada = 1; S.guardar(); avisa('cerrada', {}); ok(true); return false;
     });
   });
+  // Quien no toque nada va solo hasta la esquina izquierda del balcón, desde donde se ve pasar la hoja entera: primero mira el dibujo, luego la cara que se da la vuelta y al final a quien espera abajo. En cuanto anda o mira por su cuenta, se le deja.
+  const MIRADOR = [-4.05, 248.85], ESPERA = [-2.2, 5.6];
+  function guiaPies(R, dt, o) {
+    const g = R.guia; if (!g?.anda) return; if (o.x || o.y) { if ((g.pasos += dt) > 0.45) g.anda = false; return; }
+    const dx = MIRADOR[0] - R.x, ds = MIRADOR[1] - R.s, l = Math.hypot(dx, ds); if (l < 0.02) return; const k = Math.min(1, Math.min(2.5, l * 1.5 + 0.08) * suave(lim(R.t / 1.2)) * dt / l); R.x += dx * k; R.s += ds * k;
+  }
+  function guiaVista(R, dt, c) {
+    const g = R.guia; if (!g?.mira) return; if (g.yaw !== null && R.t > 1.2 && (g.suma += Math.hypot(giro(c.yaw - g.yaw), c.pitch - g.pitch)) > 0.2) { g.mira = false; return; }
+    const v = J.cierre, hacia = p => { p.sub(c.pos); p.y -= 1.65; return [Math.atan2(-p.x, -p.z), Math.atan2(p.y, Math.hypot(p.x, p.z))]; }, [ya, pa] = hacia(J.punto(PANEL.margen, -4, 8, 0, p1)), [yc, pc] = hacia(J.punto(PANEL.margen, ESPERA[0], ESPERA[1], 1.1, p1)), b = J.rumbo(PANEL.pico, -1, 0.1, p2), w = suave(lim((v - 0.3) / 0.2)), z = suave(lim((v - 0.9) / 0.095));
+    let y = ya + giro(Math.atan2(-b.x, -b.z) - ya) * w, p = pa + (-0.85 - pa) * w; y += giro(yc - y) * z; p += (pc - p) * z;
+    const e = 1 - Math.exp(-dt * 3.4); g.vy += (lim(giro(y - c.yaw) * 1.6, -1, 1) - g.vy) * e; g.vp += (lim((p - c.pitch) * 1.6, -0.6, 0.6) - g.vp) * e; c.yaw += g.vy * dt; c.pitch += g.vp * dt; g.yaw = c.yaw; g.pitch = c.pitch;
+  }
   /** Se vuelve a abrir, con el capitán en tierra. */
   J.abre = async (dura = 9) => { if (!J.cerrada || J.ocupado) return; J.ocupado = true; J.cerrada = false; avisa('abre', {}); const n = J.aqui && J.aqui.i >= PANEL.oreja; if (n) { const P = J.punto(PANEL.margen, -9.5, 11, GRUESO); let ya = false; lleva((dt, o, c) => { if (!ya) return true; c.pos.copy(P); return false; }); await J.pagina(() => { ya = true; }); } await S.anima(dura, k => { J.cierre = 1 - k; }); J.cierre = 0; J.ocupado = false; estado.cerrada = 0; S.guardar(); avisa('abierta', {}); };
 

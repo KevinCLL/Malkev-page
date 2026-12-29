@@ -49,6 +49,8 @@ export const capitulo = {
     const en = (i, x, s, y = GRUESO) => { const r = V(THREE); return () => J.punto(i, x, s, y, r); }, suena = (l, f = 0.06, cada = 0.6) => l.forEach((hz, i) => S.sonido.campana({ hz, dura: 3.2, fuerza: f, retraso: i * cada, eco: 1.5 }));
     /** Dónde aparece quien retoma: en la hoja, mirando hacia (dx, ds). */
     const llega = (i, x, s, dx, ds, pitch = 0) => () => { const p = J.punto(i, x, s, GRUESO), o = J.rumbo(i, dx, ds); return { x: p.x, y: p.y, z: p.z, yaw: Math.atan2(-o.x, -o.z), pitch }; };
+    /** Una pista que solo se dice si, cuando le llega el turno de hablar, todavía viene a cuento. */
+    const pista = (vale, ...l) => () => vale() && C.radio([async () => { for (const [q, t, o] of l) { if (!vale()) return; await C.decir(q, t, { espera: false, ...o }); } }]);
     /** Como se dejó. Con el capítulo acabado manda lo que guardó el sitio. */
     const deja = o => { if (!ya) J.deja(o); }, corre = () => Math.hypot(S.capitan.vel.x, S.capitan.vel.z) > 4.4, medio = m => ({ medio: m }), arriba = () => J.cara > 0 && J.aqui?.i === pico;
     if (!ya) Object.assign(J.puede, { cierra: false, abre: false }); C.musica(NOCHE); let cara = J.cara; C.vigila(() => { if (J.cara !== cara) C.musica((cara = J.cara) > 0 ? NOCHE : DIA); }); sonda.mirar(null); gato.sigue(true); if (ya) co.lapiz.en = null;
@@ -94,10 +96,10 @@ export const capitulo = {
     // 4 · por debajo del suelo
     await C.paso('dorso', async () => {
       let volteado = J.cara < 0, bajado = false, salta = 0; const pasos = [J.pasos.loma, J.pasos['loma-izquierda']], c = S.capitan.pos, v = V(THREE), d = Q => v.setFromMatrixPosition(Q.g.matrixWorld).distanceTo(c), cercano = () => d(pasos[0]) < d(pasos[1]) ? pasos[0] : pasos[1];
-      C.vigila(() => { if (C.enPaso !== 'dorso') return; const i = J.aqui?.i ?? 0; C.rumbo(J.ocupado || J.desliza ? null : J.cara > 0 ? i === pico ? null : doblada() ? 'Sigue el doblez hasta el borde de la hoja.' : 'Vuelve a doblar la meseta.' : i < pico ? 'Baja por la cuesta hasta la otra punta.' : 'Da la vuelta por el borde.'); });
+      C.vigila(() => { if (C.enPaso !== 'dorso') return; if (J.desliza?.i === oreja && J.desliza.v > 4) salta = 1; const i = J.aqui?.i ?? 0; C.rumbo(J.ocupado || J.desliza ? null : J.cara > 0 ? i === pico ? null : doblada() ? 'Sigue el doblez hasta el borde de la hoja.' : 'Vuelve a doblar la meseta.' : i < pico ? 'Baja por la cuesta hasta la otra punta.' : 'Da la vuelta por el borde.'); });
       // Sputnik pasa primero, andando por el canto
       C.aparte(async () => { await C.hasta(() => J.cara > 0 && !J.ocupado && doblada() && gato.visible && gato.modo === 'sigue' && d(cercano()) < 9); if (C.enPaso !== 'dorso') return; await co.porElCanto(cercano()); if (!volteado) await C.radio([['sputnik', 'Mrrau. «Aquí debajo también hay suelo.»', medio('desde debajo')]]); });
-      co.delante = q => q === 'para' ? 3.2 : q === 'cara' ? 1.7 : 0; const oye = q => { if (!C.vive || C.enPaso !== 'dorso') return; if (q === 'cara' && J.cara < 0) volteado = true; if (q === 'resbala' && J.desliza?.i === oreja) salta++; if (q === 'para' && J.cara < 0 && J.aqui?.i === pico && salta) bajado = true; }; J.oyen.push(oye);
+      co.delante = q => q === 'para' ? 3.2 : q === 'cara' ? 1.7 : 0; const oye = q => { if (!C.vive || C.enPaso !== 'dorso') return; if (q === 'cara' && J.cara < 0) volteado = true; if (q === 'para' && J.cara < 0 && J.aqui?.i === pico && salta) bajado = true; }; J.oyen.push(oye);
       C.deCamino([
         { cuando: () => J.cara < 0 && !J.ocupado, tras: 0.9, di: [['vega', 'Estás de pie en el mapa. El cielo de antes lo tienes debajo.'], ['ada', 'Hoja Revel, por delante. Hola. A esta sí la conozco.']] },
         { cerca: en(6, -3, 107.6, 0), radio: 12, alto: 9, cuando: () => J.cara < 0, tras: 0.8, di: [['ada', '«Aquí hay dragones.» Nadie lo ha confirmado. Tampoco lo ha negado nadie.']] },
@@ -107,9 +109,9 @@ export const capitulo = {
       ]);
       const lado = p => { const a = Math.atan2(-(p.x - c.x), -(p.z - c.z)) - M.capitan.yaw, g = Math.atan2(Math.sin(a), Math.cos(a)); return Math.abs(g) < 0.7 ? 'delante' : Math.abs(g) > 2.4 ? 'detrás' : g > 0 ? 'a la izquierda' : 'a la derecha'; }, borde = V(THREE);
       C.pistas([
-        [30, () => J.cara > 0 && C.radio([['ada', '«Sigue al dorso.» Está escrito en la pared, con una flecha. Más claro no lo pone.']])],
+        [30, pista(() => J.cara > 0 && !J.ocupado, ['ada', '«Sigue al dorso.» Está escrito en la pared, con una flecha. Más claro no lo pone.'])],
         [70, () => J.cara > 0 ? C.radio([['vega', 'Donde acaba el doblez hay un hueco en la valla. Por ahí se pasa.']]) : J.aqui?.i < pico && C.radio([['vega', `La pared de antes, por esta cara, es una cuesta abajo. La tienes ${lado(J.punto(oreja, 0, 134, 0, borde))}.`]])],
-        [130, () => J.cara < 0 && J.aqui?.i === pico && C.radio([['ada', 'Hay otro «Sigue al dorso», en letra pequeña. Junto al borde.']])],
+        [130, pista(() => J.cara < 0 && J.aqui?.i === pico && !J.ocupado, ['ada', 'Hay otro «Sigue al dorso», en letra pequeña. Junto al borde.'])],
         [190, () => C.radio([[lejos, 'Por un lado no se llega. Por el otro, resbalando.']])],
       ]);
       await C.hasta(() => arriba() && !J.ocupado); C.rumbo(null); co.delante = null;
@@ -158,7 +160,7 @@ export const capitulo = {
       // vuelve al borde y se mira
       const alLado = z => J.punto(pico, Math.min(6.5, (J.aqui?.x ?? 3) + 1.7), 249.05, GRUESO, z); C.aparte(() => C.anima(0.7, k => { sonda.pliega = Math.min(sonda.pliega, 1 - k); sonda.raiz.rotation.z *= 1 - k; })); await co.vuela(alLado, { v: 6, alto: 0.8, mira: z => hueco(z) }); { const a = J.aqui; co.descansa(); co.posa(pico, Math.min(6.5, (a?.x ?? 3) + 1.7), 249.05); sonda.raiz.userData.choca = false; } sonda.mirar(hueco(centro));
       await C.charla([1.8, ['sonda', 'Estoy ahí.', { mira: hueco(V(THREE)) }], 1.5, ['sonda', 'Por un lado, era un hueco.', { mira: hueco(V(THREE)) }], ['sonda', 'Por el otro, era mi sitio.'], 1, ['ada', 'Trece.'], ['sonda', 'Entonces sobra una palabra. ¿Me dejas el lápiz?', { gesto: 'si' }]], { mira: false });
-      co.lapiz.en = 'pico'; sonda.mirar(rotulo(centro)); await C.espera(0.9); await C.mira(rotulo(centro), 1.6); co.lupa = 0.7; await C.espera(0.8); await co.escribe(D.trece[0], 1.7); await C.espera(0.5); await co.escribe(D.trece[1], 2.4); suena(HZ, 0.07, 0.42); await C.espera(1.5); co.lupa = 0; await C.espera(0.6);
+      co.lapiz.en = 'pico'; sonda.mirar(rotulo(centro)); await C.espera(0.9); if (!mira(rotulo(centro), 0.96)) await C.mira(rotulo(centro), 1.6); co.lupa = 0.7; await C.espera(0.8); await co.escribe(D.trece[0], 1.7); await C.espera(0.5); await co.escribe(D.trece[1], 2.4); suena(HZ, 0.07, 0.42); await C.espera(1.5); co.lupa = 0; await C.espera(0.6);
       await C.charla([['ada', 'Esta sí la archivo. Por los dos lados.'], ['sputnik', 'Mau. «Catorce.»']]); sonda.raiz.userData.choca = undefined;
     }, { hecho: () => { deja({ loma: 0.5 }); lapiz.hecho(); cumple(estado.pose); co.posa(pico, 4.7, 249.4); }, en: llega(pico, 5.2, 256, -0.42, -0.9) });
 
