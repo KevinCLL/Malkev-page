@@ -95,4 +95,6 @@ export function ponerCosas(E, S, puntos, alto) {
   const U = (a, b) => { const l = Math.hypot(a, b); return [a / l, b / l]; }, fichas = [estaca(E, S, 0, 0.55, alto(0.55, 4.5), 4.5, U(-0.05, -1))], P = [['farola', U(0.32, -0.95), -1, 2.5], ['paraguas', U(-0.84, -0.54), 1, 2.6], ['puerta', U(0.92, -0.39), 1, 2.7], ['vaso', U(-0.91, -0.41), -1, 2.0], ['escalera', U(-0.93, -0.30), 1, 2.6], ['telefono', U(0.95, -0.30), -1, 2.3], ['cama', U(-0.72, -0.70), 1, 2.8]];
   P.forEach(([id, [fx, fz], lado, d], i) => { const c = puntos[id], a = lado * 0.52, gx = fx * Math.cos(a) - fz * Math.sin(a), gz = fx * Math.sin(a) + fz * Math.cos(a), x = c.x - gx * d + fx * 0.78, z = c.z - gz * d + fz * 0.78; fichas.push(estaca(E, S, i + 1, x, alto(x, z), z, [fx, fz])); }); return { lib, etiqueta: par.etiqueta, mesa, escalera: esc, cama: cam, fichas };
 }
+/** La ficha n, para leerla en la mano: un lienzo de `ancho` puntos. */
+export function hojaDe(n, marca = 0, ancho = 520) { const e = Math.min(2, window.devicePixelRatio || 1), c = document.createElement('canvas'), h = Math.round(ancho * FH / FW); c.width = ancho * e; c.height = h * e; c.style.width = ancho + 'px'; pintarFicha(c.getContext('2d'), c.width, c.height, n, marca); c.setAttribute('aria-label', `${FICHAS[n].titulo} ${FICHAS[n].texto.join(' ')}`); return c; }
 export { lim };

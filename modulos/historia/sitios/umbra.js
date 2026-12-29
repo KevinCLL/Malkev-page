@@ -1,17 +1,18 @@
 // umbra.js · La cara oculta de Umbra: dunas de ceniza casi negra donde no hay viento, un cielo sin un ruido y siete cosas que no pintan nada allí.
 // Lo soñado solo se ve de reojo. Hay un sitio y dos maneras de verlo: despierto (ceniza negra, sol a ras, ni un sonido) y dormido (el Atlas por dentro: papel, lápiz y tinta).
 //   relieve · la forma    texturas, sombra, suelo · la ceniza y su luz    cielo · el sol y el cielo de papel    cosas · lo de verdad    sonadas, vaso · lo que no se sabe
-//   dibujo, mano · cómo se ve todo en sueños    sueno · dormirse, la puerta, la escalera y la tinta    polvo · huellas, polvo y sombras de quien pasa
+//   dibujo, mano · cómo se ve todo en sueños    sueno · dormirse, la puerta, la escalera y la tinta    dosel · un mundo que solo se ve de lado    polvo · huellas, polvo y sombras de quien pasa
 import * as THREE from 'three';
 import * as RE from './umbra/relieve.js';
 import { tejerGrano, tejerHuellas, texturasCerca, texturasLejos } from './umbra/texturas.js';
 import { espiar, siluetas, contactos } from './umbra/sombra.js';
 import { crearSuelo, LH } from './umbra/suelo.js';
 import { crearSol, pintarAtlas, crearCieloSueno } from './umbra/cielo.js';
-import { ponerCosas, FICHAS } from './umbra/cosas.js';
+import { ponerCosas, FICHAS, hojaDe } from './umbra/cosas.js';
 import { crearDibujo } from './umbra/dibujo.js';
 import { crearSonadas, ponHaciaPuerta } from './umbra/sonadas.js';
 import { crearSueno } from './umbra/sueno.js';
+import { crearDosel } from './umbra/dosel.js';
 import { crearPolvo, crearHuellas, crearSombras } from './umbra/polvo.js';
 import { piedra } from '../motor/formas.js';
 
@@ -53,7 +54,7 @@ export async function construir(S) {
     const T = [0, 1, 2, 3].map(() => ({ P: [], N: [], C: [], T: [], I: [] })), v = V3(), nm = new THREE.Matrix3(); for (const q of rocas) { const t = T[(q.x > 0 ? 1 : 0) + (q.z > -26 ? 2 : 0)], g = formas[q.f][bajo ? 0 : q.R > 0.5 ? 2 : q.R > 0.16 ? 1 : 0], p = g.attributes.position, n = g.attributes.normal, b = t.P.length / 3, y0 = alto(q.x, q.z); nm.getNormalMatrix(q.M); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(q.M); t.P.push(v.x, v.y, v.z); const h = (v.y - y0) / q.R; v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); t.N.push(v.x, v.y, v.z); t.C.push(1, 1, 1, q.tono); t.T.push(lim(0.40 + 0.25 * v.y + 0.75 * h), 0); } const I = g.index ? g.index.array : Array.from({ length: p.count }, (_, i) => i); for (const i of I) t.I.push(i + b); }
     for (const t of T) { const g = deListas(t.P, t.I, { normal: new THREE.Float32BufferAttribute(t.N, 3), aColor: new THREE.Float32BufferAttribute(t.C, 4), aTipo: new THREE.Float32BufferAttribute(t.T, 2) }); g.computeBoundingSphere(); S.propio(new THREE.Mesh(g, D.roca)); } }
   S.cielo({ arriba: '#010103', horizonte: '#020106', abajo: '#010103', estrellas: 4600, brillo: 1.05, semilla: 21, nebulosa: { a: '#3b2f72', b: '#9a6fd0', eje: [0.42, 0.62, 0.66], fuerza: 0.16 }, ventana: ficha.ventana });
-  crearSol(S, C); const atlas = await med('atlas', async () => pintarAtlas(bajo ? 1024 : 2048)); S.alAcabar(() => atlas.dispose()); const papel = crearCieloSueno(S, suelo, atlas, ficha.ventana);
+  crearSol(S, C); const atlas = await med('atlas', async () => pintarAtlas(bajo ? 1024 : 2048)); S.alAcabar(() => atlas.dispose()); const papel = crearCieloSueno(S, suelo, atlas, ficha.ventana), dosel = crearDosel(S, suelo);
   await med('dibujo', () => D.pon(E.dibujos, { respiro: pausa })); S.progreso(0.8, 'Dejando el suelo sin pisar');
 
   // ——— lo soñado ———
@@ -89,8 +90,8 @@ export async function construir(S) {
   { const o = new THREE.Object3D(); o.userData.alto = h => { D.alto(h, h * S.camara.aspect); }; S.propio(o); }
   S.limite({ centro: { x: RE.CX, y: 0, z: RE.CZ }, radio: 41, blando: 8 });
 
-  const dPuerta = V3(); let kF = 0, kP = 0; return { puntos, piezas: { suelo, C, alto, D, sueno, sonadas, fichas: cosas.fichas, ponFicha: pon, sombras, polvo, huellas, cosas, cama, telefono, vaso: sueno.vaso, brillo, luzNido, papel, solEn }, actualizar(dt) {
-    const lin = S.uniformes.uLinternaColor.value.x > 0.4, den = sueno.dentro; sueno.paso(dt); sonadas.paso(dt, { dormido: den, linterna: lin }); D.paso(dt); polvo.paso(dt); sombras.paso(dt); { const w = C.uPuertaA.value.w > 0 && dPuerta.copy(puntos.puerta).sub(S.camara.position).dot(S.capitan.mira) > -1.5, ve = den || w || sueno.uCine.value > 0.5; D.ver(ve); if (papel?.isObject3D) papel.visible = den || w; }
+  const dPuerta = V3(); let kF = 0, kP = 0; return { puntos, piezas: { suelo, C, alto, D, sueno, sonadas, fichas: cosas.fichas, ponFicha: pon, sombras, polvo, huellas, cosas, cama, telefono, vaso: sueno.vaso, brillo, luzNido, papel, solEn, dosel, hojaDe }, actualizar(dt) {
+    const lin = S.uniformes.uLinternaColor.value.x > 0.4, den = sueno.dentro; sueno.paso(dt); dosel.paso(dt, den); sonadas.paso(dt, { dormido: den, linterna: lin }); D.paso(dt); polvo.paso(dt); sombras.paso(dt); { const w = C.uPuertaA.value.w > 0 && dPuerta.copy(puntos.puerta).sub(S.camara.position).dot(S.capitan.mira) > -1.5, ve = den || w || sueno.uCine.value > 0.5; D.ver(ve); if (papel?.isObject3D) papel.visible = den || w; }
     kF += ((den ? 0.32 * (sueno.tinta.activa ? 0.4 + 3 * (1 - sueno.tinta.claro) : 1) : sonadas.de.farola.ve) - kF) * (1 - Math.exp(-dt * 6)); luzFarola.fuerza = kF * 5.2; kP += ((den ? 0 : C.uPuertaA.value.w) - kP) * (1 - Math.exp(-dt * 6)); luzPuerta.fuerza = kP * 1.7; luzNido.fuerza = brillo.k * 3.4;
     if ((timbre -= dt) <= 0) { timbre = 7.3; if (telefono.suena && !telefono.descolgado && !sueno.tinta.activa) llama(); }
     if (cama.t >= 0 && cama.tumbado) { cama.t += dt; if (den) { if (cama.t > 1.6) { cama.t = -1; sueno.despierta('cama'); } } else if (cama.t > 2.4) { cama.t = -1; if (cama.listo()) sueno.duerme('cama'); else { S.emitir('cama', { listo: false }); if (!cama.calla) S.aviso('Todavía no hay sueño. Faltan cosas por mirar.'); } } } void uOido; void uTel;

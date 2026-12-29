@@ -1,5 +1,6 @@
 // mano.js · La letra de Duermevela: a lápiz, de un trazo, y con sueño. Va dibujada y no depende de ninguna tipografía.
-import { dado } from './relieve.js';
+/** Un azar que siempre sale igual. Va aquí, repetido, para que la letra sirva en cualquier sitio sin traerse las dunas. */
+function dado(s) { s = Math.imul(s | 0, 2654435761) >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // cada letra, en trazos separados por «|»: puntos x,y con la línea en 0, la altura de la x en 10 y los palos en 17
 const T = {
