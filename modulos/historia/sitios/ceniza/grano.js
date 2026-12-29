@@ -28,17 +28,27 @@ export async function tejerGrano(L = 512, respiro = async () => {}) {
 /** Suela izquierda (la derecha es su espejo) y las dos patas del gato, una al lado de la otra: rojo, la hondura; verde, lo de dentro; azul y alfa, la pendiente. 0,40 m de lado cada cuadro. */
 export const HONDO = 0.07;
 export function tejerHuellas(L = 128) {
-  const U = new Uint8Array(L * 2 * L * 4), A = new Float32Array(L * 2 * L), elipse = (x, y, cx, cy, a, b) => Math.hypot((x - cx) / a, (y - cy) / b);
-  for (let j = 0; j < L; j++) for (let i = 0; i < L * 2; i++) {
-    const x = ((i % L + 0.5) / L - 0.5) * 0.4, y = ((j + 0.5) / L - 0.5) * 0.4, o = (j * L * 2 + i) * 4; let h = 0.5, d = 0;
+  const W = L * 3, U = new Uint8Array(W * L * 4), A = new Float32Array(W * L), elipse = (x, y, cx, cy, a, b) => Math.hypot((x - cx) / a, (y - cy) / b);
+  for (let j = 0; j < L; j++) for (let i = 0; i < W; i++) {
+    const x = ((i % L + 0.5) / L - 0.5) * 0.4, y = ((j + 0.5) / L - 0.5) * 0.4, o = (j * W + i) * 4; let h = 0.5, d = 0;
     if (i < L) {   // la bota: 32 × 13 cm, y mira hacia −y
       const punta = elipse(x, y, 0.004, -0.075, 0.062, 0.088), talon = elipse(x, y, -0.002, 0.105, 0.045, 0.055), medio = Math.abs(x + 0.001) / (0.040 + 0.012 * Math.cos((y - 0.02) * 26)) + (y > -0.09 && y < 0.115 ? 0 : 9), q = Math.min(punta, talon, medio); d = 1 - suave(0.9, 1.06, q);
       const raya = Math.sin(y * 262 + Math.abs(x) * 60), taco = y > 0.052 ? (Math.sin(y * 262) > 0.1 ? 1 : 0) : raya > 0 ? 1 : 0; h = 0.5 - d * (0.34 + 0.10 * taco) + 0.10 * suave(1.32, 1.08, q) * suave(0.96, 1.08, q);
-    } else for (const [cx, cy] of [[-0.035, -0.07], [0.035, 0.075]]) { const X = x - cx, Y = y - cy; let q = elipse(X, Y, 0, 0.006, 0.0125, 0.010); for (const [a, b] of [[-0.0135, -0.007], [-0.005, -0.0145], [0.005, -0.0145], [0.0135, -0.007]]) q = Math.min(q, elipse(X, Y, a, b, 0.0050, 0.0062)); const e = 1 - suave(0.75, 1.2, q); d = Math.max(d, e); h = Math.min(h, 0.5 - e * 0.2); }
-    U[o] = lim(h) * 255; U[o + 1] = d * 255; A[j * L * 2 + i] = (h - 0.5) * HONDO;
+    } else if (i < L * 2) for (const [cx, cy] of [[-0.035, -0.07], [0.035, 0.075]]) { const X = x - cx, Y = y - cy; let q = elipse(X, Y, 0, 0.006, 0.0125, 0.010); for (const [a, b] of [[-0.0135, -0.007], [-0.005, -0.0145], [0.005, -0.0145], [0.0135, -0.007]]) q = Math.min(q, elipse(X, Y, a, b, 0.0050, 0.0062)); const e = 1 - suave(0.75, 1.2, q); d = Math.max(d, e); h = Math.min(h, 0.5 - e * 0.2); }
+    else {   // el pie de Paciencia: un plato con un aro y tres tacos
+      const q = Math.hypot(x, y) / 0.105, an = Math.atan2(y, x), t = Math.cos(an * 3) > 0.72 && q > 0.34 && q < 0.74 ? 1 : 0; d = 1 - suave(0.93, 1.05, q); h = 0.5 - d * (0.26 + 0.12 * t - 0.09 * Math.exp(-(((q - 0.86) / 0.05) ** 2))) + 0.11 * suave(1.34, 1.08, q) * suave(0.97, 1.07, q);
+    }
+    U[o] = lim(h) * 255; U[o + 1] = d * 255; A[j * W + i] = (h - 0.5) * HONDO;
   }
-  const p = 0.4 / L, W = L * 2; for (let j = 0; j < L; j++) for (let i = 0; i < W; i++) { const a = (i / L | 0) * L, i0 = Math.max(a, i - 1), i1 = Math.min(a + L - 1, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(L - 1, j + 1), o = (j * W + i) * 4; U[o + 2] = lim(0.5 + (A[j * W + i1] - A[j * W + i0]) / ((i1 - i0) * p) / 5) * 255; U[o + 3] = lim(0.5 + (A[j1 * W + i] - A[j0 * W + i]) / ((j1 - j0) * p) / 5) * 255; }
-  const T = new THREE.DataTexture(U, L * 2, L); T.magFilter = THREE.LinearFilter; T.minFilter = THREE.LinearMipmapLinearFilter; T.generateMipmaps = true; T.needsUpdate = true; return T;
+  const p = 0.4 / L; for (let j = 0; j < L; j++) for (let i = 0; i < W; i++) { const a = (i / L | 0) * L, i0 = Math.max(a, i - 1), i1 = Math.min(a + L - 1, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(L - 1, j + 1), o = (j * W + i) * 4; U[o + 2] = lim(0.5 + (A[j * W + i1] - A[j * W + i0]) / ((i1 - i0) * p) / 5) * 255; U[o + 3] = lim(0.5 + (A[j1 * W + i] - A[j0 * W + i]) / ((j1 - j0) * p) / 5) * 255; }
+  const T = new THREE.DataTexture(U, W, L); T.magFilter = THREE.LinearFilter; T.minFilter = THREE.LinearMipmapLinearFilter; T.generateMipmaps = true; T.needsUpdate = true; return T;
+}
+/** Los números que pintó Paciencia, a brocha y sin prisa: del 1 al 9, en fila. */
+export function pintarNumeros(L = 128) {
+  const c = document.createElement('canvas'); c.width = L * 9; c.height = L; const g = c.getContext('2d', { willReadFrequently: true }), r = dado(9); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, L); g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round';
+  const N = [[[[.34, .30], [.52, .14], [.52, .86]], [[.34, .87], [.70, .86]]], [[[.28, .30], [.36, .17], [.55, .14], [.70, .26], [.66, .44], [.44, .64], [.27, .85], [.74, .84]]], [[[.29, .20], [.52, .13], [.69, .24], [.64, .42], [.47, .48], [.66, .55], [.72, .71], [.56, .86], [.29, .81]]], [[[.60, .87], [.60, .14], [.24, .62], [.78, .61]]], [[[.70, .15], [.35, .16], [.31, .45], [.54, .41], [.71, .56], [.67, .77], [.48, .87], [.28, .79]]], [[[.64, .15], [.42, .30], [.30, .56], [.34, .79], [.52, .87], [.69, .76], [.68, .58], [.52, .49], [.33, .60]]], [[[.26, .16], [.73, .15], [.52, .50], [.42, .87]], [[.38, .51], [.64, .50]]], [[[.50, .48], [.32, .36], [.37, .18], [.55, .13], [.68, .24], [.62, .40], [.40, .54], [.29, .70], [.38, .85], [.58, .86], [.71, .72], [.62, .56], [.50, .48]]], [[[.67, .36], [.53, .50], [.35, .42], [.33, .24], [.49, .13], [.66, .21], [.68, .42], [.60, .68], [.44, .87]]]];
+  N.forEach((trazos, k) => { for (const t of trazos) for (let v = 0; v < 5; v++) { g.lineWidth = L * (0.055 + 0.035 * r()); g.globalAlpha = 0.5; const dx = (r() - 0.5) * L * 0.035, dy = (r() - 0.5) * L * 0.035; g.beginPath(); t.forEach(([x, y], i) => { const X = (k + x) * L + dx, Y = y * L + dy; if (!i) g.moveTo(X, Y); else { const [a, b] = t[i - 1], mx = (k + (a + x) / 2) * L + dx, my = (b + y) / 2 * L + dy; if (t.length > 4) g.quadraticCurveTo((k + a) * L + dx, b * L + dy, mx, my); else g.lineTo(X, Y); if (i === t.length - 1) g.lineTo(X, Y); } }); g.stroke(); } });
+  const T = new THREE.CanvasTexture(c); T.flipY = false; T.anisotropy = 4; T.wrapS = T.wrapT = THREE.ClampToEdgeWrapping; return T;
 }
 /** Lo que se marca en cada bandeja: abolladuras, un nombre rascado, la huella de una taza. Es también el dibujo de la luz que devuelve. Un canal por bandeja. */
 export function tejerBandejas(L = 256) {

@@ -115,18 +115,19 @@ export function crearBandejas(S, { suelo, alto, solEn, marcha, alumbra, diana = 
 
   // ——— repartir la luz ———
   const cola = [], eje = V3(), cuerpo = V3();
-  function corteCuerpo(b, L) { if (S.capitan.sentado) return L; const p = b.C, d = b.salida, h = d.x * d.x + d.z * d.z; cuerpo.copy(S.capitan.pos); const x = cuerpo.x - p.x, z = cuerpo.z - p.z, k = h > 1e-6 ? (x * d.x + z * d.z) / h : 0, y = p.y + d.y * k - cuerpo.y; return k > 0.25 && k < L && y > -0.1 && y < 1.9 && (x - d.x * k) ** 2 + (z - d.z * k) ** 2 < 0.09 ? k - 0.25 : L; }
+  /** Lo que deja pasar el cuerpo del capitán si se cruza en el rayo: 1, todo. */
+  function corteCuerpo(b, L) { if (S.capitan.sentado) return 1; const p = b.C, d = b.salida, h = d.x * d.x + d.z * d.z; cuerpo.copy(S.capitan.pos); const x = cuerpo.x - p.x, z = cuerpo.z - p.z, k = h > 1e-6 ? (x * d.x + z * d.z) / h : 0, y = p.y + d.y * k - cuerpo.y; return k > 0.25 && k < L && y > -0.35 && y < 2.1 ? suave(0.22, 0.52, Math.hypot(x - d.x * k, z - d.z * k)) : 1; }
   function reparte() {
     cola.length = 0; for (const b of lista) { b.entra = null; b.sale = null; b.da = null; b.rayo.activo = false; b.salida ||= V3(); if (!b.puesta) continue; const s = solEn(b.C) * (B.tapaSol ? B.tapaSol(b.C) : 1); if (s > 0.03 && b.n.dot(SOLV) > 0.02) { b.entra = { de: SOLV.clone(), rgb: [s, s, s], camino: 0, disco: SOL_RADIO }; cola.push(b); } }
     let toca = 0, tr = null, td = null; for (let vuelta = 0; cola.length && vuelta < 6; vuelta++) {
       const b = cola.shift(), e = b.entra, c = b.n.dot(e.de), d = b.salida.copy(b.n).multiplyScalar(2 * c).sub(e.de).normalize(); b.ultima = e.de.clone(); let L = marcha(b.C, d, 90, b.normalFin), fin = L < 90 ? 'suelo' : null, sig = null;
-      b.suelo0 = L < 90; (b.E ||= V3()).copy(b.C).addScaledVector(d, L); const Lc = corteCuerpo(b, L); if (Lc < L) { L = Lc; fin = 'cuerpo'; b.normalFin.copy(d).negate(); }
+      b.suelo0 = L < 90; (b.E ||= V3()).copy(b.C).addScaledVector(d, L); 
       if (diana) { tmp.subVectors(diana.centro, b.C); const t = tmp.dot(d), k = tmp.addScaledVector(d, -t).length(); if (t > 0.3 && t < L + 0.9 && k < diana.radio + 0.12) { const l = t - Math.sqrt(Math.max(0, diana.radio ** 2 - k * k)) * 0.9; if (l < L + 0.6) { L = l; fin = 'piedra'; b.normalFin.copy(d).negate(); } } }
       for (const x of lista) { if (x === b || !x.puesta) continue; tmp.subVectors(x.C, b.C); const t = tmp.dot(d), k = tmp.addScaledVector(d, -t).length(); if (t < 0.3 || t > L + 0.2) continue; const R = RADIO * 0.85 + t * ABRE; if (k > R + RADIO * 0.7) continue; const roce = 1 - suave(R * 0.75, R + RADIO * 0.7, k); if (k < 0.24) { L = t; fin = 'bandeja'; b.normalFin.copy(d).negate(); sig = null; } const f = x.n.dot(d); if (!x.entra && f < -0.02) sig = { x, roce, t }; if (k < 0.24) break; }
       const camino = e.camino + L, a0 = RADIO * (0.32 + 0.68 * Math.sqrt(c)), abre = Math.min(ABRE, e.camino > 0 ? RADIO / e.camino : 1), kk = Math.min(a0 / (L * abre + 0.012), 1), parte = l => Math.min(1, c * 1.0 * (RADIO / (ABRE * Math.max(e.camino + l, 0.5))) ** 2), f = parte(L), r = b.rayo; r.desde.copy(b.C).addScaledVector(d, SALE); r.dir.copy(d); r.radio = a0; r.abre = abre; r.fuerza = 5.5 * f / (kk * kk); r.rgb = [e.rgb[0] * b.tinte[0], e.rgb[1] * b.tinte[1] * 0.94, e.rgb[2] * b.tinte[2] * 0.86]; r.activo = f > 0.004; b.L = Math.max(0.05, L - SALE); b.sale = { camino, fin }; b.da = fin;
       eje.crossVectors(d, Math.abs(d.y) < 0.9 ? ARRIBA : ejeZ).normalize(); suelo.comun.uEje.value[b.i].set(eje.x, eje.y, eje.z, b.i);
-      if (sig) { const g = parte(sig.t) * sig.roce; sig.x.entra = { de: d.clone().negate(), rgb: [e.rgb[0] * b.tinte[0] * g, e.rgb[1] * b.tinte[1] * g, e.rgb[2] * b.tinte[2] * g], camino: e.camino + sig.t, disco: Math.min(SOL_RADIO, RADIO / (e.camino + sig.t)) }; if (sig.roce > 0.04) cola.push(sig.x); }
-      if (fin === 'piedra') { toca = Math.max(toca, r.fuerza * kk * kk); tr = r.rgb; td = d; }
+      if (sig) { const g = parte(sig.t) * sig.roce * corteCuerpo(b, sig.t); sig.x.entra = { de: d.clone().negate(), rgb: [e.rgb[0] * b.tinte[0] * g, e.rgb[1] * b.tinte[1] * g, e.rgb[2] * b.tinte[2] * g], camino: e.camino + sig.t, disco: Math.min(SOL_RADIO, RADIO / (e.camino + sig.t)) }; if (g > 0.004) cola.push(sig.x); else sig.x.entra = null; }
+      if (fin === 'piedra') { toca = Math.max(toca, r.fuerza * kk * kk * corteCuerpo(b, L)); tr = r.rgb; td = d; }
     }
     for (const b of lista) if (b.puesta) { const u = b.mat.uniforms, e = b.entra; if (e) { u.uEntra.value.set(e.rgb[0] * 5.5, e.rgb[1] * 5.5 * 0.94, e.rgb[2] * 5.5 * 0.86); u.uDe.value.copy(e.de); u.uDisco.value = e.disco; } else u.uEntra.value.set(0, 0, 0); }
     if (diana) diana.da(toca, tr, td); B.enPiedra = toca;
