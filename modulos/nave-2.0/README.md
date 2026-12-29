@@ -55,21 +55,24 @@ Con `humo/visita.cjs` de la nave, desde la carpeta de `malkevnia-unificada/`, y 
     node humo/visita.cjs URL --preset bajo --antes $P/antes.js --guion $P/union.cjs          entra, juega el principio, sale a medias, vuelve y sigue
       … --movil --ancho 844 --alto 390            en un móvil        DIRECTO=1 … --hash historia     por el enlace
       HASTA=vueltas VUELTAS=10 …                  entra y sale diez veces, y dice la memoria
-    PARTE=capitulo … --guion $P/aledanos.cjs      un capítulo entero y lo que deja a bordo (también adelanto, sonido, callados, esc y roto; aviso y arranque con su `--antes`)
+    PARTE=capitulo … --guion $P/aledanos.cjs      un capítulo entero y lo que deja a bordo (también adelanto, sonido, tropiezo, callados, esc, roto y tarjeta; aviso y arranque con su `--antes`)
     … --guion $P/cuaderno.cjs                     el diario, la misión y los logros, con partidas puestas a mano
     … --antes $P/antes-partida.js --guion $P/capitulos.cjs      abre cada capítulo desde a bordo (CAPS=vigia,sextante)
     … --guion $P/criba.cjs                        lo que cuesta dibujar el panel desde toda la nave, y si se nota cuando se quita
+    CARPETAS=dist-1.9.9,dist-2.0 node $P/arranque.cjs URL_1.9.9 URL_2.0 12      lo que tarda en dejar embarcar, lo que pide y lo que pesa (MOVIL=1 CPU=4 RED=20, como en un móvil lento)
+    QUE=parejas node $P/fluidez.cjs URL_2.0       lo que cuesta el panel en cada mirada de un paseo por la nave (NIVEL=bajo MOVIL=1)
+    QUE=paseo node $P/fluidez.cjs URL_1.9.9 URL_2.0      el mismo paseo en las dos: ritmo y tirones
     node $P/cortina.cjs URL CARPETA && python3 $P/cortina.py CARPETA      lo que se ve al entrar y al salir, para buscar destellos
 
-En otros navegadores, con `node -r $P/otro-navegador.cjs humo/visita.cjs …` y `NAVEGADOR=webkit`, `firefox` o `chrome`. Lo hace `.github/workflows/nave-2-navegadores.yml`, en la rama `claude/project-thread-e9eanr`, con una nave de prueba que junta `monta-suelta.mjs`.
+En otros navegadores, con `node -r $P/otro-navegador.cjs humo/visita.cjs …` y `NAVEGADOR=webkit`, `firefox` o `chrome`. Lo hace `.github/workflows/nave-2-navegadores.yml`, en la rama `claude/project-thread-e9eanr`, con una nave de prueba que junta `monta-suelta.mjs`. La fluidez, en un Mac de verdad: `nave-2-fluidez.yml`.
 
 Las de la propia nave valen también para la historia: `humo/destino.cjs URL historia`, `humo/esc-pronto.cjs URL historia` y `PARES='historia>modo=atlas'` con `guiones/de-viaje-a-viaje.cjs`.
 
 ## Trampas
 
 - **El ratón.** Un viaje que lo captura tiene que haberlo soltado del todo antes de que acabe su `dispose`. Si el aviso llega después, la nave cree que se lo han quitado a ella y abre su pausa.
-- **`.cm-root`.** `motor/mandos.js` busca su caja táctil por esa clase, y la primera del documento es la de la nave. `abordo.js` se la esconde mientras se crea la historia; si algún día la busca dentro de su contenedor, eso sobra.
 - **`M.preparada`** no existe cuando se montan las extensiones: se pone justo después del aviso `loaded`.
 - **`diario.note`** solo escribe en una anotación que ya existe. Las nuevas se crean con `importJSON({ diario: […] }, { modo: 'fusionar' })`.
 - **Los avisos de logros.** El módulo de logros los suelta con cada cambio de viaje, aunque se le haya pedido que esperen. Por eso `montaje.js` se queda con su `hold` mientras se está en la historia y se lo devuelve al volver.
+- **Firefox** no vuelve a pedir un módulo que no llegó hasta que se recarga la página. Por eso, si la historia no se abre dos veces seguidas, `montaje.js` dice que se recargue.
 - **Rehacer la 1.9.9.** Su `construir.py` copia todas las carpetas de `modulos/`, también `historia`, `pecios`, `ciudades` y `nave-2.0`. Para volver a construirla hay que apartar esas cuatro.

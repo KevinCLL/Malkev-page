@@ -1,0 +1,4 @@
+// partida13.mjs · Una partida con los trece hechos, lista para &partida= en la dirección. node partida13.mjs '{"casa":1}' '{"actual":"casa"}' : lo primero va al estado del cuarto (casa: 0 nada, 1 doblada, 2 con rumbo); lo segundo, encima de la partida (capsMas se junta con caps).
+const ids = ['farolillo','paciencia','marea','cometa','polilla','lirio','errante','duermevela','nana','grulla','linterna','vigia','sextante'], [,, est = '{}', mas = '{}'] = process.argv;
+const caps = Object.fromEntries(ids.map(i => [i, { fin: true, vuelta: 1 }])), o = { v: 1, empezada: true, prologo: 2, caps, pliegues: ids, recuerdos: ids, cuarto: { hechos: {}, sitio: {}, estado: { d: 0.5, tres: 1, cuatro: 1, ...JSON.parse(est) } }, ...JSON.parse(mas) }; if (o.capsMas) { Object.assign(o.caps, o.capsMas); delete o.capsMas; }
+process.stdout.write(encodeURIComponent(JSON.stringify(o)));

@@ -337,3 +337,12 @@ Nada de lo de antes cambia y **no hay que volver a hornear**. Para usarla basta 
 - **En el móvil**: con un papel o una ficha abiertos se esconden los botones de la derecha, y los avisos van por debajo de lo que toca hacer. Con la pantalla tumbada salen dos como mucho.
 - **Para que un móvil siga a la cámara** sin un fotograma de retraso, se sobrescribe su `updateWorldMatrix`: corre justo antes de dibujar, cuando la cámara ya está en su sitio.
 - **Teclado y mando de consola**: con algo abierto, Tab y las flechas van de botón en botón e Intro o Espacio pulsan. En el mando, los palos andan y miran, A usa, B salta (o cierra), X deja lo que se lleve en la mano, Y enciende la linterna y Start pausa. Se prueba con `pruebas/teclas-y-mando.cjs`.
+
+### Añadido por la tarde del 29 (la misma 0.8)
+
+- **Los carteles esperan a la letra de la casa** antes de pintarse. Si alguno iba ajustado al milímetro con la letra del sistema, que es más estrecha, hay que mirarlo otra vez.
+- **El papel de láminas se recorta solo** a lo que se ha usado al terminar de construir. `papel` en la ficha ya solo es el tope.
+- **La linterna baja** mientras se tiene algo en la mano, para no quemarlo.
+- **Lo suelto se suelta**: al salir de un sitio el motor libera sus texturas, también las de los materiales de `S.propio`. Lo que pinte la tarjeta en un `WebGLRenderTarget` lo suelta quien lo hizo, con `S.alAcabar`.
+- **Con un pulgar en el mando**, el otro ya puede pulsar cualquier botón de la historia. Los navegadores no dan `click` a ese segundo dedo: lo da `hud.js`. Un botón que se añada fuera de `.hs` tiene que escuchar `pointerdown`. Se prueba con `pruebas/dedo.cjs`.
+- **En un móvil tumbado**, los avisos salen arriba, entre lo que toca hacer y la pausa, y la radio se estrecha para no llegar a los botones. En vuelo no hay botones de andar: solo el de saltar el viaje.

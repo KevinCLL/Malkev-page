@@ -24,6 +24,8 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
     const t = Date.now(); let c = 0, negros = 0; for (;;) { const s = await page.evaluate(() => { const c = document.querySelector('.mkc'); return { lista: !!window.Malkevnia.modos.instancia?.historia, abierto: window.__ev.filter(e => e[0] === 'cortina').length, carga: c ? { t: c.textContent.trim().slice(0, 120), v: +getComputedStyle(c).opacity } : null }; }); if (s.carga?.v > 0.9 && !c++) { await saca(n + '-carga'); di('pantalla de carga', s.carga.t); } if (s.lista) break; if (Date.now() - t > 150e3) { await foto(PRE + 'atasco'); throw new Error('no abre: ' + JSON.stringify(await estado())); } await pasos(1); await espera(60); }
     await hasta(() => !!document.querySelector('.mk-modo') && window.Malkevnia.modos.instancia && +getComputedStyle(document.getElementById('fade')).opacity < 0.02, 60, 'se levanta la cortina de la nave'); await espera(1800); await pasos(3);
     di(`dentro en ${((Date.now() - t) / 1000).toFixed(1)} s`, JSON.stringify(await page.evaluate(() => { const H = Malkevnia.modos.instancia.historia, M = H.M; return { donde: H.donde, calidad: M.calidad, tactil: M.tactil, sonido: M.ajustes?.sonido ?? M.sonido?.vivo, pausa: M.enPausa, velo: M.hud.veloE ? getComputedStyle(M.hud.veloE).opacity : null, candado: !!document.pointerLockElement }; })));
+    // sin sonido: ¿es de la historia, o es que esta máquina no tiene por dónde sonar?
+    if (!await page.evaluate(() => Malkevnia.modos.instancia.historia.M.sonido?.vivo)) di('sonido de la máquina', await page.evaluate(async () => { const c = new AudioContext(); c.resume?.().catch(() => {}); await new Promise(r => setTimeout(r, 2500)); const e = c.state; c.close(); return `uno nuevo, ${e}; el de la nave, ${Malkevnia.audio?.context?.()?.state}`; }));
   };
   if (!process.env.DIRECTO) {
     await page.evaluate(() => { const M = window.Malkevnia; M.teleport(21.6, 11.4, 0.05); M.player.pitch = -0.1; }); await pasos(4); bien(/panel|escucha|historia/i.test(await letrero() || ''), 'sale el letrero del panel', await letrero());
@@ -36,13 +38,18 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   if (HASTA === 'cuarto') return fin();
 
   if (HASTA === 'vueltas') {   // entrar y salir muchas veces: ni pausas de la nave, ni lienzos de más, ni memoria que crezca
-    const N = +process.env.VUELTAS || 3, mem = [];
+    // la memoria, después de recoger: la de la página por dentro, y la de los procesos del navegador si no hay otro abierto (RAM=1; ahí está también lo que guarda la tarjeta)
+    const N = +process.env.VUELTAS || 3, mem = [], cdp = process.env.NAVEGADOR ? null : await page.context().newCDPSession(page).catch(() => null);
+    const procesos = () => { const l = require('child_process').execSync('ps -eo rss,args', { maxBuffer: 1e8 }).toString().split('\n'), de = t => Math.round(l.filter(x => x.includes('--type=' + t)).reduce((s, x) => s + parseInt(x) / 1024, 0)); return { tarjeta: de('gpu-process'), pagina: de('renderer') }; };
+    const pesa = async () => { if (!cdp) return {}; for (let i = 0; i < 2; i++) { await cdp.send('HeapProfiler.collectGarbage'); await espera(150); } return { js: +((await cdp.send('Runtime.getHeapUsage')).usedSize / 1e6).toFixed(1), ...(process.env.RAM && procesos()) }; };
     for (let i = 0; i < N; i++) {
       if (i) { await page.evaluate(() => { const M = window.Malkevnia; M.teleport(21.6, 11.4, 0.05); M.player.pitch = -0.1; }); await pasos(4); await usa(); await espera(50); await entrar('v' + i); await page.evaluate(() => { window.H = Malkevnia.modos.instancia.historia; }); }
       if (i % 2) { await page.evaluate(() => H.sal()); } else { await tecla('Escape'); await espera(250); await pasos(1); if (!await page.evaluate(() => H.M.enPausa)) { await tecla('Escape'); await espera(250); await pasos(1); } const b = page.locator('.mk-modo button', { hasText: 'Salir al pasillo' }).first(); if (movil) await b.tap(); else await b.click(); }
-      await hasta(() => window.Malkevnia.modos.actual === 'nave' && !document.querySelector('.mk-modo'), 60, 'de vuelta en la nave'); await espera(900); await pasos(3); const s = await estado(), q = await page.evaluate(async () => { window.H = window.R = null; const i = Malkevnia.renderer.info; return { pausa: !document.getElementById('pause').hidden, geo: i.memory.geometries, tex: i.memory.textures, prog: i.programs.length, js: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0, nodos: document.querySelectorAll('*').length }; }); mem.push(q); di(`vuelta ${i + 1}`, JSON.stringify(q), JSON.stringify([s.lienzos, s.candado, s.room, s.sonido]));
+      await hasta(() => window.Malkevnia.modos.actual === 'nave' && !document.querySelector('.mk-modo'), 60, 'de vuelta en la nave'); await espera(900); await pasos(3); const s = await estado(), q = await page.evaluate(async () => { window.H = window.R = null; const i = Malkevnia.renderer.info; return { pausa: !document.getElementById('pause').hidden, geo: i.memory.geometries, tex: i.memory.textures, prog: i.programs.length, nodos: document.querySelectorAll('*').length }; }); Object.assign(q, await pesa()); mem.push(q); di(`vuelta ${i + 1}`, JSON.stringify(q), JSON.stringify([s.lienzos, s.candado, s.room, s.sonido]));
       bien(!q.pausa, 'la nave no sale en pausa'); bien(s.lienzos === antes.lienzos, 'los lienzos, los mismos', s.lienzos);
     }
+    // las dos primeras estrenan cosas; de la tercera en adelante no puede crecer nada
+    if (N > 4) for (const [k, margen] of Object.entries({ geo: 2, tex: 2, prog: 2, nodos: 60, js: 4, pagina: 60, tarjeta: 60 })) if (mem[2][k] != null) bien(mem.at(-1)[k] - mem[2][k] <= margen, `${k}: no crece`, mem.map(q => q[k]).join(' '));
     return fin();
   }
 
