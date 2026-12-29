@@ -6,10 +6,12 @@ import { Cosas, planta, colina, vallas, tira, bola, solapa, puntaDe, TINTE } fro
 const suave2 = t => t * t * (3 - 2 * t), TAU = Math.PI * 2, lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 /** Por donde se anda: ahí no se planta nada. [x0, s0, x1, s1, radio] */
 const SENDAS = [[-14, 4, 2, 27, 7], [2, 27, 3, 52, 6], [3, 52, -5, 68, 5.4], [-5, 68, -4, 84, 4.6], [-4, 84, 7, 95, 6], [7, 95, 46, 104, 5], [46, 104, 48, 107, 5]];
-const enSenda = (x, s, m = 0) => SENDAS.some(([a, b, c, d, r]) => { const ux = c - a, us = d - b, k = lim(((x - a) * ux + (s - b) * us) / (ux * ux + us * us)); return Math.hypot(x - a - ux * k, s - b - us * k) < r + m; });
+/** El renglón que se escribe en la esquina de llegada: ahí tampoco se planta nada. */
+const enRotulo = (x, s) => x > -39 && x < 9 && s > 13 && s < 27.5;
+const enSenda = (x, s, m = 0) => enRotulo(x, s) || SENDAS.some(([a, b, c, d, r]) => { const ux = c - a, us = d - b, k = lim(((x - a) * ux + (s - b) * us) / (ux * ux + us * us)); return Math.hypot(x - a - ux * k, s - b - us * k) < r + m; });
 
 /** Las colinas: [trozo, x, s, radio, alto, cara, cuánto se alarga, giro]. */
-const COLINAS = [[PANEL.bosque, -66, 60, 11, 5.4, 1, 1.12, 0.3], [PANEL.bosque, -49.5, 55, 7.4, 3.3, 1, 1.1, -0.4], [PANEL.bosque, -80.5, 58, 6.2, 3.4, 1, 1, 0], [PANEL.bosque, -53, 68.6, 5.2, 2.3, 1, 1.15, 0.2], [PANEL.bosque, 17.6, 62.4, 5.6, 2.4, 1, 1.12, 1.2], [PANEL.mesa, -47, 90.2, 4.1, 1.9, 1, 1.05, 0], [PANEL.mesa, -61, 90.6, 3.2, 1.4, 1, 1, 0], [PANEL.pie, -55, 121, 5.6, 2.8, 1, 1.12, 0], [PANEL.pie, 49.5, 124.4, 4.2, 1.9, 1, 1.1, 0.2],
+const COLINAS = [[PANEL.bosque, -66, 60, 11, 5.4, 1, 1.12, 0.3], [PANEL.bosque, -49.5, 55, 7.4, 3.3, 1, 1.1, -0.4], [PANEL.bosque, -80.5, 58, 6.2, 3.4, 1, 1, 0], [PANEL.bosque, -53, 68.6, 5.2, 2.3, 1, 1.15, 0.2], [PANEL.bosque, 17.6, 62.4, 5.6, 2.4, 1, 1.12, 1.2], [PANEL.mesa, -47, 90.2, 4.1, 1.9, 1, 1.05, 0], [PANEL.mesa, -61, 90.6, 3.2, 1.4, 1, 1, 0], [PANEL.pie, -56.6, 122.4, 3.5, 1.8, 1, 1.05, 0], [PANEL.pie, 50.6, 124.6, 3.4, 1.6, 1, 1.05, 0.2],
   [PANEL.mesa, 15, 90, 5.2, 2.7, -1, 1.1, 0.1], [PANEL.mesa, -28.5, 90, 4.3, 2.1, -1, 1.05, 0], [PANEL.bosque, -14, 60.4, 7.6, 4.2, -1, 1.1, 0.5], [PANEL.bosque, 20.5, 61, 4.6, 2.2, -1, 1.1, 1.2], [PANEL.pie, 47.5, 122.8, 4.4, 2.4, -1, 1.1, 0]];
 
 /** Lo que se decide antes de tejer el suelo. Sin página: vale para el horno. */

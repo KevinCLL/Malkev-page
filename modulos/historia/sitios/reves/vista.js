@@ -65,7 +65,7 @@ void main(){
   vec3 alb = pap*(.90 + .16*t.r + .06*(t2.r - .5) + (ver - .5)*.035 - cor*.05); alb *= mix(agua, vec3(1.), rev); alb = mix(alb, pap*1.08, roce*.5); alb = mix(alb, tinta, den*.94);
   // el sol: de frente si da en esta cara; si da en la otra, lo que se cuela por el papel, con el dibujo de aquel lado al trasluz
   float c = dot(N, uSolR), s = sol(vR + uSolR*.5); vec3 pasa = uTras*mix(vec3(1.), aguaT, .92*rev)*(1. - (vLado < 0. ? dl.r : dl.g)*vec3(.42, .50, .22))*(1. - den*vec3(.80, .81, .77))*(.30 + 1.30*pulpa + roce*.55)*(1. - db.b*.30)*mix(vec3(1.), vec3(2.5, 2.9, 3.5), fino)*trasluz(mira);
-  vec3 col = uSolC*s*(c > 0. ? alb*c : pasa*(-c));
+  vec3 col = uSolC*(c > 0. ? alb*c*s : pasa*(-c)*mix(.24, 1., s));   // lo que hace sombra también es papel: algo deja pasar
   // el cielo, menos lo que tapa el papel de al lado; a cambio, llega la luz que ese papel tenga
   float oA = tapa(vDob.x, vAnc.x, dA)*plano, oB = tapa(vDob.y, vAnc.y, dB)*plano, abre = max(1. - oA - oB, .02); col += alb*(cielo(N)*abre + vRa*oA + vRb*oB);
   vec3 Nw = normalize(uAlMundo*N); col += alb*(luzViva(vW, Nw) + linterna(vW, Nw));

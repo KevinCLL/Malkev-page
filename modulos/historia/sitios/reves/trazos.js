@@ -80,7 +80,7 @@ vec2 raya(vec2 uv, float lado){
   for (int i = uCero; i < 4; i++) {
     ivec2 q = clamp(b + ivec2(i & 1, i >> 1), ivec2(0), tope); vec4 t = texelFetch(uRayas, q + ivec2(0, oy), 0)*255., c = texelFetch(uAvance, ivec2(int(t.w + .5), 0), 0);
     float a = t.x*${(6.283185307 / 256).toFixed(9)}, ca = cos(a), sa = sin(a), of = (t.y/255. - .5)*6.; vec2 d = p - vec2(q) - .5; float per = -d.x*sa + d.y*ca - of, lar = d.x*ca + d.y*sa, an = abs(-gx.x*sa + gx.y*ca) + abs(-gy.x*sa + gy.y*ca) + .02;
-    float ya = smoothstep(0., .6, (c.x - t.z/255.)/max(c.y, 1e-6) - lar + step(1., c.x)*4.)*step(1e-4, c.x), v = clamp((c.z - abs(per))/an + .5, 0., 1.)*min(1., c.z*2./an)*ya; if (v*c.w > sal.x*sal.y) sal = vec2(v, c.w);
+    float ya = smoothstep(0., .6, (c.x - t.z/255.)/max(c.y, 1e-6) - lar + step(1., c.x)*4.)*step(1e-4, c.x), v = clamp((c.z - abs(per))/an + .5, 0., 1.)*min(1., c.z*2./an)*ya*clamp((1. - abs(lar))*5., 0., 1.); if (v*c.w > sal.x*sal.y) sal = vec2(v, c.w);
   }
   return sal;
 }

@@ -34,10 +34,11 @@ void main(){
   bool lapiz = rel > .5 ? cara > 0. : gl_FrontFacing; vec2 ry = raya(uv, lapiz ? 1. : -1.)*step(float(ti), .5); vec3 agua = texture2D(uAguada, uv).rgb; if (ti == 0) alb = mix(alb*mix(vec3(1.), agua, lapiz ? .25*(1. - rel) : 1.), lapiz ? vec3(.135, .125, .165) : vec3(.085, .04, .3), ry.x*ry.y*.9);
   // los árboles están doblados por la mitad: cada lado mira a su parte. Las colinas, por sus aristas
   vec3 dw = fwidth(vBar); float filo = min(min(vBar.x/max(dw.x, .001), vBar.y/max(dw.y, .001)), vBar.z/max(dw.z, .001)), arista = rel*(1. - smoothstep(.4, 1.8, filo))*exp(-dist*.02); N = normalize(N + vK*(vEje < 0. ? -.42 : .42)*doblez); alb *= 1. + raja*.35 + arista*.22;
-  float c = dot(N, uSolR), pie = noche*(1. - suelta), s = sol(vR + uSolR*(.35 + rel*noche*(alto*1.45 + .5)))*(1. - (1. - rel)*pie*step(dot(Y, uSolR), 0.)*(1. - smoothstep(.3, .9, alto)));
-  vec3 pasa = mix(alb*1.3, mix(vec3(1.), agua, .85)*(1. - ry.x*ry.y*vec3(.80, .81, .77))*(.36 + 1.30*(t.a*.62 + t3.a*.24) + arista*.5), rel); vec3 col = uSolC*s*(c > 0. ? alb*c : pasa*uTras*(-c)*trasluz(mira));
+  // tumbada, una lámina recortada vuelve a ser la hoja: ni más clara ni más oscura que el papel de alrededor
+  float echada = max(rel, hoja*(1. - smoothstep(.02, .35, vExtra.z))), c = dot(N, uSolR), pie = noche*(1. - suelta), s = sol(vR + uSolR*(.35 + rel*noche*(alto*1.45 + .5)))*(1. - (1. - echada)*pie*step(dot(Y, uSolR), 0.)*(1. - smoothstep(.3, .9, alto)));
+  vec3 pasa = mix(alb*1.3, mix(vec3(1.), agua, .85)*(1. - ry.x*ry.y*vec3(.80, .81, .77))*(.36 + 1.30*(t.a*.62 + t3.a*.24) + arista*.5), echada); vec3 col = uSolC*s*(c > 0. ? alb*c : pasa*uTras*(-c)*trasluz(mira));
   // la luz que sube del papel de debajo y la que baja del cielo
-  float baja = .5 - .5*dot(N, Y)*cara, alza = pie*(1. - rel); vec3 sube = uReb[rb]*(1. - suelta*.6); col += alb*sube*(baja*baja*.8 + baja*.6)*mix(1., .16 + .84*exp(-alto*.34), alza);
+  float baja = .5 - .5*dot(N, Y)*cara, alza = pie*(1. - echada); vec3 sube = uReb[rb]*(1. - suelta*.6); col += alb*sube*(baja*baja*.8 + baja*.6)*mix(1., .16 + .84*exp(-alto*.34), alza);
   col += alb*cielo(N)*mix((1.2 - baja*.6)*(1. + alza*(1. - exp(-alto*.5))*.9), 1., rel) + alb*alza*(uTras*hoja*1.1*exp(-alto*.75) + sube*.62*(1. - baja)*exp(-alto*1.6));
   vec3 Nw = normalize(uAlMundo*N); col += alb*(luzViva(vW, Nw) + linterna(vW, Nw)); col *= .90 + .2*t3.r;
   gl_FragColor = vec4(min(max(aire(col, dist, cara*.5 + .5), 0.), 48.), 1.);

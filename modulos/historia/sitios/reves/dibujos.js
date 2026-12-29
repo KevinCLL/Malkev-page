@@ -26,9 +26,15 @@ export const SONDAS = {
   Polilla: () => { const ala = G('1.2 8.6 4 12 7.4 12.2 7.8 9.4 6 6.8! 6.6 4 4.4 2 2 3.6 1.2 5.4'), t = [...cuerpo(0, 7, 0.55)]; for (const s of [1, -1]) { t.push(...ala.map(p => p.map(q => [q[0] * s, q[1]])), circ(5 * s, 9.4, 1.5), circ(5 * s, 9.4, 0.55), rec(0.5 * s, 8.8, 1.4 * s, 11, 2.4 * s, 12.4)); } return t; },
   Sextante: () => [circ(0, 11, 8.6, 240, 300), circ(0, 11, 7.4, 240, 300), rec(0, 11, -4.3, 3.6), rec(0, 11, 4.3, 3.6), rec(0, 11.4, 1.6, 2.2), rec(-3.8, 8.6, 1.8, 9.6), rec(-3.9, 9.2, 1.7, 10.2), rec(-3.8, 8.6, -3.9, 9.2), circ(0, 11, 0.7), ...[-24, -16, -8, 0, 8, 16, 24].map(a => { const b = (270 + a) * TAU / 360; return [[Math.cos(b) * 8.6, 11 + Math.sin(b) * 8.6], [Math.cos(b) * 8, 11 + Math.sin(b) * 8]]; }), ...antena(0, 11.6)],
 };
-const FILAS = [['Vigía-3', 'Duermevela', 'Sextante', 'Paciencia'], ['Errante', 'Polilla', 'Lirio', 'Cometa Azul'], ['Marea Lenta', 'Nana', 'Linterna', 'Farolillo']], ESC = 1.5;
-/** Dónde está cada una en la foto de familia (en llano): para que nada se les ponga encima. */
-export const FOTO = FILAS.flatMap((f, j) => f.map((n, i) => ({ n, x: [-74, -62, -44][j] + i * [27.5, 26.5, 26][j] + (n === 'Cometa Azul' ? 3 : 0), s: [77.4, 103.4, 128.6][j] })));
+const ESC = 1.5;
+/** Dónde está cada una en la foto de familia (en llano): para que nada se les ponga encima. En la fila de delante queda un hueco en medio. */
+export const FOTO = [['Vigía-3', -74, 77.4], ['Duermevela', -46.5, 77.4], ['Sextante', -19, 77.4], ['Paciencia', 8.5, 77.4], ['Errante', -62, 103.4], ['Polilla', -35.5, 103.4], ['Lirio', -9, 103.4], ['Cometa Azul', 20.5, 103.4], ['Marea Lenta', -43.5, 128.6], ['Nana', -20.5, 128.6], ['Linterna', 20.5, 128.6], ['Farolillo', 38, 128.6]].map(([n, x, s]) => ({ n, x, s })), HUECO = { x: -2.6, s: 128.6 };
+/** Quien dobló la hoja, en sus tres posturas: no se dibujan solas, hace falta que alguien sujete el lápiz. */
+export const GRULLAS = {
+  abierta: () => { const t = [...cuerpo(0, 4.6, 0.62), ...G('.4 6.4 -.9 8.6! .6 10.9;1.2 6.4 .1 8.5! 1.5 10.5;.6 10.9 1.6 12.2! 2.8 11.9! 5.5 10.9! 1.5 10.4! .6 10.9'), circ(2.2, 11.4, 0.25)]; for (const s of [1, -1]) t.push(...[rec(1.8, 6, 4.1, 9.6, 7.3, 8.9, 5.9, 7, 4.3, 5.2, 1.8, 5), rec(4.1, 9.6, 4.3, 5.2), rec(7.3, 8.9, 4.3, 5.2), rec(1.8, 6, 4.3, 5.2), rec(0.8, 2.7, 1.5, 0.2, 2.6, 0.2)].map(p => p.map(q => [q[0] * s, q[1]]))); return t; },
+  plegada: () => [rec(-3.7, 2.7, -3.7, 9.9, 3.7, 9.9, 3.7, 2.7, -3.7, 2.7), rec(-3.7, 9.9, 0, 5.8, 3.7, 9.9), rec(-3.7, 2.7, -0.9, 6.6), rec(3.7, 2.7, 0.9, 6.6), ...raya([-3.7, 4.4], [3.7, 4.4], [0.7, 0.45]), rec(0.6, 9.9, 1.1, 11.7, 2.5, 11.9, 5.2, 10.8, 2.6, 10.4, 2.3, 9.9), circ(2.3, 11.2, 0.25), rec(-1.5, 2.7, -1.5, 0.2, -2.6, 0.2), rec(1.5, 2.7, 1.5, 0.2, 2.6, 0.2)],
+  suya: () => [rec(-1.6, 3.2, 0, 6.5, 3, 5.5, 1.5, 3, -1.6, 3.2), rec(-1.6, 3.2, -6.8, 8.8, -0.6, 5.3), rec(-6.8, 8.8, -1.1, 4.2), rec(3, 5.5, 5, 11.5, 2, 5.9), rec(5, 11.5, 7.9, 10.3, 4.6, 10.2), circ(5.2, 10.8, 0.22), rec(0, 6.5, -3.6, 13.4, 2.2, 6), rec(1, 6.2, -3.6, 13.4), rec(1.5, 5.9, 2.6, 11.4, 2.9, 5.6), rec(0, 3.1, -0.4, 0.2, -1.5, 0.2), rec(1.2, 3, 1.4, 0.2, 2.5, 0.2)],
+};
 
 // ——— cómo se dobla una grulla ———
 const PASOS = [
@@ -50,9 +56,12 @@ export async function dibujar(S, vista) {
   const T = new Trazos(S), r = S.azar('dibujos'), D = { trazos: T, foto: [], pasos: [], notas: {} };
   // ——— el reverso, a lápiz ———
   const lap = { ancho: 0.17, tono: 0.92, k: 0, temblor: 0.05 };
-  D.notas.prisa = T.escribe('Aquí no hay prisa', { x: -34, s: 19.4, alto: 1.75, k: 0, rapidez: 26, tono: 0.95 });
+  D.notas.prisa = T.escribe('Aquí no hay prisa', { x: -9.4, s: 15.4, alto: 1.02, estira: 1.6, ancho: 0.13, k: 0, rapidez: 15, tono: 0.95 });
   FOTO.forEach((f, i) => { D.foto.push(T.pon(SONDAS[f.n](), { x: f.x, s: f.s - 2.6, ang: 180, e: ESC, estira: 1.12, ...lap, ancho: 0.34, rapidez: 62 })); D.foto.push(T.escribe(f.n, { x: f.x, s: f.s - 1.1, ang: 180, alto: 1.3, estira: 1.2, centro: true, ancho: 0.17, k: 0, rapidez: 18 })); void i; });
-  D.notas.demas = T.escribe('las demás', { x: -14, s: 13.4, ang: 180, alto: 2.3, estira: 1.5, k: 0, rapidez: 30, ancho: 0.3 });
+  // el letrero de la foto. Lo de tachar «demás» y poner «trece» viene luego, con ella dentro
+  const rotulo = { s: 24.7, ang: 180, alto: 2.15, estira: 1.9, k: 0, ancho: 0.32 }; D.notas.demas = T.escribe('las demás', { ...rotulo, x: -3.4, rapidez: 34 });
+  const a = 2.15, x0 = -3.4 - 3.42 * a, x1 = x0 - 5.7 * a; D.trece = [T.dibuja({ trazos: [G('0 0 6 .5 12 -.3 18 .4')[0], G('18 -1.3 12 -.7 6 -1.5 0 -.9')[0]].map(l => l.map(p => [x0 + 0.5 - p[0] / 18 * (x0 - x1 + 0.9), 24.7 - 1.9 * a * 0.58 - p[1] * 0.75])), ancho: 0.4, k: 0, rapidez: 26, tono: 0.95 }), T.escribe('trece', { ...rotulo, x: x1 - 0.5 * a, rapidez: 20 })];
+  D.grulla = Object.fromEntries(Object.entries(GRULLAS).map(([id, f]) => [id, T.pon(f(), { x: HUECO.x, s: HUECO.s - 2.6, ang: 180, e: ESC, estira: 1.12, ...lap, ancho: 0.34, rapidez: 26 })])); D.firma = T.escribe('Grulla', { x: HUECO.x, s: HUECO.s - 1.1, ang: 180, alto: 1.3, estira: 1.2, centro: true, ancho: 0.17, k: 0, rapidez: 9 }); D.amano = [...Object.values(D.grulla), D.firma, ...D.trece];
   D.notas.dorso = T.escribe('Sigue al dorso', { x: 24, s: 136.5, ang: 2, alto: 1.7, k: 0, rapidez: 26, ancho: 0.24 }); D.notas.flecha = T.dibuja({ trazos: G('47.4 137.6 50.6 139 54 138.2;52 139.9 54.2 138.2! 51.8 136.8'), ancho: 0.24, k: 0, rapidez: 10 });
   [[-27, 226], [2, 226], [31, 218], [-32, 196], [0, 193], [32, 190]].forEach(([x, s], i) => { D.pasos.push(T.pon(PASOS[i](), { x, s, e: 1.5, ...lap, ancho: 0.34, rapidez: 44 })); D.pasos.push(T.escribe(String(i + 1), { x: x - 12, s: s + 6, alto: 2.2, ancho: 0.3, k: 0, rapidez: 14 })); });
   D.pasos.push(T.escribe('valle, monte, valle', { x: 0, s: 160, alto: 3.1, centro: true, ancho: 0.32, k: 0, rapidez: 46 }));

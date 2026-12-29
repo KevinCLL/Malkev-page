@@ -87,6 +87,8 @@ export function crearJuego({ S, hoja, mundo, trozos, pon, estado, avisa = () => 
   };
   /** Un salto corto hasta un punto de la hoja, y desde ahí, resbalando. */
   J.brinca = (x, s, vs = -4) => { if (J.ocupado || J.desliza) return; J.ocupado = true; const de = cap.pos.clone(), a = V(); let t = 0; S.sonido.golpe({ tipo: 'tela', fuerza: 0.8, hz: 1.3 }); lleva((dt, o, c) => { t = Math.min(1, t + dt / 0.55); J.punto(panelDe(x, s), x, s, J.cara * GRUESO, a); c.pos.lerpVectors(de, a, t); c.pos.y += Math.sin(t * Math.PI) * 0.45; c.enSuelo = false; if (t < 1) return true; J.ocupado = false; J._lleva = null; J.empieza(x, s, 0, vs); return true; }); };
+  /** Lo acerca despacio a un punto de la hoja, sin quitarle la vista. Promesa. */
+  J.acerca = (i, x, s, seg = 0.9) => new Promise(ok => { if (J.ocupado || J.desliza || J._lleva) return ok(false); const a = V(cap.pos.x, cap.pos.y, cap.pos.z), b = V(); let t = 0; lleva((dt, o, c) => { t = Math.min(1, t + dt / Math.max(seg, 0.05)); J.punto(i, x, s, J.cara * GRUESO, b); c.pos.lerpVectors(a, b, suave(t)); c.vel.set(0, 0, 0); if (t < 1) return true; ok(true); return false; }); });
   function pasoResbala() {
     const a = J.aqui; if (!a || J.ocupado || J.desliza || J.cerrada || J.agarre || J._lleva) return; const y = a.y * J.cara; if (y < -0.35 || y > 0.55) return; ejes(a.i); if (nn.y > 0.62 || nn.y < 0.02) return; m1.multiplyMatrices(W, hoja.M[a.i]); t1.setFromMatrixColumn(m1, 0); t2.setFromMatrixColumn(m1, 2).negate(); J.empieza(a.x, a.s, cap.vel.dot(t1), cap.vel.dot(t2));
   }
