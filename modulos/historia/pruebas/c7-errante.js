@@ -14,7 +14,7 @@ await va([[0.8, 16], [0.4, 5.6]]); await R.hasta(dicho('Aquí se saluda'), 40); 
 await R.hasta(rumbo('Enciende'), 90); await va([[0.5, 2.3]], { corre: false, cerca: 0.3 }); await R.usa('hoguera', 30); await R.corre(5); R.mira(0, 1.2, -4); await R.corre(0.1); return esta();
 ---
 // noche
-await R.hasta(rumbo('Siéntate'), 60); await R.usa('caravana-cojin-0', 30); await R.corre(1.5); return [esta(), H.M.capitan.sentado];
+await R.hasta(rumbo('Siéntate'), 60); if (Math.hypot(H.M.capitan.pos.x, H.M.capitan.pos.z) > 4) await va([[0.6, 3.7]], { corre: false, cerca: 0.4 }); await R.usa('caravana-cojin-0', 30); await R.corre(1.5); return [esta(), H.M.capitan.sentado];
 ---
 // cuento
 await R.hasta(dicho('Resulta que dentro'), 60); R.mira(1.27, 1.6, -7.2); await R.corre(0.8); return esta();
@@ -29,7 +29,7 @@ await R.hasta(dicho('Muy bonito'), 60); await R.corre(0.4); R.mira(0, 1, -1); aw
 await R.hasta(rumbo('Sigue las rodadas'), 60); R.tecla('keydown', 'KeyS'); await R.corre(0.3); R.tecla('keyup', 'KeyS'); await R.corre(1); await va([[2.6, 4.4], [4.4, 5.6]], { corre: false }); R.mira(9, 0, 2.6); await R.corre(1); return [esta(), H.C.gato.modo];
 ---
 // garabato
-window.rumbos = { recto: [[14, 9], [24, 17], [40, 40], [90, 90], [140, 140], [190, 190], [240, 240], [262, 262], [280, 280]], vuelve: [[9.5, 2.2], [15.5, 5.6], [25, 9.5], [38, 11.5], [52, 17.5], [70, 21.5], [96, 24], [70, 21.5], [52, 17.5], [38, 11.5], [25, 9.5], [15.5, 5.6], [9.5, 2.2], [5, 4]] }[Q.get('rumbo')]; window.casa = () => Math.hypot(H.M.capitan.pos.x, H.M.capitan.pos.z); if (rumbos) { await ruta(rumbos.slice(0, 5)); return [esta(), R.dicho.slice(-3)]; }
+window.rumbos = { recto: [[9.5, 2.2], [15.5, 5.6], [25, 9.5], [45, 45], [90, 90], [140, 140], [190, 190], [240, 240], [262, 262], [276, 283]], vuelve: [[9.5, 2.2], [15.5, 5.6], [25, 9.5], [38, 11.5], [52, 17.5], [70, 21.5], [96, 24], [70, 21.5], [52, 17.5], [38, 11.5], [25, 9.5], [15.5, 5.6], [9.5, 2.2], [5, 4]] }[Q.get('rumbo')]; window.casa = () => Math.hypot(H.M.capitan.pos.x, H.M.capitan.pos.z); if (rumbos) { await ruta(rumbos.slice(0, 5)); return [esta(), R.dicho.slice(-3)]; }
 await ruta(cada(H.C.cosas.camino.sale, 7), { hasta: () => H.M.capitan.pos.x > 69 }); await R.hasta(dicho('Estaba mal'), 60); R.mira(113, 2, 26); await R.corre(0.4); return esta();
 ---
 // lejos
@@ -37,7 +37,7 @@ if (rumbos) { await ruta(rumbos.slice(5), { hasta: () => H.C.enPaso !== 'huellas
 { const c = H.C.cosas.camino; await ruta([[80, 12], [96, 10], [113, 26], [120, 48], [128, 78], [140, 72]]); } return [esta(), R.dicho.slice(-3)];
 ---
 // vuelta
-if (!rumbos) await ruta(cada(H.C.cosas.camino.vuelve, 10).slice(5), { hasta: () => R.dicho.some(l => /Todo el rato|Habéis (vuelto|salido)/.test(l)) }); await R.hasta(rumbo('Acércate'), 60); await ruta([[-11.5, 3.4], [-6, 2.6], [-5, 1.6]]); await R.hasta(dicho('De noche, quien busca'), 60); mirar(H.C.piezas.gente.haceMucho.punto); await R.corre(0.4); return [esta(), R.dicho.slice(-8), H.C.piezas.faroles.ultimo.pos.x, H.C.piezas.faroles.ultimo.pos.z];
+if (!rumbos) await ruta(cada(H.C.cosas.camino.vuelve, 10).slice(5), { hasta: () => R.dicho.some(l => /Todo el rato|Habéis (vuelto|salido)/.test(l)) }); await R.hasta(rumbo('Acércate'), 60); await ruta(Q.get('rumbo') === 'recto' ? [[-10.5, -12.5], [-6.4, -7.6], [-5, 1.6]] : [[-11.5, 3.4], [-6, 2.6], [-5, 1.6]]); await R.hasta(dicho('De noche, quien busca'), 60); mirar(H.C.piezas.gente.haceMucho.punto); await R.corre(0.4); return [esta(), R.dicho.slice(-8), H.C.piezas.faroles.ultimo.pos.x, H.C.piezas.faroles.ultimo.pos.z];
 ---
 // colorin
 await R.hasta(rumbo('Habla con Colorín'), 60); { const p = H.M.capitan.pos, a = Math.atan2(p.x, -p.z) * 180 / Math.PI, r = Math.hypot(p.x, p.z), l = [], pt = (az, r) => [Math.sin(az * Math.PI / 180) * r, -Math.cos(az * Math.PI / 180) * r]; window.pt = pt; await ruta(Q.get('rumbo') === 'recto' ? [[-9.8, -9.8], [-6, -9], [1, -10.5], [4.6, -13.5], [6.8, -18.2]] : p.x > 0 ? [[5.6, 1], [5.4, -4.4], [4.6, -13.5], [6.8, -18.2]] : [[-6, -3.4], [1.4, -10.6], [4.6, -13.5], [6.8, -18.2]]); } await R.hasta(dicho('Has salido a buscarla'), 60); mirar(H.C.piezas.gente.colorin.punto); await R.corre(0.4); return esta();
@@ -94,7 +94,7 @@ for (let i = 0; i < 200 && !rumbo('Coge')(); i++) await R.corre(0.3); { const g 
 await R.usa(H.C.cosas.recuerdo.id, 30); await R.corre(1); return [esta(), H.M.usables().slice(0, 4).map(u => u.texto)];
 ---
 // llevar
-await R.usa('Llevártelo', 20).catch(() => R.tecla('keydown', 'KeyE')); R.tecla('keyup', 'KeyE'); await R.hasta(rumbo('Vuelve al campamento'), 90); return [esta(), H.C.partida.hecho('errante', 'recuerdo')];
+await R.usa('Llevártela', 20).catch(() => R.tecla('keydown', 'KeyE')); R.tecla('keyup', 'KeyE'); await R.hasta(rumbo('Vuelve al campamento'), 90); return [esta(), H.C.partida.hecho('errante', 'recuerdo')];
 ---
 // volver
 window.acasa = async (r, tope = 160) => { const t0 = R.t; R.tecla('keydown', 'KeyW'); if (corre) R.tecla('keydown', 'ShiftLeft'); try { while (Math.hypot(H.M.capitan.pos.x, H.M.capitan.pos.z) > r) { const p = H.M.capitan.pos; H.M.capitan.yaw = Math.atan2(p.x, p.z); H.M.capitan.pitch = 0; await R.corre(0.1); if (R.t - t0 > tope) throw new Error('no llega a casa ' + JSON.stringify(esta())); } } finally { R.tecla('keyup', 'KeyW'); R.tecla('keyup', 'ShiftLeft'); } }; await acasa(80); mirar(H.C.sonda); await R.corre(0.03); return [esta(), +H.C.cosas.marcha.lejos(H.M.capitan.pos).toFixed(2)];

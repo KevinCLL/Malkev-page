@@ -81,7 +81,7 @@ export const capitulo = {
 
   // ——— lo que el capítulo pone en el sitio ———
   preparar(S, { piezas }) {
-    const { alto, arena } = piezas, cap = S.capitan, sonda = crearSonda(S, 'errante', { en: { x: 40, y: alto(40, 60), z: 60, ry: 0 } }), gato = ponerGato(S, { en: { x: 2.4, y: 0, z: 26.4, ry: PI } }), recuerdo = crearRecuerdo(S, 'errante', { en: { x: 0, y: -40, z: 0 }, oculto: true, tam: 0.12, radio: 2.2 });
+    const { alto, arena } = piezas, cap = S.capitan, sonda = crearSonda(S, 'errante', { en: { x: 40, y: alto(40, 60), z: 60, ry: 0 } }), gato = ponerGato(S, { en: { x: 2.4, y: 0, z: 26.4, ry: PI } }), recuerdo = crearRecuerdo(S, 'errante', { en: { x: 0, y: -40, z: 0, e: 1.7 }, oculto: true, tam: 0.10, radio: 2.3, texto: 'Coger la brújula', textoLlevar: 'Llevártela a bordo', textoDejar: 'Dejarla en la arena' });
     const W = crearMaravillas(S, { arena, alto, cuerpos: piezas.cuerpos }), T = crearTeatro(S, piezas.teatro), farol = crearFarol(S), rodada = crearRodada(arena), marcha = crearMarcha(S, { sonda, alto, rodada }), camino = caminoDe(); sonda.visible = false;
     // su rumbo de hoy, ya hecho: las dos rodadas de cerca y el dibujo entero de lejos
     { const r = crearRodada(arena); for (const [x, z] of camino.todo) r.paso(x, z, 0.75); arena.rastro([camino.todo.map(([x, z]) => [x, z, 0.75, 0.9])]); arena.sube(); }
