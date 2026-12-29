@@ -21,7 +21,9 @@ const alreves = g => { const I = g.index.array; for (let i = 0; i < I.length; i 
 
 export async function ponPasillo(S) {
   const r = S.azar('pasillo'), P = (g, m, en, o = {}) => S.pieza(g, m, { en, zona, ...o }), yeso = { tipo: 'papel', color: '#a08c80', rugosidad: 0.96, grano: 0.35 };
-  S.zona(zona, { nombre: '', caja: [[XG - 1.1, -0.2, ZA - A - 1.9], [XT + 2, 6.8, Z0 + 0.02]], eco: 0.5, centro: [2, 1.6, ZA - A] });
+  // la caja abarca más que el pasillo, y por detrás de la casa también se anda: ahí se está fuera
+  const cabe = p => { let m = 1e9, q = COST[0]; for (const c of COST) { const d = (p.x - c.x) ** 2 + (p.z - c.z) ** 2; if (d < m) { m = d; q = c; } } return Math.abs((p.x - q.x) * q.dz - (p.z - q.z) * q.dx) < q.w / 2 + 0.2 && p.y < q.h + 0.3; };
+  S.zona(zona, { nombre: '', caja: [[XG - 1.1, -0.2, ZA - A - 1.9], [XT + 2, 6.8, Z0 + 0.02]], dentro: cabe, eco: 0.5, centro: [2, 1.6, ZA - A] });
   // suelo, paredes, techo y friso. Cada cosa, en una pieza que sigue la curva
   P(alreves(tira(() => [-1, -0.5, 0, 0.5, 1].map(q => [q, 0]))), { base: 'madera', color: porTrozos('#83604a', (x, y, z) => Math.floor(cual(x, z) / 0.52), 0.16), rugosidad: 0.55, grano: 0.3 }, {}, F); S.choque(caja(XT - XG + 6, 0.3, 7), { en: { x: (XT + XG) / 2, y: -0.15, z: Z0 - 3 }, suelo: 3 });
   for (const s of [-1, 1]) { const g = tira(c => [0.37, 0.52, 0.68, 0.84, 1].map(k => [s, c.h * k])), f = tira(c => [0, 0.19, 0.37].map(k => [s * 0.985, c.h * k])), m = tira(c => [[0.985, 0.352], [0.955, 0.352], [0.955, 0.376], [0.995, 0.376]].map(([a, b]) => [s * a, c.h * b])), z = tira(c => [[0.96, 0], [0.96, 0.05], [0.99, 0.05]].map(([a, b]) => [s * a, c.h * b])); for (const q of [g, f, m, z]) if (s > 0) alreves(q); P(g, { ...yeso, dosCaras: false }, {}, {}); P(f, { base: 'madera', color: porTrozos('#6657b6', (x, y, z2) => Math.floor(cual(x, z2) / 0.62), 0.1), rugosidad: 0.64, veta: 'y', grano: 0.12 }, {}, {}); for (const q of [m, z]) P(q, { base: 'madera', color: '#54479e', rugosidad: 0.62, grano: 0.1 }, {}, F); }

@@ -20,10 +20,7 @@ export async function abordar({ M, canvas, contenedor, salir, calidad, carga = n
   const alSonar = () => { for (const ms of [0, 250, 900, 2500]) setTimeout(() => { if (cerrada || !M.audio?.on) return; H.M.sonido.despierta(); if (window.AudioNave?.getState?.().room !== 'historia') M.audio.ambiente?.('historia'); }, ms); };
   const alCambiarAjuste = o => { const { sonido, ...resto } = o; guarda(resto); if (M.audio && boton && sonido !== M.audio.on) { boton.click(); alSonar(); } };
 
-  // Los mandos táctiles de la historia buscan su caja por la clase, y la primera que encontrarían es la de los de la nave: se les esconde el nombre mientras tanto.
-  const deLaNave = [...document.querySelectorAll('.cm-root')]; for (const e of deLaNave) e.classList.remove('cm-root');
-  try { H = crearHistoria({ lienzo: canvas, contenedor, calidad: nivel(calidad), tactil, audio, salir, alCambiarAjuste, textoSalir: 'Salir al pasillo' }); }
-  catch (e) { fueraCarga(0); throw e; } finally { for (const e of deLaNave) e.classList.add('cm-root'); }
+  try { H = crearHistoria({ lienzo: canvas, contenedor, calidad: nivel(calidad), tactil, audio, salir, alCambiarAjuste, textoSalir: 'Salir al pasillo' }); } catch (e) { fueraCarga(0); throw e; }
   const E = H.M; E.ponAjustes({ ...lee(), ...(M.audio ? { sonido: !!M.audio.on } : {}) }); E.sonido.despierta();
   quitar.push(M.audio?.onChange?.(si => { if (!cerrada) { E.sonido.calla(!si); if (si) alSonar(); } }));
   canvas.tabIndex = 0; canvas.setAttribute('aria-label', 'La historia, en 3D'); canvas.style.outline = 'none'; canvas.focus({ preventScroll: true });
