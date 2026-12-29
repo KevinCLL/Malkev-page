@@ -4,6 +4,7 @@
 //   const mar = await crearMar(S, cielo, { y: -0.8, … });  S.propio(mar.objeto);
 //   mar.altura(x, z, t)          a qué altura está el agua (para lo que flota)
 //   mar.nota(x, z, 'cian', 1)    un anillo de luz que se abre
+//   bordes: [{ x, z, r, hueco }]  lo redondo que flota (hueco: radio del agua de dentro) o { x, z, x2, z2, r }, un tramo
 //   GLSL_AGUA                    para que lo que está debajo (los cetáceos) se pierda en el azul
 import * as THREE from 'three';
 import { texturaRizos } from './comun/texturas.js';
@@ -32,7 +33,7 @@ void main(){ vec3 p=(modelMatrix*vec4(position,1.0)).xyz; float r=length(p.xz-uC
 
 const FRAG = /* glsl */`
 varying vec3 vP; varying vec3 vH; uniform float uTiempo,uAguaY,uCanto,uNubesF,uNoche; uniform vec3 uCam,uAguaClaro,uAguaHondo,uAguaLuz,uNubeLuz,uNubeSombra; uniform sampler2D uRizos,uNubes; uniform int uCero;
-uniform vec4 uCup[N_CUP]; uniform vec4 uCupF[N_CUP]; uniform vec4 uBorA[N_BOR]; uniform float uBorR[N_BOR]; uniform vec4 uLam[N_LAM]; uniform vec3 uLamC[N_LAM]; uniform vec4 uNota[8]; uniform vec3 uNotaC[8]; uniform vec4 uSala; uniform vec4 uSalaF; uniform vec3 uSalaC; uniform vec3 uCentro;
+uniform vec4 uCup[N_CUP]; uniform vec4 uCupF[N_CUP]; uniform vec4 uBorA[N_BOR]; uniform vec2 uBorR[N_BOR]; uniform vec4 uLam[N_LAM]; uniform vec3 uLamC[N_LAM]; uniform vec4 uNota[8]; uniform vec3 uNotaC[8]; uniform vec4 uSala; uniform vec4 uSalaF; uniform vec3 uSalaC; uniform vec3 uCentro;
 ${GLSL_CIELO}
 vec3 cieloRef(vec3 d){ vec3 c=cieloBase(d);
 #ifdef NUBES
@@ -46,7 +47,7 @@ void main(){
   vec2 r1=texture2D(uRizos,p*0.131+t*vec2(0.013,0.009)).xy-0.5,r2=texture2D(uRizos,p.yx*0.317-t*vec2(0.021,0.015)).xy-0.5,r3=texture2D(uRizos,p*0.0193+t*vec2(0.0021,-0.0016)).xy-0.5; vec4 tex=texture2D(uRizos,p*0.083+r2*0.05);
   float lj=1.0/(1.0+d*0.012); vec2 s=vH.xy+(r1*0.34+r2*0.26)*mix(0.35,1.0,lj)+r3*0.22; float dc=length(p-uCentro.xy);
   // bordes de lo que flota: remolinos, espuma y claridad de la espuma blanca que asoma por debajo
-  float bor=50.0; vec2 gb=vec2(0.0); if(dc<uCentro.z){ for(int i=uCero;i<N_BOR;i++){ vec2 a=uBorA[i].xy,b=uBorA[i].zw-a,q=p-a; float k=clamp(dot(q,b)/max(dot(b,b),1e-4),0.0,1.0); vec2 g=q-b*k; float l=length(g),e=l-uBorR[i]; if(e<bor){ bor=e; gb=g/max(l,1e-3); } } }
+  float bor=50.0; vec2 gb=vec2(0.0); if(dc<uCentro.z){ for(int i=uCero;i<N_BOR;i++){ vec2 a=uBorA[i].xy,b=uBorA[i].zw-a,q=p-a; float k=clamp(dot(q,b)/max(dot(b,b),1e-4),0.0,1.0); vec2 g=q-b*k; float l=length(g),e=l-uBorR[i].x; if(l<uBorR[i].y){ e=uBorR[i].y-l; g=-g; } if(e<bor){ bor=e; gb=g/max(l,1e-3); } } }
   float cerca=exp(-max(bor,0.0)*0.55); s+=gb*sin(bor*4.2-t*2.3)*0.10*cerca*lj;
   vec3 N=normalize(vec3(-s.x,1.0,-s.y));
   if(!gl_FrontFacing){ // desde debajo: la ventana de luz y, fuera de ella, el azul que se refleja en sí mismo
@@ -70,15 +71,15 @@ void main(){
 }`;
 
 export async function crearMar(S, cielo, op = {}) {
-  const o = { y: -0.8, centro: [0, 0], calma: 48, alcance: 90, olas: 1, claro: '#2f7fa8', hondo: '#0f2d5c', cupulas: [], bordes: [], lamparas: [], sala: null, ...op }, uc = cielo.uniformes, n = (a, m) => Math.max(m, a.length), A = 184, R = 104;
-  const pos = [0, 0, 0], idx = []; for (let i = 1; i <= R; i++) { const r = i <= 56 ? i * 1.15 : 64.4 * 1.115 ** (i - 56); for (let k = 0; k < A; k++) { const a = (k + (i & 1) * 0.5) / A * Math.PI * 2; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); } }
+  const o = { y: -0.8, centro: [0, 0], calma: 48, alcance: 90, olas: 1, claro: '#2f7fa8', hondo: '#0f2d5c', cupulas: [], bordes: [], lamparas: [], sala: null, ...op }, uc = cielo.uniformes, n = (a, m) => Math.max(m, a.length), A = 150, R = 88;
+  const pos = [0, 0, 0], idx = []; for (let i = 1; i <= R; i++) { const r = i <= 48 ? i * 1.35 : 64.8 * 1.13 ** (i - 48); for (let k = 0; k < A; k++) { const a = (k + (i & 1) * 0.5) / A * Math.PI * 2; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); } }
   for (let k = 0; k < A; k++) idx.push(0, 1 + (k + 1) % A, 1 + k); for (let i = 1; i < R; i++) for (let k = 0; k < A; k++) { const a = 1 + (i - 1) * A + k, b = 1 + (i - 1) * A + (k + 1) % A, c = 1 + i * A + k, d = 1 + i * A + (k + 1) % A; i & 1 ? idx.push(a, b, c, b, d, c) : idx.push(a, d, c, a, b, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const V4 = () => new THREE.Vector4(0, -999, 0, 0), T = 9.81 * 0.94, ola = OLAS.map(([a, L, h, f]) => { const k = Math.PI * 2 / L; return { x: Math.cos(a) * k, z: Math.sin(a) * k, a: h * o.olas, w: Math.sqrt(T * k), f }; });
   const lamp = o.lamparas.slice(0, 14), cup = o.cupulas.slice(0, 12), bor = o.bordes.slice(0, 24), NC = n(cup, 1), NB = n(bor, 1), NL = n(lamp, 1), sala = o.sala;
   const u = { ...uc, uOla: { value: ola.map((q) => new THREE.Vector4(q.x, q.z, q.a, q.w)) }, uFase: { value: ola.map((q) => q.f) }, uCalma: { value: new THREE.Vector3(o.centro[0], o.centro[1], o.calma) }, uCentro: { value: new THREE.Vector3(o.centro[0], o.centro[1], o.alcance) }, uAguaY: { value: o.y }, uAguaClaro: op.claro ? { value: C(o.claro) } : uc.uAguaClaro || { value: C(o.claro) }, uAguaHondo: op.hondo ? { value: C(o.hondo) } : uc.uAguaHondo || { value: C(o.hondo) }, uAguaLuz: uc.uAguaLuz || { value: C(o.luz || '#ffffff').clone() }, uRizos: { value: texturaRizos() }, uCanto: { value: 1 }, uNoche: { value: 0 }, uCero: { value: 0 },
-    uCup: { value: Array.from({ length: NC }, V4) }, uCupF: { value: Array.from({ length: NC }, () => new THREE.Vector4(1, 0, 0, 0)) }, uBorA: { value: Array.from({ length: NB }, () => new THREE.Vector4(1e4, 1e4, 1e4, 1e4)) }, uBorR: { value: new Array(NB).fill(0) }, uLam: { value: Array.from({ length: NL }, V4) }, uLamC: { value: Array.from({ length: NL }, () => new THREE.Color(0, 0, 0)) }, uNota: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uNotaC: { value: Array.from({ length: 8 }, () => new THREE.Color(0, 0, 0)) },
+    uCup: { value: Array.from({ length: NC }, V4) }, uCupF: { value: Array.from({ length: NC }, () => new THREE.Vector4(1, 0, 0, 0)) }, uBorA: { value: Array.from({ length: NB }, () => new THREE.Vector4(1e4, 1e4, 1e4, 1e4)) }, uBorR: { value: Array.from({ length: NB }, () => new THREE.Vector2()) }, uLam: { value: Array.from({ length: NL }, V4) }, uLamC: { value: Array.from({ length: NL }, () => new THREE.Color(0, 0, 0)) }, uNota: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uNotaC: { value: Array.from({ length: 8 }, () => new THREE.Color(0, 0, 0)) },
     uSala: { value: new THREE.Vector4(sala?.x ?? 1e5, 0, sala?.z ?? 1e5, sala?.r ?? 0) }, uSalaF: { value: new THREE.Vector4(sala?.alto ?? 10, sala?.ojo ?? 2, 0, 0) }, uSalaC: { value: C(sala?.color || '#c79a78').clone().multiplyScalar(sala?.fuerza ?? 1) } };
-  cup.forEach((q, i) => { u.uCup.value[i].set(q.x, q.y ?? 0, q.z, q.r); u.uCupF.value[i].set(q.h ?? q.r, q.luz ?? 0.12, 0, 0); }); bor.forEach((q, i) => { u.uBorA.value[i].set(q.x, q.z, q.x2 ?? q.x, q.z2 ?? q.z); u.uBorR.value[i] = q.r; }); lamp.forEach((q, i) => { u.uLam.value[i].set(q.x, q.y, q.z, q.fuerza ?? 1); u.uLamC.value[i].copy(C(q.color || '#ffd499')); });
+  cup.forEach((q, i) => { u.uCup.value[i].set(q.x, q.y ?? 0, q.z, q.r); u.uCupF.value[i].set(q.h ?? q.r, q.luz ?? 0.12, 0, 0); }); bor.forEach((q, i) => { u.uBorA.value[i].set(q.x, q.z, q.x2 ?? q.x, q.z2 ?? q.z); u.uBorR.value[i].set(q.r, q.hueco ?? 0); }); lamp.forEach((q, i) => { u.uLam.value[i].set(q.x, q.y, q.z, q.fuerza ?? 1); u.uLamC.value[i].copy(C(q.color || '#ffd499')); });
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, defines: { N_CUP: NC, N_BOR: NB, N_LAM: NL, ...(uc.uNubes.value ? { NUBES: 1 } : {}) }, transparent: true, depthWrite: true, side: THREE.DoubleSide })); m.position.set(o.centro[0], o.y, o.centro[1]); m.frustumCulled = false; m.renderOrder = 2; m.name = 'mar'; let sig = 0;
   const calma = (x, z) => { const r = Math.hypot(x - o.centro[0], z - o.centro[1]), t = Math.max(0, Math.min(1, (r - o.calma) / (o.calma * 2))); return 0.32 + 0.68 * t * t * (3 - 2 * t); };
   return {

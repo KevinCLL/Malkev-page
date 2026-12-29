@@ -198,3 +198,10 @@ export const boveda = (R, H, y0) => (x, y, z) => { const p = Math.hypot(x, z), v
 
 /** Hueco de puerta con arco de medio punto. Se mide en su propio sistema: x a los lados, y arriba, z a través. Devuelve la distancia en el plano. */
 export const vano = (ancho, alto) => (x, y) => { const r = ancho / 2, h = alto - r; return y > h ? Math.hypot(x, y - h) - r : Math.max(Math.abs(x) - r, -y - 4); };
+
+/** Retuerce una geometría con f(V) → V y rehace sus normales. Para que dos cosas hechas con el mismo molde no se parezcan. */
+export function deformar(g, f) {
+  if (!f || !g) return g; const c = g.clone(), P = c.attributes.position, N = c.attributes.normal, p = V(), n = V(), a = V(), b = V(), q = V(), r = V(), u = V(), w = V(), e = 0.004;
+  for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i); a.set(Math.abs(n.y) > 0.9 ? 1 : 0, Math.abs(n.y) > 0.9 ? 0 : 1, 0).cross(n).normalize(); b.crossVectors(n, a); q.copy(f(u.copy(p).addScaledVector(a, e))); q.sub(f(u.copy(p).addScaledVector(a, -e))); r.copy(f(u.copy(p).addScaledVector(b, e))); r.sub(f(u.copy(p).addScaledVector(b, -e))); w.crossVectors(q, r).normalize(); if (!(w.lengthSq() > 0.5)) w.copy(n); const s = f(u.copy(p)); P.setXYZ(i, s.x, s.y, s.z); N.setXYZ(i, w.x, w.y, w.z); }
+  c.boundingBox = c.boundingSphere = null; return c;
+}
