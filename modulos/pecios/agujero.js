@@ -34,3 +34,13 @@ export function crearAgujero(S, { centro, radio = 3, zona = '' }) {
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ vertexShader: HALO, fragmentShader: HALOF, uniforms: uni, toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halo.frustumCulled = false;
   S.propio(malla, { zona }); S.propio(halo, { zona }); return { malla, halo, centro: C, radio, aviva(v) { uAviva.value = v; }, pon(t) { uni.uRuido.value = t; } };
 }
+
+/** El mismo agujero sin sitio alrededor, para verlo desde la cabina: un objeto de radio 1 que se puede mover, girar y agrandar. */
+export function agujeroSuelto() {
+  const n = 64, D = new Uint8Array(n * n * 4), az = Array.from({ length: 3 }, (_, k) => { let r = 7 + k * 31; const m = 5 << k, l = Array.from({ length: m * m }, () => (r = (r * 16807) % 2147483647) / 2147483647); return (x, y) => { const a = x * m, b = y * m, i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, e = u * u * (3 - 2 * u), f = v * v * (3 - 2 * v), q = (p, w) => l[(p % m) + (w % m) * m]; return (q(i, j) * (1 - e) + q(i + 1, j) * e) * (1 - f) + (q(i, j + 1) * (1 - e) + q(i + 1, j + 1) * e) * f; }; });
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = az[0](x / n, y / n) * .55 + az[1](x / n, y / n) * .3 + az[2](x / n, y / n) * .15; D.fill(255 * v, (y * n + x) * 4, (y * n + x) * 4 + 4); }
+  const tex = new THREE.DataTexture(D, n, n); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+  const C = new THREE.Vector3(), u = value => ({ value }), uni = { uCentro: u(C), uRadio: u(1), uT: u(0), uAviva: u(0), uRuido: u(tex) }, t0 = performance.now(), g = new THREE.Group();
+  const malla = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 26), new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: uni, toneMapped: false })), halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ vertexShader: HALO, fragmentShader: HALOF, uniforms: uni, toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halo.frustumCulled = false;
+  malla.onBeforeRender = halo.onBeforeRender = () => { const e = malla.matrixWorld.elements; C.setFromMatrixPosition(malla.matrixWorld); uni.uRadio.value = Math.hypot(e[0], e[1], e[2]); uni.uT.value = (performance.now() - t0) / 1000; }; g.add(malla, halo); return g;
+}
