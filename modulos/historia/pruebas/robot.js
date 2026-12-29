@@ -4,6 +4,7 @@
 //   await R.hasta(() => condición, 60)    hasta que pase algo o se acabe el tiempo (entonces da error, con lo que se veía)
 //   await R.anda([[x, z], …])             camina de verdad, con las teclas, por esos puntos · R.anda(punto)
 //   await R.usa('id' | 'texto')           se vuelve hacia lo que se usa, espera a que salga su letrero y pulsa E (lo mantiene si hace falta)
+//   await R.sintoniza(0.42)               sentado a la radio, lleva la aguja a ese punto del dial y espera a que se oiga
 //   R.dicho → todo lo que se ha dicho     R.paso() → en qué paso del capítulo está
 const D = ms => new Promise(r => setTimeout(r, ms));
 export function crearRobot(H, { elige = () => 0, prisa = true } = {}) {
@@ -17,5 +18,7 @@ export function crearRobot(H, { elige = () => 0, prisa = true } = {}) {
   /** Camina con la W, girando hacia cada punto. Si se queda atascado da error y dice dónde. */
   R.anda = async (l, { corre = false, cerca = 0.45, tope = 40 } = {}) => { if (!Array.isArray(l)) l = [[l.x, l.z]]; else if (typeof l[0] === 'number') l = [l]; e('keydown', 'KeyW'); if (corre) e('keydown', 'ShiftLeft'); try { for (const [x, z] of l) { const t0 = R.t; let q = R.t, px = 1e9, pz = 0; for (;;) { const p = M.capitan.pos, d = Math.hypot(x - p.x, z - p.z); if (d < cerca) break; if (R.t - q > 2.5) { if (!M.hud.conversando && !M.enCharla && Math.hypot(px - p.x, pz - p.z) < 0.15) throw new Error(`atascado de camino a ${x.toFixed(2)}, ${z.toFixed(2)}: ${JSON.stringify(cuadro())}`); px = p.x; pz = p.z; q = R.t; } if (R.t - t0 > tope) throw new Error(`no llega a ${x.toFixed(2)}, ${z.toFixed(2)}: ${JSON.stringify(cuadro())}`); M.capitan.yaw = Math.atan2(-(x - p.x), -(z - p.z)); M.capitan.pitch = 0; await uno(1 / 30); if (++n % 12 === 0) await D(0); } } } finally { e('keyup', 'KeyW'); e('keyup', 'ShiftLeft'); } };
   R.usa = async (que, tope = 20) => { const t0 = R.t, ve = () => M.usables().find(u => u.id === que || u.texto.includes(que)); for (;;) { const u = ve(); if (u) { R.mira(u.x, u.y, u.z); await uno(1 / 30); if (M.mirando && (M.mirando.id === u.id)) { const m = M.mirando; e('keydown', 'KeyE'); if (m.mantener > 0) for (let t = 0; t < m.mantener + 0.2; t += 1 / 30) { R.mira(u.x, u.y, u.z); await uno(1 / 30); } e('keyup', 'KeyE'); await uno(1 / 30); return u.texto; } } else await uno(1 / 30); if (++n % 12 === 0) await D(0); if (R.t - t0 > tope) throw new Error(`no puede usar «${que}»: ${JSON.stringify(cuadro())}`); } };
+  /** Gira la aguja de la radio hasta `d` (0..1), con el mismo mando que la mano, y espera a que la señal se fije. */
+  R.sintoniza = async (d, tope = 40) => { const t0 = R.t; R.calla = true; try { while (H.sintonia && !M.hud.habla) { const e = d - H.sintonia.d; M.desvia?.(-Math.max(-0.05, Math.min(0.05, e)) / 0.15 * 0.5, 0); await uno(1 / 30); if (++n % 12 === 0) await D(0); if (R.t - t0 > tope) throw new Error(`la radio no coge nada en ${d}: va por ${H.sintonia?.d.toFixed(3)}`); } } finally { R.calla = false; } };
   R.pulsa = pulsa; R.tecla = e; return R;
 }

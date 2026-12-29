@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Las trece sondas</title>
+<meta name="claude:search" content="Juego de exploración en 3D y en primera persona, en español, que se juega en el navegador. Se sintoniza una radio antigua a bordo de una nave, se viaja a sitios pequeños y se recorren a pie para encontrar sondas perdidas. Sin combate, sin prisas y sin poder perder: una aventura narrativa tranquila, de las de pasear y mirar. Portada oscura en violeta y ámbar, con una radio de madera bajo un ojo de buey.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#07050f">
+<link rel="stylesheet" href="/letras/letras.css">
+<style>
+:root{--void:#07050f;--hull:#151026;--line:#46386f;--text:#e9e2ff;--muted:#b3a7dc;--accent:#b59bff;--glow:#7fd6ff;--amber:#ffc27a}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--void);color:var(--text);overflow:hidden}
+body{font:400 17px/1.5 "Exo 2",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+#caja{position:fixed;inset:0;visibility:hidden}#caja.on{visibility:visible}#caja canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+#portada{position:fixed;inset:0;overflow:auto;z-index:10;background:var(--void);transition:opacity .7s;display:grid}#portada.fuera{opacity:0;pointer-events:none}#portada[hidden]{display:none}
+#portada img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:78% 50%}
+#portada::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(7,5,15,.93) 0,rgba(7,5,15,.8) 30%,rgba(7,5,15,.12) 62%,rgba(7,5,15,0) 100%)}
+.lado{position:relative;z-index:2;align-self:center;max-width:min(560px,100%);padding:max(28px,env(safe-area-inset-top,0px)) max(5vw,22px) max(28px,env(safe-area-inset-bottom,0px)) max(6vw,22px,env(safe-area-inset-left,0px))}
+h1{margin:0;font:500 clamp(36px,5vw,60px)/1.05 "Exo 2",system-ui,sans-serif;letter-spacing:-.01em;text-wrap:balance}
+.lado>p{margin:18px 0 0;max-width:33em;text-wrap:pretty}
+ol{list-style:none;display:flex;gap:clamp(5px,1vw,11px);margin:28px 0 0;padding:0}ol li{width:14px;height:14px;border-radius:50%;background:#1d1533;border:1.5px solid #5a4a88}ol li.si{background:var(--amber);border-color:#ffe3bd;box-shadow:0 0 14px 2px rgba(255,180,90,.55)}
+#van{margin-top:9px;color:var(--muted);font-size:16px}
+.fila{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+button{font:600 17px/1.2 "Exo 2",system-ui,sans-serif;color:var(--text);min-height:48px;padding:11px 24px;border-radius:999px;border:1px solid var(--line);background:var(--hull);cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--accent)}button:focus-visible{outline:2px solid var(--glow);outline-offset:3px}button[disabled]{opacity:.6;cursor:default}button.pri{background:var(--accent);border-color:var(--accent);color:#0c0718;min-width:160px}button.pri:hover{background:#c9b5ff}
+.mandos{display:flex;flex-wrap:wrap;gap:8px 18px;margin:26px 0 0;padding:0;font-size:15.5px;color:#d3c9f2}.mandos span{white-space:nowrap}kbd{display:inline-block;min-width:25px;padding:3px 7px;margin-right:4px;border:1px solid var(--line);border-radius:6px;background:#1a1330;color:var(--glow);font:600 13px/1.3 "JetBrains Mono",ui-monospace,monospace;text-align:center}
+.lado .nota{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:15.5px}
+#mal{color:#ffd9a8}[hidden]{display:none!important}
+@media(max-width:900px) and (orientation:portrait){#portada img{height:55%;object-position:84% 40%}#portada::before{background:linear-gradient(180deg,rgba(7,5,15,0) 0,rgba(7,5,15,0) 30%,rgba(7,5,15,.86) 48%,#07050f 55%)}.lado{align-self:end}.lado>p{margin-top:12px}ol{margin-top:20px}.fila{margin-top:18px}.mandos,.lado .nota{margin-top:16px}}
+@media(max-height:480px){h1{font-size:32px}.lado>p{margin-top:8px;font-size:15.5px}ol{margin-top:12px}.fila{margin-top:12px}.mandos{margin-top:12px}.lado .nota{margin-top:10px;padding-top:8px}.lado{padding-block:12px}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
+</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script></head>
+<body>
+<main id="portada"><picture><source media="(max-width:900px)" srcset="./portada/cuarto-m.jpg"><img src="./portada/cuarto.jpg" alt="Una radio de madera encendida bajo un ojo de buey, con un planeta con anillos al otro lado del cristal"></picture>
+<div class="lado"><h1>Las trece sondas</h1>
+<p>La Malkevnia lleva toda la vida oyendo ruido. Esta noche, en la radio vieja del cuarto de escucha, el ruido ha dicho algo.</p>
+<ol id="luces" aria-hidden="true"></ol><p id="van" hidden></p>
+<div class="fila"><button class="pri" id="entra" type="button" disabled>Cargando…</button><button id="nueva" type="button" hidden>Empezar de nuevo</button></div>
+<p id="mal" role="alert" hidden></p>
+<div class="mandos" id="mandos"></div>
+<p class="nota" id="nota">Versión de prueba. Los demás capítulos irán llegando a este enlace. Lo que lleves hecho se guarda en este navegador.</p></div></main>
+<div id="caja"></div>
+<script>
+{ const mal = document.getElementById('mal'), entra = document.getElementById('entra'); window.avisaPortada = t => { mal.textContent = t; mal.hidden = !t; };
+  // si falta una pieza, ningún módulo llega a correr: esto lo cuenta igual
+  addEventListener('error', e => { if (e.target instanceof HTMLScriptElement || (!window.portadaLista && e.message)) { window.avisaPortada('Falta una pieza por llegar. Mira la conexión y vuelve a cargar la página.'); entra.textContent = 'Volver a cargar'; entra.disabled = false; entra.onclick = () => location.reload(); } }, true);
+  if (!HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) { window.avisaPortada('Este navegador es demasiado antiguo para el 3D. Con un Chrome, Firefox o Safari al día funciona.'); entra.textContent = 'No se puede abrir'; } }
+</script>
+<script type="module" src="./pagina.js"></script>
+</body></html>

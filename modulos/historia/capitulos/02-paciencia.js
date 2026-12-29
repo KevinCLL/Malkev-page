@@ -11,7 +11,7 @@ const LINTERNA = tactil => tactil ? 'Aquí se acaba la luz. El botón de la luz 
 export const capitulo = {
   id: 'paciencia', n: 2, titulo: 'Piedra 1', sonda: 'paciencia', recuerdo: 'paciencia',
   senal: { get texto() { return `Piedra 1, medición ${punto(medidas())}: igual.`; }, dial: 0.14 },
-  mundo: { nombre: 'Ceniza', donde: 'Lirael · polo norte', aspecto: { tipo: 'roca', a: '#2b2a30', b: '#75717a', c: '#b8b2ac', bandas: 0, nubes: 0, mar: 0, hielo: 0, luces: 0, anillo: 0 } },
+  mundo: { nombre: 'Ceniza', donde: 'Lirael · polo norte', aspecto: { a: '#2b2a30', b: '#75717a', c: '#b8b2ac', aire: false, relieve: 1, crateres: 14 } },
   sitio: () => import('../sitios/ceniza.js'), luz: new URL('../sitios/ceniza.luz.json', import.meta.url).href,
 
   // ——— a bordo ———

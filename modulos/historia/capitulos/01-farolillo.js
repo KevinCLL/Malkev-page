@@ -11,7 +11,7 @@ const HZ = [1318.5, 1046.5, 880];
 export const capitulo = {
   id: 'farolillo', n: 1, titulo: 'La luz de la escalera', sonda: 'farolillo', recuerdo: 'farolillo',
   senal: { texto: 'Ya enciendo yo hasta que vuelvan.', dial: 0.42 },
-  mundo: { nombre: 'Telmo', donde: 'Los Pliegues · hoja Lavun · panel 5', aspecto: { tipo: 'niebla', a: '#2a2150', b: '#6f5cc0', c: '#a48bff', anillo: 0 } },
+  mundo: { nombre: 'Telmo', donde: 'Los Pliegues · hoja Lavun · panel 5', aspecto: { a: '#241b46', b: '#5d4bab', c: '#a48bff', nubes: 0.8, bandas: 0.35, aire: '#b9a6ff', relieve: 0.2 } },
   sitio: () => import('../sitios/telmo.js'), luz: new URL('../sitios/telmo.luz.json', import.meta.url).href,
 
   // ——— a bordo ———

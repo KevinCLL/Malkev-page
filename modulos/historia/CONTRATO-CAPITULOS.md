@@ -1,6 +1,6 @@
 # Cómo se escribe un capítulo
 
-Versión 1.1 · 29 de diciembre de 2026 · con el motor 0.6. El ejemplo que funciona de principio a fin es `capitulos/01-farolillo.js`: cópialo y cambia lo de dentro.
+versión 1.2 · 29 de diciembre de 2026 · con el motor 0.6. El ejemplo que funciona de principio a fin es `capitulos/01-farolillo.js`: cópialo y cambia lo de dentro.
 
 > El guion (`GUION.md`, `GUION-FINAL.md`) destripa la historia. Nada de lo que pasa en un capítulo se le cuenta a Malkev, ni en el chat ni en la descripción de nada: que lo descubra jugando.
 
@@ -148,3 +148,13 @@ Copia a `/mnt/project-files/modulos/historia/` tu capítulo y lo que toque de tu
 - Hielo nuevo en `motor/detalle.js`.
 - `cuerpo.recorre([puntos], { v, alPasar(i) })`: una sonda va por varios puntos sin pararse (escaleras, senderos). `sonda.ve(p)` sigue siendo recta.
 - `M.leer({ dibujo })`: un papel con un lienzo.
+
+## 10. Lo nuevo del motor en la 0.6
+
+- `S.manda(f)` · `S.manda(null)`: los mandos pasan a otra cosa. El capitán ni anda ni gira la cabeza y cada fotograma llama a `f(dt, { x, y, dx, dy })`: `x`, `y` son los de andar (de −1 a 1) y `dx`, `dy`, lo que se ha movido el ratón o el dedo desde la vez anterior, en radianes (derecha y abajo, positivos). La E sigue como siempre. En pausa no se llama; al cambiar de sitio se suelta sola.
+- `S.campo(grados, seg)` · `S.campo(null, seg)`: estrecha poco a poco lo que abarca la cámara, y la devuelve. Aguanta los cambios de tamaño de la ventana y se suelta al cambiar de sitio.
+- `S.pantalla({ …, mate: { grupo, rugosidad } })`: una pantalla que además recibe la luz del sitio.
+- La linterna ya no quema lo que está a menos de un metro.
+- Sentarse con la W pulsada no levanta al capitán, y lo que se coge mirando hacia abajo sale de frente (los dos, de Paciencia).
+- `mundo.aspecto` (apartado 6): además, `aire: false` si no tiene, `relieve` (0 a 1) y `crateres` (hasta 14). El viaje ya funciona: `capitulo.html?cap=…&viaje=1`.
+- `R.sintoniza(dial)` en `pruebas/robot.js`, para llegar desde la radio: `capitulo.html?cuarto=1`.

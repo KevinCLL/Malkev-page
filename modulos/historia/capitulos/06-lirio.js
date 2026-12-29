@@ -92,7 +92,7 @@ export const capitulo = {
     // 2 · el mostrador: un libro que vuelve en mano
     await C.paso('mostrador', async () => {
       C.rumbo('Deja el libro de Ada en el mostrador.'); C.pistas([[40, 'ada', 'El mostrador está al fondo, a la derecha. Tiene una lámpara verde.'], [85, 'ada', 'Encima, al lado del timbre. En la ranura no, por favor.']]);
-      C.deCamino([{ cerca: 'atril', radio: 7, di: dice(COMENTA, 'Botas. Qué bien suenan. Hacía sesenta ciclos que no entraban unas.') }]);
+      C.deCamino([{ cerca: 'atril', radio: 7, di: dice(COMENTA, 'Botas. Qué bien suenan. Hacía siete ciclos que no entraban unas.') }]);
       await C.toque({ id: 'libro-ada', en: puntos.apoyo, texto: 'Dejar el libro de Ada', radio: 2.1, tol: 0.5 }); C.rumbo(null); C.deCamino(null); await deLaMano(cosas.deAda, piezas.apoyo); S.sonido.golpe({ tipo: 'madera', en: puntos.apoyo, fuerza: 0.35 }); await C.espera(0.7); piezas.delOtroPolo(1, 3);
       await C.charla([1.2,
         ...dice(ORDENA, 'Carné de Ada. «La puntualidad. Una historia breve». Vencía en el 1015.'), ['ada', 'Se me hizo larga.'],

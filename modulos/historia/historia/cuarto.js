@@ -39,6 +39,7 @@ function holograma(S, M, id, p) {
   S.alAcabar(() => h.dispose()); return a;
 }
 
+const CUANTAS = ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce'];
 export async function abreCuarto(H, { monta, cargaCapitulo, viene = null }) {
   const { M, P } = H, { hud } = M, d = P.d, yo = P.cap('cuarto'), tactil = M.tactil;
   const primera = d.prologo < 1, vuelve = viene && P.fin(viene) && !P.cap(viene).vuelta ? viene : null, puede = id => P.abierto(id) && !!de(id).listo, quedan = () => CAPITULOS.filter(c => puede(c.id) && !P.fin(c.id));
@@ -77,16 +78,16 @@ export async function abreCuarto(H, { monta, cargaCapitulo, viene = null }) {
   const puedeSentarse = () => listaRadio.ya && !M.capitan.sentado; asiento.cuando = puedeSentarse; S.usar({ id: 'radio-2', en: puntos.radio, texto: 'Sentarse a la radio', radio: 2, tol: 0.5, cuando: puedeSentarse, hacer: () => asiento.hacer() });
   let giro = 0, tecla = 0, turno = 0;
   /** Deja la radio como estaba antes de sentarse. */
-  function apaga() { turno++; if (X) yo.estado.d = X.d; X = null; M.desvia = M.alGirar = M.alDejar = null; M.atado = false; hud.quitaFicha(); radio.viva(false); luz('radio', 0.55); estatica.fuerza(0, 0.5); nana.solo(null); nana.fuerza(0.8, 2); }
+  function apaga() { turno++; if (X) yo.estado.d = X.d; X = H.sintonia = null; M.desvia = M.alGirar = M.alDejar = null; M.atado = false; hud.quitaFicha(); radio.viva(false); luz('radio', 0.55); estatica.fuerza(0, 0.5); nana.solo(null); nana.fuerza(0.8, 2); }
   async function busca() {
-    const mio = ++turno, l = CAPITULOS.map(c => ({ id: c.id, dial: c.dial, modo: c.modo, texto: textoDe(c), abierta: puede(c.id) })); X = crearSintonia(l, { d: yo.estado.d ?? 0.5 }); giro = tecla = 0; M.atado = true; radio.viva(true); luz('radio', 1, 0.5); nana.fuerza(0.22, 0.6); S.sonido.golpe({ tipo: 'madera', en: puntos.radio, fuerza: 0.35, hz: 2.4 }); C.rumbo(null);
+    const mio = ++turno, l = CAPITULOS.map(c => ({ id: c.id, dial: c.dial, modo: c.modo, texto: textoDe(c), abierta: puede(c.id) })); X = H.sintonia = crearSintonia(l, { d: yo.estado.d ?? 0.5 }); giro = tecla = 0; M.atado = true; radio.viva(true); luz('radio', 1, 0.5); nana.fuerza(0.22, 0.6); S.sonido.golpe({ tipo: 'madera', en: puntos.radio, fuerza: 0.35, hz: 2.4 }); C.rumbo(null);
     M.desvia = a => { giro -= a * 0.15; }; M.alGirar = n => { giro += n * 0.0024; }; M.alDejar = () => M.capitan.levanta();
     hud.ficha({ titulo: 'La radio', texto: tactil ? 'Desliza el dedo hasta que se cierre el ojo verde.' : 'Mueve el ratón, o usa A y D, hasta que se cierre el ojo verde.', botones: [['Dejarlo', 'Q', () => M.capitan.levanta()]] });
     let ayuda = 0, dicho = 0, clic = X.d, antes = null;
     await C.hasta(dt => {
       if (mio !== turno) return true; const o = M.mandos.orden?.x || 0; tecla = o ? Math.min(1, tecla + dt / 1.3) : 0; giro += o * dt * (0.012 + 0.2 * tecla * tecla); X.paso(dt, lim(giro, -0.05, 0.05)); giro = 0; radio.aguja(X.d); radio.ojo(1 - 0.97 * X.k * (X.senal?.abierta ? 1 : 0.4) - 0.03 * Math.random()); if (Math.abs(X.d - clic) > 0.01) { clic = X.d; S.sonido.ruido({ hz: 3800, q: 3, dura: 0.012, fuerza: 0.014, en: puntos.radio }); }
       const s = X.senal; estatica.fuerza(0.5 * X.ruido, 0.15); if (s && s.modo !== 'callada') nana.solo(s.id, X.k * (s.abierta ? 1 : 0.22)); else nana.solo(null); if (s?.abierta && s !== antes) nana.desde(3); antes = s?.abierta ? s : null;
-      ayuda += dt; if (ayuda > 38 && !hud.habla && dicho < 3) { ayuda = 0; dicho++; const q = quedan(); if (q.length) C.radio([['vega', manera(q)]]); } return !!X.fija;
+      ayuda += dt; if (ayuda > 38 && !hud.habla && dicho < 3) { ayuda = 0; dicho++; const q = quedan(); if (q.length) C.radio([['vega', manera(q)]]); else if (hechos() < 13 && dicho === 1) C.radio([['ada', 'Hoy solo se entienden las que ya encontraste. Siguen ahí, por si quieres ir de visita.']]); } return !!X.fija;
     });
     if (mio === turno && X?.fija) await capta(X.fija, mio);
   }
@@ -95,7 +96,7 @@ export async function abreCuarto(H, { monta, cargaCapitulo, viene = null }) {
     M.desvia = M.alGirar = M.alDejar = null; hud.quitaFicha(); radio.ojo(0.02); estatica.fuerza(0.03, 0.3); yo.estado.d = X.d; S.sonido.golpe({ tipo: 'metal', en: puntos.radio, fuerza: 0.2, hz: 3 }); const c = de(id), pide = cargaCapitulo(id); await C.espera(0.9); if (mio !== turno) return;
     await C.decir(id, textoDe(c)); const cap = await C.vivo(pide); if (mio !== turno) return; if (!cap) { await C.charla([['ada', 'Se ha cortado. Vuelve a intentarlo dentro de un rato.', { gesto: 'duda' }]]); X.suelta(); return busca(); }
     let r = 0;
-    if (P.fin(id)) r = await C.elige('vega', `${quienSonda(id).nombre} sigue donde la dejaste. ¿Le hacemos una visita?`, ['Vamos', 'Hoy no']);
+    if (P.fin(id)) r = await C.elige('vega', `${quienSonda(id).nombre} sigue donde siempre. ¿Le hacemos una visita?`, ['Vamos', 'Hoy no']);
     else { if (!P.empezado(id)) await C.con(cap, () => cap.pista?.(C)); else await C.charla([['vega', 'Allí se quedó todo como estaba. La Libélula, también.']]); d.actual = id; P.guarda(); if (d.prologo < 2) { d.prologo = 2; P.guarda(); } r = await C.elige('vega', '¿Bajamos al hangar?', ['Vamos', 'Un momento']); }
     if (r === 0) return hangar(id); if (mio === turno) M.capitan.levanta(); if (d.actual) rumbo();
   }
@@ -140,12 +141,13 @@ export async function abreCuarto(H, { monta, cargaCapitulo, viene = null }) {
   /** Lo que se va sabiendo con unas cuantas encontradas. */
   async function hito(n) {
     const listas = quedan().length;
-    if (n === 1) await C.charla(listas ? [['ada', 'Con esa en su sitio, las demás se oyen mejor. Cinco, por lo menos.'], ['vega', 'Cada una en un rincón del dial. Elige tú. Van todas a la misma prisa.']] : [['ada', 'Las otras doce aún llegan rotas. Yo sigo escuchando. Vuelve otro día.']]);
+    if (n === 1 && listas) await C.charla([['ada', listas > 4 ? 'Con esa en su sitio, las demás se oyen mejor. Cinco, por lo menos.' : `Con esa en su sitio, ${listas > 1 ? `${CUANTAS[listas]} se oyen` : 'otra se oye'} mejor. Las demás aún llegan rotas.`], listas > 1 ? ['vega', 'Cada una en un rincón del dial. Elige tú. Van todas a la misma prisa.'] : ['vega', 'Está en su rincón del dial. Cuando quieras.']]);
     else if (n === 3) await C.charla([['ada', 'He puesto las trece frases en fila. No me parecen despedidas.', { gesto: 'duda' }], ['vega', '¿Y qué son?'], ['ada', 'Contestan. Pero no sé a quién.'], ['tuerca', 'Hmpf. Pues que llame más fuerte.']]);
     else if (n === 5) await C.charla([['ada', 'Los trozos de línea no casan con ninguna carta. He probado las novecientas noventa.'], ['tuerca', '¿Lo has mirado del revés?'], 0.8, ['tuerca', 'Eso es un fregadero. Hmpf. Dieciséis años poniendo fregaderos.'], ['vega', 'Una carta con fregadero. Me gusta más así.']]);
     else if (n === 9) await C.charla([['vega', 'He marcado en la carta hacia dónde miran.'], ['vega', 'Es raro. Para ir cada una a su aire, miran todas al mismo lado.'], ['ada', '¿Y qué hay ahí?'], ['vega', 'Nada. Lo he comprobado dos veces.'], ['sputnik', 'Mau. «A mí no me miréis. Yo miro a la puerta.»']]);
     else if (n === 12) await C.charla([['ada', 'Falta un trozo. Y falta saber dónde está.'], ['vega', 'Sextante midió todas las hojas del Atlas. Si alguien puede encontrar una que no sale, es ella.'], ['ada', 'Sin decírselo. Es la única que no pudo revisar, y le va a doler.']]);
-    const III = CAPITULOS.filter(c => c.n >= 7 && c.n <= 10 && puede(c.id)).length; if (III && !yo.estado.tres) { yo.estado.tres = 1; await C.charla([['ada', 'Se entienden cuatro más. Esas no salen en ninguna carta, ni con X.'], ['vega', 'Entonces iremos sin mirar la carta.']]); } if (puede('linterna') && !yo.estado.cuatro) { yo.estado.cuatro = 1; await C.charla([['vega', 'Linterna ha vuelto a la frecuencia. Va y viene.'], ['tuerca', 'Pilas. Os lo digo yo. Son las pilas.']]); } P.guarda();
+    const III = CAPITULOS.filter(c => c.n >= 7 && c.n <= 10 && puede(c.id)).length; if (III && !yo.estado.tres) { yo.estado.tres = 1; await C.charla([['ada', 'Se entienden cuatro más. Esas no salen en ninguna carta, ni con X.'], ['vega', 'Entonces iremos sin mirar la carta.']]); } if (puede('linterna') && !yo.estado.cuatro) { yo.estado.cuatro = 1; await C.charla([['vega', 'Linterna ha vuelto a la frecuencia. Va y viene.'], ['tuerca', 'Pilas. Os lo digo yo. Son las pilas.']]); }
+    if (!listas && n < 13) await C.charla([['ada', `${n === 12 ? 'La que falta aún llega rota' : `Las ${CUANTAS[13 - n]} que faltan aún llegan rotas`}. Yo sigo escuchando. Vuelve otro día.`]]); P.guarda();
   }
   void SALIDA;
 }
