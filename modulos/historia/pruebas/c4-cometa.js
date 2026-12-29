@@ -58,7 +58,7 @@ await usa('atar2'); await R.corre(3); encara(X.azul.percha.position); await R.co
 await R.hasta(() => C.enPaso === 'remolque', 120); await R.corre(11); encara(X.azul.percha.position); await R.corre(0.1); return [como(), R.dicho.slice(-9)];
 ---
 // sombras
-await monta('proa'); await R.hasta(() => dice('Tres sombras') || c.enSuelo, 90); await R.corre(1.5); encara(c.pos.clone().addScaledVector(A.up, 1).add(sol(-1).sub(c.pos).multiplyScalar(0.05))); await R.corre(0.1); return [como(), R.dicho.slice(-4)];
+await monta('proa'); await R.hasta(() => dice('Tres sombras') || c.enSuelo, 90); await R.corre(5); encara(c.pos.clone().addScaledVector(A.up, 1).add(sol(-1).sub(c.pos).multiplyScalar(0.05))); await R.corre(0.1); return [como(), R.dicho.slice(-4)];
 ---
 // orilla
 await cae(); await R.corre(3); encara(Z.geiseres.de('orilla').base, 0.4); await R.corre(0.1); return [como(), dist(Z.geiseres.de('orilla').base), R.dicho.slice(-3)];

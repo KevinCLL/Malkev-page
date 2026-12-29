@@ -1,5 +1,6 @@
 // andares.js · Andar por un mundo de cuatrocientos metros con dos centésimas de gravedad: pasos largos, saltos que duran medio minuto y ninguna forma de caerse.
 //   Espacio apretado carga el salto; al soltarlo se sale hacia donde se mira. En el aire, las teclas de andar dan soplidos y Ctrl o C baja antes.
+//   Los farallones son paredes: andando contra ellos se trepan, y arriba se pasa el filo de un saltito.
 import * as THREE from 'three';
 import { CENTRO, G, piso, vertical } from './forma.js';
 import { alturaRoca } from './rocas.js';
@@ -74,7 +75,8 @@ export function crearAndares(S, { R, rocas = [], hojas = [], topes = [] }) {
         if (sopla > 0.4) { salta(c, b.copy(c.vel).addScaledVector(emp, 0.1), 'chorro'); continue; }
         const g = cuesta(c.pos, A.up), s = g.length(); want.copy(f).multiplyScalar(o.y * k).addScaledVector(r, o.x * k).multiplyScalar(o.corre ? A.correr : A.andar); const sube = s > 1e-4 ? want.dot(g) / s : 0; if (sube > 0) want.addScaledVector(g, -sube / s * suave(0.75, 1.5, s)); want.multiplyScalar(1 / (1 + 0.35 * Math.max(0, sube) * s)); if (A.carga > 0) want.multiplyScalar(0.35);
         c.vel.lerp(want, 1 - Math.exp(-h * (m > 0.1 ? 3.4 : 4.5))); c.vel.addScaledVector(A.up, -c.vel.dot(A.up)); c.pos.addScaledVector(c.vel, h); palpa(c); if (A.carga === 0 && aprieta(o, m)) { c.enSuelo = false; A.aire = 0; desde.copy(c.pos); A.vuelo = 'trepa'; c.vel.copy(A.up).multiplyScalar(0.7); continue; } const d = altura(c.pos.x, c.pos.y, c.pos.z);
-        if (d > 0.9) { c.enSuelo = false; A.aire = 0; desde.copy(c.pos); A.vuelo = 'paso'; } else { const k = -d * (1 - Math.exp(-h * (d < 0 ? 40 : 14))), brusco = k - c.vel.length() * h * 1.7; c.pos.addScaledVector(A.up, k); traga(c, brusco); } choca(c, h);
+        if (d > 0.9) { c.enSuelo = false; A.aire = 0; desde.copy(c.pos); A.vuelo = 'paso'; } else { const w = c.vel.length() * h, k = d < 0 ? -d * (1 - Math.exp(-h * 40)) : -Math.min(d * (1 - Math.exp(-h * 14)), 1.1 * h + w * 1.4), brusco = k - w * 1.7;   // hacia abajo, sin prisa: un escalón no es una caída
+          c.pos.addScaledVector(A.up, k); traga(c, brusco); } choca(c, h);
         const w = c.vel.length() * h; zancada += w; A.fase += w * Math.PI / 1.25; if (zancada > 1.25) { zancada = 0; A.fase = Math.round(A.fase / Math.PI) * Math.PI; c.pisa(13, 0.5); }
         if (o.salta && !A.usado) A.carga = Math.min(1, A.carga + h / 1.5); else if (A.carga > 0) { const V0 = impulso(c, o, A.carga, want); A.carga = 0; salta(c, V0); } if (!o.salta) A.usado = false;
       } else {
@@ -89,11 +91,13 @@ export function crearAndares(S, { R, rocas = [], hojas = [], topes = [] }) {
     c.ojo += (OJO - 0.4 * A.carga - c.ojo) * (1 - Math.exp(-dt * (A.carga > 0 ? 9 : 6))); A.baja = lim(OJO - c.ojo - c.hundido, -0.03, 0.6); ejes(c); A.frente.copy(f); A.derecha.copy(r);
     c.rapidez = c.enSuelo ? c.vel.length() : 0; A.quieto = c.enSuelo && c.vel.lengthSq() < 0.03 && A.carga === 0 ? A.quieto + dt : 0;
     // dónde se va a caer
-    let hay = 0; if (c.enSuelo && A.carga > 0.02) { impulso(c, o, A.carga, want); b.copy(c.pos).addScaledVector(A.up, 0.03); A.prev = prever(b, want, A.aro); hay = A.prev > 0 ? 1 : 0; } else if (!c.enSuelo && A.aire > 0.4 && A.vuelo !== 'trepa') { b.copy(c.vel); A.prev = prever(c.pos, b, t2.set(0, 0, 0)); if (A.prev > 0) { const lejos = A.aro.distanceTo(t2); duda = lejos > 3 ? duda + dt : 0; if (!duda || duda > 0.15 || A.hayAro < 0.05) { A.aro.lerp(t2, lejos > 3 ? 1 : 1 - Math.exp(-dt * 10)); duda = 0; } hay = suave(0.3, 1.2, A.prev) * 0.8;
+    let hay = 0, vuela = false; if (c.enSuelo && A.carga > 0.02) { impulso(c, o, A.carga, want); b.copy(c.pos).addScaledVector(A.up, 0.03); A.prev = prever(b, want, A.aro); hay = A.prev > 0 ? 1 : 0; } else if (!c.enSuelo && A.aire > 0.4 && A.vuelo !== 'trepa') { vuela = true;
+      if (turno) A.prev -= A.prev > 0 ? dt : 0; else { b.copy(c.vel); A.prev = prever(c.pos, b, adonde); }   // en el aire basta con echar la cuenta un fotograma de cada dos
+      if (A.prev > 0) { const lejos = A.aro.distanceTo(adonde); duda = lejos > 3 ? duda + dt : 0; if (!duda || duda > 0.15 || A.hayAro < 0.05) { A.aro.lerp(adonde, lejos > 3 ? 1 : 1 - Math.exp(-dt * 10)); duda = 0; } hay = suave(0.3, 1.2, A.prev) * 0.8;
         // quien se deja llevar por un chorro cae donde toca: se le endereza el vuelo poco a poco
-        if (A.vuelo === 'chorro' && A.meta && !A.empuja && A.prev > 1) { t2.sub(A.meta); t2.addScaledVector(A.up, -t2.dot(A.up)); const k = Math.min(0.35, t2.length() / (A.prev * 1.6)); if (k > 1e-3) c.vel.addScaledVector(t2.normalize(), -k * dt); } } } A.hayAro += (hay - A.hayAro) * (1 - Math.exp(-dt * 7));
+        if (A.vuelo === 'chorro' && A.meta && !A.empuja && A.prev > 1) { t2.copy(adonde).sub(A.meta); t2.addScaledVector(A.up, -t2.dot(A.up)); const k = Math.min(0.35, t2.length() / (A.prev * 1.6)); if (k > 1e-3) c.vel.addScaledVector(t2.normalize(), -k * dt); } } } turno = vuela && !turno; A.hayAro += (hay - A.hayAro) * (1 - Math.exp(-dt * 7));
   };
-  let quien = null, duda = 0;   // `duda`: cuánto lleva la cuenta diciendo otro sitio. Quien pasa rozando un filo cae aquí o treinta metros más allá, y el aro no parpadea entre los dos
+  const adonde = V3(); let quien = null, turno = false, duda = 0;   // `duda`: cuánto lleva la cuenta diciendo otro sitio. Quien pasa rozando un filo cae aquí o treinta metros más allá, y el aro no parpadea entre los dos
   A.suelta = () => { if (quien) quien.ojo = OJO; };   // al irse, los ojos a su sitio
   A.altura = (P, rocas = false) => altura(P.x, P.y, P.z, rocas); A.verticalEn = (P, s = V3()) => { vertical(P.x - CX, P.y - CY, P.z - CZ, u3); return s.set(...u3); }; A.prever = prever; A.salta = salta; A.cuesta = P => cuesta(P, A.verticalEn(P)).clone();
   /** Pone de pie al capitán `c` en `p`, mirando hacia `hacia`. Devuelve la postura, para `C.coloca` o para el `en` de un paso. */
