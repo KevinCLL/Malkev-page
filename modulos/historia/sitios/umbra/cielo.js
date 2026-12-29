@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { SOL, dado } from './relieve.js';
 import { VELADA, ADITIVA } from './suelo.js';
+import { escribe } from './mano.js';
 
 /** Lirael desde Umbra: un cuarto de grado, sin una nube delante. En la cara oculta se pone una vez a la semana y tarda en decidirse. */
 export function crearSol(S, C) {
@@ -11,7 +12,7 @@ export function crearSol(S, C) {
 }
 
 // ——— el cielo del sueño ———
-const LETRA = 'italic 500 {}px "Caveat", "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive', R0 = 960;
+const R0 = 960;
 /** Pinta el cielo entero, del cenit al horizonte, en un lienzo: en el rojo, el lápiz; en el verde, la tinta. Todo se dibuja como lo vería quien mira hacia arriba. */
 export function pintarAtlas(L = 2048) {
   const c = document.createElement('canvas'); c.width = c.height = L; const g = c.getContext('2d', { willReadFrequently: true }), e = L / 2048, r = dado(312), G = Math.PI / 180; g.fillStyle = '#000'; g.fillRect(0, 0, L, L); g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
@@ -20,7 +21,7 @@ export function pintarAtlas(L = 2048) {
   const lapiz = (pts, w = 2.2, a = 0.5, cierra = false) => { for (let v = 0; v < 3; v++) { g.strokeStyle = `rgba(255,0,0,${(a * (0.4 + 0.35 * r())).toFixed(3)})`; g.lineWidth = w * (0.6 + 0.7 * r()); g.beginPath(); const j = w * 0.55; pts.forEach(([x, y], i) => { const X = x + (r() - 0.5) * j, Y = y + (r() - 0.5) * j; if (!i) return g.moveTo(X, Y); const [p, q] = pts[i - 1]; g.quadraticCurveTo((p + x) / 2 + (r() - 0.5) * j * 2.4, (q + y) / 2 + (r() - 0.5) * j * 2.4, X, Y); }); if (cierra) g.closePath(); g.stroke(); } };
   const redondel = (x, y, R, w = 2, a = 0.5, de = 0, ha = 6.4) => lapiz(Array.from({ length: 26 }, (_, i) => { const t = de + (ha - de) * i / 25; return [x + Math.cos(t) * R, y + Math.sin(t) * R]; }), w, a);
   const estrella = (x, y, R) => { g.fillStyle = 'rgb(0,255,0)'; g.strokeStyle = 'rgb(0,255,0)'; if (R > 5 && r() < 0.6) { g.lineWidth = R * 0.30; for (let i = 0; i < 3; i++) { const t = i * Math.PI / 3 + r() * 0.3; g.beginPath(); g.moveTo(x - Math.cos(t) * R, y - Math.sin(t) * R); g.lineTo(x + Math.cos(t) * R, y + Math.sin(t) * R); g.stroke(); } } else { g.beginPath(); for (let i = 0; i < 9; i++) { const t = i / 9 * 6.2832, q = R * (0.72 + 0.3 * r()); g.lineTo(x + Math.cos(t) * q, y + Math.sin(t) * q); } g.closePath(); g.fill(); } };
-  const letra = (t, x, y, tam = 26, a = 0.86, gira = 0) => { g.save(); g.translate(x, y); if (gira) g.rotate(gira * G); g.font = LETRA.replace('{}', tam); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = `rgba(255,0,0,${a})`; g.fillText(t, 0, 0); g.restore(); };
+  const letra = (t, x, y, tam = 26, a = 0.86, gira = 0, sueño = 0) => { g.save(); g.translate(x, y); if (gira) g.rotate(gira * G); escribe(g, t, 0, tam * 0.3, tam * 0.92, { tinta: `rgba(255,0,0,${a})`, alinea: 'center', grueso: 0.095, tiembla: 0.7, sueño }); g.restore(); };
   const raya = (x, y, w, h, n, a = 0.34, inc = 0.8) => { for (let i = 0; i < n; i++) { const t = i / n, X = x - w / 2 + w * t; lapiz([[X, y + h / 2 * (0.8 + 0.4 * r())], [X + h * inc, y - h / 2 * (0.8 + 0.4 * r())]], 1.6, a); } };
   /** Una constelación: puntos y qué se une con qué. */
   const figura = (a, h, p, une, nombre, { gira = 0, y = 70, tam = 27 } = {}) => en(a, h, () => { for (const l of une) lapiz(l.map(i => p[i]), 1.8, 0.55); p.forEach(([X, Y], i) => estrella(X, Y, 5.5 + (i * 7 % 5) * 1.3)); if (nombre) letra(nombre, 0, y, tam); }, gira);
@@ -39,7 +40,7 @@ export function pintarAtlas(L = 2048) {
   en(292, 80, () => { letra('arriba', 0, 0, 30); lapiz([[-34, 18], [0, 22], [36, 17]], 1.8, 0.5); });
   en(250, 33, () => letra('aquí hay una. creo', 0, 0, 27, 0.8, -4)); en(150, 63, () => letra('esta no la he visto, la he oído', 0, 0, 27, 0.8, 3)); en(20, 66, () => letra('contar otra vez', 0, 0, 27, 0.8, -6)); en(100, 24, () => letra('¿por qué hay un vaso?', 0, 0, 27, 0.75)); en(214, 22, () => letra('no despertar', 0, 0, 30, 0.85, -3)); en(338, 26, () => letra('no es una estrella, es un punto', 0, 0, 25, 0.8, 2));
   // aquí se quedó dormida: la raya se va sola hasta el horizonte
-  en(302, 44, () => { estrella(0, 0, 9); letra('y de esta a esta', -96, -22, 27, 0.85, -5); lapiz([[0, 0], [24, 10], [40, 6], [58, 22], [66, 44], [70, 84], [86, 128], [82, 180], [104, 236], [100, 296], [124, 350], [121, 420]], 2.6, 0.8); });
+  en(302, 44, () => { estrella(0, 0, 9); letra('y de esta a esta', -104, -24, 27, 0.85, -5, 1); lapiz([[0, 0], [24, 10], [40, 6], [58, 22], [66, 44], [70, 84], [86, 128], [82, 180], [104, 236], [100, 296], [124, 350], [121, 420]], 2.6, 0.8); });
   // los dos mundos que nadie ha vuelto a encontrar
   en(262, 19, () => { const R = 46; redondel(0, 0, R, 2.6, 0.75); redondel(1, 1, R, 2, 0.5); raya(14, 6, 46, 52, 11, 0.42, 0.42); for (const [x, y] of [[-16, -14], [-24, 8], [-4, 16]]) redondel(x, y, 6 + 4 * r(), 1.7, 0.6); lapiz([[-86, -46], [-50, -62], [0, -68], [50, -62], [86, -46]], 2.6, 0.8); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = s * (86 - i * 9); lapiz([[x, -46 - i * 4], [x + s * 5, -12], [x - s * 3, 24], [x + s * 4, 56 - i * 5]], 2, 0.6); } letra('Dosel', 0, 84, 34, 0.95); });
   en(240, 15, () => { const R = 31; redondel(0, 0, R, 2.6, 0.75); redondel(0, 0.6, R, 1.8, 0.5); lapiz([[-30, -6], [-10, 0], [12, -4], [30, 4]], 2, 0.6); lapiz([[-28, 8], [-6, 13], [14, 9], [27, 14]], 2, 0.6); raya(9, 6, 30, 30, 7, 0.36, 0.42); letra('Mendoria', 0, 52, 30, 0.95); letra('¿o era Mendoria?', 6, 82, 22, 0.7, -2); });

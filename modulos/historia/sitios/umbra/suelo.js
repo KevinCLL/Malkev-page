@@ -11,7 +11,7 @@ const v2 = a => `vec2(${a.map(x => x.toFixed(6)).join(', ')})`;
 /** Lo que comparten el suelo, la tinta, el cielo del sueño, el polvo y lo soñado. */
 const COMUN = (glsl, k) => /* glsl */`
 ${glsl}
-uniform float uSueno, uTinta, uTecho; uniform vec4 uPuertaA, uPuertaB; uniform sampler2D tRelieve, tAlto, tMate, tGrano; uniform vec4 uMapa; uniform vec4 uCuerA[${CUERPOS}], uCuerB[${CUERPOS}]; uniform vec4 uCuerCaja;
+uniform float uSueno, uTinta, uTecho; uniform vec4 uPuertaA, uPuertaB; uniform sampler2D tRelieve, tAlto, tMate, tGrano; uniform vec4 uMapa; uniform vec4 uCuerA[${CUERPOS}], uCuerB[${CUERPOS}]; uniform vec4 uCuerCaja, uMancha;
 const vec3 PAPEL = vec3(.90, .875, .86), TINTA = vec3(.0105, .0072, .020);
 vec2 enMapa(vec3 p){ vec2 q = p.xz - vec2(${CX.toFixed(2)}, ${CZ.toFixed(2)}); return vec2(dot(q, ${v2(EA)}), dot(q, ${v2(EB)}))*uMapa.z + .5; }
 float azar(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }
@@ -22,6 +22,10 @@ float cruza(vec3 p){
 }
 /** Cuánto hay de sueño en un punto: 0, despierto; 1, dormido. */
 float mundo(vec3 p){ return mix(uSueno, 1. - uSueno, cruza(p)); }
+/** Hasta qué altura llega la tinta en un punto: sube pareja alrededor de donde cayó y, a lo lejos, trepa por el papel. */
+float nivel(vec3 p){ float d = length(p.xz - uMancha.xy); return uTinta - max(d - uMancha.z, 0.)*.24 + uMancha.w*max(d - 46., 0.); }
+/** Tinta mojada: negra, y de refilón devuelve el cielo que tenga encima. */
+vec3 tintada(vec3 N, vec3 V){ float f = pow(clamp(1. - max(dot(N, V), 0.), 0., 1.), 5.), y = max(reflect(-V, N).y, 0.); return TINTA + mix(vec3(.80, .79, .88), vec3(.010, .008, .018), smoothstep(-.08, .10, uTecho - y))*(.025 + .75*f); }
 ${glslSombra(k)}
 /** Lo que tapan el capitán (0 a 5), el gato (6 y 7) y la sonda (8 y 9), con una penumbra que crece con la distancia. */
 float capsulas(vec3 p, vec3 L){
@@ -54,7 +58,7 @@ void main(){
   if (uMapa.w > .5 && d < 30.) {
     vec2 q = (vW.xz - ${v2([CX - LH / CELDA / 2, CZ - LH / CELDA / 2])})*${CELDA.toFixed(1)} - .5, o = floor(q);
     for (int i = uCero; i < 4; i++) {
-      ivec2 k = ivec2(o) + ivec2(i & 1, i >> 1); vec4 P = texelFetch(tPisa, clamp(k, 0, ${LH - 1}), 0); int tipo = int(P.w*255. + .5); if (tipo == 0) continue;
+      ivec2 k = ivec2(o) + ivec2(i & 1, i >> 1); vec4 P = texelFetch(tPisa, clamp(k, 0, ${LH - 1}), 0); int tipo = int(P.w*255. + .5); if (tipo == 0 || (tipo > 4) != (sue > .5)) continue; if (tipo > 4) tipo -= 4;
       vec2 e = (q + .5 - vec2(k) - P.xy)/${CELDA.toFixed(1)}; float an = P.z*6.2831853, sn = sin(an), co = cos(an); vec2 l = vec2(e.x*co - e.y*sn, e.x*sn + e.y*co); if (max(abs(l.x), abs(l.y)) > .198) continue;
       float esp = tipo == 2 ? -1. : 1.; vec2 w = vec2(l.x*esp, l.y)/.4 + .5; float fig = tipo > 2 ? 1. : 0., lod = clamp(log2(d*.45), 0., 5.); vec4 H = textureLod(tHuella, vec2((w.x + fig)*.5, w.y), lod);
       vec2 g = (H.zw - .5)*vec2(5.*esp, 5.); g = vec2(g.x*co + g.y*sn, -g.x*sn + g.y*co); float h = (H.x - .5)*${HONDO.toFixed(3)}; vec2 ls = vec2(${EB[0].toFixed(5)}*co - ${EB[1].toFixed(5)}*sn, ${EB[0].toFixed(5)}*sn + ${EB[1].toFixed(5)}*co);
@@ -79,14 +83,14 @@ void main(){
     float ho = (1. - smoothstep(.50, .80, ve))*(uMapa.w > .5 ? 1. : 0.), hx = dot(vW.xz, vec2(.83, .55))*9. + (c.w - .5)*2.4, hw = fwidth(hx); lapiz = max(lapiz, (1. - smoothstep(.10, .30, abs(fract(hx) - .5)))*ho*.36*grano*(1. - smoothstep(.25, .8, hw))); lapiz *= exp(-d*.010);
     vec3 pap = PAPEL*(1. + gr*.05 - dentro*.05); col = mix(col, bruma(pap*E*mix(vec3(1.), vec3(.22, .20, .28), lapiz) + pap*luzViva(vW, Nd)*.8, d), sue);
   }
-  if (uTinta > -50.) { float m = vW.y - uTinta - .02 - (b.w - .5)*.55 - (c.w - .5)*.5, k = smoothstep(.0, .055, m); col = mix(TINTA + vec3(.30, .28, .36)*pow(1. - max(dot(N, V), 0.), 5.)*uSueno, col, k); }
+  if (uTinta > -50.) { float lj = smoothstep(40., 160., d), m = vW.y - nivel(vW) - .015 - (b.w - .5)*(.05 + 5.*lj) - (c.w - .5)*(.05 + 9.*lj); col = mix(tintada(normalize(vec3(0., 1., 0.) + (N - vec3(0., 1., 0.))*.12), V), col, smoothstep(.0, .05 + lj*2., m)); }
   gl_FragColor = vec4(min(max(col, 0.), 48.), 1.);
 }`;
 
 /** Prepara los uniform que comparten todos y los materiales del suelo. */
 export function crearSuelo(S, { cerca, lejos, grano, huella, pisa, sombra, kSombra = 1 }) {
   const u = value => ({ value }), U = S.uniformes, c = h => new THREE.Vector3(...S.lineal(h)), cuer = () => u(Array.from({ length: CUERPOS }, () => new THREE.Vector4(0, -90, 0, 0)));
-  const comun = { ...U, tMate: u(cerca.mate), tGrano: u(grano), tSombra: u(sombra), uSueno: u(0), uTinta: u(-99), uTecho: u(-9), uPuertaA: u(new THREE.Vector4()), uPuertaB: u(new THREE.Vector4(1, 0, 0.5, 2.1)), uCuerA: cuer(), uCuerB: cuer(), uCuerCaja: u(new THREE.Vector4(0, 0, -1, 0)) };
+  const comun = { ...U, tMate: u(cerca.mate), tGrano: u(grano), tSombra: u(sombra), uSueno: u(0), uTinta: u(-99), uTecho: u(-9), uPuertaA: u(new THREE.Vector4()), uPuertaB: u(new THREE.Vector4(1, 0, 0.5, 2.1)), uCuerA: cuer(), uCuerB: cuer(), uCuerCaja: u(new THREE.Vector4(0, 0, -1, 0)), uMancha: u(new THREE.Vector4(0, 0, 0, 0)) };
   const deCerca = { tRelieve: u(cerca.relieve), tAlto: u(cerca.alto), uMapa: u(new THREE.Vector4(CX, CZ, 1 / LADO, 1)) }, deLejos = { tRelieve: u(lejos.relieve), tAlto: u(lejos.alto), uMapa: u(new THREE.Vector4(CX, CZ, 1 / LADO_L, 0)) };
   const GL = COMUN(S.glsl, kSombra), mat = (vs, fs, mas = {}, op = {}) => { const m = new THREE.ShaderMaterial({ vertexShader: vs.replace('//COMUN', GL), fragmentShader: fs.replace('//COMUN', GL), uniforms: { ...comun, ...deCerca, ...mas }, toneMapped: false, ...op }); return m; };
   const f = FRAG(S.glsl, kSombra), e = 1 / TESELA, colores = { uNegra: u(c('#1b1626')), uClara: u(c('#7d7394')), tPisa: u(pisa), tHuella: u(huella) }, op = { blending: THREE.NoBlending };

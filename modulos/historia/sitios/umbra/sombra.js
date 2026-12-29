@@ -7,7 +7,9 @@ const v = new THREE.Vector3();
 
 /** Una S que apunta lo que se va poniendo, además de ponerlo. */
 export function espiar(S, lista = []) {
-  const e = Object.create(S), M = new THREE.Matrix4(); e.lista = lista; e.pieza = (g, m, o) => { if (o?.sombra !== false) lista.push([g, S.matriz(o?.en), 1]); return S.pieza(g, m, o); }; e.cristal = (g, o) => { lista.push([g, S.matriz(o?.en), 0.3]); return S.cristal(g, o); };
+  const e = Object.create(S), M = new THREE.Matrix4(), dibujos = e.dibujos = []; e.lista = lista;
+  // además de la sombra, apunta lo que hay que volver a dibujar a lápiz en el sueño. soloChoca: una caja que nadie ve. raya: qué bordes se repasan; clase: 1, papel escrito
+  e.pieza = (g, m, o = {}) => { const en = S.matriz(o.en); if (o.soloChoca) return S.choque(g, { en, suelo: o.suelo ?? 0 }); if (o.sombra !== false) lista.push([g, en, 1]); if (o.dibujo !== false) dibujos.push([g, en, { raya: o.raya, clase: o.clase, angulo: o.angulo }]); return S.pieza(g, m, o); }; e.cristal = (g, o) => { const en = S.matriz(o?.en); lista.push([g, en, 0.3]); dibujos.push([g, en, {}]); return S.cristal(g, o); };
   e.movil = (g, m, o = {}) => { const p = Array.isArray(g) ? g : [[g, m]]; if (o.sombra !== false && !o.invisible) for (const [q, , en] of p) lista.push([q, M.clone().multiplyMatrices(S.matriz(o.en), S.matriz(en)), 1]); return S.movil(g, m, o); }; return e;
 }
 /** Pinta la lista en el plano del sol. `k`: 1, entero (4096 × 1024); 0,5, para tarjetas modestas. */
