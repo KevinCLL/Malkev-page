@@ -235,7 +235,7 @@ async function dentro(C, pasa) {
   for (const [i, s] of CAMINO.entries()) await C.paso(s, async () => {
     let era = ''; const quita = C.vigila(() => { const q = bombillas.con(s) ? 'ya' : cruces.dentro ? era : sala() === s ? 'cuelga' : !bombillas.con(sala()) ? 'otra' : sala() === 'rellano' && !i ? 'abre' : 'sigue'; if (q === era) return; era = q; C.rumbo({ ya: null, cuelga: 'Cuelga una bombilla.', otra: 'Cuelga una bombilla, o vuelve por donde venías.', abre: 'Abre el armario.', sigue: 'Sigue a Sputnik.' }[q]); C.pistas(q === 'cuelga' ? AYUDA[s] : q === 'sigue' ? [[35, 'sputnik', 'Mau. «Es la puerta donde estoy sentado. Siempre es esa.»']] : null); });
     await C.hasta(() => bombillas.con(s)); quita();
-  }, { hecho: () => bombillas.cuelga(s), en: () => i ? entra(CAMINO[i - 1]) : null });
+  }, { hecho: () => bombillas.cuelga(s), en: () => i ? entra(CAMINO[i - 1]) : { x: 0, y: 0, z: -1.15, yaw: 0 } });
 
   // ——— quién hay ———
   await C.paso('quien', async () => {

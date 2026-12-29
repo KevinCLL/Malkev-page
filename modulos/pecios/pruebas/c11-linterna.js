@@ -95,10 +95,10 @@ R.calla = false; await va([80, -1.6], [80, -2.6], [80, -3.3], [80, -3.8]); await
 R.calla = false; await otra('fichero'); const r = await cruza('carton:1', [81.6, -3.3], [82.2, -4.4]); await R.corre(1.5); return [r, yo()];
 ---
 // fichero-luz
-R.calla = false; { const z = () => P().escalera.z; await va([107.7, Math.min(-1.2, z())], [107.68, z()]); await R.usa('escalera'); R.tecla('keydown', 'KeyW'); await R.corre(3.4); R.tecla('keyup', 'KeyW'); await R.corre(0.8); await va([106.25, -4.85]); await R.usa('gancho-fichero'); await R.corre(6); } return [yo(), R.dicho.slice(-4)];
+R.calla = false; { const z = () => P().escalera.z; await va([107.7, Math.min(-1.2, z())], [107.68, z()]); await R.usa('escalera'); R.mira(106.4, 3.6, z()); R.tecla('keydown', 'KeyW'); await R.corre(3.4); R.tecla('keyup', 'KeyW'); await R.corre(0.8); await va([106.25, -4.85]); await R.usa('gancho-fichero'); await R.corre(6); } return [yo(), R.dicho.slice(-4)];
 ---
 // baja
-R.calla = false; { const z = P().escalera.z; await va([106.4, z]); await R.usa('escalera'); R.tecla('keydown', 'KeyS'); await R.corre(3.4); R.tecla('keyup', 'KeyS'); await R.corre(0.5); if (cap().pos.y > 1) { await va([107.6, z]); await R.corre(1.2); } } await otra('nevera'); return yo();
+R.calla = false; { const z = P().escalera.z; await va([106.4, z]); await R.usa('escalera'); R.mira(106.4, 3.6, z); R.tecla('keydown', 'KeyS'); await R.corre(3.4); R.tecla('keyup', 'KeyS'); await R.corre(0.5); if (cap().pos.y > 1) { await va([107.6, z]); await R.corre(1.2); } } await otra('nevera'); return yo();
 ---
 // nevera
 R.calla = false; const r = await cruza('fichero:1', [108, -3.2]); await R.corre(1.5); return [r, yo(), R.dicho.slice(-3)];

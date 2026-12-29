@@ -1,4 +1,4 @@
-// rodeo-lejos.js · El Rodeo visto desde la cabina de la Libélula: un aro hecho a retales, atado por un fuelle a una bola en la que se ven puertas. De noche y con una sola luz. Unos 7.000 triángulos y cuatro dibujos.
+// rodeo-lejos.js · El Rodeo visto desde la cabina de la Libélula: un aro hecho a retales, atado por un fuelle a una bola en la que se ven puertas. De noche y con una sola luz. Unos 8.500 triángulos y cuatro dibujos.
 //   mundo: { …, modelo: rodeito, aspecto: { giro: 0 } }      rodeito(THREE) → Object3D de radio 1
 import * as K from './kit.js';
 import { SALAS, S5, cascoF, TONOS, A, G, BOCA, VENTANA, RM, W } from './rodeo-casa.js';
@@ -13,8 +13,8 @@ export function rodeito(THREE) {
   const eje = (q, y = BOCA.y) => { const [x, h, z] = A(BOCA.fi, q, y); return lugar(x, h, z, 0, -BOCA.fi); };
   for (let i = 0; i < 9; i++) mete(new THREE.CylinderGeometry(1.32, 1.12, .2, 18, 1, true).rotateX(Math.PI / 2), i % 2 ? '#24566b' : '#2c6e7a', eje(6.3 + i * .36)), mete(new THREE.CylinderGeometry(1.12, 1.32, .18, 18, 1, true).rotateX(Math.PI / 2), i % 2 ? '#1f4a5c' : '#256170', eje(6.48 + i * .36)); mete(new THREE.TorusGeometry(1.36, .1, 6, 22), '#c9a067', eje(9.45));
   mete(new THREE.BoxGeometry(1.75, 2.7, .3), '#24566b', lugar(0, 1.1, -.1)); mete(new THREE.BoxGeometry(2.0, .22, .4), '#f0b93a', lugar(0, 2.5, -.08)); for (const s of [-1, 1]) mete(new THREE.BoxGeometry(.2, 2.6, .4), '#f0b93a', lugar(s * .92, 1.1, -.08));
-  // los amarres: dos cabos y el muelle de la Libélula
-  for (const [a, y] of [[-30, 2.6], [-58, 2.6], [-44, .7]]) { const p = A(G(a), RM + W + .1, y), q = A(BOCA.fi, 9.4, a === -44 ? 1.2 : 3.2); mete(K.palo(p, q, .045, 5), '#f3ead6'); } mete(new THREE.BoxGeometry(1.6, .12, 8), '#a87c4f', lugar(1.6, -.5, 6.4, 0, .18));
+  // los tres cabos que la atan a la boca
+  for (const [a, y] of [[-30, 2.6], [-58, 2.6], [-44, .7]]) { const p = A(G(a), RM + W + .1, y), q = A(BOCA.fi, 9.4, a === -44 ? 1.2 : 3.2); mete(K.palo(p, q, .045, 5), '#f3ead6'); }
   const geo = new THREE.BufferGeometry(); for (const [n, a] of [['position', P], ['normal', N], ['color', C]]) geo.setAttribute(n, new THREE.Float32BufferAttribute(a, 3));
   const casco = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .64, metalness: .08 }));
   // la única luz: el ventanal de la proa. Alguien pidió que no la apagaran
