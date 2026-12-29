@@ -4,9 +4,11 @@
 import * as THREE from 'three';
 import { TIPOS, AJUSTES } from './detalle.js';
 
-export const LUZ_MAX = 16, VIVAS = 6;
+export const LUZ_MAX = 16, VIVAS = 6, RAYOS_MAX = 6;
 const negro = () => { const t = new THREE.CubeTexture(Array.from({ length: 6 }, () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c; })); t.needsUpdate = true; return t; };
 const unPixel = (r, g, b, a = 255) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
+
+export const texturaHuesos = n => { const a = new Float32Array(n * 12); for (let i = 0; i < n; i++) a.set([0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1], i * 12); const t = new THREE.DataTexture(a, n * 3, 1, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
 
 /** Los uniform que comparten todas las piezas, los dibujos propios (S.uniformes) y el postproceso. */
 export function crearUniformes() {
@@ -18,7 +20,8 @@ export function crearUniformes() {
     uGrupos: { value: new THREE.Vector4(1, 1, 1, 1) },
     uVivasPos: { value: Array.from({ length: VIVAS }, () => new THREE.Vector4()) }, uVivasColor: { value: Array.from({ length: VIVAS }, () => new THREE.Vector3()) },
     uLinternaPos: v3(), uLinternaDir: v3(0, 0, -1), uLinternaColor: v3(), uLinternaCono: { value: new THREE.Vector2(0.80, 0.97) },
-    uFaroPos: { value: new THREE.Vector4() }, uFaroGiro: { value: new THREE.Vector4(1, 0, 0, 260) }, uFaroColor: v3(1, 0.97, 0.88),
+    uFaroPos: { value: new THREE.Vector4(0, 0, 0, 0) }, uFaroGiro: { value: new THREE.Vector4(1, 0, 0, 260) }, uFaroColor: v3(1, 0.97, 0.88),
+    ...Object.fromEntries(['uRayoA', 'uRayoB', 'uRayoC'].map(k => [k, { value: Array.from({ length: RAYOS_MAX }, () => new THREE.Vector4()) }])), uRayoD: { value: new Float32Array(RAYOS_MAX) },
   };
 }
 
@@ -46,9 +49,22 @@ vec3 luzFaro(vec3 pos, vec3 n){
 vec3 niebla(vec3 c, vec3 pos){ if (uNieblaDist.y <= 0.) return c; float d = max(distance(pos, uCam) - uNieblaDist.x, 0.)/uNieblaDist.y; return mix(uNieblaColor, c, exp(-d)); }
 `;
 
+/** Rayos de sol sueltos (S.rayo): solo entran en el programa si la ficha dice `rayos: n`. A: de dónde sale y su radio · B: hacia dónde y lo que mide hasta chocar · C: color y lo que se abre por metro · D: cuánto se alarga la mancha si da de refilón. */
+export const glslRayos = n => /* glsl */`
+uniform vec4 uRayoA[${RAYOS_MAX}], uRayoB[${RAYOS_MAX}], uRayoC[${RAYOS_MAX}]; uniform float uRayoD[${RAYOS_MAX}];
+float enRayo(vec4 A, vec4 B, float abre, float cola, vec3 v, float t){   // un disco de luz que se difumina y se apaga como la imagen de un sol: nítido cerca, blando lejos
+  float b = t*abre + .012, k = min(A.w/b, 1.); return (1. - smoothstep(abs(A.w - b), A.w + b, length(v - B.xyz*t)))*k*k*(1. - smoothstep(B.w, B.w + cola, t));
+}
+vec3 rayos(vec3 pos, vec3 n){
+  vec3 s = vec3(0.);
+  for (int i = uCero; i < ${n}; i++) { vec4 A = uRayoA[i], B = uRayoB[i], C = uRayoC[i]; vec3 v = pos - A.xyz; float t = dot(v, B.xyz); if (t > 0. && t < B.w + uRayoD[i]) s += C.rgb*(enRayo(A, B, C.w, uRayoD[i], v, t)*max(-dot(n, B.xyz), 0.)); }
+  return s;
+}
+`;
+
 const VERT = /* glsl */`
 attribute vec4 aColor, aMat, aDir, aLuz0, aLuz1, aLuz2, aLuz3; attribute vec2 aPieza, aUv;
-uniform highp sampler2D uPiezas; uniform vec4 uGrupos, uGiro; uniform float uMovil; uniform vec3 uAmb[6]; uniform vec4 uAmbDir;
+uniform highp sampler2D uPiezas, uHuesos; uniform vec4 uGrupos, uGiro; uniform float uMovil; uniform vec3 uAmb[6]; uniform vec4 uAmbDir;
 varying vec3 vP, vW, vN, vLuz; varying vec4 vColor, vDir; varying vec2 vUvL; flat varying vec4 vQ, vMat;
 vec3 gira(vec4 q, vec3 v){ return v + 2.*cross(q.xyz, cross(q.xyz, v) + q.w*v); }
 vec4 suma(vec4 a, vec4 b){ return vec4(a.w*b.xyz + b.w*a.xyz + cross(a.xyz, b.xyz), a.w*b.w - dot(a.xyz, b.xyz)); }
@@ -57,9 +73,11 @@ void main(){
   int i = int(aPieza.x + .5); ivec2 t = ivec2((i & 127)*2, i >> 7);
   vec4 q = texelFetch(uPiezas, t, 0), o = texelFetch(uPiezas, t + ivec2(1, 0), 0);
   vP = gira(vec4(-q.xyz, q.w), position - o.xyz)*o.w + fract(vec3(aPieza.x*.3719, aPieza.x*.7193, aPieza.x*.1327))*7.;
-  vec4 w = modelMatrix*vec4(position, 1.); vW = w.xyz; vColor = aColor; vMat = aMat; vUvL = aUv;
+  vec3 P = position, m = normal; vec4 Q = uGiro; vColor = aColor; vMat = aMat; vUvL = aUv;
+  if (uMovil > 1.5) { int b = int(aDir.x + .5)*3; vec4 hp = texelFetch(uHuesos, ivec2(b + 1, 0), 0), hs = texelFetch(uHuesos, ivec2(b + 2, 0), 0); Q = texelFetch(uHuesos, ivec2(b, 0), 0); P = gira(Q, position*hs.xyz) + hp.xyz; m = normal*sign(hs.xyz)/max(abs(hs.xyz), vec3(1e-4)); vMat.w *= hp.w; vColor.rgb *= hs.w; }   // personajes: cada vértice cuelga de un hueso
+  vec4 w = modelMatrix*vec4(P, 1.); vW = w.xyz;
   if (uMovil > .5) {
-    vN = gira(uGiro, normal); vQ = suma(uGiro, q); vec3 n = normalize(vN), k = n*n;
+    vN = gira(Q, m); vQ = suma(Q, q); vec3 n = normalize(vN), k = n*n;
     vLuz = (n.x > 0. ? uAmb[0] : uAmb[1])*k.x + (n.y > 0. ? uAmb[2] : uAmb[3])*k.y + (n.z > 0. ? uAmb[4] : uAmb[5])*k.z; vDir = uAmbDir;
   } else { vN = normal; vQ = q; vLuz = abre(aLuz0)*uGrupos.x + abre(aLuz1)*uGrupos.y + abre(aLuz2)*uGrupos.z + abre(aLuz3)*uGrupos.w; vDir = aDir; if (uMovil > .1) { vN = gira(uGiro, normal); vQ = suma(uGiro, q); vDir.xyz = gira(uGiro, aDir.xyz); } }
   gl_Position = projectionMatrix*viewMatrix*w;
@@ -69,6 +87,7 @@ const FRAG = /* glsl */`
 uniform highp sampler2DArray uDetalle; uniform sampler2D uLaminas; uniform highp samplerCube uCubo; uniform vec4 uCuboEn, uTipo[16], uTono; uniform vec3 uCajaA, uCajaB; uniform float uOpaco;
 varying vec3 vP, vW, vN, vLuz; varying vec4 vColor, vDir; varying vec2 vUvL; flat varying vec4 vQ, vMat;
 ${GLSL}
+//RAYOS
 vec3 gira(vec4 q, vec3 v){ return v + 2.*cross(q.xyz, cross(q.xyz, v) + q.w*v); }
 float luma(vec3 c){ return dot(c, vec3(.27, .67, .06)); }
 void main(){
@@ -83,7 +102,14 @@ void main(){
 #else
   float macro = 0.;
 #endif
+#ifdef FINO
+  // de cerca, el mismo dibujo otra vez y mucho más menudo, por la cara que más mira
+  float dom = max(w.x, max(w.y, w.z)), ce = smoothstep(.5, .85, dom)*exp(-dist*.42)*step(T.x, .95); vec2 pm = w.x >= dom ? p.zy : w.y >= dom ? p.xz : p.xy; vec4 mi = (textureLod(uDetalle, vec3(pm*5.3 + .37, c), clamp(log2(dist*T.x*7. + .02), 0., 8.)) - .5)*ce; d += mi*vec4(0., 0., .7, .8);
+#endif
   vec3 rel = vec3(0., dx.y - .5, dx.x - .5)*w.x + vec3(dy.x - .5, 0., dy.y - .5)*w.y + vec3(dz.x - .5, dz.y - .5, 0.)*w.z;
+#ifdef FINO
+  rel += w.x >= dom ? vec3(0., mi.y, mi.x) : w.y >= dom ? vec3(mi.x, 0., mi.y) : vec3(mi.x, mi.y, 0.);
+#endif
   vec3 Np = normalize(N - gira(vQ, rel)*(T.y*exp(-dist*.05)));
   vec3 base = vColor.rgb*vColor.rgb*lam.rgb*uTono.rgb, alb = base*max(1. + (d.b + macro*.8)*T.z*2., .05);
   float r = clamp(vMat.y + (d.a + macro*.4)*T.w + T.y*.09*smoothstep(2., 16., dist), .045, 1.), metal = vMat.z, nv = max(dot(Np, V), 1e-3), a = r*r, a2 = a*a;
@@ -108,6 +134,12 @@ void main(){
     if (d2 < al) { l /= sqrt(d2 + 1e-5); float v = 1. - d2/al; vec3 e2 = uVivasColor[i]*(v*v/max(d2, .03)); viva += e2*max(dot(Np, l), 0.); vec3 h = normalize(l + V); float n2 = max(dot(Np, h), 0.), q2 = n2*n2*(a2 - 1.) + 1.; bri += e2*(min(a2/(3.1416*q2*q2 + 1e-5), 40.)*.25*max(dot(N, l), 0.)); }
   }
   { vec3 l = uLinternaPos - vW; float d2 = dot(l, l) + 1e-4; l /= sqrt(d2); float co = smoothstep(uLinternaCono.x, uLinternaCono.y, dot(-l, uLinternaDir)); vec3 e2 = uLinternaColor*(co*co/(.6 + d2*.22)); viva += e2*max(dot(Np, l), 0.); vec3 h = normalize(l + V); float n2 = max(dot(Np, h), 0.), q2 = n2*n2*(a2 - 1.) + 1.; bri += e2*(min(a2/(3.1416*q2*q2 + 1e-5), 20.)*.12*max(dot(N, l), 0.)); }
+#ifdef RAYOS
+  for (int i = uCero; i < RAYOS; i++) {
+    vec4 A = uRayoA[i], B = uRayoB[i], C = uRayoC[i]; vec3 v = vW - A.xyz; float t = dot(v, B.xyz);
+    if (t > 0. && t < B.w + uRayoD[i]) { vec3 e2 = C.rgb*enRayo(A, B, C.w, uRayoD[i], v, t), h = normalize(V - B.xyz); viva += e2*max(-dot(Np, B.xyz), 0.); float n2 = max(dot(Np, h), 0.), q2 = n2*n2*(a2 - 1.) + 1.; bri += e2*(min(a2/(3.1416*q2*q2 + 1e-5), 40.)*.25*max(-dot(N, B.xyz), 0.)); }
+  }
+#endif
   col += dif*(viva + luzFaro(vW, Np)) + F0*bri;
   col += base*(vMat.w*4.*uTono.w)*(grupo == 0 ? uGrupos.x : grupo == 1 ? uGrupos.y : grupo == 2 ? uGrupos.z : uGrupos.w);
   float al = vColor.a*lam.a; if (uOpaco < .5) { float fr = 1. - nv; fr *= fr; al = clamp(al + fr*fr*.5 + luma(F0*bri)*.6, 0., 1.); }
@@ -116,10 +148,10 @@ void main(){
 
 /** Crea la materia de un sitio: un material para lo quieto, otro para el vidrio y uno por cada cosa que se mueve. Todos usan el mismo programa. */
 export class Materia {
-  constructor({ uniformes, fino = true }) {
-    this.uniformes = uniformes; this.fino = fino;
+  constructor({ uniformes, fino = true, rayos = 0 }) {
+    this.uniformes = uniformes; this.fino = fino; this.rayos = Math.min(rayos | 0, RAYOS_MAX);
     this.propios = {
-      uDetalle: { value: null }, uPiezas: { value: null }, uLaminas: { value: unPixel(255, 255, 255) }, uCubo: { value: this.cuboNegro = negro() }, uCuboEn: { value: new THREE.Vector4() },
+      uDetalle: { value: null }, uPiezas: { value: null }, uHuesos: { value: texturaHuesos(1) }, uLaminas: { value: unPixel(255, 255, 255) }, uCubo: { value: this.cuboNegro = negro() }, uCuboEn: { value: new THREE.Vector4() },
       uCajaA: { value: new THREE.Vector3(-1e3, -1e3, -1e3) }, uCajaB: { value: new THREE.Vector3(1e3, 1e3, 1e3) },
       uTipo: { value: TIPOS.map(t => { const [e, r, c, g] = AJUSTES[t]; return new THREE.Vector4(e, r * 1.6, c, g); }) },
     };
@@ -128,7 +160,7 @@ export class Materia {
   }
   _material(suyos, transparente) {
     // NoBlending en lo opaco y CustomBlending en el vidrio: así three pide el mismo programa para los dos (con NormalBlending añadiría «OPAQUE» y serían dos)
-    const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...this.uniformes, ...this.propios, ...suyos }, defines: this.fino ? { FINO: 1 } : {}, transparent: transparente, depthWrite: !transparente, toneMapped: false, blending: transparente ? THREE.CustomBlending : THREE.NoBlending });
+    const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: this.rayos ? FRAG.replace('//RAYOS', glslRayos(this.rayos)) : FRAG, uniforms: { ...this.uniformes, ...this.propios, ...suyos }, defines: { ...(this.fino ? { FINO: 1 } : {}), ...(this.rayos ? { RAYOS: this.rayos } : {}) }, transparent: transparente, depthWrite: !transparente, toneMapped: false, blending: transparente ? THREE.CustomBlending : THREE.NoBlending });
     if (transparente) { m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; }
     return m;
   }
@@ -137,5 +169,7 @@ export class Materia {
     const suyos = { uMovil: { value: horneado ? 0.25 : 1 }, uGiro: { value: new THREE.Vector4(0, 0, 0, 1) }, uAmb: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0.2, 0.2, 0.2)) }, uAmbDir: { value: new THREE.Vector4(0, 1, 0, 0) }, uTono: { value: new THREE.Vector4(1, 1, 1, 1) }, uOpaco: { value: transparente ? 0 : 1 } };
     const m = this._material(suyos, transparente); m.userData.suyos = suyos; this.moviles.add(m); return m;
   }
-  dispose() { this.solida.dispose(); this.vidrio.dispose(); for (const m of this.moviles) m.dispose(); this.cuboNegro.dispose(); for (const k of ['uDetalle', 'uPiezas', 'uLaminas']) this.propios[k].value?.dispose(); }
+  /** Material de un personaje entero: sus huesos van en una textura de tres casillas por hueso (giro · sitio y brillo · tamaño y tono). */
+  figura(transparente, huesos) { const m = this.movil(transparente); m.userData.suyos.uMovil.value = 2; m.uniforms.uHuesos = { value: huesos }; return m; }
+  dispose() { this.solida.dispose(); this.vidrio.dispose(); for (const m of this.moviles) m.dispose(); this.cuboNegro.dispose(); for (const k of ['uDetalle', 'uPiezas', 'uLaminas', 'uHuesos']) this.propios[k].value?.dispose(); }
 }

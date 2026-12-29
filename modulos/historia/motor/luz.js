@@ -105,15 +105,16 @@ export class Horno {
       for (let i = 0; i < V; i++) { const o = rep[i] * C, q = i * C; for (let k = 0; k < C; k++) E[q + k] = A[o + k]; }
     }
   }
-  /** Las sondas de luz: una rejilla de puntos con lo que llega por cada uno de sus seis lados, para alumbrar lo que se mueve. */
-  rejilla(cajas, tope = 5000) {
-    let A = [1e9, 1e9, 1e9], B = [-1e9, -1e9, -1e9]; for (const [a, b] of cajas) for (let e = 0; e < 3; e++) { A[e] = Math.min(A[e], a[e]); B[e] = Math.max(B[e], b[e]); }
-    const vol = Math.max(1, (B[0] - A[0]) * (B[1] - A[1]) * (B[2] - A[2])), p = Math.max(1, Math.cbrt(vol / tope)), n = [0, 1, 2].map(e => Math.max(2, Math.ceil((B[e] - A[e]) / p) + 1)); return { min: A, paso: [0, 1, 2].map(e => (B[e] - A[e]) / (n[e] - 1)), n };
+  /** Las sondas de luz: puntos con lo que llega por cada uno de sus seis lados, para alumbrar lo que se mueve. Cada zona lleva su rejilla: apretada en los interiores, suelta al aire libre. */
+  rejillas(zonas, tope = 4000) {
+    const dentro = zonas.filter(z => !z.exterior).length; let desde = 0; return zonas.map(z => {
+      const [A, B] = z.caja, l = [0, 1, 2].map(e => B[e] - A[e]), vol = Math.max(0.5, l[0] * l[1] * l[2]), p = z.exterior ? Math.max(1.4, Math.cbrt(vol / (tope * 0.75))) : Math.max(0.75, Math.cbrt(vol / Math.min(420, tope / Math.max(1, dentro)))), n = l.map(x => Math.max(2, Math.ceil(x / p) + 1)), r = { min: [...A], paso: l.map((x, e) => x / (n[e] - 1)), n, desde }; desde += n[0] * n[1] * n[2]; return r;
+    });
   }
-  sondas(rej, a, b, E, P, mala, rayos = 96) {
-    const Q = (this.esferas ||= {})[rayos] ||= reparto(rayos, true), { G } = this, [nx, ny] = rej.n, S = new Float64Array(G * 3), un = 1 / rayos, C = G * 3 * 6, ej = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]; this.bola ||= reparto(8, true);
+  sondas(rejas, a, b, E, P, mala, rayos = 96) {
+    const Q = (this.esferas ||= {})[rayos] ||= reparto(rayos, true), { G } = this, S = new Float64Array(G * 3), un = 1 / rayos, C = G * 3 * 6, ej = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]; this.bola ||= reparto(8, true);
     for (let i = a; i < b; i++) {
-      const x = rej.min[0] + (i % nx) * rej.paso[0], y = rej.min[1] + (Math.floor(i / nx) % ny) * rej.paso[1], z = rej.min[2] + Math.floor(i / nx / ny) * rej.paso[2]; let dentro = 0; const o = i * C; P.fill(0, o, o + C);
+      let r = rejas[0]; for (const q of rejas) if (q.desde <= i) r = q; const [nx, ny] = r.n, j = i - r.desde, x = r.min[0] + (j % nx) * r.paso[0], y = r.min[1] + (Math.floor(j / nx) % ny) * r.paso[1], z = r.min[2] + Math.floor(j / nx / ny) * r.paso[2]; let dentro = 0; const o = i * C; P.fill(0, o, o + C);
       for (let k = 0; k < rayos; k++) { const rx = Q[k * 3], ry = Q[k * 3 + 1], rz = Q[k * 3 + 2]; S.fill(0); const t = this._mira(x, y, z, rx, ry, rz, E, S, un); if (t <= -2) dentro++; for (let e = 0; e < 6; e++) { const c = (ej[e][0] * rx + ej[e][1] * ry + ej[e][2] * rz) * 4; if (c > 0) for (let g = 0; g < G * 3; g++) P[o + e * G * 3 + g] += S[g] * c; } }
       if (dentro > rayos * 0.3) { mala[i] = 1; continue; } mala[i] = 0;
       for (let e = 0; e < 6; e++) this._directa(x, y, z, ...ej[e], 0, P, o + e * G * 3, null, 4);
@@ -122,26 +123,32 @@ export class Horno {
 }
 
 /** De luz a bytes: tres colores y un multiplicador, y la dirección de la que llega casi toda. */
+// Los colores van de cinco en cinco y la dirección de ocho en ocho: no se nota, y el fichero comprimido pesa casi un tercio menos.
+const de5 = v => Math.min(255, Math.round(v / 5) * 5), de8 = v => Math.max(-127, Math.min(127, Math.round(v / 8) * 8));
 export function aBytes(E, n) {
-  const s = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const r = E[i * 3], g = E[i * 3 + 1], b = E[i * 3 + 2], m = Math.min(LUZ_MAX, Math.max(r, g, b, 1e-6)), a = Math.min(255, Math.max(1, Math.ceil(Math.sqrt(m / LUZ_MAX) * 255))), k = 255 / ((a / 255) ** 2 * LUZ_MAX); s[i * 4] = Math.min(255, Math.round(r * k)); s[i * 4 + 1] = Math.min(255, Math.round(g * k)); s[i * 4 + 2] = Math.min(255, Math.round(b * k)); s[i * 4 + 3] = a; } return s;
+  const s = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const r = E[i * 3], g = E[i * 3 + 1], b = E[i * 3 + 2], m = Math.min(LUZ_MAX, Math.max(r, g, b, 1e-6)), a = Math.min(255, Math.max(1, Math.ceil(Math.sqrt(m / LUZ_MAX) * 255))), k = 255 / ((a / 255) ** 2 * LUZ_MAX); s[i * 4] = de5(r * k); s[i * 4 + 1] = de5(g * k); s[i * 4 + 2] = de5(b * k); s[i * 4 + 3] = a; } return s;
 }
-export function dirABytes(D, n) { const s = new Int8Array(n * 4); for (let i = 0; i < n; i++) { const x = D[i * 4], y = D[i * 4 + 1], z = D[i * 4 + 2], w = D[i * 4 + 3], l = Math.hypot(x, y, z); if (l > 1e-7) { s[i * 4] = Math.round(x / l * 127); s[i * 4 + 1] = Math.round(y / l * 127); s[i * 4 + 2] = Math.round(z / l * 127); s[i * 4 + 3] = Math.round(Math.min(1, l / (w || 1)) * 127); } } return s; }
+export function dirABytes(D, n) { const s = new Int8Array(n * 4); for (let i = 0; i < n; i++) { const x = D[i * 4], y = D[i * 4 + 1], z = D[i * 4 + 2], w = D[i * 4 + 3], l = Math.hypot(x, y, z); if (l > 1e-7) { s[i * 4] = de8(x / l * 127); s[i * 4 + 1] = de8(y / l * 127); s[i * 4 + 2] = de8(z / l * 127); s[i * 4 + 3] = de8(Math.min(1, l / (w || 1)) * 127); } } return s; }
 
+export const cuantas = rejas => rejas.reduce((a, r) => a + r.n[0] * r.n[1] * r.n[2], 0);
 /** Junta lo horneado. `E` total por vértice y grupo, `D` direcciones, `P` sondas. */
-export function empaquetar({ E, D, V, G, P, rej, mala, huella }) {
+export function empaquetar({ E, D, V, G, P, rejas, mala, huella }) {
   const grupos = []; for (let g = 0; g < G; g++) { const e = new Float32Array(V * 3); for (let i = 0; i < V; i++) { e[i * 3] = E[(i * G + g) * 3]; e[i * 3 + 1] = E[(i * G + g) * 3 + 1]; e[i * 3 + 2] = E[(i * G + g) * 3 + 2]; } grupos.push(aBytes(e, V)); }
-  let sondas = null; if (P) { const n = P.length / 3; sondas = aBytes(P, n); for (let i = 0; i < mala.length; i++) if (mala[i]) sondas.fill(0, i * G * 6 * 4, (i + 1) * G * 6 * 4); } return { huella, V, G, grupos, dir: dirABytes(D, V), rej, sondas };
+  let sondas = null; if (P) { const n = P.length / 3; sondas = aBytes(P, n); for (let i = 0; i < mala.length; i++) if (mala[i]) sondas.fill(0, i * G * 6 * 4, (i + 1) * G * 6 * 4); } return ordena({ huella, V, G, grupos, dir: dirABytes(D, V), rejas, sondas });
 }
+
+/** Deja las rejillas de la más pequeña a la más grande: al leer manda la primera que contenga el punto. */
+const ordena = l => { l.busca = (l.rejas || []).map(r => ({ ...r, vol: [0, 1, 2].reduce((v, e) => v * Math.max(0.01, r.paso[e] * (r.n[e] - 1)), 1) })).sort((a, b) => a.vol - b.vol); return l; };
 
 /** Versión rápida, en la propia página y a trozos: vale para trabajar en un sitio, no para enseñarlo. */
-export async function hornearRapido(d, { respiro, progreso = () => {}, rayos = 14, cajas } = {}) {
+export async function hornearRapido(d, { respiro, progreso = () => {}, rayos = 14, zonas } = {}) {
   const h = new Horno(d), { V, G } = h, E = new Float32Array(V * G * 3), D = new Float32Array(V * 4), R = new Float32Array(V * G * 3), DR = new Float32Array(V * 4), mal = new Uint8Array(V), paso = 400;
   for (let i = 0; i < V; i += paso) { h.directo(i, Math.min(V, i + paso), E, D, 1); await respiro?.(); progreso(i / V * 0.3); }
   for (let i = 0; i < V; i += paso) { h.rebote(i, Math.min(V, i + paso), E, R, DR, mal, rayos); await respiro?.(); progreso(0.3 + i / V * 0.5); }
   h.sanear(R, Uint8Array.from(mal), 2); h.suaviza(R, G * 3, 5, 0.75); h.suaviza(DR, 4, 5, 0.75); await respiro?.();
   for (let i = 0; i < E.length; i++) E[i] += R[i] * 1.35; for (let i = 0; i < D.length; i++) D[i] += DR[i]; h.sanear(E, mal);
-  let P = null, rej = null, mala = null; if (cajas?.length) { rej = h.rejilla(cajas, 700); const n = rej.n[0] * rej.n[1] * rej.n[2]; P = new Float32Array(n * G * 18); mala = new Uint8Array(n); for (let i = 0; i < n; i += 20) { h.sondas(rej, i, Math.min(n, i + 20), E, P, mala, 24); await respiro?.(); progreso(0.8 + i / n * 0.2); } }
-  return empaquetar({ E, D, V, G, P, rej, mala, huella: null });
+  let P = null, rejas = null, mala = null; if (zonas?.length) { rejas = h.rejillas(zonas, 700); const n = cuantas(rejas); P = new Float32Array(n * G * 18); mala = new Uint8Array(n); for (let i = 0; i < n; i += 20) { h.sondas(rejas, i, Math.min(n, i + 20), E, P, mala, 24); await respiro?.(); progreso(0.8 + i / n * 0.2); } }
+  return empaquetar({ E, D, V, G, P, rejas, mala, huella: null });
 }
 
 // ——— el fichero ———
@@ -153,19 +160,24 @@ const separa = (u, k) => { const n = u.length / k, s = new Uint8Array(u.length);
 const junta = (s, k) => { const n = s.length / k, u = new Uint8Array(s.length); for (let c = 0; c < k; c++) { let a = 0; for (let i = 0; i < n; i++) { a = (a + s[c * n + i]) & 255; u[i * k + c] = a; } } return u; };
 export async function aTexto(l) {
   const partes = [...l.grupos, new Uint8Array(l.dir.buffer, l.dir.byteOffset, l.dir.length), ...(l.sondas ? [l.sondas] : [])].map(u => separa(u, 4)), n = partes.reduce((a, p) => a + p.length, 0), todo = new Uint8Array(n); let o = 0; for (const p of partes) { todo.set(p, o); o += p.length; }
-  return JSON.stringify({ huella: l.huella, V: l.V, G: l.G, rej: l.rej, datos: aB64(await por(todo, CompressionStream)) });
+  return JSON.stringify({ huella: l.huella, V: l.V, G: l.G, rejas: l.rejas, datos: aB64(await por(todo, CompressionStream)) });
 }
 export async function deTexto(j) {
   const t = await por(deB64(j.datos), DecompressionStream), n = j.V * 4, grupos = []; let o = 0; for (let g = 0; g < j.G; g++, o += n) grupos.push(junta(t.subarray(o, o + n), 4)); const d = junta(t.subarray(o, o + n), 4); o += n;
-  return { huella: j.huella, V: j.V, G: j.G, grupos, dir: new Int8Array(d.buffer), rej: j.rej, sondas: j.rej ? junta(t.subarray(o), 4) : null };
+  const rejas = j.rejas || (j.rej ? [{ ...j.rej, desde: 0 }] : null); return ordena({ huella: j.huella, V: j.V, G: j.G, grupos, dir: new Int8Array(d.buffer), rejas, sondas: rejas ? junta(t.subarray(o), 4) : null });
 }
 
 /** Lee la luz de un punto de la rejilla para algo que se mueve. `grupos`: cuánto está encendido cada uno. Escribe seis colores en `amb` y la dirección en `dir`. */
 export function leerSondas(l, x, y, z, grupos, amb, dir) {
-  const { rej, sondas, G } = l; if (!sondas) return false; const [nx, ny, nz] = rej.n, fx = Math.min(nx - 1.001, Math.max(0, (x - rej.min[0]) / (rej.paso[0] || 1))), fy = Math.min(ny - 1.001, Math.max(0, (y - rej.min[1]) / (rej.paso[1] || 1))), fz = Math.min(nz - 1.001, Math.max(0, (z - rej.min[2]) / (rej.paso[2] || 1)));
+  if (!l.sondas) return false; const B = l.busca; let q = null;
+  for (const r of B) if (x >= r.min[0] - 0.05 && y >= r.min[1] - 0.05 && z >= r.min[2] - 0.05 && x <= r.min[0] + r.paso[0] * (r.n[0] - 1) + 0.05 && y <= r.min[1] + r.paso[1] * (r.n[1] - 1) + 0.05 && z <= r.min[2] + r.paso[2] * (r.n[2] - 1) + 0.05) { q = r; if (deRejilla(l, r, x, y, z, grupos, amb, dir)) return true; }
+  return B.length ? deRejilla(l, q && q !== B[B.length - 1] ? B[B.length - 1] : q || B[B.length - 1], x, y, z, grupos, amb, dir) : false;
+}
+function deRejilla({ sondas, G }, rej, x, y, z, grupos, amb, dir) {
+  const [nx, ny, nz] = rej.n, fx = Math.min(nx - 1.001, Math.max(0, (x - rej.min[0]) / (rej.paso[0] || 1))), fy = Math.min(ny - 1.001, Math.max(0, (y - rej.min[1]) / (rej.paso[1] || 1))), fz = Math.min(nz - 1.001, Math.max(0, (z - rej.min[2]) / (rej.paso[2] || 1)));
   const ix = fx | 0, iy = fy | 0, iz = fz | 0, tx = fx - ix, ty = fy - iy, tz = fz - iz, K = G * 6 * 4; let tot = 0; for (let e = 0; e < 6; e++) amb[e].set(0, 0, 0);
   for (let c = 0; c < 8; c++) {
-    const cx = c & 1, cy = c >> 1 & 1, cz = c >> 2, i = (ix + cx) + ((iy + cy) + (iz + cz) * ny) * nx, o = i * K; if (sondas[o + 3] === 0) continue; const w = (cx ? tx : 1 - tx) * (cy ? ty : 1 - ty) * (cz ? tz : 1 - tz) + 1e-4; tot += w;
+    const cx = c & 1, cy = c >> 1 & 1, cz = c >> 2, i = rej.desde + (ix + cx) + ((iy + cy) + (iz + cz) * ny) * nx, o = i * K; if (sondas[o + 3] === 0) continue; const w = (cx ? tx : 1 - tx) * (cy ? ty : 1 - ty) * (cz ? tz : 1 - tz) + 1e-4; tot += w;
     for (let e = 0; e < 6; e++) for (let g = 0; g < G; g++) { const k = grupos[g] * w; if (k <= 0) continue; const q = o + (e * G + g) * 4, a = sondas[q + 3] / 255, m = a * a * LUZ_MAX / 255 * k; amb[e].x += sondas[q] * m; amb[e].y += sondas[q + 1] * m; amb[e].z += sondas[q + 2] * m; }
   }
   if (tot <= 0) return false; for (let e = 0; e < 6; e++) amb[e].multiplyScalar(1 / tot);
