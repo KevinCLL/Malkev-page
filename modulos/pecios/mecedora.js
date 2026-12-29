@@ -207,14 +207,16 @@ export async function construir(S) {
       a.set(.21, .14 + .06 * sin(ang), -8.42 - ang * 1.25 + .5); b.set(.385, .3 + .11 * cos(giro), -7.42 + .11 * sin(giro)); biela.position.copy(a); q.copy(b).sub(a); biela.scale.set(1, 1, q.length()); biela.quaternion.setFromUnitVectors(eje, q.normalize());
       const r = mezcla(2.2, -2.2, K.topa((est.carga + .06 * sin(t * 7) * min(1, est.carga)) / 6)); pin.rotation.z += (r - pin.rotation.z) * min(1, dt * 3);
       const tumbado = quien.asiento === 'litera' ? 2.6 : 1; brilla += (tumbado - brilla) * min(1, dt * .7); cosas.estrellas.brillo = brilla;
-      // despierta, la gravedad es de puertas adentro
-      const g = encendida && S.capitan.pos.z < (gravedad ? .5 : .1) ? .8 : 0; if (g !== gravedad) { gravedad = g; S.gravedad(g, g ? 2.4 : .8); }
+      // despierta, la gravedad es de puertas adentro: en sus cinco salas. Por fuera del casco se sigue flotando, también detrás de la puerta
+      const g = encendida && enCasa(S.capitan.pos, gravedad ? .4 : 0) ? .8 : 0; if (g !== gravedad) { gravedad = g; S.gravedad(g, g ? 2.4 : .8); }
       if (!encendida && (cruje -= dt) < 0) { cruje = 7 + 9 * Math.random(); S.sonido.golpe({ tipo: 'madera', en: V3(-2 + 4 * Math.random(), 2, -9 + 7 * Math.random()), fuerza: .16, hz: .6 }); }
     },
     puntos: { sonda: V3(4.82, 1.42, -4.98), cuna: V3(4.86, .585, -4.72), sillon: V3(-.12, 1.1, -8.42), hueco: V3(...cosas.hueco), libelula: V3(3.4, -1.2, 13.5) },
     piezas: { movil, radio, luzNoche, sillon: { objeto: sillon, empuja, enciende, get carga() { return est.carga; }, get tope() { return tope; }, set tope(n) { tope = n; }, pon(n) { est.carga = n; grupos(0); }, get ocupado() { return quien.asiento === 'sillon'; }, get mece() { return mece; }, set compas(seg) { muelle = seg ? (TAU / seg) ** 2 : 5.2; }, set guia(f) { guia = f; }, set libre(si) { suelto = si; }, set avisa(si) { avisa = si; } }, cesta, sueltos: F, puerta: E, get encendida() { return encendida; } },
   };
 }
+/** ¿Están los pies en una de las cinco salas (x0, x1, z0, z1), con `m` metros de margen? Encima del tejado, no. */
+const SALAS = [[-1.3, 1.3, -2.28, .1], [-2.95, 2.95, -6.73, -2.28], [-2.8, 2.8, -11.3, -6.73], [-6, -2.95, -6.4, -2.6], [2.95, 6, -6.4, -2.6]], enCasa = (p, m) => p.y > -.6 && p.y < 1.6 && SALAS.some(([a, b, c, d]) => p.x > a - m && p.x < b + m && p.z > c - m && p.z < d + m);
 function zonas(S, abierta) {
   // el techo es curvo: volando a ras del casco se está fuera, aunque la caja de la sala llegue hasta ahí
   const bajo = (sec, r) => r > 1.15 ? -9 : sec.alto(sec.W * r), lado = p => bajo(LAT, Math.hypot((p.z - Z.lado) / LAT.W, max(0, abs(p.x) - X.recto) / LL)), techo = { recibidor: p => REC.alto(p.x), cocina: p => COC.alto(p.x), cabina: p => bajo(CAB, Math.hypot(p.x / CAB.W, max(0, Z.cabB - p.z) / LP)), litera: lado, cuna: lado }; // las hojas de la puerta no son de ninguna sala
