@@ -82,7 +82,7 @@ const NOTAS = [
 const papel = id => ({ ...quienSonda(id), medio: 'en su papel' }), lejos = id => ({ ...quienSonda(id), medio: 'desde muy lejos' }), Z = { medio: 'desde la zapatilla' };
 
 export const capitulo = {
-  id: 'casa', n: 14, titulo: TITULO, dado: 20, color: COLOR,
+  id: 'casa', n: 14, titulo: TITULO, rotulo: ANTES, dado: 20, color: COLOR,
   mundo: { nombre: ANTES, donde: 'No sale en el Atlas', aspecto: { aire: false, luz: '#5a4c9c', sol: [-0.5, 0.6, 0.35], giro: -0.02 }, modelo: mundito },
   sitio: () => import('../sitios/casa.js'), luz: new URL('../sitios/casa.luz.json', import.meta.url).href,
   viaje: { aLaPrimera: true, visita: [['sputnik', 'Mrrau. «El camino ya me lo sé. No está en ningún sitio.»'], ['sputnik', 'Prrr. «Hoy huele a té.»']], charla: [['sputnik', 'Mrrp. «Ha arrancado a la primera. No se lo cuentes a Tuerca.»'], ['sputnik', 'Mrrau. «No habla nadie. Así se oye el motor.»'], ['sputnik', 'Mau. «Esa estrella no parpadea. La he visto trece veces.»'], ['sputnik', 'Prrr. «Huele cada vez más.»']] },
