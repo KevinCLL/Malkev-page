@@ -8,7 +8,7 @@ import { ponPasillo } from './casa/pasillo.js';
 import { ponAtlas } from './casa/atlas.js';
 import { ponCosas, ponGatera, crearHora, ponResplandor } from './casa/detalles.js';
 
-export const ficha = { id: 'casa', nombre: 'La hoja 991', clase: 'sitio', mundo: null, gravedad: 1, entorno: 'propio', entrada: { x: LLEGADA.x + 2.6, y: LLEGADA_Y, z: LLEGADA.z - 2.2, yaw: 0.06, pitch: 0.12 }, polvo: 0.6, celda: 30, ventana: VENTANA, papel: 2048 };
+export const ficha = { id: 'casa', nombre: 'La hoja 991', clase: 'sitio', mundo: null, gravedad: 1, entorno: 'propio', entrada: { x: LLEGADA.x + 2.6, y: LLEGADA_Y, z: LLEGADA.z - 2.2, yaw: 0.06, pitch: 0.12 }, polvo: 0.6, celda: 30, ventana: VENTANA, papel: [2048, 2560] };
 
 const suya = SITIOS.find(s => s.id === 'capitan');
 /** Lo que se nombra en la historia, por su nombre. */

@@ -17,11 +17,22 @@ export function azar(semilla) {
   r.entre = (a, b) => a + r() * (b - a); r.entero = (a, b) => Math.floor(r.entre(a, b + 1)); r.uno = l => l[Math.floor(r() * l.length)]; r.si = p => r() < p; return r;
 }
 
-/** El papel donde van todas las láminas de un sitio: una sola textura. */
+/** El papel donde van todas las láminas de un sitio: una sola textura. `lado`: un número (cuadrado) o [ancho, alto].
+ *  Lleva el perfil de lo ya ocupado y pone cada lámina en el hueco más bajo donde quepa, contando lo que deja tapado: apenas se pierde sitio, vengan en el orden que vengan. */
 class Papel {
-  constructor(lado) { this.lado = lado; this.x = 4; this.y = 4; this.alto = 0; this.c = null; this.lleno = 0; }
-  sitio(w, h) { const L = this.lado; if (this.x + w + 4 > L) { this.x = 4; this.y += this.alto + 6; this.alto = 0; } if (this.y + h + 4 > L) throw new Error(`no caben más láminas (${w}×${h})`); const s = [this.x, this.y]; this.x += w + 6; this.alto = Math.max(this.alto, h); return s; }
-  ctx() { if (!this.c) { this.c = document.createElement('canvas'); this.c.width = this.c.height = this.lado; this.g = this.c.getContext('2d', { willReadFrequently: true }); this.g.fillStyle = '#fff'; this.g.fillRect(0, 0, this.lado, this.lado); } return this.g; }
+  constructor(lado) { [this.ancho, this.alto] = Array.isArray(lado) ? lado : [lado, lado]; this.perfil = [{ x: 4, y: 4, w: this.ancho - 8 }]; this.c = null; }
+  sitio(w0, h0) {
+    const G = 6, w = Math.min(w0 + G, this.ancho - 8), h = h0 + G, P = this.perfil; let m = null;
+    for (let i = 0; i < P.length && P[i].x + w0 + 4 <= this.ancho; i++) {
+      let y = 0, falta = w, j = i, tapa = 0; for (; j < P.length && falta > 0; j++) { y = Math.max(y, P[j].y); falta -= P[j].w; } if (y + h0 + 4 > this.alto) continue;
+      falta = w; for (let k = i; k < j; k++) { const a = Math.min(falta, P[k].w); tapa += (y - P[k].y) * a; falta -= P[k].w; }
+      const p = y + h + tapa / w * 0.6; if (!m || p < m.p - 1e-6) m = { p, x: P[i].x, y };
+    }
+    if (!m) throw new Error(`no caben más láminas (${w0}×${h0})`);
+    const n = [], b = m.x + w; for (const s of P) { const z = s.x + s.w; if (s.x === m.x) n.push({ x: m.x, y: m.y + h, w }); if (z <= m.x || s.x >= b) n.push(s); else if (z > b) n.push({ x: b, y: s.y, w: z - b }); }
+    this.perfil = n.reduce((l, s) => { const u = l[l.length - 1]; if (u && u.y === s.y) u.w += s.w; else l.push({ ...s }); return l; }, []); return [m.x, m.y];
+  }
+  ctx() { if (!this.c) { this.c = document.createElement('canvas'); this.c.width = this.ancho; this.c.height = this.alto; this.g = this.c.getContext('2d', { willReadFrequently: true }); this.g.fillStyle = '#fff'; this.g.fillRect(0, 0, this.ancho, this.alto); } return this.g; }
 }
 
 export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, respiro = async () => {}, progreso = () => {} }) {
@@ -46,8 +57,8 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   };
   /** Material con dibujo: `pintar(ctx, w, h)` en píxeles. La geometría lo recibe por su `uv` (0,0 abajo a la izquierda). */
   S.lamina = (w, h, pintar, extra = {}) => {
-    const [x, y] = papel.sitio(w, h), L = papel.lado; if (vivo) { const g = papel.ctx(); g.save(); g.beginPath(); g.rect(x - 2, y - 2, w + 4, h + 4); g.clip(); g.translate(x, y); if (extra.color) { g.fillStyle = extra.color; g.fillRect(-2, -2, w + 4, h + 4); } pintar(g, w, h); g.restore(); }
-    return { rugosidad: 0.9, ...extra, color: extra.tinte ?? '#ffffff', lamina: { sitio: [(x + 0.5) / L, (y + h - 0.5) / L, (w - 1) / L, -(h - 1) / L], x, y, w, h } };
+    const [x, y] = papel.sitio(w, h), A = papel.ancho, L = papel.alto; if (vivo) { const g = papel.ctx(); g.save(); g.beginPath(); g.rect(x - 2, y - 2, w + 4, h + 4); g.clip(); g.translate(x, y); if (extra.color) { g.fillStyle = extra.color; g.fillRect(-2, -2, w + 4, h + 4); } pintar(g, w, h); g.restore(); }
+    return { rugosidad: 0.9, ...extra, color: extra.tinte ?? '#ffffff', lamina: { sitio: [(x + 0.5) / A, (y + h - 0.5) / L, (w - 1) / A, -(h - 1) / L], x, y, w, h } };
   };
   const plano = (a, h, doblado = 0) => { const g = new THREE.PlaneGeometry(a, h, doblado ? 6 : 1, 1); if (doblado) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, doblado * (1 - Math.pow(p.getX(i) / a * 2, 2))); g.computeVertexNormals(); } return g; };
   /** Cartel o papel con texto. en: centro; mira a +Z. */
