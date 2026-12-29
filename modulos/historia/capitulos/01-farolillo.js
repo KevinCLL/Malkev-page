@@ -12,7 +12,7 @@ export const capitulo = {
   id: 'farolillo', n: 1, titulo: 'La luz de la escalera', sonda: 'farolillo', recuerdo: 'farolillo',
   senal: { texto: 'Ya enciendo yo hasta que vuelvan.', dial: 0.42 },
   mundo: { nombre: 'Telmo', donde: 'Los Pliegues · hoja Lavun · panel 5', aspecto: { tipo: 'niebla', a: '#2a2150', b: '#6f5cc0', c: '#a48bff', anillo: 0 } },
-  sitio: () => import('../sitios/telmo.js'), luz: 'telmo',
+  sitio: () => import('../sitios/telmo.js'), luz: new URL('../sitios/telmo.luz.json', import.meta.url).href,
 
   // ——— a bordo ———
   async pista(C) {
@@ -55,10 +55,12 @@ export const capitulo = {
     // 1 · la plataforma y el sendero
     await C.paso('sendero', async () => {
       C.rumbo('Sube por el sendero hasta el faro.'); C.pistas([[70, 'vega', 'El sendero sale de la plataforma. Donde el musgo es más espeso, por ahí.'], [150, 'ada', 'Los Fareros no ponían vallas. Ponían musgo. Síguelo.']]);
-      C.aparte(async () => { await C.espera(3.2); if (!M.conLinterna) await C.radio([['vega', LINTERNA(tactil)]]); await C.hasta(() => M.conLinterna); await C.espera(4); await C.radio([['ada', 'Eso es musgo de Telmo. Si lo alumbras, te devuelve la luz un rato.'], ['ada', 'No se la queda. Es muy mirado para sus cosas.']]); });
-      const medio = puntoSendero(0.42), cerca = puntoSendero(0.74); await C.cerca(medio, 7, 9);
-      await C.radio([['sonda', '¿Quién anda ahí?', { medio: 'desde lo alto', gesto: 'susto' }], ['sonda', 'Si eres lo oscuro, buenas noches.', { medio: 'desde lo alto' }]]);
-      await C.cerca(cerca, 6, 9); C.aparte(() => C.radio([['tuerca', 'Dieciocho metros, y arriba una bombilla de linterna de bolsillo. Hmpf. Tiene mérito.']]));
+      C.deCamino([
+        { cuando: () => !M.conLinterna, tras: 3.2, di: [['vega', LINTERNA(tactil)]] },
+        { cuando: () => M.conLinterna, tras: 5, di: [['ada', 'Eso es musgo de Telmo. Si lo alumbras, te devuelve la luz un rato.'], ['ada', 'No se la queda. Es muy mirado para sus cosas.']] },
+        { cerca: puntoSendero(0.42), radio: 7, alto: 9, di: [['sonda', '¿Quién anda ahí?', { medio: 'desde lo alto', gesto: 'susto' }], ['sonda', 'Si eres lo oscuro, buenas noches.', { medio: 'desde lo alto' }]] },
+        { cerca: puntoSendero(0.74), radio: 6, alto: 9, di: [['tuerca', 'Dieciocho metros, y arriba una bombilla de linterna de bolsillo. Hmpf. Tiene mérito.']] },
+      ]);
       await C.cerca('puerta', 2.6);
     });
 
@@ -76,33 +78,31 @@ export const capitulo = {
     // 3 · tres tiradores: 60 cm, 2,3 m y 9 m
     const tira = async (id, seg = 0.5) => { S.sonido.golpe({ tipo: 'metal', en: tir[id].punto, fuerza: 0.6 }); await C.anima(seg, k => tir[id].pon(k)); };
     const enciende = async id => { const n = tercio[id], hz = [880, 1046.5, 1318.5][n]; F.tubo[n].visible = true; S.sonido.campana({ hz, dura: 3.4, fuerza: 0.16, en: { x: 0, y: 2 + n * 4.5, z: 0 } }); const van = ['bajo', 'medio', 'alto'].filter(t => t === id || C.partida.hecho('farolillo', t)).length; S.luces.poner('eter', van / 3, 1.8); eter.fuerza(0.14 * van, 2); await C.anima(1.7, k => { F.tubo[n].brillo = k; }); };
-    const aqui = { x: 0.2, y: 0, z: 1.5, yaw: 0 };
-    await C.paso('medio', async () => {
-      await C.zona('torre'); gato.sigue(true); C.rumbo('Despierta el faro: baja los tres tiradores.');
-      C.aparte(() => C.radio([['ada', 'Está dormido, no roto. Hay tres tiradores, uno por altura.'], ['tuerca', 'El de en medio es el tuyo. No le des vueltas.']]));
-      C.pistas([[45, 'tuerca', 'En la pared, a la altura del hombro. De latón.']]);
-      await C.toque({ id: 'medio', en: tir.medio.punto, texto: 'Tirar del tirador', radio: 1.9, tol: 0.42 }); await tira('medio'); await enciende('medio');
-    }, { hecho: () => dado('medio'), en: aqui });
-    await C.paso('bajo', async () => {
-      C.pistas([[30, 'ada', 'El pequeño está a sesenta centímetros del suelo. No es para ti.']]); gato.interes = tir.bajo.punto;
-      await C.toque({ id: 'bajo', en: tir.bajo.punto, texto: 'Pedírselo a Sputnik', radio: 2.2, tol: 0.5, cuando: () => !gato.anda }); gato.interes = null;
-      const t = tir.bajo.punto, k = Math.hypot(t.x, t.z), pie = { x: t.x * (k - 0.34) / k, y: 0, z: t.z * (k - 0.34) / k }; await gato.ve(pie); await gato.encara(t, 0.3); await C.vivo(gato.salta({ x: pie.x + t.x * 0.05, y: 0.02, z: pie.z + t.z * 0.05 }, { alto: 0.34, espera: 0.3 })); await tira('bajo', 0.35); await enciende('bajo');
-      await C.radio([['sputnik', 'Mrrau. «He sido yo. Que conste.»']]);
-    }, { hecho: () => dado('bajo'), en: aqui });
-    await C.paso('alto', async () => {
-      gato.sigue(true); C.rumbo('Falta un tirador. Está a nueve metros.'); C.pistas([[60, 'vega', 'Nueve metros son cuarenta y ocho escalones. El tirador queda a tu izquierda, en el muro.'], [120, 'ada', 'La escalera sube pegada a la pared. El tirador, también.']]);
-      const t = tir.alto, u = { id: 'alto', en: t.punto, texto: 'Tirar con todo tu peso', radio: 1.8, tol: 0.5, mantener: 0.9 }; let cede = 0;
-      const quita = C.vigila(dt => { const va = M._bajado && M.mirando?.id === 'alto'; cede += ((va ? 0.72 : 0) - cede) * (1 - Math.exp(-dt * (va ? 3 : 7))); if (!t.fijo) t.pon(cede); });
-      await C.toque(u); S.sonido.golpe({ tipo: 'metal', en: t.punto, fuerza: 0.7, hz: 0.6 });
-      await C.radio([['tuerca', 'Se vuelve a subir. Le falta peso. Poco. Yo diría que 3,8 kilos.'], ['sputnik', 'Mau. «Eso es un dato personal.»']]);
-      C.pistas([[25, 'tuerca', 'Tira otra vez. El equipaje sabrá qué hacer.']]); await C.toque(u); quita(); t.fijo = true;
-      const p = F.peldano(t.peldano), b = { x: p.x, y: p.y, z: p.z }; t.pon(0.72); await C.vivo(gato.salta({ x: t.punto.x * 0.93, y: t.punto.y - 0.34, z: t.punto.z * 0.93 }, { alto: 0.3, espera: 0.25 })); S.sonido.golpe({ tipo: 'metal', en: t.punto, fuerza: 0.8, hz: 0.6 }); await C.anima(0.5, k => { t.pon(0.72 + 0.28 * k); gato.raiz.position.y = t.punto.y - 0.34 - 0.05 * k; }); await C.vivo(gato.salta(b, { alto: 0.1, espera: 0.1 }));
-      await enciende('alto'); gato.sigue(true); S.sonido.tono({ hz: 43.65, dura: 6, fuerza: 0.16, ataque: 2 }); await C.radio([['vega', 'Ha vuelto a zumbar. Es un fa, muy grave. El mismo que se oye en nuestro reactor.']]);
-    }, { hecho: () => dado('alto'), en: () => { const p = F.peldano(tir.alto.peldano - 3); return { x: p.x, y: p.y, z: p.z, yaw: 0 }; } });
+    await C.paso('tiradores', async () => {
+      await C.zona('torre'); gato.sigue(true); const faltan = () => ['medio', 'bajo', 'alto'].filter(t => !C.partida.hecho('farolillo', t)), di = () => C.rumbo([null, 'Falta un tirador.', 'Faltan dos tiradores.', 'Despierta el faro: baja los tres tiradores.'][faltan().length]); di();
+      C.deCamino([{ tras: 0.6, di: [['ada', 'Está dormido, no roto. Hay tres tiradores, uno por altura.'], ['tuerca', 'El de en medio es el tuyo. No le des vueltas.']] }]);
+      C.pistas([[50, () => !C.partida.hecho('farolillo', 'medio') && C.radio([['tuerca', 'En la pared, a la altura del hombro. De latón.']])], [80, () => !C.partida.hecho('farolillo', 'bajo') && C.radio([['ada', 'El pequeño está a sesenta centímetros del suelo. No es para ti.']])], [130, () => !C.partida.hecho('farolillo', 'alto') && C.radio([['vega', 'El grande está a nueve metros. Cuarenta y ocho escalones. Queda a tu izquierda, en el muro.']])], [220, () => C.radio([['ada', `Queda${faltan().length > 1 ? 'n' : ''}: ${faltan().map(t => ({ bajo: 'el pequeño, a sesenta centímetros', medio: 'el tuyo, a la altura del hombro', alto: 'el grande, a nueve metros' })[t]).join('; ')}.`]])]]);
+      await C.todo([
+        C.parte('medio', async () => { await C.toque({ id: 'medio', en: tir.medio.punto, texto: 'Tirar del tirador', radio: 1.9, tol: 0.42 }); await tira('medio'); await enciende('medio'); }, { hecho: () => dado('medio') }).then(di),
+        C.parte('bajo', async () => {
+          gato.interes = tir.bajo.punto; await C.toque({ id: 'bajo', en: tir.bajo.punto, texto: 'Pedírselo a Sputnik', radio: 2.2, tol: 0.5, cuando: () => !gato.anda && gato.raiz.position.y < 1 }); gato.interes = null;
+          const t = tir.bajo.punto, k = Math.hypot(t.x, t.z), pie = { x: t.x * (k - 0.34) / k, y: 0, z: t.z * (k - 0.34) / k }; await gato.ve(pie); await gato.encara(t, 0.3); await C.vivo(gato.salta({ x: pie.x + t.x * 0.05, y: 0.02, z: pie.z + t.z * 0.05 }, { alto: 0.34, espera: 0.3 })); await tira('bajo', 0.35); gato.sigue(true); C.aparte(() => C.radio([['sputnik', 'Mrrau. «He sido yo. Que conste.»']])); await enciende('bajo');
+        }, { hecho: () => dado('bajo') }).then(di),
+        C.parte('alto', async () => {
+          const t = tir.alto, u = { id: 'alto', en: t.punto, texto: 'Tirar con todo tu peso', radio: 1.8, tol: 0.5, mantener: 0.9, cuando: () => !gato.anda || gato.raiz.position.y > 6 }; let cede = 0;
+          const quita = C.vigila(dt => { const va = M._bajado && M.mirando?.id === 'alto'; cede += ((va ? 0.72 : 0) - cede) * (1 - Math.exp(-dt * (va ? 3 : 7))); if (!t.fijo) t.pon(cede); });
+          await C.toque(u); S.sonido.golpe({ tipo: 'metal', en: t.punto, fuerza: 0.7, hz: 0.6 });
+          C.aparte(() => C.radio([['tuerca', 'Se vuelve a subir. Le falta peso. Poco. Yo diría que 3,8 kilos.'], ['sputnik', 'Mau. «Eso es un dato personal.»']]));
+          await C.toque(u); quita(); t.fijo = true; const p = F.peldano(t.peldano), b = { x: p.x, y: p.y, z: p.z }, y0 = t.punto.y - 0.34; if (gato.raiz.position.y < 6) gato.en(F.peldano(t.peldano - 4)); await C.vivo(gato.salta({ x: t.punto.x * 0.93, y: y0, z: t.punto.z * 0.93 }, { alto: 0.3, espera: 0.25 })); S.sonido.golpe({ tipo: 'metal', en: t.punto, fuerza: 0.8, hz: 0.6 });
+          await C.anima(0.5, k => { t.pon(0.72 + 0.28 * k); gato.raiz.position.y = y0 - 0.05 * k; }); await C.vivo(gato.salta(b, { alto: 0.1, espera: 0.1 })); gato.sigue(true); await enciende('alto');
+        }, { hecho: () => { tir.alto.fijo = true; dado('alto'); } }).then(di),
+      ]);
+      C.rumbo(null); S.sonido.tono({ hz: 43.65, dura: 6, fuerza: 0.16, ataque: 2 }); C.aparte(() => C.radio([['vega', 'Ha vuelto a zumbar. Es un fa, muy grave. El mismo que se oye en nuestro reactor.']]));
+    }, { hecho: () => { tir.alto.fijo = true; for (const t of ['bajo', 'medio', 'alto']) dado(t); }, en: { x: 0.2, y: 0, z: 1.5, yaw: 0 } });
 
     // 4 · arriba, de espaldas y con la bombilla puesta
     await C.paso('encuentro', async () => {
-      eter.fuerza(0.4, 1); C.rumbo('Sube hasta la lámpara.'); C.aparte(async () => { await C.hasta(() => S.capitan.pos.y > 10.6); await C.radio([['sonda', '¿Eso son pasos? ¿O es la escalera, que se estira?', { medio: 'desde arriba' }]]); });
+      eter.fuerza(0.4, 1); C.rumbo('Sube hasta la lámpara.'); C.deCamino([{ cuando: () => S.capitan.pos.y > 10.6, di: [['sonda', '¿Eso son pasos? ¿O es la escalera, que se estira?', { medio: 'desde arriba' }]] }]);
       await C.zona('sala'); await C.cerca('sonda', 2.7, 1.4);
       await C.charla([['sonda', 'No me lo digas. Detrás de mí está oscuro.']], { mira: false });
       const r = await C.elige('sonda', '¿Mucho?', ['Un poco.', 'Menos que antes.', 'Hay un gato.'], { mira: false });

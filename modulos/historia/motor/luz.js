@@ -32,7 +32,8 @@ export class Horno {
   _aparta() {
     const { V, idx, pos, nor } = this, s = this.desde = new Float32Array(V * 3), w = new Float32Array(V), lado = this.lado = new Float32Array(V).fill(1e9);
     for (let t = 0; t < idx.length; t += 3) { const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3; for (let e = 0; e < 3; e++) { const m = (pos[a + e] + pos[b + e] + pos[c + e]) / 3; s[a + e] += m; s[b + e] += m; s[c + e] += m; } w[a / 3]++; w[b / 3]++; w[c / 3]++; for (const [p, q] of [[a, b], [b, c], [c, a]]) { const l = Math.hypot(pos[p] - pos[q], pos[p + 1] - pos[q + 1], pos[p + 2] - pos[q + 2]); if (l < lado[p / 3]) lado[p / 3] = l; if (l < lado[q / 3]) lado[q / 3] = l; } }
-    for (let i = 0; i < V; i++) { const o = i * 3, k = w[i] || 1; let x = s[o] / k - pos[o], y = s[o + 1] / k - pos[o + 1], z = s[o + 2] / k - pos[o + 2]; const l = Math.hypot(x, y, z) || 1, m = Math.min(0.045, l * 0.35) / l; s[o] = pos[o] + x * m + nor[o] * 0.012; s[o + 1] = pos[o + 1] + y * m + nor[o + 1] * 0.012; s[o + 2] = pos[o + 2] + z * m + nor[o + 2] * 0.012; }
+    for (let i = 0; i < V; i++) { const o = i * 3, k = w[i] || 1; let x = s[o] / k - pos[o], y = s[o + 1] / k - pos[o + 1], z = s[o + 2] / k - pos[o + 2]; const hunde = x * nor[o] + y * nor[o + 1] + z * nor[o + 2]; if (hunde < 0) { x -= hunde * nor[o]; y -= hunde * nor[o + 1]; z -= hunde * nor[o + 2]; }   // en una curva hacia fuera, el centro de las caras queda por debajo de la piel
+      const l = Math.hypot(x, y, z) || 1, m = Math.min(0.045, l * 0.35) / l; s[o] = pos[o] + x * m + nor[o] * 0.012; s[o + 1] = pos[o + 1] + y * m + nor[o + 1] * 0.012; s[o + 2] = pos[o + 2] + z * m + nor[o + 2] * 0.012; }
   }
   /** Luz directa en un punto con normal n: la suma en E[o…] por grupos y apunta en D de dónde viene. `tras`: cuánto deja pasar por detrás. */
   _directa(x, y, z, nx, ny, nz, tras, E, o, D, muestras) {

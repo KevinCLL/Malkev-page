@@ -8,7 +8,7 @@ const NUNCA = new Promise(() => {}), V = (x = 0, y = 0, z = 0) => new THREE.Vect
 /** M: motor · sitio: M.sitio · cap: el capítulo · partida · cosas: lo que devolvió `preparar` · medio: cómo llegan los de a bordo · presentes: quién de ellos está delante */
 export function crearGuion({ M, sitio, cap, partida, cosas = {}, medio = 'por la radio', presentes = [], alMostrar = null }) {
   const { S } = sitio, hud = M.hud, yo = partida.cap(cap.id), vigias = new Set(), suelta = [], delante = new Set(presentes);
-  let vive = true, charlas = 0, saltado = false, mostrado = false, plan = null, tPaso = 0, frente = null;
+  let vive = true, charlas = 0, saltado = false, mostrado = false, plan = null, tPaso = 0, frente = null, miraAhora = null, caminos = null, onda = Promise.resolve();
   const vivo = p => Promise.resolve(p).then(v => vive ? v : NUNCA), actor = q => q === 'sonda' || q === cap.sonda ? cosas.sonda : q === 'sputnik' ? cosas.gato : cosas[q];
   const lugar = p => { if (typeof p === 'function') p = p(); if (typeof p === 'string') { const q = sitio.puntos[p] ?? cosas[p]; if (!q) throw new Error(`«${cap.id}»: no hay ningún punto «${p}»`); return q; } return p; };
   const pos = (p, v = V()) => { p = lugar(p); if (p.raiz) p = p.raiz; if (p.isObject3D) { p.updateWorldMatrix(true, false); return v.setFromMatrixPosition(p.matrixWorld); } return v.set(p.x, p.y ?? 0, p.z); };
@@ -22,25 +22,32 @@ export function crearGuion({ M, sitio, cap, partida, cosas = {}, medio = 'por la
     // ——— hablar ———
     /** Una frase. quien: 'sonda' | 'sputnik' | 'vega' | 'ada' | 'tuerca' | 'pulcro' | otra sonda | { nombre, color, voz }. o: { gesto, mira, espera, pausa, medio }. */
     decir(q, texto, { gesto = null, mira = null, medio: por = null, ...o } = {}) {
-      if (!vive) return NUNCA; const a = actor(q), gato = q === 'gato' || q === 'sputnik', cerca = gato || a?.quien || delante.has(q) || typeof q !== 'string', p = a?.quien && !gato ? a.quien : deQuien(q === 'sonda' ? cap.sonda : q, por ?? (cerca ? '' : medio));
-      return vivo(hud.decir(p, texto, { ...o, alEmpezar() { if (!vive) return; if (gesto) a?.gesto?.(gesto); if (mira && a?.mirar) { const m = pos(mira); a.mirar(m.x, m.y, m.z); } if (gato && cosas.gato) cosas.gato.maulla(o.maullido || maullidoDe(texto)); C.alDecir?.(q, texto, p); } }));
+      if (!vive) return NUNCA; const a = actor(q), gato = q === 'gato' || q === 'sputnik', cerca = gato || a?.quien || delante.has(q) || typeof q !== 'string', p = a?.quien && !gato ? (por ? { ...a.quien, medio: por } : a.quien) : deQuien(q === 'sonda' ? cap.sonda : q, por ?? (cerca ? '' : medio));
+      return vivo(hud.decir(p, texto, { ...o, alEmpezar() { if (!vive) return; if (gesto) a?.gesto?.(gesto); miraAhora = mira && a?.mirar ? { a, en: mira } : null; if (miraAhora && a !== frente) { const m = pos(mira); a.mirar(m.x, m.y, m.z); } if (gato && cosas.gato) cosas.gato.maulla(o.maullido || maullidoDe(texto)); C.alDecir?.(q, texto, p); } }));
     },
     /** Una conversación: el capitán se para y escucha. Cada línea es [quien, texto, o], un número (segundos de silencio) o una función. */
     async charla(lineas, { mira = true } = {}) { ata(true); const antes = frente; if (mira && cosas.sonda) frente = cosas.sonda; try { for (const l of lineas) { if (typeof l === 'number') await C.espera(l); else if (typeof l === 'function') await vivo(l(C)); else if (l) await C.decir(...l); } } finally { if (vive) { ata(false); frente = antes; if (!antes) cosas.sonda?.mirar?.(null); } } },
-    /** Lo mismo, de fondo: el capitán sigue andando. */
-    async radio(lineas) { for (const l of lineas) { if (typeof l === 'number') await C.espera(l); else if (typeof l === 'function') await vivo(l(C)); else if (l) await C.decir(l[0], l[1], { espera: false, ...l[2] }); } },
+    /** Lo mismo, de fondo: el capitán sigue andando. Dos radios no se mezclan: la segunda espera a que acabe la primera, y las dos callan mientras alguien habla cara a cara. */
+    radio(lineas, { siempre = true } = {}) {
+      const de = C.enPaso, va = onda.then(async () => { for (const [i, l] of lineas.entries()) { if (charlas) await hasta(() => !charlas); if (!i && !siempre && C.enPaso !== de) return; if (typeof l === 'number') await C.espera(l); else if (typeof l === 'function') await vivo(l(C)); else if (l) await C.decir(l[0], l[1], { espera: false, ...l[2] }); } });
+      onda = va.catch(() => {}); return vivo(va);
+    },
     /** Una pregunta al capitán. Devuelve el número de la respuesta. Todas valen: cambian lo que se dice, no lo que pasa. */
     async elige(q, texto, opciones, o = {}) { ata(true); const antes = frente; if (cosas.sonda && o.mira !== false) frente = cosas.sonda; try { return await C.decir(q, texto, { ...o, opciones }); } finally { if (vive) { ata(false); frente = antes; if (!antes) cosas.sonda?.mirar?.(null); } } },
     rumbo(texto) { hud.rumbo(cap.titulo, texto || '', cosas.sonda?.quien?.color || cap.color || '#b59bff'); }, aviso: (t, titulo) => hud.aviso(t, titulo), lugar: (n, s, ms) => hud.lugar(n, s, ms),
     /** Ayudas por si alguien se atasca: [[segundos desde que empezó el paso, quien, texto] | [segundos, función], …]. Solo corre el tiempo en que el capitán está libre. Se borran solas al pasar de paso. */
     pistas(l) { plan = l ? l.map(x => [...x]).sort((a, b) => a[0] - b[0]) : null; tPaso = 0; },
+    /** Lo que se dice de paso, mientras se hace otra cosa: [{ cerca, radio = 5, alto = 4, cuando, tras = 0, di: [[quien, texto, o], …] | función }, …]. Cada cosa salta una vez, cuando se lleva `tras` segundos cerca de ese sitio y con `cuando()` cierto. Quien corre y pasa de largo no se queda esperando nada, y lo que no haya salido se olvida al acabar el paso. */
+    deCamino(l) { caminos = l ? l.map(x => ({ radio: 5, alto: 4, tras: 0, ...x, t: 0 })) : null; },
 
     // ——— ir por partes ———
     /** Un paso del capítulo. Si ya se dio en otra visita se salta: `hecho(C)` deja el sitio como quedó, de golpe. `en`: dónde aparece el capitán si es aquí donde retoma ({ x, y, z, yaw, pitch } o el nombre de un punto). */
     async paso(id, f, { hecho = null, en = null } = {}) {
       if (partida.hecho(cap.id, id)) { saltado = true; C.pistas(null); hecho?.(C); return false; }
-      if (!mostrado) await C.muestra(saltado ? en : null); C.pistas(null); C.enPaso = id; await vivo(f(C)); C.pistas(null); C.enPaso = null; partida.marca(cap.id, id); return true;
+      if (!mostrado) await C.muestra(saltado ? en : null); C.pistas(null); C.deCamino(null); C.enPaso = id; await vivo(f(C)); C.pistas(null); C.deCamino(null); C.enPaso = null; partida.marca(cap.id, id); return true;
     },
+    /** Dentro de un paso, algo que se puede hacer en cualquier orden con otras cosas y que también se recuerda: `await C.todo([C.parte('norte', …), C.parte('sur', …)])`. Si ya estaba, `hecho(C)` lo deja puesto. */
+    async parte(id, f, { hecho = null } = {}) { if (partida.hecho(cap.id, id)) { hecho?.(C); return false; } await vivo(f(C)); partida.marca(cap.id, id); return true; },
     /** Levanta el telón. Lo hace el primer paso que no esté dado; solo hace falta llamarla si no hay pasos. */
     async muestra(en = null) { if (mostrado) return; mostrado = true; if (en) C.coloca(en); await vivo(alMostrar?.(C)); },
     coloca(p) { p = lugar(p); M.capitan.coloca(p.x, p.y ?? 0, p.z, p.yaw ?? M.capitan.yaw, p.pitch ?? 0); M.capitan.enSuelo = true; if (cosas.gato && cosas.gato.modo === 'sigue') { const y = p.yaw ?? M.capitan.yaw, g = { x: p.x + Math.sin(y + 0.5) * 0.9, y: p.y ?? 0, z: p.z + Math.cos(y + 0.5) * 0.9 }, s = S.sueloEn(g.x, g.y + 0.6, g.z, 1.6); if (s?.d !== undefined) g.y = g.y + 0.6 - s.d; else Object.assign(g, { x: p.x, z: p.z }); cosas.gato.en(g).sigue(true); } },
@@ -77,10 +84,11 @@ export function crearGuion({ M, sitio, cap, partida, cosas = {}, medio = 'por la
     /** Deja de existir: se va el sitio. */
     muere() { if (!vive) return; vive = false; vigias.clear(); for (const f of suelta) try { f(); } catch { /* ya no estaba */ } if (M.guion === paso) M.guion = null; charlas = 0; M.enCharla = false; M.desvia = null; M.alDejar = null; hud.rumbo('', null); hud.callar(); },
   };
-  const ojos = V();
+  const ojos = V(), junto = V();
   function paso(dt, t) {
-    if (frente?.mirar && vive) { ojos.copy(M.camara.position); frente.mirar(ojos.x, ojos.y, ojos.z); }
+    if (frente?.mirar && vive) { if (miraAhora?.a === frente) pos(miraAhora.en, ojos); else ojos.copy(M.camara.position); frente.mirar(ojos.x, ojos.y, ojos.z); }
     if (plan?.length && !ocupado()) { tPaso += dt; while (plan?.length && tPaso >= plan[0][0]) { const [, a, b, o] = plan.shift(); if (typeof a === 'function') C.aparte(a); else C.decir(a, b, { espera: false, ...o }); } }
+    if (caminos?.length) for (const x of [...caminos]) { let si = !x.cuando || x.cuando(); if (si && x.cerca) { const c = S.capitan.pos; pos(x.cerca, junto); si = Math.hypot(junto.x - c.x, junto.z - c.z) < x.radio && Math.abs(junto.y - c.y) < x.alto; } x.t = si ? x.t + dt : 0; if (si && x.t >= x.tras) { caminos?.splice(caminos.indexOf(x), 1); C.aparte(typeof x.di === 'function' ? x.di : () => C.radio(x.di, { siempre: false })); } }
     for (const f of [...vigias]) f(dt, t); C.alPaso?.(dt, t);
   }
   M.guion = paso; void OJO; return C;
