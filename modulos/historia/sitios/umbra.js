@@ -8,7 +8,7 @@ import { tejerGrano, tejerHuellas, texturasCerca, texturasLejos } from './umbra/
 import { espiar, siluetas, contactos } from './umbra/sombra.js';
 import { crearSuelo, LH } from './umbra/suelo.js';
 import { crearSol, pintarAtlas, crearCieloSueno } from './umbra/cielo.js';
-import { ponerCosas, FICHAS, hojaDe } from './umbra/cosas.js';
+import { ponerCosas, FICHAS, hojaDe, hojaRepaso } from './umbra/cosas.js';
 import { crearDibujo } from './umbra/dibujo.js';
 import { crearSonadas, ponHaciaPuerta } from './umbra/sonadas.js';
 import { crearSueno } from './umbra/sueno.js';
@@ -90,7 +90,7 @@ export async function construir(S) {
   { const o = new THREE.Object3D(); o.userData.alto = h => { D.alto(h, h * S.camara.aspect); }; S.propio(o); }
   S.limite({ centro: { x: RE.CX, y: 0, z: RE.CZ }, radio: 41, blando: 8 });
 
-  const dPuerta = V3(); let kF = 0, kP = 0; return { puntos, piezas: { suelo, C, alto, D, sueno, sonadas, fichas: cosas.fichas, ponFicha: pon, sombras, polvo, huellas, cosas, cama, telefono, vaso: sueno.vaso, brillo, luzNido, papel, solEn, dosel, hojaDe }, actualizar(dt) {
+  const dPuerta = V3(); let kF = 0, kP = 0; return { puntos, piezas: { suelo, C, alto, D, sueno, sonadas, fichas: cosas.fichas, ponFicha: pon, sombras, polvo, huellas, cosas, cama, telefono, vaso: sueno.vaso, brillo, luzNido, papel, solEn, dosel, hojaDe, hojaRepaso }, actualizar(dt) {
     const lin = S.uniformes.uLinternaColor.value.x > 0.4, den = sueno.dentro; sueno.paso(dt); dosel.paso(dt, den); sonadas.paso(dt, { dormido: den, linterna: lin }); D.paso(dt); polvo.paso(dt); sombras.paso(dt); { const w = C.uPuertaA.value.w > 0 && dPuerta.copy(puntos.puerta).sub(S.camara.position).dot(S.capitan.mira) > -1.5, ve = den || w || sueno.uCine.value > 0.5; D.ver(ve); if (papel?.isObject3D) papel.visible = den || w; }
     kF += ((den ? 0.32 * (sueno.tinta.activa ? 0.4 + 3 * (1 - sueno.tinta.claro) : 1) : sonadas.de.farola.ve) - kF) * (1 - Math.exp(-dt * 6)); luzFarola.fuerza = kF * 5.2; kP += ((den ? 0 : C.uPuertaA.value.w) - kP) * (1 - Math.exp(-dt * 6)); luzPuerta.fuerza = kP * 1.7; luzNido.fuerza = brillo.k * 3.4;
     if ((timbre -= dt) <= 0) { timbre = 7.3; if (telefono.suena && !telefono.descolgado && !sueno.tinta.activa) llama(); }

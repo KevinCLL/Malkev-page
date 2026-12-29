@@ -97,4 +97,12 @@ export function ponerCosas(E, S, puntos, alto) {
 }
 /** La ficha n, para leerla en la mano: un lienzo de `ancho` puntos. */
 export function hojaDe(n, marca = 0, ancho = 520) { const e = Math.min(2, window.devicePixelRatio || 1), c = document.createElement('canvas'), h = Math.round(ancho * FH / FW); c.width = ancho * e; c.height = h * e; c.style.width = ancho + 'px'; pintarFicha(c.getContext('2d'), c.width, c.height, n, marca); c.setAttribute('aria-label', `${FICHAS[n].titulo} ${FICHAS[n].texto.join(' ')}`); return c; }
+/** La hoja de repaso: las siete cosas y lo que se ha marcado de cada una. */
+export function hojaRepaso(marcas, W = 540) {
+  const A = 432, e = Math.min(2, window.devicePixelRatio || 1), c = document.createElement('canvas'), g = c.getContext('2d'), tinta = 'rgba(40,32,58,.92)', lapiz = 'rgba(58,52,70,.86)', DICE = ['en blanco', 'visto', 'soñado']; c.width = W * e; c.height = A * e; c.style.width = W + 'px'; g.scale(e, e);
+  g.fillStyle = '#efe7d4'; g.fillRect(0, 0, W, A); for (let i = 0; i < 1400; i++) { g.fillStyle = i % 2 ? 'rgba(130,108,72,.08)' : 'rgba(255,253,246,.30)'; g.fillRect((i * 7919 % 9973) / 9973 * W, (i * 104729 % 9967) / 9967 * A, 1 + i % 3, 0.8); }
+  escribe(g, 'Repaso', 30, 54, 34, { tinta, grueso: 0.10, sem: 3 }); escribe(g, 'visto', 352, 52, 18, { tinta, alinea: 'center' }); escribe(g, 'soñado', 462, 52, 18, { tinta, alinea: 'center' }); raya(g, [[26, 68], [W - 26, 67]], { tinta: 'rgba(40,32,58,.5)', w: 1.6, sem: 8 });
+  for (let n = 1; n < 8; n++) { const y = 102 + (n - 1) * 47, m = marcas[n] || 0; g.strokeStyle = 'rgba(90,110,170,.22)'; g.lineWidth = 1; g.beginPath(); g.moveTo(26, y + 15); g.lineTo(W - 26, y + 15); g.stroke(); escribe(g, `${n}.`, 32, y, 20, { tinta: 'rgba(40,32,58,.55)' }); escribe(g, FICHAS[n].titulo, 62, y, 23, { tinta, sem: 20 + n, sueño: 0.1 }); for (const [i, x] of [[1, 341], [2, 451]]) { raya(g, [[x, y - 16], [x + 20, y - 17], [x + 21, y + 3], [x + 1, y + 4], [x, y - 16]], { tinta: 'rgba(40,32,58,.6)', w: 1.8, sem: n * 3 + i }); if (m === i) raya(g, [[x + 3, y - 9], [x + 9, y], [x + 27, y - 27]], { tinta: lapiz, w: 4, veces: 3, j: 1.5, sem: n * 7 + i }); } }
+  c.setAttribute('aria-label', `Hoja de repaso. ${FICHAS.slice(1).map((f, i) => `${f.titulo}: ${DICE[marcas[i + 1] || 0]}.`).join(' ')}`); return c;
+}
 export { lim };
