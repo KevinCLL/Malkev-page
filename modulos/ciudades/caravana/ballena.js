@@ -11,7 +11,7 @@ const SUBE = [7, -1, -11, -23, -27, -9, 38, 70], GIRA = [30, 22, 12, 2, -8, -14,
 export function crearBallena(S, { arena, alto, polvo }) {
   const L = 27, c = crearCetaceo(S, { largo: L, luz: '#9db8ff', semilla: 'la del cuento', tono: '#262c56', iris: '#dba24a' }), u = c.uniformes, luna = V(), son = S.sonido, az = S.azar('la ballena de la duna'), B = arena.uniformes.uBulto.value, uB = arena.uniformes.uBultos;
   u.uSolDir = { value: arena.uniformes.uLunaN.value }; u.uSolColor = { value: luna }; u.uGrupos = { value: new THREE.Vector4(1, 1, 1, 1) }; c.objeto.visible = false; S.propio(c.objeto, { zona: '' }); const luz = S.luzViva({ x: 0, y: -50, z: 0, color: '#8fb4ff', fuerza: 0, alcance: 17 });
-  const topes = [[0.10, 2.3], [0.24, 2.7], [0.38, 2.6], [0.50, 2.2], [0.60, 1.6]].map(([s, r]) => { const m = S.movil([[torno([[r, -3], [r, 0], [r * 0.86, r * 0.5], [r * 0.5, r * 0.86], [0, r]], 12), { tipo: 'liso', color: '#262c56' }]], null, { choca: true, invisible: true, en: { x: 0, y: -60, z: 0 }, id: 'lomo' }); m.visible = false; return { s, m }; });
+  const topes = [[0.10, 2.3], [0.24, 2.7], [0.38, 2.6], [0.50, 2.2], [0.60, 1.6]].map(([s, r]) => { const m = S.movil([[torno([[r, -3], [r, 0], [r * 0.86, r * 0.5], [r * 0.5, r * 0.86], [0, r]], 12), { tipo: 'liso', color: '#262c56' }]], null, { choca: true, invisible: true, en: { x: 0, y: -60, z: 0 }, id: 'lomo' }); m.visible = false; return { s, r, m }; });
   // reposo, en su propio marco: el morro hacia +X y quien mira, en +Z
   const R = Array.from({ length: 9 }, () => V()); { const p = V(0, 1.45, 0); R[2].copy(p); const paso = L / 8; for (let i = 2; i < 8; i++) { const a = SUBE[i] * G, y = GIRA[i] * G; p.x -= Math.cos(a) * Math.cos(y) * paso; p.y += Math.sin(a) * paso; p.z -= Math.cos(a) * Math.sin(y) * paso; R[i + 1].copy(p); } p.copy(R[2]); for (let i = 1; i >= 0; i--) { const a = SUBE[i] * G, y = GIRA[i] * G; p.x += Math.cos(a) * Math.cos(y) * paso; p.y -= Math.sin(a) * paso; p.z += Math.cos(a) * Math.sin(y) * paso; R[i].copy(p); } for (const q of R) q.x -= 1.5; }
   // el camino: viene por debajo, salta de izquierda a derecha y se vuelve a hundir. [x, y, z] con la arena en y = 0
@@ -33,6 +33,7 @@ export function crearBallena(S, { arena, alto, polvo }) {
     sitio() { const p = aMundo(V(4.6, 0, 6.6), V()), e = c.eje[1], m = V(e.x + Math.sin(base.ry) * 2.2, e.y + 0.1, e.z + Math.cos(base.ry) * 2.2); p.y = alto(p.x, p.z); return { en: p, mira: m, toca: aMundo(V(3.4, 1.5, 3.1), V()), texto: 'Tocarle el lomo', suelta: aMundo(V(8.2, 0, 7.2), V()) }; },
     toca() { c.nota(1.8, 0.30); S.espera(0.5).then(() => canta(1.0)); u.uParpado.value = 1; },
     /** Se hunde donde está. */
+    /** Por dónde no se puede pasar rodando: círculos con su margen. */ estorbos: () => (fase !== 'quieta' ? [] : topes.map(({ m, r }) => ({ x: m.position.x, z: m.position.z, r: r + 0.45 }))),
     vete() { if (fase === 'no') return; fase = 'baja'; t = 0; for (const { m } of topes) m.visible = false; canta(0.8); },
     mueve(dx, dz) { base.x += dx; base.z += dz; for (const p of c.eje) { p.x += dx; p.z += dz; } for (const b of B) { b.x += dx; b.y += dz; } pontopes(); },
     quita() { fase = 'no'; c.objeto.visible = false; bultos([]); luz.fuerza = 0; for (const { m } of topes) { m.visible = false; m.position.y = -60; } },

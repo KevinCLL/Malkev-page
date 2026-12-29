@@ -53,7 +53,7 @@ vec3 pisadas(vec2 p){
     else if(t<3.5){ hoyo(e-vec2(0.0,-0.004),vec2(0.017,0.015),0.55,u); hoyo(e-vec2(-0.012,0.018),vec2(0.008,0.010),0.4,u); hoyo(e-vec2(0.012,0.018),vec2(0.008,0.010),0.4,u); }
     else if(t<5.5){ float l=t<4.5?-1.0:1.0; hoyo(e-vec2(0.0,-0.030),vec2(0.045,0.058),0.7,u); hoyo(e-vec2(0.0,0.085),vec2(0.016,0.062),0.55,u); vec2 o=vec2(e.x*0.82-e.y*0.57*l,e.x*0.57*l+e.y*0.82); hoyo(o-vec2(0.0,0.080),vec2(0.015,0.050),0.5,u); o=vec2(e.x*0.82+e.y*0.57*l,-e.x*0.57*l+e.y*0.82); hoyo(o-vec2(0.0,0.080),vec2(0.015,0.050),0.5,u); }
     else if(t<6.5){ hoyo(e,vec2(0.022,0.19),0.4,u); }
-    else { hoyo(e,vec2(0.036,0.235),0.62,u); u.y+=0.30*sin(e.y*88.0)*u.z; }
+    else { float cu=floor((t-6.0)*0.5)*(mod(t,2.0)<0.5?1.1:-1.1); vec2 w=vec2(1.0-cu*e.x,-cu*e.y),o=vec2(e.x-0.5*cu*dot(e,e),e.y*(1.0+0.5*cu*e.x)); w*=inversesqrt(max(dot(w,w),1e-3)); hoyo(o,vec2(0.036,0.235),0.62,u); u.y+=0.30*sin(o.y*88.0)*u.z; u.xy=u.x*w+u.y*vec2(-w.y,w.x); }
     g.xy+=(vec2(u.x*k-u.y*s,-u.x*s-u.y*k))*f; g.z=max(g.z,u.z*f);
   } return g;
 }
@@ -103,7 +103,7 @@ export function crearArena(S, cielo, { A, B, sol, luna, manta }) {
     suelta() { for (const t of [rastro, pisa, una, nada, vacio, A, B, u.uRizo.value]) t?.dispose(); },
     /** Alrededor de quién se junta la manta. Solo se rehace si ha andado unos metros. */
     sigue(x, z, ya = false) { if (!ya && Math.hypot(x - ult.x, z - ult.y) < 5) return; ult.set(x, z); m.geometry = manta.junta(x, z); },
-    /** Una huella. tipo: 1 y 2, bota izquierda y derecha; 3, gato; 4 y 5, pata de la Caravana; 6, la cola; 7, una rueda. fuerza: 0 a 1. */
+    /** Una huella. tipo: 1 y 2, bota izquierda y derecha; 3, gato; 4 y 5, pata de la Caravana; 6, la cola; 7, una rueda que va recta; 8 a 15, una que gira: los pares, a la derecha, y los nones, a la izquierda, con radios de 0,91, 0,45, 0,30 y 0,23 m. fuerza: 0 a 1. */
     pisada(x, z, yaw, tipo, fuerza = 1) { const c = (v) => ((v % LADO) + LADO) % LADO * CELDA, a = c(x), b = c(z), i = Math.min(LH - 1, Math.floor(a)), j = Math.min(LH - 1, Math.floor(b)), o = (j * LH + i) * 4; huecos[o] = (a - i) * 255; huecos[o + 1] = (b - j) * 255; huecos[o + 2] = ((((yaw / 6.2831853) % 1) + 1) % 1) * 255; huecos[o + 3] = tipo + 16 * Math.max(1, Math.round(fuerza * 15)); cola.push([i, j]); },
     /** Manda de una vez todas las huellas que haya en cola. Solo mientras se carga: son tres megas. */
     sube() { cola.length = 0; pisa.needsUpdate = true; },

@@ -65,6 +65,7 @@ export function crearNaranjo(S, { arena, alto, polvo }) {
     ya() { fase = 'quieta'; un.uT.value = 1.2; un.uBrasa.value = 1; grupo.visible = tronco.visible = true; coloca(); },
     sitio() { const s = Math.sin(base.ry), c = Math.cos(base.ry), p = V(base.x + s * 2.0 + c * 0.7, 0, base.z + c * 2.0 - s * 0.7); p.y = alto(p.x, p.z); return { en: p, mira: V(base.x + s * 9, base.y + 2.6, base.z + c * 9), toca: V(base.x + s * 0.35, base.y + 1.45, base.z + c * 0.35), texto: 'Sacudir una rama', suelta: V(base.x + s * 4.4 - c * 0.4, 0, base.z + c * 4.4 + s * 0.4) }; },
     toca() { on = -0.3; const e = copa(4.2); polvo.nube(e.x, e.y - 1, e.z, { cuantas: 3, radio: 1.6, v: 0.3, sube: -0.3, tam: 1.2, vida: 2.4, k: 0.16 }); son.ruido({ hz: 2600, q: 0.6, dura: 1.0, fuerza: 0.20, ataque: 0.08, en: e }); for (let i = 0; i < 7; i++) son.campana({ hz: notas[i], dura: 2.2, fuerza: 0.10, en: e, retraso: 0.15 + i * 0.13 }); },
+    /** Por dónde no se puede pasar rodando: círculos con su margen. */ estorbos: () => (fase === 'no' ? [] : [{ x: base.x, z: base.z, r: 0.92 }]),
     vete() { if (fase === 'quieta') { fase = 'mengua'; t = 0; tronco.visible = false; } }, mueve(dx, dz) { base.x += dx; base.z += dz; coloca(); }, quita() { fase = 'no'; grupo.visible = tronco.visible = false; luz.fuerza = 0; },
     actualizar(dt, tt) {
       if (fase === 'no') return; t += dt; const cap = S.capitan.pos, nx = cerca(base.x, cap.x) - base.x, nz = cerca(base.z, cap.z) - base.z; if (nx || nz) api.mueve(nx, nz); on += dt * 0.9; un.uOnda.value = on < 1.6 ? on : -9;

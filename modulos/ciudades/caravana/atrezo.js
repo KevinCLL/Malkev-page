@@ -13,8 +13,20 @@ export const caminoDe = () => {
   const [cx, cz] = HUELLA.centro, [mx, mz] = HUELLA.medio, gar = GARABATO.map(([x, y]) => [cx + y * mx, cz + x * mz]), ini = gar[0], fin = gar[gar.length - 1], q = (l) => new THREE.CatmullRomCurve3(l.map(([x, z]) => V(x, 0, z)), false, 'centripetal').getSpacedPoints(Math.ceil(l.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), 0) / 0.5)).map((p) => [p.x, p.z]);
   const sale = q([[5.2, 3.4], [9.5, 2.2], [15.5, 5.6], [25, 9.5], [38, 11.5], [52, 17.5], [63, 20.6], [71, 21.5], [80, 12], [88, -4], [ini[0] - 4, ini[1] - 7], ini]), nudo = q(gar), vuelve = q([fin, [fin[0] + 3, fin[1] + 9], [128, 82], [140, 72], [150, 55], [168, 40], [190, 30], [208, 21], [221, 17.5], [232, 14.5], [246, 9.0], [259, 5.5], [268, 3.2], [276.5, 3.4]]); return { sale, nudo, vuelve, todo: [...sale, ...nudo.slice(1), ...vuelve.slice(1)] };
 };
-/** Una rodada: dos surcos a 53 centímetros. `paso(x, z, yaw)` se llama cuantas veces haga falta; pone huella cada 36 cm. */
-export const crearRodada = (arena, { ancho = 0.265, cada = 0.36 } = {}) => { let ux = null, uz = 0, resto = 0; return { corta() { ux = null; }, paso(x, z, fuerza = 0.8) { if (ux === null) { ux = x; uz = z; return; } let dx = x - ux, dz = z - uz, d = Math.hypot(dx, dz); if (d > 6) { ux = x; uz = z; return; } while (d >= cada) { ux += dx / d * cada; uz += dz / d * cada; const yaw = Math.atan2(-dx, -dz), c = Math.cos(yaw), s = Math.sin(yaw); for (const l of [-1, 1]) arena.pisada(ux + c * ancho * l, uz - s * ancho * l, yaw, 7, fuerza); dx = x - ux; dz = z - uz; d = Math.hypot(dx, dz); } } }; };
+/** Una rodada: dos surcos a 53 centímetros. `paso(x, z, fuerza, ry)` se llama cuantas veces haga falta, con el centro del eje y hacia dónde mira (0 = +Z; si no se dice, hacia donde avanza). Cada rueda pone lo suyo cada 34 cm de los que rueda ella, y en las curvas, curvo. */
+export const crearRodada = (arena, { ancho = 0.265, cada = 0.34 } = {}) => {
+  const R = [-1, 1].map((l) => ({ l, x: null, z: 0, px: 0, pz: 0, h: 0, s: 0 })), vuelta = (a) => Math.atan2(Math.sin(a), Math.cos(a)); let ax = null, az = 0, ah = null;
+  const uno = (x, z, h, fuerza) => {
+    const c = Math.cos(h) * ancho, s = Math.sin(h) * ancho; for (const r of R) {
+      const X = x + c * r.l, Z = z - s * r.l; if (r.x === null) { r.x = r.px = X; r.z = r.pz = Z; r.h = h; r.s = 0; continue; } r.s += Math.hypot(X - r.px, Z - r.pz); r.px = X; r.pz = Z; if (r.s < cada) continue;
+      const dx = X - r.x, dz = Z - r.z, d = Math.hypot(dx, dz), k = tope(-vuelta(h - r.h) / r.s, -4.4, 4.4), n = Math.min(4, Math.round(Math.abs(k) / 1.1)), yaw = Math.atan2(-dx, -dz), f = k * r.s * r.s / 8; if (d > 0.10) arena.pisada((X + r.x) / 2 - Math.cos(yaw) * f, (Z + r.z) / 2 + Math.sin(yaw) * f, yaw, n ? 6 + n * 2 + (k > 0 ? 0 : 1) : 7, fuerza); r.x = X; r.z = Z; r.h = h; r.s = 0;
+    }
+  };
+  return { corta() { ax = ah = null; for (const r of R) r.x = null; }, paso(x, z, fuerza = 0.8, ry = null) {
+    if (ax === null) { ax = x; az = z; ah = ry; if (ry !== null) uno(x, z, ry, fuerza); return; } const dx = x - ax, dz = z - az, d = Math.hypot(dx, dz); if (d > 6) { ax = x; az = z; ah = ry; for (const r of R) r.x = null; return; } if (ry === null && d < 0.03) return;
+    const h = ry ?? Math.atan2(dx, dz), h0 = ah ?? h, g = vuelta(h - h0), n = Math.max(1, Math.ceil(Math.max(d / 0.09, Math.abs(g) / 0.25))); for (let i = 1; i <= n; i++) uno(ax + dx * i / n, az + dz * i / n, h0 + g * i / n, fuerza); ax = x; az = z; ah = h;
+  } };
+};
 
 /** El farol que se lleva en la mano: cuelga de su vara, se balancea al andar y alumbra de verdad. */
 export function crearFarol(S) {
