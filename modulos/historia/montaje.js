@@ -202,15 +202,20 @@ export default async function montar(M) {
     const m = await import('../intro/carga.js').catch(() => null), ms = leer('malkevnia.tardan')[MODO]; if (!m) return null;
     const c = m.loadingScreen(document.body, { antetitulo: 'Pasillo central', titulo: 'Panel 14', texto: 'Apartando el panel…', frases: ['Contando tornillos. Falta uno…', 'Soplando el polvo…', 'Buscando el interruptor…', 'Sacudiendo pelos de la manga…'], pasos: false, indeterminada: true, quieta: M.calidad?.() === 'baja', retardo: !ms ? 1400 : ms < 1700 ? 2000 : 500 }); c.el.dataset.viaje = MODO; return c;
   }
+  /** Dentro de la historia no sale ningún aviso de la nave: el que está a la vista se retira y los demás esperan a la vuelta. */
+  function callaAvisos() {
+    const L = M.logros, suya = L?.hold; if (!suya) return () => {}; suya(true); L.hold = () => {};   // el propio módulo los soltaría con cada cambio de viaje
+    for (const e of document.querySelectorAll('.lg-avisos .lg-t')) e.dispatchEvent(new Event('animationend')); return () => { L.hold = suya; suya(false); };
+  }
   async function entrar() {
-    if (activo || !M.modos?.entrar) return; activo = true; meta = ABIERTO; const pronto = import('./abordo.js'); pronto.catch(() => {});
+    if (activo || !M.modos?.entrar) return; activo = true; meta = ABIERTO; const pronto = import('./abordo.js'), suelta = callaAvisos(); pronto.catch(() => {});
     window.AudioNave?.setWalking?.(false); M.player.moving = false;   // si no, los pasos de la nave siguen sonando dentro
     let carga = null;
     try {
       if (M.modos.actual !== 'nave') await M.modos.cerrado;
       carga = await pantallaDeCarga();
-      await M.modos.entrar(MODO, { lienzo: true, salirConEsc: false, botonSalir: false, ambiente: 'historia', enlace: '#historia', async crear(op) { const h = await (await pronto).abordar({ M, ...op, carga, alSalir }); apunta({ dentro: 1, oido: 1 }); libre = -1; elCuaderno().then(c => c?.sigue(h.historia)); callaAvisos(); return h; } });
-    } catch (e) { console.error('[historia]', e); } finally { carga?.hide({ duracion: 0 }); activo = false; alDia(); panel?.gira(meta); vel = 0; if (visto()) setTimeout(alTablero, 900); }
+      await M.modos.entrar(MODO, { lienzo: true, salirConEsc: false, botonSalir: false, ambiente: 'historia', enlace: '#historia', async crear(op) { const h = await (await pronto).abordar({ M, ...op, carga, alSalir }); apunta({ dentro: 1, oido: 1 }); libre = -1; elCuaderno().then(c => c?.sigue(h.historia)); return h; } });
+    } catch (e) { console.error('[historia]', e); } finally { carga?.hide({ duracion: 0 }); activo = false; suelta(); alDia(); panel?.gira(meta); vel = 0; if (visto()) setTimeout(alTablero, 900); }
   }
   // al volver, la hoja ya está entornada cuando se aclara la imagen
   const alModo = e => { if (e.detail?.mode === 'nave' && activo) { alDia(); panel?.gira(meta); vel = 0; } }; addEventListener('malkevnia:mode', alModo);
@@ -219,8 +224,6 @@ export default async function montar(M) {
   // ——— el diario, la misión y los logros: solo si ya se ha estado dentro, y con la nave entera puesta en marcha ———
   const elCuaderno = () => cuaderno ||= import('./cuaderno.js').then(m => m.abrirCuaderno(M, { leer: () => mio, apunta })).catch(e => { cuaderno = null; console.warn('[historia] cuaderno', e); });
   const alTablero = () => { if (!fuera && !activo) elCuaderno().then(c => c?.pon(leer(PARTIDA))); };
-  /** Dentro de la historia no salta ningún aviso de la nave: esperan a la vuelta. Quien los suelta es el propio módulo de logros, al volver a la nave. */
-  const callaAvisos = () => { for (const ms of [0, 3200]) setTimeout(() => { if (activo && M.modos?.actual === MODO) M.logros?.hold?.(true); }, ms); };
   // Al arrancar, el tablero se entera antes de embarcar, para que la misión fijada ya esté; los avisos, con la nave a la vista.
   const aBordo = () => !!document.getElementById('start')?.hidden, alEmbarcar = () => setTimeout(alTablero, 3400);
   const presenta = async () => { await M.preparada; if (fuera || activo) return; const c = await elCuaderno(); if (fuera || !c) return; c.presenta(leer(PARTIDA)); if (aBordo()) alEmbarcar(); else addEventListener('malkevnia:start', alEmbarcar, { once: true }); };

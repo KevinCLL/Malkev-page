@@ -1,4 +1,4 @@
-// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|sonido|aviso|esc|arranque|capitulo … --guion pruebas/aledanos.cjs
+// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|sonido|aviso|callados|esc|arranque|roto|capitulo … --guion pruebas/aledanos.cjs
 const fs = require('fs'), path = require('path'), HIST = ['../../historia/pruebas', '../comun/pruebas'].map(d => path.join(__dirname, d)).find(d => fs.existsSync(d + '/robot.js')), ROBOT = fs.readFileSync(HIST + '/robot.js', 'utf8');
 module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   let mal = 0; const bien = (si, que, mas = '') => { if (!si) mal++; console.log(seg(), si ? '✓' : '✗ FALLA', que, mas); }, PRE = process.env.PRE || '';
@@ -37,6 +37,14 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
       await ver(57, 14, 0.4); let v = null; const t = Date.now(); while (!v && Date.now() - t < 40000) { await anda(400); v = (await avisos()).find(x => /rascar/.test(x)); } bien(!!v, 'sale el aviso', v || JSON.stringify(await avisos())); await foto(PRE + 'aviso-rasca');
       const g = await page.evaluate(() => localStorage.getItem('malkevnia.historia.panel')); bien(/"oido":1/.test(g), 'y queda apuntado', g); await anda(6500); let otra = 0; for (let i = 0; i < 20; i++) { await anda(500); otra += (await avisos()).some(x => /rascar/.test(x)) ? 1 : 0; } bien(!otra, 'no se repite');
     },
+    /** Un aviso de la nave a la vista al ir al panel se retira, y dentro no sale ninguno: esperan a la vuelta. */
+    async callados() {
+      const vivos = () => page.evaluate(() => [...document.querySelectorAll('.lg-aviso:not(.is-sale)')].map(e => e.querySelector('b').textContent)), di = t => page.evaluate(t => Malkevnia.logros.toast({ titulo: t }), t);
+      await ver(21.6, 11.4); await pasos(4); await di('Aviso de prueba 1'); await di('Aviso de prueba 2'); await di('Aviso de prueba 3'); await espera(200); const a = await vivos(); bien(a.length > 0, 'hay avisos a la vista antes de entrar', JSON.stringify(a));
+      await tecla('KeyE'); await espera(700); bien(!(await vivos()).length, 'al ir al panel se retiran', JSON.stringify(await vivos())); const vistos = new Set(); await hasta(() => !!window.Malkevnia.modos.instancia?.historia, 120); await page.evaluate(() => { window.H = Malkevnia.modos.instancia.historia; });
+      for (let i = 0; i < 24; i++) { if (i === 6) await di('Aviso desde dentro'); await anda(350); (await vivos()).forEach(x => vistos.add(x)); } bien(!vistos.size, 'dentro no sale ninguno', JSON.stringify([...vistos])); await foto(PRE + 'callados');
+      await sale(); const fuera = new Set(); for (let i = 0; i < 20; i++) { await anda(300); (await vivos()).forEach(x => fuera.add(x)); } bien(['Aviso desde dentro', 'Aviso de prueba 3'].every(x => fuera.has(x)), 'y a la vuelta salen los que esperaban', JSON.stringify([...fuera]));
+    },
     /** Esc nada más abrir: ni en negro, ni en la pausa de la nave, ni a medias. */
     async esc() {
       for (const ms of (process.env.MS || '80,400,1200,3000').split(',').map(Number)) {
@@ -51,6 +59,15 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
     async arranque() {
       const e = () => page.evaluate(() => { const L = Malkevnia.logros, s = L.state; return { actual: L.currentMission()?.id, pin: s.pin, diario: s.diario.filter(x => /^historia:/.test(x.k)).map(x => x.nombre), hist: L.list({ categoria: 'secretos' }).filter(l => l.hecho).map(l => l.id), pildora: document.querySelector('.lg-rastreo')?.textContent.trim().replace(/\s+/g, ' ') }; });
       const a = await e(); bien(a.actual === 'las-trece', 'al embarcar, la misión ya está puesta', JSON.stringify(a)); const v = []; for (let i = 0; i < 40; i++) { await anda(400); for (const x of await avisos()) if (!v.includes(x)) v.push(x); } const b = await e(); bien(b.diario.length === 2 && b.hist.length === 2, 'y a bordo se pone al día', JSON.stringify(b)); console.log('    avisos', JSON.stringify(v, null, 1)); const l = await pide(); bien(l.length <= 3, 'de la historia solo se piden el panel y el cuaderno', JSON.stringify(l));
+    },
+    /** Lo que puede salir mal: que no lleguen los ficheros y que la tarjeta se reinicie dentro. */
+    async roto() {
+      await page.route(/historia\/historia\/cuarto\.js/, r => r.abort()); await ver(21.6, 11.4); await pasos(4); await tecla('KeyE'); await hasta(() => { const p = document.getElementById('panel'); return p && !p.hidden; }, 60);
+      let s = await page.evaluate(() => ({ dice: document.getElementById('panel').textContent.trim().replace(/\s+/g, ' ').slice(0, 160), modo: Malkevnia.modos.actual, wraps: document.querySelectorAll('.mk-modo').length, carga: document.querySelectorAll('.mkc').length, negro: +getComputedStyle(document.getElementById('fade')).opacity, lienzos: document.querySelectorAll('canvas').length, mandos: [...document.querySelectorAll('.cm-root')].length }));
+      await foto(PRE + 'roto-sin-ficheros'); bien(s.modo === 'nave' && !s.wraps && !s.carga && s.negro < 0.05, 'sin sus ficheros, lo dice y se queda en la nave', JSON.stringify(s)); await page.unroute(/historia\/historia\/cuarto\.js/); await tecla('Escape'); await espera(500); await pasos(3); if (await page.evaluate(() => !document.getElementById('panel').hidden)) { await page.evaluate(() => document.querySelector('#panel button')?.click()); await espera(400); await pasos(2); }
+      if (await page.evaluate(() => !document.getElementById('pause').hidden)) { await page.evaluate(() => [...document.querySelectorAll('#pause button')].find(b => /Seguir/.test(b.textContent))?.click()); await espera(400); await pasos(2); }
+      await abre(); bien(true, 'en cuanto vuelven, entra'); await page.evaluate(() => { const c = document.querySelector('.mk-modo canvas'), g = c.getContext('webgl2'); g.getExtension('WEBGL_lose_context').loseContext(); });
+      await hasta(() => window.Malkevnia.modos.actual === 'nave' && !document.querySelector('.mk-modo'), 60); await espera(700); await pasos(4); s = await page.evaluate(() => ({ modo: Malkevnia.modos.actual, pausa: !document.getElementById('pause').hidden, negro: +getComputedStyle(document.getElementById('fade')).opacity, perdido: Malkevnia.renderer.getContext().isContextLost() })); const v = await avisos(); await foto(PRE + 'roto-tarjeta'); bien(s.modo === 'nave' && !s.pausa && !s.perdido && v.some(x => /tarjeta gráfica/.test(x)), 'si la tarjeta se reinicia dentro, vuelve a la nave y lo dice', JSON.stringify([s, v])); await abre(); bien(true, 'y se puede volver a entrar'); await sale();
     },
     /** Un capítulo entero a bordo, con el robot de la historia, y lo que deja en la nave. */
     async capitulo() {
