@@ -20,7 +20,7 @@ export function balsa(S, { x, z, R, r = 0 }, pasos, { zona = 'calle', hondo = 1.
 }
 
 /** Poste de coral con una bola de vidrio que hace de lámpara. */
-const POSTE = torno([[0.085, 0], [0.06, 0.12], [0.045, 0.5], [0.05, 0.92], [0.075, 1.0], [0.05, 1.06], [0, 1.07]], 9, { pliegue: 1.2 }), BOLA = bola(0.085, 0.085, 0.085, 14, 8);
+const POSTE = torno([[0.085, 0], [0.06, 0.12], [0.045, 0.5], [0.05, 0.92], [0.075, 1.0], [0.05, 1.06], [0, 1.07]], 15, { pliegue: 1.2 }), BOLA = bola(0.085, 0.085, 0.085, 16, 10);
 export function poste(S, p, { zona = 'calle', luz = false, fuerza = 0.5, alcance = 7 } = {}) { S.pieza(POSTE, M.coralClaro, { en: p, zona, choca: false, fino: 1 }); S.pieza(BOLA, luz ? M.lampara : M.nacar, { en: { x: p.x, y: p.y + 1.13, z: p.z }, zona, choca: false, sombra: !luz, fino: 1 }); if (luz) S.luz({ x: p.x, y: p.y + 1.32, z: p.z, color: '#ffd499', fuerza: fuerza * LUZ, alcance }); }
 
 /** Pasarela de espuma entre dos puntos, con estera, flotadores a los lados y barandilla de cabo. */

@@ -150,6 +150,8 @@ export function rejilla(nu, nv, f, { cierraU = false, cierraV = false, alReves =
 export function bola(rx, ry = rx, rz = rx, n = 14, m = 8) { const g = limpia(new THREE.SphereGeometry(1, n, m)), p = g.attributes.position.array, q = g.attributes.normal.array; for (let i = 0; i < p.length; i += 3) { const x = q[i] / rx, y = q[i + 1] / ry, z = q[i + 2] / rz, l = Math.hypot(x, y, z) || 1; p[i] *= rx; p[i + 1] *= ry; p[i + 2] *= rz; q[i] = x / l; q[i + 1] = y / l; q[i + 2] = z / l; } return g; }
 /** Casquete de esfera con el polo arriba, abierto `alfa` radianes. */
 export const casquete = (r, alfa = 1.2, n = 14, m = 4) => { const g = torno(Array.from({ length: m + 1 }, (_, i) => { const a = alfa * (1 - i / m); return [r * Math.sin(a), r * Math.cos(a)]; }), n, { pliegue: 3 }), p = g.attributes.position.array, q = g.attributes.normal.array; for (let i = 0; i < p.length; i++) q[i] = p[i] / r; return g; };
+/** Un perfil de torno sin esquinas: la curva suave que pasa por sus puntos, en `n` tramos. */
+export const suavizado = (perfil, n = 12) => new THREE.CatmullRomCurve3(perfil.map(([r, y]) => V(r, y, 0)), false, 'centripetal').getSpacedPoints(n).map((p) => [Math.max(0, p.x), p.y]);
 /** Casquete de radio 1 con los puntos repartidos por igual, cada `paso` radianes: más en los anillos anchos y menos cerca del polo. Sale más redondo que `casquete` con los mismos triángulos. */
 export function gota(alfa = 1.2, paso = 0.33) {
   const m = Math.max(2, Math.round(alfa / paso)), b = new Bloque(), an = []; b.v(0, 1, 0, 0, 1, 0);
@@ -220,7 +222,7 @@ export function deformar(g, f) {
 }
 
 /**
- * Piel de revolución con agujeros redondos. `perfil` [[radio, y], …] de abajo arriba; `huecos` [{ az, y, r, alto }]: centro (a esa altura) y radios medidos sobre la piel.
+ * Piel de revolución con agujeros redondos. `perfil` [[radio, y], …] de abajo arriba; `huecos` [{ az, y, r, alto, holgura }]: centro (a esa altura) y radios medidos sobre la piel; `holgura` (1,1) abre la malla un poco más de la cuenta, para que el aro tape sus esquinas.
  * Devuelve { geo, punto(az, s), cercos }: cada cerco trae los puntos de su borde y `vidrio(bulto)`, la lente que lo tapa. `dentro`: la cara buena mira al eje.
  */
 export function cascara(perfil, { n = 64, paso = 0.35, huecos = [], dentro = false } = {}) {
@@ -228,7 +230,7 @@ export function cascara(perfil, { n = 64, paso = 0.35, huecos = [], dentro = fal
   const en = (s) => { s = tope(s, 0, tot); let k = 1; while (k < L.length - 1 && L[k] < s) k++; const t = (s - L[k - 1]) / (L[k] - L[k - 1] || 1); return [mezcla(perfil[k - 1][0], perfil[k][0], t), mezcla(perfil[k - 1][1], perfil[k][1], t)]; }, punto = (a, s) => { const [r, y] = en(s); return V(Math.cos(a) * r, y, Math.sin(a) * r); }, deY = (y) => { for (let k = 1; k < perfil.length; k++) { const a = perfil[k - 1][1], b = perfil[k][1]; if ((y - a) * (y - b) <= 0 && a !== b) return L[k - 1] + (L[k] - L[k - 1]) * (y - a) / (b - a); } return tot / 2; };
   const normal = (a, s) => { const e = 0.01, p = punto(a + 0.01, s).sub(punto(a - 0.01, s)), q = punto(a, Math.min(tot, s + e)).sub(punto(a, Math.max(0, s - e))), v = V().crossVectors(q, p).normalize(); if (!(v.lengthSq() > 0.5)) v.set(0, 1, 0); return dentro ? v.negate() : v; };
   const H = huecos.map((h) => { const s0 = deY(h.y), r0 = Math.max(0.05, en(s0)[0]); return { ...h, s0, r0, ra: h.r, rb: h.alto ?? h.r }; }), dif = (a, b) => ((a - b) % TAU + TAU * 1.5) % TAU - Math.PI, b = new Bloque(), P = [];
-  for (let j = 0; j <= m; j++) for (let i = 0; i < n; i++) { let a = i / n * TAU, s = j / m * tot, h = -1; H.forEach((q, k) => { const u = dif(a, q.az) * q.r0 / q.ra, v = (s - q.s0) / q.rb, l = Math.hypot(u, v); if (l < 1) { h = k; a = q.az + u / Math.max(l, 1e-3) * q.ra / q.r0; s = q.s0 + v / Math.max(l, 1e-3) * q.rb; } }); const p = punto(a, s), N = normal(a, s); b.v(p.x, p.y, p.z, N.x, N.y, N.z); P.push(h); }
+  for (let j = 0; j <= m; j++) for (let i = 0; i < n; i++) { let a = i / n * TAU, s = j / m * tot, h = -1; H.forEach((q, k) => { const u = dif(a, q.az) * q.r0 / q.ra, v = (s - q.s0) / q.rb, l = Math.hypot(u, v); const w = q.holgura || 1; if (l < w) { h = k; a = q.az + u / Math.max(l, 1e-3) * w * q.ra / q.r0; s = q.s0 + v / Math.max(l, 1e-3) * w * q.rb; } }); const p = punto(a, s), N = normal(a, s); b.v(p.x, p.y, p.z, N.x, N.y, N.z); P.push(h); }
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const i1 = (i + 1) % n, q = [j * n + i, (j + 1) * n + i, (j + 1) * n + i1, j * n + i1]; if (P[q[0]] >= 0 && q.every((k) => P[k] === P[q[0]])) continue; dentro ? b.q(q[0], q[3], q[2], q[1]) : b.q(...q); }
   const sobre = (h, t, ro, sube = 0) => { const a = h.az + Math.cos(t) * ro * h.ra / h.r0, s = h.s0 + Math.sin(t) * ro * h.rb; return punto(a, s).addScaledVector(normal(a, s), sube); };
   return { geo: derecha(b.geo()), punto, normal, deY, cercos: H.map((h) => ({ ...h, centro: punto(h.az, h.s0), normal: normal(h.az, h.s0), borde: (k = 24, ro = 1, sube = 0) => Array.from({ length: k }, (_, i) => sobre(h, i / k * TAU, ro, sube)), vidrio: (bulto = 0.1, k = 20) => rejilla(k, 3, (u, v) => { const r = 0.02 + 0.98 * v; return sobre(h, u * TAU, r * 1.01, bulto * (1 - r * r)); }, { cierraU: true }) })) };

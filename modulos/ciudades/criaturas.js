@@ -73,8 +73,10 @@ void main(){
   float aire=smoothstep(-0.15,0.10,vP.y-uAguaY),bajo=1.0-aire; vec3 cie=mix(uAmbCielo,uLocal,1.0-uSolK),sue=mix(uAmbSuelo,uLocalS,1.0-uSolK); vec3 L=max(mix(sue,cie,N.y*0.5+0.5)+(uLocalX*N.x+uLocalZ*N.z)*(1.0-uSolK),vec3(0.0))*1.05; float nl=dot(N,uSolDir); vec3 so=uSolColor*uSolK*uGrupos.y; L+=so*max(nl,0.0)*mix(0.35,1.0,aire); L+=luzViva(vP,N)+linterna(vP,N);
   // redes de luz del agua por encima del lomo
   if(bajo>0.01&&N.y>0.0){ vec2 w=vP.xz*0.16; float c1=texture2D(uRuido,w+uTiempo*vec2(0.017,0.011)).g*texture2D(uRuido,w*1.37-uTiempo*vec2(0.013,0.019)).g; L+=(uAmbCielo*1.2+so*0.45)*smoothstep(0.30,0.62,c1)*N.y*bajo*1.5*exp((vP.y-uAguaY)*0.10); }
+  // los de la sala cuelgan en mar abierto: por debajo del suelo les llega el azul de los lados y, desde arriba, lo que cae por la piscina
+  vec3 filo=vec3(0.0); if(uSolK<0.5&&bajo>0.01){ float h=exp((vP.y-uAguaY)*0.11); L=mix(L,uAguaClaro*(0.55+0.75*(N.y*0.5+0.5))+uLocal*h*(0.45+0.55*N.y),bajo); filo=(uAguaClaro*0.85+uLocal*h*0.5)*bajo; }
   vec3 Rf=reflect(-Vv,N); float nv=max(dot(N,Vv),0.0),F=0.035+0.965*pow(1.0-nv,5.0)*(1.0-rug*0.6); vec3 ref=mix(sue,cie*1.25,smoothstep(-0.35,0.55,Rf.y))*(pz>5.5&&pz<6.5?1.4:1.0); float gl=max(dot(Rf,uSolDir),0.0); gl*=gl; gl*=gl; gl*=gl; gl*=gl; ref+=so*(gl*1.4+gl*gl*gl*gl*5.0)*(1.0-rug); if(pz>5.5&&pz<6.5){ float vn=smoothstep(0.965,0.99,dot(Rf,normalize(vec3(0.25,0.9,0.2)+0.35*Vv))); ref+=(cie*3.0+0.6)*vn; }
-  vec3 c=alb*L+ref*F*mix(0.30,1.0,aire); c+=luzP; gl_FragColor=vec4(clamp(niebla(bajoAgua(c,vP),vP),0.0,48.0),1.0);
+  vec3 c=alb*L+ref*F*mix(0.30,1.0,aire); { float q=1.0-nv; c+=filo*q*q*q*0.55; } c+=luzP; gl_FragColor=vec4(clamp(niebla(bajoAgua(c,vP),vP),0.0,48.0),1.0);
 }`;
 
 /** Un cetáceo del Coro. `agua` es el mar de crearMar: comparte su color para perderse en el fondo. */

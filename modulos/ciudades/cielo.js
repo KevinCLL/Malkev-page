@@ -32,7 +32,7 @@ void main(){
   vec3 d=normalize(vD); 
 #ifdef AGUA
   if(uCam.y<uAguaY){ // desde debajo del agua: claridad arriba, noche abajo y haces que bajan del sol
-    float s=d.y*0.5+0.5; vec3 c=mix(uAguaHondo,uAguaClaro,s*s*s*0.9+0.04)*uAguaLuz; vec2 r=d.xz/(abs(d.y)+0.35); float h=texture2D(uRuido,vec2(atan(r.x,r.y)*0.9549,uTiempo*0.006)).r*texture2D(uRuido,vec2(atan(r.x,r.y)*1.591,0.37-uTiempo*0.004)).r; c+=uAguaClaro*h*h*2.2*smoothstep(-0.25,0.75,d.y); gl_FragColor=vec4(c,1.0); return; }
+    float s=d.y*0.5+0.5; vec3 c=mix(uAguaHondo,uAguaClaro,s*s*s*0.9+0.04)*uAguaLuz; vec2 r=d.xz/(abs(d.y)+0.35); float h=texture2D(uRuido,vec2(atan(r.x,r.y)*0.9549,uTiempo*0.006)).r*texture2D(uRuido,vec2(atan(r.x,r.y)*1.591,0.37-uTiempo*0.004)).r; c+=uAguaClaro*h*h*0.42*smoothstep(-0.42,-0.12,d.y)*smoothstep(0.0,-0.09,d.y); /* se apagan al llegar al ras del agua: allí empieza la panza del mar, que no los lleva */ gl_FragColor=vec4(c,1.0); return; }
 #endif
   vec3 c=cieloBase(d); float arriba=smoothstep(-0.01,0.05,d.y);
 #ifdef NEBULOSA
@@ -48,10 +48,11 @@ void main(){
   { vec2 q=d.xz/(max(d.y,0.0)+0.16); vec4 n=texture2D(uRuido,q*vec2(0.055,0.16)+uTiempo*vec2(0.0006,0.0)),m=texture2D(uRuido,q.yx*vec2(0.30,0.11)+n.rg*0.10); float v=smoothstep(0.42,1.05,n.r*0.72+m.r*0.42)*smoothstep(0.02,0.30,d.y)*uVelos; float g=max(dot(d,uS1Dir),0.0); vec3 l=mix(uNubeSombra,uNubeLuz,0.35+0.65*g*g)*(0.75+0.35*m.a); c=mix(c,l,v*0.75); }
 #endif
 #ifdef NUBES
-  { float el=asin(clamp(d.y,-1.0,1.0))*57.29578; vec2 uv=vec2(atan(d.x,-d.z)*0.3183099+uTiempo*0.00006,(el+3.0)/45.0);
-    if(uv.y>0.0&&uv.y<1.0){ vec2 t=uv*vec2(26.0,6.6); vec4 f=texture2D(uRuido,t),f2=texture2D(uRuido,t*3.1+0.31); vec2 w=(vec2(f.r,f2.r)-0.5)*vec2(0.0042,0.013); vec4 n=texture2D(uNubes,uv+w); float a=smoothstep(0.20,0.62,n.a+(f2.r-0.5)*0.30+(f2.a-0.5)*0.10);
+  { float el=asin(clamp(d.y,-1.0,1.0))*57.29578; float ga=atan(d.x,-d.z)*0.3183099,gb=fract(ga*0.5)*2.0; vec2 uv=vec2((fwidth(ga)<=fwidth(gb)*1.001?ga:gb)+uTiempo*0.00006,(el+3.0)/45.0); // de las dos vueltas, la que no se corta en este píxel: si no, detrás sale una raya
+    if(uv.y>0.0&&uv.y<1.0){ // el grano se lee en diagonal y a dos tamaños que no casan, para que no salga en cuadrícula; al dar la vuelta al cielo salta un número entero de baldosas y no hay costura
+      vec2 t=vec2(uv.x*26.0+uv.y*4.1,uv.y*6.6-uv.x*15.5); vec4 f0=texture2D(uRuido,vec2(uv.x*13.0+uv.y*2.1,uv.y*3.3-uv.x*8.0)+0.17); t+=(f0.rg-0.5)*0.42; vec4 f=texture2D(uRuido,t),f2=texture2D(uRuido,vec2(uv.x*71.0-uv.y*13.0,uv.y*19.0+uv.x*43.0)+(f.gr-0.5)*0.30); f.r=0.5+(f.r-0.5)*0.55+(f0.r-0.5)*0.75; vec2 w=(vec2(f.r,f2.r)-0.5)*vec2(0.0042,0.013); vec4 n=texture2D(uNubes,uv+w); float a=smoothstep(0.20,0.62,n.a+(f2.r-0.5)*0.30+(f2.a-0.5)*0.10);
       vec3 N; N.xy=(n.rg*2.0-1.0)*0.9+(vec2(f.r,f2.r)-0.5)*0.55; N.z=sqrt(max(1.0-dot(N.xy,N.xy),0.05)); vec3 ri=normalize(vec3(-d.z,0.0,d.x)),up=cross(ri,d); vec3 nw=normalize(ri*N.x+up*N.y-d*N.z);
-      float sol=dot(nw,uS1Dir),g=max(dot(d,uS1Dir),0.0),luz=smoothstep(-0.55,0.9,sol+0.25*(n.b-0.5)); vec3 k=mix(uNubeSombra*(0.62+0.5*n.b),uNubeLuz,luz*(0.45+0.55*n.b)); k+=uS1Col*pow(g,14.0)*(1.0-smoothstep(0.35,0.95,n.a))*0.9; k*=0.86+0.28*f2.r; float lejos=exp(-max(d.y,0.0)*9.0)*0.62; k=mix(k,c,lejos); c=mix(c,k,a*uNubesF*smoothstep(-0.012,0.02,d.y)); } }
+      float sol=dot(nw,uS1Dir),g=max(dot(d,uS1Dir),0.0),luz=smoothstep(-0.55,0.9,sol+0.25*(n.b-0.5)); vec3 k=mix(uNubeSombra*(0.62+0.5*n.b),uNubeLuz,luz*(0.45+0.55*n.b)); k+=uS1Col*pow(g,14.0)*(1.0-smoothstep(0.35,0.95,n.a))*0.9; k*=0.89+0.22*(f0.r*0.72+f.g*0.28); float lejos=exp(-max(d.y,0.0)*9.0)*0.62; k=mix(k,c,lejos); c=mix(c,k,a*uNubesF*smoothstep(-0.012,0.02,d.y)); } }
 #endif
   gl_FragColor=vec4(max(c,vec3(0.0)),1.0);
 }`;

@@ -38,7 +38,7 @@ uniform vec4 uCup[N_CUP]; uniform vec4 uCupF[N_CUP]; uniform vec4 uBorA[N_BOR]; 
 ${GLSL_CIELO}
 vec3 cieloRef(vec3 d){ vec3 c=cieloBase(d);
 #ifdef NUBES
-  float el=asin(clamp(d.y,-1.0,1.0))*57.29578; vec2 uv=vec2(atan(d.x,-d.z)*0.3183099+uTiempo*0.00006,(el+3.0)/45.0); if(uv.y<1.0){ vec4 n=texture2D(uNubes,uv,2.5); float a=smoothstep(0.2,0.7,n.a)*uNubesF; vec3 k=mix(uNubeSombra*(0.62+0.5*n.b),uNubeLuz,0.25+0.45*n.b); c=mix(c,mix(k,c,exp(-d.y*9.0)*0.6),a); }
+  float el=asin(clamp(d.y,-1.0,1.0))*57.29578; float ga=atan(d.x,-d.z)*0.3183099,gb=fract(ga*0.5)*2.0; vec2 uv=vec2((fwidth(ga)<=fwidth(gb)*1.001?ga:gb)+uTiempo*0.00006,(el+3.0)/45.0); if(uv.y<1.0){ vec4 n=texture2D(uNubes,uv,2.5); float a=smoothstep(0.2,0.7,n.a)*uNubesF; vec3 k=mix(uNubeSombra*(0.62+0.5*n.b),uNubeLuz,0.25+0.45*n.b); c=mix(c,mix(k,c,exp(-d.y*9.0)*0.6),a); }
 #endif
   return c; }
 /** Corte de un rayo con una elipsoide (centro, radio en planta y alto). Devuelve la distancia, o −1. */
