@@ -38,7 +38,7 @@ vec3 luzViva(vec3 pos, vec3 n){
 }
 vec3 linterna(vec3 pos, vec3 n){
   vec3 l = uLinternaPos - pos; float d2 = dot(l, l) + 1e-4; l /= sqrt(d2); float c = smoothstep(uLinternaCono.x, uLinternaCono.y, dot(-l, uLinternaDir));
-  return uLinternaColor*(c*c*max(dot(n, l), 0.)/(.6 + d2*.22));
+  return uLinternaColor*(c*c*max(dot(n, l), 0.)/(1.5 + d2*.2));
 }
 float haz(vec3 pos){   // cuánto da de lleno el haz del faro en un punto: dos haces opuestos (o los que diga uFaroGiro.z)
   vec3 v = pos - uFaroPos.xyz; float d = length(v.xz) + 1e-3, c = abs(dot(v.xz/d, uFaroGiro.xy)); return pow(clamp(c, 0., 1.), uFaroGiro.w);
@@ -133,7 +133,7 @@ void main(){
     vec4 P = uVivasPos[i]; vec3 l = P.xyz - vW; float d2 = dot(l, l), al = P.w*P.w;
     if (d2 < al) { l /= sqrt(d2 + 1e-5); float v = 1. - d2/al; vec3 e2 = uVivasColor[i]*(v*v/max(d2, .03)); viva += e2*max(dot(Np, l), 0.); vec3 h = normalize(l + V); float n2 = max(dot(Np, h), 0.), q2 = n2*n2*(a2 - 1.) + 1.; bri += e2*(min(a2/(3.1416*q2*q2 + 1e-5), 40.)*.25*max(dot(N, l), 0.)); }
   }
-  { vec3 l = uLinternaPos - vW; float d2 = dot(l, l) + 1e-4; l /= sqrt(d2); float co = smoothstep(uLinternaCono.x, uLinternaCono.y, dot(-l, uLinternaDir)); vec3 e2 = uLinternaColor*(co*co/(.6 + d2*.22)); viva += e2*max(dot(Np, l), 0.); vec3 h = normalize(l + V); float n2 = max(dot(Np, h), 0.), q2 = n2*n2*(a2 - 1.) + 1.; bri += e2*(min(a2/(3.1416*q2*q2 + 1e-5), 20.)*.12*max(dot(N, l), 0.)); }
+  { vec3 l = uLinternaPos - vW; float d2 = dot(l, l) + 1e-4; l /= sqrt(d2); float co = smoothstep(uLinternaCono.x, uLinternaCono.y, dot(-l, uLinternaDir)); vec3 e2 = uLinternaColor*(co*co/(1.5 + d2*.2)); viva += e2*max(dot(Np, l), 0.); vec3 h = normalize(l + V); float n2 = max(dot(Np, h), 0.), q2 = n2*n2*(a2 - 1.) + 1.; bri += e2*(min(a2/(3.1416*q2*q2 + 1e-5), 20.)*.12*max(dot(N, l), 0.)); }
 #ifdef RAYOS
   for (int i = uCero; i < RAYOS; i++) {
     vec4 A = uRayoA[i], B = uRayoB[i], C = uRayoC[i]; vec3 v = vW - A.xyz; float t = dot(v, B.xyz);

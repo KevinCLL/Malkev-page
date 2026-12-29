@@ -75,7 +75,7 @@ export class Sonido {
     if (!this.vivo) return; const s = this._salida(en, fuerza, 0.2, 6); if (!s) return; const c = this.ctx, t = c.currentTime, b = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), am = c.createGain(), l = c.createOscillator(), lg = c.createGain(); b.buffer = this.pardo; b.loop = true; f.type = 'lowpass'; f.frequency.value = 260; am.gain.value = 0.5; l.type = 'triangle'; l.frequency.value = 25; lg.gain.value = 0.5; l.connect(lg); lg.connect(am.gain); g.gain.setValueAtTime(0, t); for (let i = 0; i * 0.75 < dura; i++) { g.gain.linearRampToValueAtTime(1, t + i * 0.75 + 0.2); g.gain.linearRampToValueAtTime(0.45, t + i * 0.75 + 0.7); } g.gain.linearRampToValueAtTime(0, t + dura + 0.3); b.connect(f); f.connect(am); am.connect(g); g.connect(s); b.start(t); l.start(t); b.stop(t + dura + 0.4); l.stop(t + dura + 0.4);
   }
 
-  /** Fondo que no para: mar, viento, máquina, fuego, hielo, voces, lluvia o faro. Devuelve { fuerza(v, segundos), para(), en }. */
+  /** Fondo que no para: mar, viento, máquina, fuego, hielo, voces, lluvia, radio o faro. Devuelve { fuerza(v, segundos), para(), en }. */
   fondo({ tipo = 'viento', fuerza = 0.5, en = null, alcance = 18 } = {}) {
     const S = this, f = { en, alcance, k: fuerza, v: fuerza, nodos: null, fuerza(v, s = 1) { f.v = v; f.vel = s; }, para() { S.fuentes.delete(f); const n = f.nodos; if (n) { n.g.gain.setTargetAtTime(0, S.ctx.currentTime, 0.3); setTimeout(() => { for (const x of n.fin) try { x.stop?.(); x.disconnect(); } catch { /* ya parado */ } }, 1500); } },
       nace() {
@@ -89,6 +89,7 @@ export class Sonido {
         else if (tipo === 'hielo') { bucle(S.pardo, 220, 0.7, 'lowpass', 0.3); lento(nota(1760, 0.006), 0.13, 0.005); lento(nota(2637, 0.004), 0.09, 0.0035); }
         else if (tipo === 'voces') { for (const [hz, v, r] of [[130.8, 0.09, 0.071], [196, 0.07, 0.053], [261.6, 0.05, 0.087], [329.6, 0.03, 0.061]]) lento(nota(hz, v, 'triangle'), r, v * 0.8); bucle(S.pardo, 700, 2, 'bandpass', 0.12); }
         else if (tipo === 'lluvia') { bucle(S.blanco, 3800, 0.4, 'bandpass', 0.10); bucle(S.pardo, 500, 0.5, 'lowpass', 0.25); }
+        else if (tipo === 'radio') { const [h, v] = bucle(S.blanco, 2100, 0.7, 'bandpass', 0.075); lento(h, 0.31, 700); lento(v, 0.17, 0.03); const [h2] = bucle(S.blanco, 5200, 6, 'bandpass', 0.03); lento(h2, 0.09, 1500); f.chispa = true; }
         else if (tipo === 'faro') { nota(43.65, 0.30); lento(nota(87.3, 0.10), 0.137, 0.05); lento(nota(130.95, 0.035), 0.137, 0.02); bucle(S.pardo, 180, 0.8, 'lowpass', 0.2); }
         f.nodos = { g, l, fin };
       } };

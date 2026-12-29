@@ -11,13 +11,13 @@ const obj = x => x && typeof x === 'object' && !Array.isArray(x);
 
 export function abrirPartida({ almacen = null, clave = 'malkevnia.historia.v1', alGuardar = null } = {}) {
   if (!almacen) try { almacen = window.localStorage; } catch { almacen = null; }
-  let d = NUEVA(), pide = 0, ultimo = '';
+  let d = NUEVA(), pide = 0, ultimo = ''; const viaje = {};
   /** Lo guardado puede venir de otra versión o estar roto: se coge lo que se entienda y lo demás vuelve a su sitio. */
   function lee(t) { const n = NUEVA(); let g = null; try { g = t ? JSON.parse(t) : null; } catch { /* roto: se empieza de cero */ } if (!obj(g)) return n; for (const k of Object.keys(n)) if (g[k] !== undefined && (n[k] === null || typeof g[k] === typeof n[k]) && Array.isArray(g[k]) === Array.isArray(n[k])) n[k] = g[k]; for (const k of Object.keys(n.caps)) if (!ORDEN.includes(k) || !obj(n.caps[k])) delete n.caps[k]; n.pliegues = [...new Set(n.pliegues)].filter(x => ORDEN.includes(x)); n.recuerdos = [...new Set(n.recuerdos)].filter(x => ORDEN.includes(x)); if (n.actual && !ORDEN.includes(n.actual)) n.actual = null; return n; }
   try { d = lee(ultimo = almacen?.getItem(clave)); } catch { /* sin sitio donde guardar: vale para esta visita */ }
   const P = {
     get d() { return d; }, clave,
-    cap(id) { const c = d.caps[id] ||= {}; if (!obj(c.hechos)) c.hechos = {}; if (!obj(c.estado)) c.estado = {}; if (!obj(c.sitio)) c.sitio = {}; c.fin = !!c.fin; return c; },
+    cap(id) { const c = id === 'cuarto' ? d.cuarto : id === 'viaje' ? viaje : d.caps[id] ||= {}; if (!obj(c.hechos)) c.hechos = {}; if (!obj(c.estado)) c.estado = {}; if (!obj(c.sitio)) c.sitio = {}; c.fin = !!c.fin; return c; },
     hecho: (id, p) => !!P.cap(id).hechos[p], marca(id, p) { P.cap(id).hechos[p] = 1; P.guarda(); }, desmarca(id, p) { delete P.cap(id).hechos[p]; P.guarda(); },
     empezado: id => !!d.caps[id] && !P.cap(id).fin && Object.keys(P.cap(id).hechos).length > 0, fin: id => !!d.caps[id]?.fin,
     termina(id) { const c = P.cap(id); if (!c.fin) { c.fin = true; c.vuelta = 0; } if (d.actual === id) d.actual = null; P.guarda(); },

@@ -47,7 +47,7 @@ S.movil(geometria | [[geometria, material], …], material, { en, choca = false,
 S.cristal(geometria, { color, opacidad, en, zona, choca })            // transparente
 S.choque(geometria, { en })                                           // invisible: solo choca
 S.rotulo({ texto, ancho, alto, en, color, fondo, letra })             // cartel o papel pintado en un lienzo
-S.pantalla({ ancho, alto, en, pintar(ctx, w, h), cadaMs })            // lienzo que se repinta
+S.pantalla({ ancho, alto, en, pintar(ctx, w, h, t), cadaMs, mate })   // lienzo que se repinta; devuelve { activa, repinta }. `mate`: extras del material ({ grupo, rugosidad… })
 ```
 
 - `geometria`: cualquier `THREE.BufferGeometry` (con `normal`; el `uv` sobra). `en`: `Matrix4` o `{ x, y, z, rx, ry, rz, e }` (e = escala).
