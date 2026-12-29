@@ -1,5 +1,5 @@
 // aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|tropiezo|sonido|aviso|callados|esc|arranque|roto|tarjeta|capitulo … --guion pruebas/aledanos.cjs
-const fs = require('fs'), path = require('path'), HIST = ['../../historia/pruebas', '../comun/pruebas'].map(d => path.join(__dirname, d)).find(d => fs.existsSync(d + '/robot.js')), ROBOT = fs.readFileSync(HIST + '/robot.js', 'utf8');
+const { trozos, pon } = require('./robots.cjs');
 module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   let mal = 0; const bien = (si, que, mas = '') => { if (!si) mal++; console.log(seg(), si ? '✓' : '✗ FALLA', que, mas); }, PRE = process.env.PRE || '';
   const ver = (x, z, y = 0.05, p = -0.1) => page.evaluate(([x, z, y, p]) => { const M = window.Malkevnia; M.teleport(x, z, y); M.player.pitch = p; }, [x, z, y, p]);
@@ -95,10 +95,9 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
     /** Un capítulo entero a bordo, con el robot de la historia, y lo que deja en la nave. */
     async capitulo() {
       const robot = async (que, fn, arg) => { const t = Date.now(), r = await page.evaluate(fn, arg); console.log(seg(), que, ((Date.now() - t) / 1000).toFixed(1) + ' s', r === undefined ? '' : JSON.stringify(r).slice(0, 500)); return r; };
-      await abre(); await page.evaluate(async src => { const u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), m = await import(u); window.R = m.crearRobot(window.H); }, ROBOT); const dentro = []; const mira = async () => { dentro.push(...await page.evaluate(() => [...document.querySelectorAll('.lg-aviso')].map(e => e.textContent.trim().slice(0, 60)))); };
+      await abre(); await pon(page); const dentro = []; const mira = async () => { dentro.push(...await page.evaluate(() => [...document.querySelectorAll('.lg-aviso')].map(e => e.textContent.trim().slice(0, 60)))); };
       await robot('prólogo', async () => { await R.hasta(() => H.M.usables().some(u => u.id === 'lampara'), 60); await R.usa('lampara', 30); await R.hasta(() => H.M.usables().some(u => u.id === 'radio'), 120); await R.anda([[0.1, 1.5], [0.62, 1.2], [0.75, 0.2], [0.35, -0.75]], { cerca: 0.25 }); await R.usa('radio'); await R.corre(1.5); const c = H.capitulos.find(c => c.id === 'farolillo'); await R.sintoniza(c.dial); await R.hasta(() => H.donde === 'sitio' && H.C?.enPaso, 320, 1 / 20); await R.corre(2); return R.paso(); }); await mira();
-      const trozos = fs.readFileSync(HIST + '/c1-farolillo.js', 'utf8').split(/^---$/m).map(t => t.replace(/^\s*\/\/.*$/gm, '').trim()).slice(1);
-      for (const [i, t] of trozos.entries()) { await robot('trozo ' + (i + 1), `(async () => { const H = window.H, R = window.R; ${t} })()`); await mira(); }
+      for (const [q, t] of trozos('c1-farolillo')) { await robot(q, `(async () => { ${t}\n })()`); await mira(); }
       await robot('de vuelta al cuarto', async () => { H.sal(); await R.hasta(() => H.donde === 'cuarto' && H.C?.cap?.id === 'cuarto', 200, 1 / 20); await R.corre(12); return [R.dicho.slice(-6), H.P.d.caps.farolillo.fin, H.P.d.actual]; }); await mira(); await pasos(2); await foto(PRE + 'capitulo-cuarto');
       bien(!dentro.length, 'dentro no ha saltado ningún aviso de la nave', JSON.stringify([...new Set(dentro)])); await sale(); const v = new Set(); for (let i = 0; i < 34; i++) { await anda(400); for (const a of await avisos()) v.add(a); if (i === 3 || i === 12) await foto(`${PRE}capitulo-fuera-${i}`); }
       console.log('    avisos al volver:', JSON.stringify([...v], null, 1)); const e = await page.evaluate(() => { const L = Malkevnia.logros, s = L.state; return { diario: s.diario.filter(x => /^historia:/.test(x.k)), mision: L.get('las-trece')?.pasos.map(p => `${p.id} ${p.progreso}/${p.objetivo}`), pin: s.pin, hist: L.list({ categoria: 'secretos' }).filter(l => l.hecho).map(l => l.id), panel: localStorage.getItem('malkevnia.historia.panel') }; });

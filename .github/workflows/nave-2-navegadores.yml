@@ -23,7 +23,7 @@ jobs:
           - { que: windows, maquina: windows-latest, navegador: chrome }
           - { que: safari-mac, maquina: macos-latest, navegador: webkit }
     runs-on: ${{ matrix.en.maquina }}
-    timeout-minutes: 35
+    timeout-minutes: 60
     continue-on-error: true
     defaults:
       run:
@@ -38,7 +38,7 @@ jobs:
       # la historia, en la rama del hilo que la junta
       - uses: actions/checkout@v7
         with:
-          ref: fdde86fc88895f7bbee75e254f8cdebecebc341f
+          ref: eb3ba4ff7117c346e1b08f4f56ae1c7fa18ea5ea
           path: historia
           sparse-checkout: modulos/historia
       # la nave 1.9.9 ya construida
@@ -65,13 +65,17 @@ jobs:
           T=$(command -v timeout || true); for i in 1 2 3; do ${T:+$T -k 10 240} npx playwright install --with-deps ${{ matrix.en.navegador }} && exit 0; sudo pkill -9 apt-get || true; sleep 3; done; npx playwright install ${{ matrix.en.navegador }}
       - run: |
           node modulos/nave-2.0/pruebas/monta-suelta.mjs nave/web/modulos/nave-unificada modulos/nave-2.0 historia/modulos/historia modulos/historia montada
-          cp historia/modulos/historia/pruebas/robot.js modulos/historia/pruebas/robot.js
+          python3 modulos/nave-2.0/empaqueta.py montada || python modulos/nave-2.0/empaqueta.py montada   # los módulos juntos, como en la que se publica
+          cp historia/modulos/historia/pruebas/*.js modulos/historia/pruebas/
       - run: |
           node modulos/nave-2.0/pruebas/servidor.mjs montada 8850 & S=$!; P=modulos/nave-2.0/pruebas; mkdir -p salida; mal=0
           pasa() { n=$1; shift; echo "——— $n"; ${VENTANA:+xvfb-run -a -s "-screen 0 1280x800x24"} node -r ./$P/otro-navegador.cjs capa/malkevnia-unificada/humo/visita.cjs http://127.0.0.1:8850/index.html --preset bajo --gpu SwiftShader --out salida/$n "$@" 2>&1 | tee salida/$n.txt || true; grep -q "TODO BIEN" salida/$n.txt || mal=1; }
           TAM="${MAS:---ancho 960 --alto 540}"
           pasa viaje $TAM --antes $P/antes.js --guion $P/union.cjs
           PARTE=roto pasa roto $TAM --antes $P/antes.js --guion $P/aledanos.cjs
+          # los capítulos que no necesitan pecios/ ni ciudades/: los dos primeros, jugados enteros y seguidos; los otros, abiertos desde a bordo
+          HASTA=paciencia FINAL=0 pasa seguida $TAM --antes $P/antes.js --guion $P/entera.cjs
+          CAPS=cometa,polilla,lirio,duermevela,grulla pasa capitulos $TAM --antes $P/antes-partida.js --guion $P/capitulos.cjs
           if [ -n "$MAS" ]; then QUE=abordo,historia pasa pulgar $TAM --antes $P/antes-partida.js --guion $P/pulgar.cjs; fi   # en el iPhone, lo que se pulsa con un pulgar mientras el otro anda
           kill $S; exit $mal
         env:
