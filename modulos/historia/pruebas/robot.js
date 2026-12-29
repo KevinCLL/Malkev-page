@@ -1,0 +1,21 @@
+// robot.js · Juega un capítulo sin manos, en el banco con &prueba=1 (sin bucle: el tiempo lo pone él, así que va mucho más deprisa que de verdad).
+//   const { crearRobot } = await import('/modulos/historia/pruebas/robot.js'); const R = crearRobot(window.H);
+//   await R.corre(3)                      deja pasar tres segundos, contestando a quien le hable (las preguntas, con R.elige: por defecto la primera)
+//   await R.hasta(() => condición, 60)    hasta que pase algo o se acabe el tiempo (entonces da error, con lo que se veía)
+//   await R.anda([[x, z], …])             camina de verdad, con las teclas, por esos puntos · R.anda(punto)
+//   await R.usa('id' | 'texto')           se vuelve hacia lo que se usa, espera a que salga su letrero y pulsa E (lo mantiene si hace falta)
+//   R.dicho → todo lo que se ha dicho     R.paso() → en qué paso del capítulo está
+const D = ms => new Promise(r => setTimeout(r, ms));
+export function crearRobot(H, { elige = () => 0, prisa = true } = {}) {
+  const M = H.M, W = window.sitio, R = { dicho: [], t: 0, elige, calla: false }, e = (t, c) => window.dispatchEvent(new KeyboardEvent(t, { code: c, key: c, bubbles: true })), pulsa = c => { e('keydown', c); e('keyup', c); };
+  M.hud.alEmpezar = h => { R.dicho.push(`${R.t.toFixed(0)}s ${h.quien.nombre}${h.quien.medio ? ` (${h.quien.medio})` : ''}: ${h.texto}`); };
+  const uno = async dt => { M.avanzar(dt, false); R.t += dt; await null; const h = M.hud.habla; if (!R.calla) { if (h && prisa && (h.espera || h.opciones)) { if (!h.fin) M.hud._acaba(); if (h.opciones) { const i = R.elige(h.opciones, h.texto); R.dicho.push(`   → ${h.opciones[i]}`); M.hud.elige(i); } else M.hud.sigue(); } if (M.hud.abiertos.size && !M.enPausa) { R.dicho.push('   [papel]'); M.hud.cierraPanel(); } } };
+  let n = 0; R.corre = async (s, dt = 1 / 30) => { for (let t = 0; t < s; t += dt) { await uno(dt); if (++n % 12 === 0) await D(0); } };
+  const cuadro = () => ({ paso: H.C?.enPaso, donde: H.donde, rumbo: M.hud.rumboE.hidden ? null : M.hud.rumboE.lastChild.textContent, en: M.capitan.pos.toArray().map(v => +v.toFixed(2)), zona: M.zona?.id, habla: M.hud.habla?.texto, usables: M.sitio ? M.usables().slice(0, 6) : [] }); R.paso = cuadro;
+  R.hasta = async (f, tope = 60, dt = 1 / 30) => { const t0 = R.t; while (!f()) { if (R.t - t0 > tope) throw new Error(`se acabaron los ${tope} s: ${JSON.stringify(cuadro())}\n${R.dicho.slice(-6).join('\n')}`); if (!M.sitio) { await D(15); R.t += 0.02; } await uno(dt); if (++n % 12 === 0) await D(0); } };
+  R.mira = (x, y, z) => { const c = M.camara.position, [a, b] = M.rumbo(x - c.x, y - c.y, z - c.z); M.capitan.yaw = a; M.capitan.pitch = b; };
+  /** Camina con la W, girando hacia cada punto. Si se queda atascado da error y dice dónde. */
+  R.anda = async (l, { corre = false, cerca = 0.45, tope = 40 } = {}) => { if (!Array.isArray(l)) l = [[l.x, l.z]]; else if (typeof l[0] === 'number') l = [l]; e('keydown', 'KeyW'); if (corre) e('keydown', 'ShiftLeft'); try { for (const [x, z] of l) { const t0 = R.t; let q = R.t, px = 1e9, pz = 0; for (;;) { const p = M.capitan.pos, d = Math.hypot(x - p.x, z - p.z); if (d < cerca) break; if (R.t - q > 2.5) { if (!M.hud.conversando && !M.enCharla && Math.hypot(px - p.x, pz - p.z) < 0.15) throw new Error(`atascado de camino a ${x.toFixed(2)}, ${z.toFixed(2)}: ${JSON.stringify(cuadro())}`); px = p.x; pz = p.z; q = R.t; } if (R.t - t0 > tope) throw new Error(`no llega a ${x.toFixed(2)}, ${z.toFixed(2)}: ${JSON.stringify(cuadro())}`); M.capitan.yaw = Math.atan2(-(x - p.x), -(z - p.z)); M.capitan.pitch = 0; await uno(1 / 30); if (++n % 12 === 0) await D(0); } } } finally { e('keyup', 'KeyW'); e('keyup', 'ShiftLeft'); } };
+  R.usa = async (que, tope = 20) => { const t0 = R.t, ve = () => M.usables().find(u => u.id === que || u.texto.includes(que)); for (;;) { const u = ve(); if (u) { R.mira(u.x, u.y, u.z); await uno(1 / 30); if (M.mirando && (M.mirando.id === u.id)) { const m = M.mirando; e('keydown', 'KeyE'); if (m.mantener > 0) for (let t = 0; t < m.mantener + 0.2; t += 1 / 30) { R.mira(u.x, u.y, u.z); await uno(1 / 30); } e('keyup', 'KeyE'); await uno(1 / 30); return u.texto; } } else await uno(1 / 30); if (++n % 12 === 0) await D(0); if (R.t - t0 > tope) throw new Error(`no puede usar «${que}»: ${JSON.stringify(cuadro())}`); } };
+  R.pulsa = pulsa; R.tecla = e; return R;
+}

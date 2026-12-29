@@ -79,6 +79,8 @@ export function vida(S, o, P) {
     encara(p, seg = 1.1) { const a = raiz.rotation.y, b = Math.atan2(p.x - raiz.position.x, p.z - raiz.position.z), d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return S.anima(seg, k => { raiz.rotation.y = a + d * k; }); },
     /** Va a un punto en línea recta, a su manera. Promesa. */
     ve(p, vMax = 0.8) { const a = raiz.position.clone(), b = V(p.x, p.y ?? a.y, p.z), d = a.distanceTo(b); return o.encara(b, 0.5).then(() => S.anima(Math.max(0.4, d / vMax), k => { raiz.position.lerpVectors(a, b, k); o.anda?.(d * k); })); },
+    /** Va por varios puntos sin pararse en ninguno: escaleras, senderos. `alPasar(i)` avisa al llegar a cada uno. Promesa. */
+    recorre(l, { v = 0.9, alPasar = null, giro = 5 } = {}) { const L = l.map(p => V(p.x, p.y ?? raiz.position.y, p.z)); return new Promise(ok => { let i = 0, vel = 0; const q = S.cada(dt => { vel += ((i >= L.length - 1 ? Math.min(v, raiz.position.distanceTo(L[i]) * 2.4 + 0.12) : v) - vel) * (1 - Math.exp(-dt * 4)); let s = vel * dt; const p = raiz.position; while (i < L.length) { const d = p.distanceTo(L[i]); if (s < d - 1e-4) break; s -= d; p.copy(L[i]); alPasar?.(i); i++; } if (i >= L.length) { q(); return ok(); } dif.subVectors(L[i], p); const d = dif.length(), h = Math.hypot(dif.x, dif.z); if (h > 0.02) { const y = Math.atan2(dif.x, dif.z), a = raiz.rotation.y; raiz.rotation.y = a + Math.atan2(Math.sin(y - a), Math.cos(y - a)) * (1 - Math.exp(-dt * giro)); } p.addScaledVector(dif, s / d); o.anda?.(vel * dt); }); }); },
     get cara() { return cabeza.getWorldPosition(cen).clone(); }, paso,
   });
   function paso(dt) {
