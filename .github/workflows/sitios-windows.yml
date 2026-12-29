@@ -1,0 +1,82 @@
+# Todos los sitios de la historia, abiertos en un Windows: qué programas no enlazan con Direct3D, cuánto tarda en prepararse cada uno y una foto en cada dirección (modulos/pecios/dev/medidas/windows/sitios.mjs).
+# Solo corre en esta rama, y solo al tocar ese guion o este fichero. No publica nada.
+name: Los sitios en Windows
+on:
+  push:
+    branches: [claude/project-thread-2v67t9]
+    paths: ['modulos/pecios/dev/medidas/windows/**', '.github/workflows/sitios-windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: sitios-windows
+  cancel-in-progress: true
+jobs:
+  abrir:
+    name: ${{ matrix.que }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { que: ciudades, lista: 'ciudades/caravana.js,ciudades/corona.js,ciudades/coro.js' }
+          - { que: pecios, lista: 'pecios/trastero.js,pecios/mecedora.js,pecios/rodeo.js,pecios/gusano.js', antes: 'pecios/trastero.js' }
+          - { que: historia-a, lista: 'historia/sitios/umbra.js,historia/sitios/gelida.js,historia/sitios/ceniza.js,historia/sitios/cometa.js,historia/sitios/lumen.js' }
+          - { que: historia-b, lista: 'historia/sitios/reves.js,historia/sitios/telmo.js,historia/sitios/cuarto.js,historia/sitios/viaje.js,historia/sitios/casa.js' }
+    runs-on: windows-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: modulos/pecios
+      # el motor y los sitios de la historia, y las ciudades, de las ramas de sus hilos
+      - uses: actions/checkout@v7
+        with:
+          ref: fdde86fc88895f7bbee75e254f8cdebecebc341f
+          path: motor
+          sparse-checkout: modulos/historia
+      - uses: actions/checkout@v7
+        with:
+          ref: 1d833db7a658f0762c40c6925f1d0161d306dd48
+          path: ciudades
+          sparse-checkout: modulos/ciudades
+      # los pecios como estaban antes de aligerar el catalejo
+      - if: matrix.antes
+        uses: actions/checkout@v7
+        with:
+          ref: aafe42ea5ddb1cb1ab662023b5f531c4182f4977
+          path: antes
+          sparse-checkout: modulos/pecios
+      # three, las letras y los mandos del móvil, de la nave 1.9.9 construida
+      - uses: actions/checkout@v7
+        with:
+          ref: 28b1346245e46bb8aa90603708d5764640512b4e
+          path: nave
+          sparse-checkout: |
+            web/modulos/nave-unificada/three
+            web/modulos/nave-unificada/letras
+            web/modulos/nave-unificada/modulos/controles-moviles
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/pecios/dev/medidas/windows playwright@1.63.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - if: matrix.antes
+        run: RAICES=antes,ciudades,motor,nave/web/modulos/nave-unificada node modulos/pecios/dev/medidas/windows/sitios.mjs salida/antes alto "${{ matrix.antes }}"
+        env:
+          NAVEGADOR: chrome
+      - run: node modulos/pecios/dev/medidas/windows/sitios.mjs salida alto "${{ matrix.lista }}"
+        env:
+          NAVEGADOR: chrome
+          RAICES: .,ciudades,motor,nave/web/modulos/nave-unificada
+          VISTAS: '{"caravana":[[0,0,4.2,0,-0.15],[3,0,9,0.2,-0.05],[-6,0,20,0.3,-0.35]]}'
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: sitios-${{ matrix.que }}
+          path: salida
+          retention-days: 2

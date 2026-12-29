@@ -1,0 +1,9 @@
+// carga.cjs calidad sitio.js…: cuánto tarda en abrirse cada sitio aquí, y en qué: página (JS) o tarjeta
+const { chromium } = require('playwright');
+(async () => { const cal = process.argv[2];
+  for (const s of process.argv.slice(3)) { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 640, height: 360 } }), c = await p.context().newCDPSession(p); await c.send('Performance.enable');
+    await p.addInitScript(() => { window.__l = []; new PerformanceObserver(l => { for (const e of l.getEntries()) window.__l.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); });
+    const t0 = Date.now(); await p.goto(`http://localhost:8123/modulos/historia/banco.html?prueba=1&limpio=1&calidad=${cal}&sitio=${s}`); await p.waitForFunction(() => window.listo || window.fallo, null, { timeout: 170000 }); const t = Date.now() - t0, m = Object.fromEntries((await c.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value]));
+    const l = await p.evaluate(() => ({ l: window.__l, bytes: performance.getEntriesByType('resource').reduce((a, e) => a + (e.encodedBodySize || 0), 0), n: performance.getEntriesByType('resource').length, prog: (window.motor || sitio.motor).renderer.info.programs.length, mem: performance.memory?.usedJSHeapSize }));
+    console.log(`${s.replace(/.*\//, '').padEnd(14)} abre ${String(t).padStart(6)} ms   JS ${(m.ScriptDuration * 1000).toFixed(0).padStart(6)}   mayor parón ${String(Math.max(0, ...l.l.map(x => x[1]))).padStart(5)}   parones >100: ${String(l.l.filter(x => x[1] > 100).length).padStart(3)}   baja ${(l.bytes / 1e6).toFixed(1)} MB en ${l.n}   programas ${l.prog}   memoria ${(l.mem / 1e6).toFixed(0)} MB`); await b.close(); }
+})();

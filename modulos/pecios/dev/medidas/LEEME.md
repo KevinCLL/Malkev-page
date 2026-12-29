@@ -16,3 +16,6 @@ Son los guiones con los que se han medido los quince sitios de la historia. Se l
 | `sh /tmp/ver.sh hoja.jpg columnas prefijo pasos…` | Junta en una hoja las fotos de `cap.sh` (usa `hoja.py`). |
 
 Los tiempos son del navegador sin tarjeta gráfica: sirven para comparar, no para saber los fotogramas por segundo.
+- `carga.cjs`: cuánto tarda en abrirse cada sitio aquí y cuánto de eso es la página. `perfil.cjs`: en qué funciones se va.
+- `dif2.py`: compara dos tandas de fotos, cuadro a cuadro.
+- `windows/sitios.mjs`: abre cada sitio en un Windows de GitHub (flujo `sitios-windows.yml`) y dice qué programas no enlazan y cuánto tarda en prepararse cada uno. Los registros se leen con `gh api repos/…/actions/jobs/<id>/logs`.

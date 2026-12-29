@@ -1,0 +1,10 @@
+// perfil.cjs calidad sitio.js [n]: en qué se va el tiempo de abrir un sitio, por función y por fichero
+const { chromium } = require('playwright');
+(async () => { const [, , cal, s, n = 28] = process.argv, b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 640, height: 360 } }), c = await p.context().newCDPSession(p);
+  await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 500 }); await c.send('Profiler.start'); await p.goto(`http://localhost:8123/modulos/historia/banco.html?prueba=1&limpio=1&calidad=${cal}&sitio=${s}`); await p.waitForFunction(() => window.listo || window.fallo, null, { timeout: 170000 }); const { profile } = await c.send('Profiler.stop');
+  const N = new Map(profile.nodes.map(x => [x.id, x])), self = new Map(), dt = profile.timeDeltas; profile.samples.forEach((id, i) => self.set(id, (self.get(id) || 0) + dt[i] / 1000)); const padre = new Map(); for (const x of profile.nodes) for (const h of x.children || []) padre.set(h, x.id);
+  const nom = x => `${x.callFrame.functionName || '(anónima)'} ${x.callFrame.url.replace(/.*\//, '')}:${x.callFrame.lineNumber + 1}`; const F = new Map(), U = new Map(), T = new Map(); let tot = 0;
+  for (const [id, t] of self) { const x = N.get(id), k = nom(x); if (/^\((idle|program)\)/.test(k)) continue; tot += t; F.set(k, (F.get(k) || 0) + t); const u = x.callFrame.url.replace(/.*\/modulos\//, '').replace(/.*\//, m => /three/.test(m) ? 'three/' : m); U.set(u, (U.get(u) || 0) + t); const vistos = new Set(); for (let q = id; q !== undefined; q = padre.get(q)) { const k2 = nom(N.get(q)); if (!vistos.has(k2)) { vistos.add(k2); T.set(k2, (T.get(k2) || 0) + t); } } }
+  const saca = (M, t, k = n) => { console.log('—', t); for (const [a, v] of [...M].sort((x, y) => y[1] - x[1]).slice(0, k)) console.log(String(Math.round(v)).padStart(6), 'ms', a); };
+  console.log('total', Math.round(tot), 'ms'); saca(U, 'por fichero', 16); saca(F, 'por función, lo suyo'); saca(T, 'por función, con lo que llama', 40); await b.close();
+})();
