@@ -22,10 +22,18 @@ export const hondura = (x, y, z) => KA / Math.sqrt((x - A[0]) ** 2 + (y - A[1]) 
 
 // ——— la superficie ———
 const AA = A[0] ** 2 + A[1] ** 2 + A[2] ** 2 - RA * RA, BB = B[0] ** 2 + B[1] ** 2 + B[2] ** 2 - RB * RB;
-/** Los dos bultos lisos, soldados. */
-export function bultos(x, y, z) { const a = x * A[0] + y * A[1] + z * A[2], b = x * B[0] + y * B[1] + z * B[2], s = a + Math.sqrt(a * a - AA), t = b + Math.sqrt(b * b - BB), k = Math.max(26 - Math.abs(s - t), 0); return Math.max(s, t) + k * k / 104; }
-/** Las lomas grandes, con sus escalones. */
-function lomas(X, Y, Z) { const a = 6.2 * ruido3(X / 61 + 3.1, Y / 61, Z / 61) + 2.7 * ruido3(X / 27, Y / 27 + 9.4, Z / 27), m = suave(0.0, 0.34, ruido3(X / 71 + 7.7, Y / 71, Z / 71 + 2.2)); if (m < 0.001) return a; const T = 3.3, q = a / T, i = Math.floor(q); return mez(a, T * (i + suave(0.02, 0.2, q - i) + 0.12 * (q - i)), m); }
+// tajos: cada bulto está partido por unos cuantos planos, como un canto que se ha roto muchas veces. Salen llanos por los que saltar y aristas que cortan el cielo.
+const TAJOS = [[], []]; { const r = dado(77); for (const [i, C, R0, n, sg] of [[0, A, RA, 13, 1], [1, B, RB, 12, -1]]) { const L = []; for (let k = 0; k < 900 && L.length < n; k++) { const z = r() * 2 - 1, a = r() * 6.2831853, q = Math.sqrt(1 - z * z), u = [q * Math.cos(a), q * Math.sin(a), z]; if (u[2] * sg < -0.42 || L.some(v => v[0] * u[0] + v[1] * u[1] + v[2] * u[2] > 0.70)) continue; L.push([...u, R0 * mez(0.80, 0.925, r()) + u[0] * C[0] + u[1] * C[1] + u[2] * C[2]]); } TAJOS[i] = L; } }
+const mini = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0); return Math.min(a, b) - h * h / (4 * k); };
+/** Los dos bultos tallados, soldados por el cuello. */
+export function bultos(x, y, z) {
+  const a = x * A[0] + y * A[1] + z * A[2], b = x * B[0] + y * B[1] + z * B[2]; let s = a + Math.sqrt(a * a - AA), t = b + Math.sqrt(b * b - BB); for (const P of TAJOS[0]) { const c = x * P[0] + y * P[1] + z * P[2]; if (c > 0.05) s = mini(s, P[3] / c, 7); } for (const P of TAJOS[1]) { const c = x * P[0] + y * P[1] + z * P[2]; if (c > 0.05) t = mini(t, P[3] / c, 6); }
+  const k = Math.max(22 - Math.abs(s - t), 0); return Math.max(s, t) + k * k / 88;
+}
+/** Un farallón que serpentea: de un lado se está nueve metros más alto que del otro. `sal[2]`, dónde está la pared; `sal[3]`, si se está abajo. */
+const corte = (X, Y, Z) => ruido3(X / 74 + 1.7, Y / 74 + 4.1, Z / 74 - 2.3) + 0.10 * ruido3(X / 13, Y / 13 + 3.3, Z / 13) - 0.04;
+/** Las lomas grandes, con sus escalones y sus farallones. */
+function lomas(X, Y, Z) { let a = 4.6 * ruido3(X / 53 + 3.1, Y / 53, Z / 53) + 2.4 * ruido3(X / 24, Y / 24 + 9.4, Z / 24); const m = suave(-0.05, 0.25, ruido3(X / 71 + 7.7, Y / 71, Z / 71 + 2.2)); if (m > 0.001) { const T = 3.1, q = a / T, i = Math.floor(q); a = mez(a, T * (i + suave(0.02, 0.17, q - i) + 0.12 * (q - i)), m); } const c = corte(X, Y, Z); return a + 8.5 * (suave(-0.022, 0.022, c) - 0.5) + 1.6 * suave(0.16, 0.0, Math.abs(c)) * (c > 0 ? 1 : -0.4); }
 const PLANOS = [], POZOS = [];
 /** Punto del suelo (sin lo menudo) en la dirección que va de `c` hacia (x, y, z). */
 function ancla(c, x, y, z) { let px = c[0] + x, py = c[1] + y, pz = c[2] + z, l = Math.hypot(px, py, pz); px /= l; py /= l; pz /= l; const r0 = bultos(px, py, pz), r = r0 + lomas(px * r0, py * r0, pz * r0); return [px * r, py * r, pz * r]; }
@@ -40,8 +48,8 @@ plano('charca', ancla([0, 0, -17], 14, 63, 2), 10.5, 5, 1.6); plano('cresta', an
 for (const [id, c, d, r, h] of [['campo1', A, [31, 101, -56], 5.6, 3.6], ['campo2', A, [49, 88, -64], 4.2, 2.8], ['campo3', A, [22, 90, -76], 4.8, 3.2], ['campo4', A, [58, 98, -38], 3.6, 2.4], ['campo5', A, [44, 76, -81], 3.8, 2.6], ['campo6', A, [12, 104, -58], 3.2, 2.0], ['cuello', [0, 0, -17], [-17, 60, -12], 4.6, 3.0], ['cima', B, [30, 92, -22], 4.8, 3.2], ['proa', B, [-34, 40, -84], 5.2, 3.4], ['orilla', B, [91, 26, 22], 4.4, 2.8]]) { const p = ancla(c, ...d); POZOS.push({ id, p, u: vertical(...p), r, h }); }
 /** Distancia al centro en una dirección, con todo. `sal`, si se da, recibe [polvo 0..1, hielo 0..1]. */
 export function talla(x, y, z, sal = null) {
-  const r0 = bultos(x, y, z), X = x * r0, Y = y * r0, Z = z * r0; let a = lomas(X, Y, Z); const hon = suave(20900, 22900, hondura(X, Y, Z)), n1 = ruido3(X / 43 + 5.5, Y / 43, Z / 43), polvo = lim(suave(-0.12, 0.30, n1) * 0.75 + hon * 0.6), q = 1 - polvo * 0.93;
-  const c = ruido3(X / 12.5, Y / 12.5, Z / 12.5 + 4), e = ruido3(X / 5.1 + 2, Y / 5.1, Z / 5.1); let r = r0 + a + q * ((Math.abs(c) - 0.24) * 2.6 + 0.55 * e) + (1 - q) * 0.10 * e, hielo = 0;
+  const r0 = bultos(x, y, z), X = x * r0, Y = y * r0, Z = z * r0; let a = lomas(X, Y, Z); const hon = suave(20900, 22900, hondura(X, Y, Z)), e = ruido3(X / 5.1 + 2, Y / 5.1, Z / 5.1), n1 = ruido3(X / 31 + 5.5, Y / 31, Z / 31) + 0.22 * e, co = corte(X, Y, Z), pared = 1 - suave(0.018, 0.045, Math.abs(co)), polvo = lim(suave(0.0, 0.26, n1) * 0.7 + hon * 0.6 + suave(0.0, -0.10, co) * suave(-0.42, -0.12, co) * 0.55) * (1 - pared), q = 1 - polvo * 0.93;
+  const c = ruido3(X / 12.5, Y / 12.5, Z / 12.5 + 4); let r = r0 + a + q * ((Math.abs(c) - 0.24) * 2.9 + 0.62 * e) + (1 - q) * 0.10 * e, hielo = pared * suave(-0.25, 0.15, c + 0.4 * e);
   for (const P of POZOS) { const dx = X + x * a - P.p[0], dy = Y + y * a - P.p[1], dz = Z + z * a - P.p[2], s = Math.sqrt(dx * dx + dy * dy + dz * dz) / P.r; if (s > 2.2) continue; const w = s + 0.10 * e; r += -P.h * (1 - suave(0.55, 0.96, w)) + 0.55 * suave(0.75, 1.06, w) * (1 - suave(1.1, 2.1, w)) - P.h * 0.35 * (1 - suave(0, 0.26, w)); hielo = Math.max(hielo, 1 - suave(0.62, 1.12, w)); }
   let llano = 0; for (const P of PLANOS) { const co = x * P.u[0] + y * P.u[1] + z * P.u[2]; if (co < 0.2) continue; const t = P.k / co, dx = x * t - P.p[0], dy = y * t - P.p[1], dz = z * t - P.p[2], s = Math.sqrt(dx * dx + dy * dy + dz * dz); if (s > P.r + P.w || t < 0) continue; const k = 1 - suave(P.r, P.r + P.w, s + (P.id === 'charca' ? 1.6 * e : 0)); r = mez(r, t + (P.id === 'charca' ? 0 : 0.05 * e), k); llano = Math.max(llano, k); if (P.id === 'charca') hielo = Math.max(hielo, suave(0.75, 0.97, k) * 2); }
   if (sal) { sal[0] = Math.max(polvo * (1 - hielo), llano * (hielo > 0.5 ? 0 : 0.8)); sal[1] = hielo; } return r;

@@ -15,7 +15,7 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lim = (x, a = 0,
 
 export async function construir(S) {
   const pausa = S.respiro, vivo = !S.horno, tiempos = {}, med = async (n, f) => { const t = performance.now(), r = await f(); tiempos[n] = Math.round(performance.now() - t); return r; }, bajo = S.calidad === 'bajo';
-  S.zona('cometa', { nombre: 'El núcleo del cometa', caja: [[-260, -330, -330], [260, 200, 160]], eco: 0, exterior: true, reflejo: false }); S.exposicion(0.55, 2.4);
+  S.zona('cometa', { nombre: 'El núcleo del cometa', caja: [[-260, -330, -330], [260, 200, 160]], eco: 0, exterior: true, reflejo: false }); S.exposicion(1.0, 2.6);
   const lugar = p => V3(p[0] + FO.CENTRO[0], p[1] + FO.CENTRO[1], p[2] + FO.CENTRO[2]), puntos = {}; for (const p of FO.PLANOS) puntos[p.id] = lugar(p.p); for (const p of FO.POZOS) puntos[p.id] = lugar(p.p); puntos.sonda = puntos.punta.clone(); if (!vivo) return { puntos };
   S.sol({ dir: [0, 0.4, -0.9], color: '#fff6ea', fuerza: 4.2 }); S.ambiente({ cielo: '#7f9be8', suelo: '#4a5a90', fuerza: 0.05, minimo: 0.02 });
 

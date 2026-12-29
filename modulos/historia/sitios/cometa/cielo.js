@@ -13,8 +13,8 @@ float tubo(vec3 o, vec3 d, vec3 T, vec3 c, float R){
 }
 vec3 colas(vec3 o, vec3 d){
   vec3 T = -uSolDir, ex = vec3(1., 0., 0.), ey = cross(T, ex); float co = dot(d, T), x = dot(d, ex), y = dot(d, ey), th = acos(clamp(co, -1., 1.)), az = atan(y, x), lg = log(max(th, .01));
-  float n1 = textureLod(uRuido, vec2(az*.4775, lg*.16 + uTiempo*.0035), .5).r, n2 = textureLod(uRuido, vec2(az*1.4324 + .3, lg*.24 + uTiempo*.0062), 0.).r, n3 = textureLod(uRuido, vec2(az*.1592, lg*.45 + uTiempo*.002), 1.).r, hilo = smoothstep(.40, .78, n1*.55 + n2*.52)*smoothstep(.0, .16, th);
-  vec3 gas = vec3(.075, .21, 1.)*(exp(-th*1.55)*(.10 + .95*hilo)*(.5 + .9*n3)) + vec3(.30, .55, 1.)*(exp(-th*6.5)*.38);
+  float n1 = textureLod(uRuido, vec2(az*.6366, lg*.10 + uTiempo*.0022), .8).r, n2 = textureLod(uRuido, vec2(az*2.2282 + .3, lg*.17 + uTiempo*.0041), .6).r, n3 = textureLod(uRuido, vec2(az*.1592, lg*.38 + uTiempo*.0015), 1.5).r, hilo = smoothstep(.30, .86, n1*.42 + n2*.36 + n3*.34)*smoothstep(.0, .20, th);
+  vec3 gas = vec3(.075, .21, 1.)*(exp(-th*1.5)*(.16 + .80*hilo*(.35 + .9*n2))) + vec3(.30, .55, 1.)*(exp(-th*6.5)*.34);
   float psi = atan(y, co), be = asin(clamp(x, -1., 1.)), an = .085 + .30*max(psi, 0.), es = textureLod(uRuido, vec2(psi*.55 - be*.22, be*.35 + .2), .5).r; float pol = smoothstep(-.16, .14, psi)*exp(-max(psi, 0.)*1.25)*exp(-be*be/(2.*an*an))*(.42 + .95*smoothstep(.3, .75, es));
   float som = 1. - (1. - tubo(o, d, T, ${P3(A)}, ${(RA - 3).toFixed(1)}))*(1. - tubo(o, d, T, ${P3(B)}, ${(RB - 3).toFixed(1)}));
   return (gas*.62 + vec3(1., .84, .62)*(pol*.30))*uCola*(1. - som*uSombra);
