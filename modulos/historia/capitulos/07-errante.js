@@ -43,7 +43,11 @@ function garabato() {
   raya(9, -7, 'rgba(120,96,170,0.20)', 1.6, []); raya(-6, 8, 'rgba(120,96,170,0.14)', 1.6, []); raya(0, 0, '#4a2f86', 3.2, []);
   g.fillStyle = '#b0305e'; for (const [i, t, x, y] of [[0, 'sale', -44, 26], [p.length - 1, 'llega (?)', 8, -14]]) { g.beginPath(); g.arc(p[i][0], p[i][1], 6.5, 0, 7); g.fill(); g.font = 'italic 600 19px "Exo 2", system-ui, sans-serif'; g.fillText(t, p[i][0] + x, p[i][1] + y); }
   g.save(); g.translate(W - 62, 66); g.strokeStyle = '#4a2f86'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 27, 0, 7); g.stroke(); g.fillStyle = '#4a2f86'; g.beginPath(); g.moveTo(0, -34); g.lineTo(7, 0); g.lineTo(0, 9); g.lineTo(-7, 0); g.fill(); g.font = '600 15px "Exo 2", system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('N', 0, -41); g.restore();
-  g.fillStyle = 'rgba(74,47,134,0.75)'; g.font = 'italic 500 17px "Exo 2", system-ui, sans-serif'; g.textAlign = 'left'; [['59°', 0.2], ['212°', 0.42], ['¿212°?', 0.52], ['8°', 0.7], ['no', 0.86]].forEach(([t, k]) => { const [x, y] = p[Math.floor(k * p.length)]; g.save(); g.translate(x + 12, y - 9); g.rotate((az() - 0.5) * 0.3); g.fillText(t, 0, 0); g.restore(); }); return c;
+  // las notas de Vega, cada una en el hueco más cercano que no pise la línea
+  const topes = [...p, ...[0, 14, 28, 42].map(d => [p[0][0] - 44 + d, p[0][1] + 20]), ...[0, 20, 40, 60, 80].map(d => [p.at(-1)[0] + 8 + d, p.at(-1)[1] - 20])], libre = (x, y, w) => Math.min(...topes.map(([q, r]) => Math.hypot(Math.max(x - q, 0, q - x - w), Math.max(y - 13 - r, 0, r - y))));
+  g.fillStyle = 'rgba(74,47,134,0.8)'; g.font = 'italic 500 18px "Exo 2", system-ui, sans-serif'; g.textAlign = 'left'; [['59°', 0.2], ['212°', 0.42], ['¿212°?', 0.52], ['8°', 0.7], ['no', 0.86]].forEach(([t, k]) => {
+    const [px, py] = p[Math.floor(k * p.length)], w = g.measureText(t).width; let q = [px + 12, py - 9], mejor = 0; for (const R of [26, 36, 48, 62]) { for (let i = 0; i < 24; i++) { const x = px + Math.cos(i * TAU / 24) * R - w / 2, y = py + Math.sin(i * TAU / 24) * R + 6, l = Math.min(14, libre(x, y, w)); if (l > mejor + 0.5) { mejor = l; q = [x, y]; } } if (mejor > 9) break; }
+    topes.push(q, [q[0] + w / 2, q[1] - 6], [q[0] + w, q[1]]); g.save(); g.translate(q[0], q[1]); g.rotate((az() - 0.5) * 0.2); g.fillText(t, 0, 0); g.restore(); }); return c;
 }
 
 export const capitulo = {
@@ -298,6 +302,9 @@ export const capitulo = {
     }, { hecho: ella, en: yo });
 
     // 10 · una brújula de repuesto
+    // una brújula se mira desde arriba: en la mano se inclina hacia quien la coge, y la aguja va con ella
+    { const g = recuerdo.grupo, mundo = g.updateWorldMatrix, da = new THREE.Quaternion(), eje = new THREE.Vector3(1, 0, 0), puesto = new THREE.Quaternion(0, 0, 0, 0); let k = 0; S.cada(dt => { k = lim(k + dt * (recuerdo.enMano && M.capitan.quieto ? 2.6 : -3.4), 0, 1); });
+      g.updateWorldMatrix = function (x, y) { if (k > 0 && recuerdo.enMano && !g.quaternion.equals(puesto)) puesto.copy(g.quaternion.multiply(da.setFromAxisAngle(eje, 0.82 * suave(0, 1, k)))); return mundo.call(this, x, y); }; }
     await C.paso('recuerdo', async () => {
       const o = recuerdo, g = o.grupo; await C.cerca(sonda, 4.5, 30); await C.charla([['sonda', '¿Te doy una brújula? Tengo dos. Fallan igual.'], () => { const y = marcha.ry, a = Math.atan2(cap.pos.x - marcha.x, cap.pos.z - marcha.z); let q = null; for (const e of [0.5, -0.5, 0.9, -0.9, 1.5]) { const x = marcha.x + Math.sin(a + e) * 0.85, z = marcha.z + Math.cos(a + e) * 0.85; if (llano(x, z)) { q = punto(x, z); break; } } q ||= punto(marcha.x + Math.sin(y) * 0.8, marcha.z + Math.cos(y) * 0.8); g.position.set(q.x, q.y + 0.03, q.z); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true); g.visible = true; if (o.aguja) o.aguja.hacia = Math.atan2(-ORIENTE.x, -ORIENTE.z); son.golpe({ tipo: 'metal', en: g.position, fuerza: 0.22, hz: 1.8 }); C.aparte(() => C.anima(0.5, k => { g.position.y = q.y + 0.03 + 0.45 * (1 - k) * (1 - k); })); }]);
       C.rumbo('Coge la brújula de repuesto.'); C.pistas([[25, 'sputnik', 'Mrrp. «En la arena. Es lo que da vueltas y no es ella.»']]); await C.coge(o); C.recuerdo(); C.rumbo(null); C.pistas(null);
