@@ -5,6 +5,7 @@
 //   const cielo = await crearCielo(S, { … });  S.propio(cielo.objeto, { cubre: true });
 //   cielo.noche(1, 20)      pasa a la noche en 20 segundos
 //   cielo.actualizar(dt)    una vez por fotograma
+//   ventana: [x, y, z]      una estrella que no titila
 import * as THREE from 'three';
 import { azarDe, ruidoComun, panoramaNubes } from './comun/texturas.js';
 
@@ -61,7 +62,7 @@ void main(){ vec3 d=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*d,1.
 #ifdef NUBES
   { vec2 uv=vec2(atan(d.x,-d.z)*0.3183099+uTiempo*0.00006,(el+3.0)/45.0); if(uv.y>0.0&&uv.y<1.0) ta=smoothstep(0.15,0.5,texture2D(uNubes,uv).a)*uNubesF; }
 #endif
-  float br=0.72+0.28*sin(uTiempo*(1.2+aDato.y*3.1)+aDato.y*40.0)*exp(-max(d.y,0.0)*2.2); float f=uEstF*br*(1.0-ta)*(float(ENTERO)>0.5?1.0:smoothstep(-0.005,0.16,d.y));
+  float br=0.72+0.28*sin(uTiempo*(1.2+aDato.y*3.1)+aDato.y*40.0)*exp(-max(d.y,0.0)*2.2); float f=uEstF*br*(1.0-ta)*(float(ENTERO)>0.5?1.0:smoothstep(-0.005,0.16,d.y)); if(aDato.y<0.0) f=1.0-ta;
 #ifdef AGUA
   if(uCam.y<uAguaY) f=0.0;
 #endif
@@ -108,6 +109,7 @@ export async function crearCielo(S, op = {}) {
   const bov = new THREE.Mesh(new THREE.IcosahedronGeometry(10, 3), new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms: u, defines: def, side: THREE.BackSide, depthWrite: false, depthTest: true })); bov.frustumCulled = false; bov.renderOrder = -100; G.add(bov);
   let est = null; if (op.estrellas !== false) {
     const o = { cuantas: 2600, fuerza: 1, dia: 0.12, ...(op.estrellas || {}) }, r = azarDe(o.semilla || op.semilla || 'estrellas'), n = o.cuantas, p = new Float32Array(n * 3), c = new Float32Array(n * 3), d = new Float32Array(n * 2), eje = u.uNebEje.value.clone().normalize(), v = new THREE.Vector3(); for (let i = 0; i < n; i++) { do { v.set(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1); } while (v.lengthSq() > 1 || v.lengthSq() < 0.01 || (v.normalize(), !op.entero && v.y < -0.02) || (op.nebulosa && r() > 0.35 + 0.65 * Math.exp(-((v.dot(eje)) ** 2) * 9))); v.toArray(p, i * 3); const m = r() ** 7, t = r(), k = new THREE.Color().setHSL(t < 0.6 ? 0.62 : t < 0.85 ? 0.09 : 0.78, 0.25 + 0.5 * r(), 0.8), f = 0.16 + 5.5 * m; c.set([k.r * f, k.g * f, k.b * f], i * 3); d.set([1.7 + 2.6 * Math.sqrt(m), r()], i * 2); }
+    if (op.ventana) { const q = new THREE.Vector3(...op.ventana).normalize(), k = C('#ffd9a0'); q.toArray(p, 0); c.set([k.r * 1.5, k.g * 1.5, k.b * 1.5], 0); d.set([3.0, -1], 0); } // una luz pequeña y cálida que no titila
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aTinte', new THREE.BufferAttribute(c, 3)); g.setAttribute('aDato', new THREE.BufferAttribute(d, 2)); est = new THREE.Points(g, new THREE.ShaderMaterial({ vertexShader: V_ESTRELLA, fragmentShader: F_ESTRELLA, uniforms: u, defines: def, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); est.frustumCulled = false; est.renderOrder = -99; est.op = o; G.add(est); est.onBeforeRender = (rr) => { const q = rr.getRenderTarget(); u.uPx.value = Math.max(0.7, (q ? q.height : rr.domElement.height) / 1080); };
   }
   const astros = (op.planetas || []).map((a, i) => {

@@ -205,3 +205,18 @@ export function deformar(g, f) {
   for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i); a.set(Math.abs(n.y) > 0.9 ? 1 : 0, Math.abs(n.y) > 0.9 ? 0 : 1, 0).cross(n).normalize(); b.crossVectors(n, a); q.copy(f(u.copy(p).addScaledVector(a, e))); q.sub(f(u.copy(p).addScaledVector(a, -e))); r.copy(f(u.copy(p).addScaledVector(b, e))); r.sub(f(u.copy(p).addScaledVector(b, -e))); w.crossVectors(q, r).normalize(); if (!(w.lengthSq() > 0.5)) w.copy(n); const s = f(u.copy(p)); P.setXYZ(i, s.x, s.y, s.z); N.setXYZ(i, w.x, w.y, w.z); }
   c.boundingBox = c.boundingSphere = null; return c;
 }
+
+/**
+ * Piel de revolución con agujeros redondos. `perfil` [[radio, y], …] de abajo arriba; `huecos` [{ az, y, r, alto }]: centro (a esa altura) y radios medidos sobre la piel.
+ * Devuelve { geo, punto(az, s), cercos }: cada cerco trae los puntos de su borde y `vidrio(bulto)`, la lente que lo tapa. `dentro`: la cara buena mira al eje.
+ */
+export function cascara(perfil, { n = 64, paso = 0.35, huecos = [], dentro = false } = {}) {
+  const L = [0]; for (let i = 1; i < perfil.length; i++) L.push(L[i - 1] + Math.hypot(perfil[i][0] - perfil[i - 1][0], perfil[i][1] - perfil[i - 1][1])); const tot = L[L.length - 1], m = Math.max(2, Math.round(tot / paso));
+  const en = (s) => { s = tope(s, 0, tot); let k = 1; while (k < L.length - 1 && L[k] < s) k++; const t = (s - L[k - 1]) / (L[k] - L[k - 1] || 1); return [mezcla(perfil[k - 1][0], perfil[k][0], t), mezcla(perfil[k - 1][1], perfil[k][1], t)]; }, punto = (a, s) => { const [r, y] = en(s); return V(Math.cos(a) * r, y, Math.sin(a) * r); }, deY = (y) => { for (let k = 1; k < perfil.length; k++) { const a = perfil[k - 1][1], b = perfil[k][1]; if ((y - a) * (y - b) <= 0 && a !== b) return L[k - 1] + (L[k] - L[k - 1]) * (y - a) / (b - a); } return tot / 2; };
+  const normal = (a, s) => { const e = 0.01, p = punto(a + 0.01, s).sub(punto(a - 0.01, s)), q = punto(a, Math.min(tot, s + e)).sub(punto(a, Math.max(0, s - e))), v = V().crossVectors(q, p).normalize(); if (!(v.lengthSq() > 0.5)) v.set(0, 1, 0); return dentro ? v.negate() : v; };
+  const H = huecos.map((h) => { const s0 = deY(h.y), r0 = Math.max(0.05, en(s0)[0]); return { ...h, s0, r0, ra: h.r, rb: h.alto ?? h.r }; }), dif = (a, b) => ((a - b) % TAU + TAU * 1.5) % TAU - Math.PI, b = new Bloque(), P = [];
+  for (let j = 0; j <= m; j++) for (let i = 0; i < n; i++) { let a = i / n * TAU, s = j / m * tot, h = -1; H.forEach((q, k) => { const u = dif(a, q.az) * q.r0 / q.ra, v = (s - q.s0) / q.rb, l = Math.hypot(u, v); if (l < 1) { h = k; a = q.az + u / Math.max(l, 1e-3) * q.ra / q.r0; s = q.s0 + v / Math.max(l, 1e-3) * q.rb; } }); const p = punto(a, s), N = normal(a, s); b.v(p.x, p.y, p.z, N.x, N.y, N.z); P.push(h); }
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const i1 = (i + 1) % n, q = [j * n + i, (j + 1) * n + i, (j + 1) * n + i1, j * n + i1]; if (P[q[0]] >= 0 && q.every((k) => P[k] === P[q[0]])) continue; dentro ? b.q(q[0], q[3], q[2], q[1]) : b.q(...q); }
+  const sobre = (h, t, ro, sube = 0) => { const a = h.az + Math.cos(t) * ro * h.ra / h.r0, s = h.s0 + Math.sin(t) * ro * h.rb; return punto(a, s).addScaledVector(normal(a, s), sube); };
+  return { geo: derecha(b.geo()), punto, normal, deY, cercos: H.map((h) => ({ ...h, centro: punto(h.az, h.s0), normal: normal(h.az, h.s0), borde: (k = 24, ro = 1, sube = 0) => Array.from({ length: k }, (_, i) => sobre(h, i / k * TAU, ro, sube)), vidrio: (bulto = 0.1, k = 20) => rejilla(k, 3, (u, v) => sobre(h, u * TAU, Math.max(0.02, v) * 1.01, bulto * (1 - v * v)), { cierraU: true }) })) };
+}

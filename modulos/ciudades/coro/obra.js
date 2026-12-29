@@ -7,13 +7,13 @@ import { MAR, PLAZA } from './plano.js';
 
 export const polar = (c, az, r, y = 0) => V(c.x + Math.cos(az) * r, y, c.z + Math.sin(az) * r);
 /** Cuánto más fuertes van las lámparas de lo que pone cada una: se ajusta aquí, para toda la ciudad. */
-export const LUZ = 2.4;
+export const LUZ = 1.9;
 
 /** Los arcos que quedan entre unos pasos [{ az, ancho }] a un radio dado. */
 export const arcos = (radio, huecos) => { const c = huecos.map((h) => { const a = ((h.az % TAU) + TAU) % TAU, d = Math.asin(Math.min(0.99, h.ancho / 2 / radio)); return [a - d, a + d]; }).sort((a, b) => a[0] - b[0]); return c.length ? c.map((q, i) => [q[1], i + 1 < c.length ? c[i + 1][0] : c[0][0] + TAU]) : [[0, TAU]]; };
 
 /** Suelo flotante redondo: canto romo, panza de pompas y bordillo con pasos abiertos. */
-export function balsa(S, { x, z, R, r = 0 }, pasos, { zona = 'calle', hondo = 1.5, bordillo = 0.34, n = 72, az = S.azar(`balsa ${x} ${z}`), fino = 0.85 } = {}) {
+export function balsa(S, { x, z, R, r = 0 }, pasos, { zona = 'calle', hondo = 1.5, bordillo = 0.34, n = 72, az = S.azar(`balsa ${x} ${z}`), fino = 1.25 } = {}) {
   const e = { x, z }, suelo = [[R, -0.3], [R - 0.03, -0.1], [R - 0.2, 0], [r ? r + 0.2 : 0.01, 0]], p = [[Math.max(r, 0.01), -hondo * 0.9], [R * 0.55, -hondo], [R - 1.1, -hondo * 0.82], [R - 0.25, -0.62], [R, -0.3]]; if (r) suelo.push([r + 0.03, -0.1], [r, -0.3], [r + 0.2, -0.65], [r + 0.02, -hondo * 0.9]);
   S.pieza(torno(suelo, n, { pliegue: 0.9 }), M.espuma, { en: e, zona, choca: false, fino }); S.pieza(torno(p, Math.round(n / 2), { pliegue: 0.9 }), M.espuma, { en: e, zona: 'abajo', choca: false, fino: 4 }); S.choque(torno([[Math.max(r, 0.01), -0.4], [R, -0.4], [R, 0], [Math.max(r, 0.01), 0]], n), { en: e });
   for (const [a, b] of arcos(R, pasos)) { const pts = [], m = Math.max(4, Math.round((b - a) * R / 1.1)); for (let i = 0; i <= m; i++) { const t = a + (b - a) * i / m; pts.push(V(x + Math.cos(t) * (R - 0.3), 0.02, z + Math.sin(t) * (R - 0.3))); } S.pieza(hilera(pts, bordillo, az, { salta: 1.45, achata: 0.9, n: 8, m: 3 }), M.espuma, { zona, choca: false, fino: 2 }); } S.choque(muro(R - 0.42, 1.3, pasos, { grueso: 0.3, y: 0, n: Math.round(n * 0.7) }), { en: e });
@@ -43,3 +43,11 @@ export function levantar(S, id, c, op) {
   const nc = op.cabos ?? 8, cabos = []; for (let i = 0; i < nc; i++) { const a = i / nc * TAU + (op.giro0 || 0.2), lejos = (q) => Math.abs(((a + (op.giro ?? 0.5) - q.az) % TAU + TAU * 1.5) % TAU - Math.PI); if (puertas.some((q) => lejos(q) < (q.ancho / 2 + 0.5) / c.R)) continue; cabos.push(D(caboCupula(cu, { az: a, giro: op.giro ?? 0.5, desde: Math.asin(Math.min(0.95, ((c.ojo || 0.3) + 0.25) / c.R)), r: op.grosorCabo || 0.075, n: op.nCabo || 18 }))); } if (cabos.length) S.pieza(unir(cabos), M.cabo, { en: e, ...K, fino: 3 });
   if (c.ojo) S.pieza(D(mover(aro(c.ojo + 0.16, 0.2, 30, 7), { y: cu.y0 + cu.H * Math.sqrt(1 - (c.ojo / c.R) ** 2) - 0.02 })), M.espuma, { en: e, ...K, fino: 1.5 }); cu.deforma = F; cu.puertas = puertas; return cu;
 }
+
+/** Zona redonda de una cúpula y, delante de cada puerta, un umbral desde el que ya se dibuja el interior. */
+export function zonas(S, id, c, nombre, { eco = 0.4, bajo = -3, extra = [], puertas = [{ az: c.puerta }], sobra = 0.4, hondo = 7, r = c.R } = {}) {
+  const R = r + sobra; S.zona(id, { nombre, caja: [[c.x - R, bajo, c.z - R], [c.x + R, c.alto + 1.5, c.z + R]], dentro: (p) => Math.hypot(p.x - c.x, p.z - c.z) < R, eco, se_ve: ['calle', ...extra] });
+  puertas.forEach((q, i) => { const d = r + hondo / 2 - 0.2, m = hondo / 2, x = c.x + Math.cos(q.az) * d, z = c.z + Math.sin(q.az) * d; S.zona(`umbral-${id}${i || ''}`, { nombre: 'Primera Voz', caja: [[x - m, -3, z - m], [x + m, 5, z + m]], dentro: (p) => Math.hypot(p.x - c.x, p.z - c.z) >= R, exterior: true, eco: 0.25, reflejo: 'calle', se_ve: ['calle', id] }); });
+}
+/** Suelo liso de un interior redondo, un dedo por encima del agua. */
+export const suelo = (S, c, r, { zona, y = 0, hueco = 0, fino = 1.2, mat = M.espumaSuelo } = {}) => { S.pieza(torno([[r, y], [Math.max(hueco, 0.01), y]], 44), mat, { en: { x: c.x, z: c.z }, zona, choca: false, fino }); S.choque(torno([[r, y - 0.3], [r, y], [Math.max(hueco, 0.01), y], [Math.max(hueco, 0.01), y - 0.3]], 36), { en: { x: c.x, z: c.z } }); };

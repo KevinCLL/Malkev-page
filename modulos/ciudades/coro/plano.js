@@ -6,7 +6,7 @@ export const SALA = { x: 0, z: -66, R: 17, alto: 15.5, y0: 2.4, ojo: 2.6, pozo: 
 /** Cúpulas fijas. `puerta` es el azimut de la puerta visto desde su propio centro: siempre mira a la plaza. */
 export const CONCHAS = { ...desde(141, 24.6), R: 7.4, alto: 7.6, y0: 1.3, ojo: 0.9 };
 export const TALLER = { ...desde(41, 23.4), R: 6.6, alto: 6.0, y0: 1.5, ojo: 1.5 };
-export const MIRADOR = { ...desde(-43, 23), R: 5.6, alto: 6.8, y0: 1.4, ojo: 0 };
+export const MIRADOR = { ...desde(-43, 23), R: 5.6, alto: 8.2, y0: 1.4, ojo: 4.4, piso: 4.6 };
 export const DESPENSA = { ...desde(-137, 18.6), R: 3.1, alto: 3.9, y0: 1.1, ojo: 0, sala: { x: -20.5, z: -49.5, R: 5.6, y: -7.2, alto: 4.2 } };
 for (const c of [CONCHAS, TALLER, MIRADOR, DESPENSA]) { c.puerta = c.az + Math.PI; c.ancho = 1.7; c.altoPuerta = 2.6; }
 export const TERRAZA = { x: 0, z: -90.2, R: 4.6 };
