@@ -26,6 +26,8 @@ export const PUERTAS = [
 ].map(p => { const [sala, i] = p.id.split(':'), [x, y, z, ry] = p.en; return { lado: -1, tipo: 'gira', texto: 'Abrir la puerta', ...p, sala, i: +i, W: por(base(sala), lugar(x, y, z, 0, ry, 0)) }; });
 export const HUECO = (x = 0) => ({ x, ancho: ANCHO, alto: ALTO, curva: .001 });
 
+/** Una flecha puesta en espejo, para que apunte al otro lado, pero con su letrero al derecho. */
+function letraDerecha(partes, espejo) { if (espejo) { const u = partes[1][0].attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, 1 - u.getX(i)); } return partes; }
 /** Herramientas de una sala: todo en sus medidas, y con su zona puesta. */
 export function taller(S, O, s) {
   const B = base(s), z = { zona: s, choca: false };
@@ -71,7 +73,7 @@ export function rellano(S, O, T) {
   const ar = y => por(lugar(0, H, Cz), lugar(0, y, 0, PI, 0, 0)); t.pon(C.trenzada(.9, ['#8fd6e6', '#2c7c86', '#e9e6ef', '#5a8fb0'], .15), por(ar(0), lugar(1.35, .002, .3))); t.pon(C.taburete(.46, .17, '#e0a34c'), por(ar(0), lugar(1.7, 0, .75, 0, .4))); t.pon(C.maceta(az, { r: .13, h: .2, hojas: 8, alto: .5 }), por(ar(0), lugar(-1.5, 0, 1.2))); t.pon(P.falsa({ w: .8, h: 1.7, c: '#2c7c86', m: '#c79a50', estilo: 'cuarterones' }), por(ar(0), lugar(-1.4, .01, -.4, -PI / 2, .3)));
   // en medio, la alfombra, la mesa del carrete y un poste con flechas que ayudan lo justo
   t.pon(C.trenzada(.96, ['#e8b45c', '#7a4fd0', '#f0e6d2', '#c4674a', '#2c7c86'], .12), lugar(0, .002, Cz)); t.pon(C.mesaRedonda(.34, .7, '#a87f5e', '#c9a067'), lugar(.75, 0, Cz + .7)); S.choque(K.cilindro(.36, .72, 12), { en: t.en(.75, 0, Cz + .7) });
-  const poste = [-1.55, Cz + 1.35]; t.pon([[une([K.cilindro(.16, .05, 18), lugar()], K.palo([0, .04, 0], [0, 2.02, 0], .028, 9), [K.esfera(.045, 10), lugar(0, 2.05, 0)]), mat.madera('#6b4a3a')]], lugar(poste[0], 0, poste[1])); S.choque(K.cilindro(.09, 2, 8), { en: t.en(poste[0], 0, poste[1]) }); T.flechas.forEach((l, i) => t.pon(M.flecha(l), lugar(poste[0], 1.86 - i * .17, poste[1], 0, [-1.05, 2.3, .55, 4.1][i], [0, .04, -.03, .02][i], [i % 2 ? -.9 : .9, .9, 1]), {}));
+  const poste = [-1.55, Cz + 1.35]; t.pon([[une([K.cilindro(.16, .05, 18), lugar()], K.palo([0, .04, 0], [0, 2.02, 0], .028, 9), [K.esfera(.045, 10), lugar(0, 2.05, 0)]), mat.madera('#6b4a3a')]], lugar(poste[0], 0, poste[1])); S.choque(K.cilindro(.09, 2, 8), { en: t.en(poste[0], 0, poste[1]) }); T.flechas.forEach((l, i) => t.pon(letraDerecha(M.flecha(l), i % 2), lugar(poste[0], 1.86 - i * .17, poste[1], 0, [-1.05, 2.3, .55, 4.1][i], [0, .04, -.03, .02][i], [i % 2 ? -.9 : .9, .9, 1]), {}));
   // la lámpara: un hilo larguísimo y una bombilla que alguien dejó encendida
   const g = [0, 2.62, Cz]; t.pon([[une(K.palo([0, H, Cz], [0, g[1] + .03, Cz], .006, 5), [K.cilindro(.06, .04, 14), lugar(0, H - .04, Cz)]), mat.goma('#3a3344')], [K.en(K.torno([[.27, 0], [.274, .004], [.07, .13], [.05, .14], [.045, .13], [.262, .004], [.27, 0]], 32), 0, g[1] - .14, Cz), mat.chapa('#7a4fd0')]], lugar());
   t.pon(plano(.3, .4, 2, 2), T.pilas, muro(4, -.9, 2.05, .012, .04), { sombra: false }); t.luz('luz', 0, 2.36, Cz, '#ffd9a4', 2.9, 9); t.luz('luz', 0, 4.4, Cz, '#ffcf9a', .7, 5); t.luz('sala', 0, 1.6, .55, '#7fd8f0', 1.1, 6, { radio: .6 }); t.luz('luz', 0, 1.6, .6, '#7fd8f0', .8, 5, { radio: .6 });
