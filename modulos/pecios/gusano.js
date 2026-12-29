@@ -90,7 +90,7 @@ function vida(S, { est, az, T, H, F, puertas, D, agujero }) {
   }
 
   /* ---- el carrete */
-  const mano = S.movil(C.compacta(P.carrete()), { en: { x: H.rellano.carrete[0], y: H.rellano.carrete[1] + .108, z: H.rellano.carrete[2], ry: .5 }, id: 'carrete' }); let lleva = !!est.carrete, avisado = -99, gira = 0; const vela = S.luzViva({ color: '#ffc98a', fuerza: 0, alcance: 5.5 });
+  const mano = S.movil(C.compacta(P.carrete()), { en: { x: H.rellano.carrete[0], y: H.rellano.carrete[1] + .108, z: H.rellano.carrete[2], ry: .5 }, id: 'carrete' }); let lleva = !!est.carrete, avisado = -99, gira = 0, posado = null, ahora = 0; const enSuelo = mano.quaternion.clone(); const vela = S.luzViva({ color: '#ffc98a', fuerza: 0, alcance: 5.5 });
   const coge = callado => { if (lleva && est.carrete) return; lleva = est.carrete = true; S.guardar(); cable.empieza(gancho.rellano); cable.enciende(cable.n, .55, .5); if (!callado) { S.sonido.golpe({ tipo: 'madera', en: mano.position, fuerza: .5 }); S.aviso('Pesa menos de lo que promete.'); } S.emitir('carrete', {}); };
   S.usar({ id: 'carrete', en: mano, radio: 1.9, tol: .5, texto: 'Coger el carrete', cuando: () => !lleva, hacer: () => coge() });
   const cuelga = (s, callado) => {
@@ -111,27 +111,28 @@ function vida(S, { est, az, T, H, F, puertas, D, agujero }) {
   if (lleva) mano.position.copy(gancho.rellano); llega('rellano'); luces('rellano', 0); est.vistas ||= { rellano: true };
   const piezas = {
     /** Las bombillas colgadas, por sala. `cuelga(sala)` lo hace la historia de golpe. */
-    bombillas: { con, get n() { return est.luces.length; }, veda: null, cuelga: s => cuelga(s, true) }, carrete: { objeto: mano, get lleva() { return lleva; }, coge: () => coge(true) }, caja, fondo: { puerta: D['caja:2'], libre: false, abre() { D['caja:2'].hoja.fija = true; R.abre(D['caja:2']); }, cierra(v) { D['caja:2'].hoja.fija = false; R.cierra(D['caja:2'], v); }, get abierta() { return D['caja:2'].hoja.k > .5; } }, salida, puertas: D, letreros, cruces: R, cable, escalera, bailan,
+    bombillas: { con, get n() { return est.luces.length; }, veda: null, cuelga: s => cuelga(s, true) }, carrete: { objeto: mano, get lleva() { return lleva; }, coge: () => coge(true), /** Lo deja en el suelo, en ese punto, para tener las dos manos libres. Al abrir una puerta se vuelve a coger solo; con null, también. */ posa(p) { posado = p && lleva ? V3(p.x, (p.y || 0) + .112, p.z) : null; }, get posado() { return !!posado; } }, caja, fondo: { puerta: D['caja:2'], libre: false, abre() { D['caja:2'].hoja.fija = true; R.abre(D['caja:2']); }, cierra(v) { D['caja:2'].hoja.fija = false; R.cierra(D['caja:2'], v); }, get abierta() { return D['caja:2'].hoja.k > .5; } }, salida, puertas: D, letreros, cruces: R, cable, escalera, bailan,
     get sala() { return aqui(); }, lleva: (id, o) => va(id, o),
   };
   /** Pone al capitán en una sala sin pasar por las puertas: al retomar. */
-  function va(s) { if (s !== R.sala || R.modo !== 'fuera') { guardaHilo(R.sala); entrada = null; R.limpia(s); llega(s); luces(s, 0); } }
+  function va(s) { if (s !== R.sala || R.modo !== 'fuera') { guardaHilo(R.sala); entrada = null; if (lleva) mano.position.copy(S.camara.position).addScaledVector(S.capitan.mira, .5); avisado = ahora - 84; R.limpia(s); llega(s); luces(s, 0); } }
   const salaEn = p => { let m = null, d = 1e9; for (const [s, q] of Object.entries(SALAS)) { const k = abs(p.x - q.x); if (k < d) { d = k; m = s; } } return m; };
   let tarde = 0, puesto = false;
   return {
     actualizar(dt, t) {
-      const c = S.capitan; if (!puesto || (R.modo === 'fuera' && abs(c.pos.x - SALAS[R.sala].x) > 11.5)) { puesto = true; va(salaEn(c.pos)); } R.paso(dt); const s = aqui(), luz = con(s), mios = suyos(s);
+      ahora = t; const c = S.capitan; if (!puesto || (R.modo === 'fuera' && abs(c.pos.x - SALAS[R.sala].x) > 11.5)) { puesto = true; va(salaEn(c.pos)); } R.paso(dt); const s = aqui(), luz = con(s), mios = suyos(s);
       // a oscuras, los letreros cambian en cuanto se dejan de mirar
       if (!luz) for (const [p, i] of mios) { const l = letreros.L[i]; if (seVe(l.p, .5) || R.dentro) l.nv = 0; else if ((l.nv = (l.nv || 0) + dt) > .5 + (i % 3) * .3) { l.nv = -1.5; letreros.pon(i, otra(i)); void p; } } letreros.paso(dt, mios.map(m => m[1])); bailan(dt, t); escalera.paso(dt); caja.paso(dt, t);
       // el carrete va en la mano; el cable, detrás
       if (lleva) {
-        const cam = S.camara; de.crossVectors(c.mira, arriba).normalize(); ve.copy(cam.position).addScaledVector(c.mira, .56).addScaledVector(de, aUnLado(cam, .56, .31)); ve.y -= .34; mano.position.lerp(ve, 1 - exp(-dt * 18)); m4.lookAt(c.mira, de.set(0, 0, 0), arriba); mano.quaternion.slerp(q4.setFromRotationMatrix(m4), 1 - exp(-dt * 12)); const v = hypot(c.vel.x, c.vel.y, c.vel.z); gira += v * dt;
+        if (posado && R.modo !== 'fuera' && !D['caja:2'].hoja.fija) posado = null;
+        const cam = S.camara; de.crossVectors(c.mira, arriba).normalize(); if (posado) ve.copy(posado); else { ve.copy(cam.position).addScaledVector(c.mira, .56).addScaledVector(de, aUnLado(cam, .56, .31)); ve.y -= .34; } mano.position.lerp(ve, 1 - exp(-dt * (posado ? 7 : 18))); m4.lookAt(c.mira, de.set(0, 0, 0), arriba); mano.quaternion.slerp(posado ? enSuelo : q4.setFromRotationMatrix(m4), 1 - exp(-dt * (posado ? 7 : 12))); const v = hypot(c.vel.x, c.vel.y, c.vel.z); gira += v * dt;
         if (desdeFondo && R.modo === 'fuera' && R.d) { desdeFondo = max(0, desdeFondo - dt * 2.2); de.set(-.4, 2.0, -LARGO + .14).applyMatrix4(R.d.W); inicio.lerpVectors(R.d.clavo, de, suave(0, 1, desdeFondo)); const L = cable.tramos[cable.n]; if (L?.fijos[0]) L.fijos[0].p.copy(inicio), L.quieto = 0; }
         if (R.modo === 'cerrando') {   // lo que se lleva tendido entra con el capitán: la punta de atrás se va colando por la rendija
           if (!cierre) { const n = cable.n, h = est.hilos[s] ||= {}; if (luz && !con(R.d.sala) && n < 2 && !h.sale && cable.tramos[n]?.fijos.length) { h.sale = R.p.id; cable.cuelga(R.p.clavo, [], 1.05); cable.enciende(n, 1, .3); cable.enciende(n + 1, .55, .3); } else if (R.fondo.y < -50 && cable.tramos[n]) { cable.corta(n); cable.empieza(R.p.clavo); cable.enciende(n, .55, 0); } cierre = (cable.tramos[cable.n]?.fijos[0]?.p || R.p.clavo).clone(); }
           const L = cable.tramos[cable.n]; if (L?.fijos[0]) { L.fijos[0].p.lerpVectors(cierre, de.set(.4, 2.0, -.14).applyMatrix4(R.p.W), suave(0, 1, 1 - R.p.hoja.k)); L.quieto = 0; }
         } else cierre = null;
-        cable.mano(de.copy(mano.position).addScaledVector(c.mira, .06)); if (cable.tira > .97 && t - avisado > 90) { avisado = t; S.aviso('El carrete no se acaba. La paciencia del cable, sí.'); } vela.fuerza += ((luz ? .08 : .42) - vela.fuerza) * min(1, dt * 4); de.crossVectors(c.mira, arriba).normalize(); vela.x = cam.position.x + c.mira.x * .45 - de.x * .38; vela.y = cam.position.y + .1 + c.mira.y * .45; vela.z = cam.position.z + c.mira.z * .45 - de.z * .38;
+        cable.mano(posado ? de.copy(mano.position).setY(mano.position.y + .09) : de.copy(mano.position).addScaledVector(c.mira, .06)); if (cable.tira > .97 && t - avisado > 90) { avisado = t; S.aviso('El carrete no se acaba. La paciencia del cable, sí.'); } vela.fuerza += ((luz ? .08 : .42) - vela.fuerza) * min(1, dt * 4); de.crossVectors(c.mira, arriba).normalize(); vela.x = cam.position.x + c.mira.x * .45 - de.x * .38; vela.y = cam.position.y + .1 + c.mira.y * .45; vela.z = cam.position.z + c.mira.z * .45 - de.z * .38;
       } else mano.brillo = 1; cable.paso(dt, g0()); bomb.rotation.z = .05 * sin(t * 1.1) * exp(-topa(t - tarde, 0, 4)); if (s === 'calcetines') { giro.rotation.y += dt * (luz ? .03 : .09); giro.position.y = H.calcetines.giro.y + .05 * sin(t * .4); }
     },
     puntos: { sonda: H.caja.sonda, caja: V3(SALAS.caja.x + CAJA.x, .3, CAJA.z), fondo: D['caja:2'].centro, carrete: mano.position.clone(), ganchos: gancho, gatos: GATOS() }, piezas,
