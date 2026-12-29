@@ -52,7 +52,7 @@ function partir(H, ci, cj, C, tolerancias, faldones) {
 /** Los 64 trozos de la tesela, cada uno en todos sus niveles, y la tesela entera de una vez para lo que queda muy lejos. */
 export async function trocear(H, tolerancias, faldones, respiro = async () => {}) {
   const sal = []; for (let cj = 0; cj < NC; cj++) { for (let ci = 0; ci < NC; ci++) sal.push({ x: (ci + 0.5) * C * PASO - MITAD, z: (cj + 0.5) * C * PASO - MITAD, niveles: partir(H, ci * C, cj * C, C, tolerancias, faldones) }); await respiro(); }
-  sal.lejos = partir(H, 0, 0, N, [1.5], [5])[0]; await respiro(); return sal;
+  sal.lejos = partir(H, 0, 0, N, [1.5], [5])[0]; COORDS.clear(); await respiro(); return sal;
 }
 
 const MEDIO = C * PASO / 2;
