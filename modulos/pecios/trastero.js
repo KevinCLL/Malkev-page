@@ -17,7 +17,7 @@ import { puerta, letrero, medias, catalejo, cuaderno, plasticos } from './traste
 import { piezas, mirar } from './trastero-juego.js';
 const { lugar, por, mezcla, V3 } = K, { PI, sin, cos, abs, max, min, round, hypot, exp } = Math, TAU = PI * 2;
 
-export const ficha = { id: 'trastero', nombre: 'El Trastero', clase: 'pecio', mundo: 'La última órbita tranquila de El Abismo', gravedad: .5, entorno: 'espacio', entrada: { x: -.2, y: 0, z: 5.6, yaw: -.02 }, ventana: [-.62, .24, -1] };
+export const ficha = { id: 'trastero', nombre: 'El Trastero', clase: 'pecio', mundo: 'La última órbita tranquila de El Abismo', gravedad: .5, entorno: 'espacio', entrada: { x: -.2, y: 0, z: 5.6, yaw: -.02 }, ventana: [-.62, .24, -1], rayos: 1 };
 const lisa = (w, h, m) => [[new THREE.PlaneGeometry(w, h), m]], F2 = 2.64;
 
 /* ---------------------------------------------------------------- amueblar */
@@ -100,10 +100,12 @@ export async function construir(S) {
   const A = crearAbismo(S, { hacia: [0, .02, -1], alza: 9, gira: -7, ventana: ficha.ventana }); S.propio(A.boveda, { cubre: true }); luces(S, H); for (const g of ['una', 'dos', 'abismo']) S.luces.poner(g, 0, 0);
   const O = obra(S, { choca: false, fino: .8 }), pomo = Q.CAJ12.sitio(Q.CAJ12.raro); H.pomo = pomo; const tomos = libros(S, H, est), I = crearInvento(S, T, est, O, A, { sujeta: H.sujeta, pomo: { x: H.cajones[0] + pomo[0], y: pomo[1] - .03, z: H.cajones[2] + Q.CAJ12.d / 2 + .02 } }); I.coloca(); await S.respiro();
   S.progreso(.85, 'Poniendo una nota en la puerta'); const F = puerta(S, O, T, est), Md = medias(S, O, T, H, est), Ct = catalejo(S, A, H, est, () => est.luz >= 3), Pl = plasticos(S), Cu = cuaderno(S, T, H); letrero(S, O, T, est); piezas(S, O, T, H, I, tomos, est); const pasos = mirar(S, T, H, I, tomos, est); zonas(S, { calle: () => F.k > .01 });
+  // para la historia: una luz de fuera que entra por el ventanal, apagada
+  const foco = S.horno ? null : S.rayo({ desde: V3(-.4, 1.7, -16.7), dir: V3(0, -.35, 1), radio: .09, abre: .17, largo: 14, color: '#fff2cc', fuerza: 7, rebote: .7, alcance: 5, activo: false });
   void tono; void techo; void max; void min; void hypot; void exp; void sin; void round; void abs;
   return {
     actualizar(dt, t) { atiende(); F.paso(dt); I.actualiza(dt, t); tomos.actualiza(dt); Md.paso(dt); Ct.paso(dt, t); Pl.paso(dt, t); for (const p of pasos) p(dt, t); },
     puntos: { sonda: V3(-1.35, 0, -16.15), cuaderno: V3().setFromMatrixPosition(H.cuaderno), estante: V3(...H.estante) },
-    piezas: { puerta: F, invento: I, sabana: I.sabana, silueta: (k, x, y) => I.sabana.silueta(k, x, y), medias: Md.lista, manos: Md, catalejo: Ct, cuaderno: Cu, get encendida() { return est.luz >= 3; } },
+    piezas: { puerta: F, invento: I, sabana: I.sabana, foco, acaba() { if (est.paso < 4) tomos.cae(); I.acaba(); }, silueta: (k, x, y) => I.sabana.silueta(k, x, y), medias: Md.lista, manos: Md, catalejo: Ct, cuaderno: Cu, get encendida() { return est.luz >= 3; } },
   };
 }

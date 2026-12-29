@@ -51,7 +51,8 @@ vec3 disco(float r, vec3 p, float px){
   vec3 c = t < .28 ? mix(vec3(.165, .030, .330), vec3(.80, .105, .48), t/.28) : t < .55 ? mix(vec3(.80, .105, .48), vec3(1., .33, .085), (t - .28)/.27) : t < .8 ? mix(vec3(1., .33, .085), vec3(1., .68, .29), (t - .55)/.25) : mix(vec3(1., .68, .29), vec3(.74, .84, 1.), (t - .8)/.2);
   return c*hebra*bordes*(.18 + 3.4*t*t*t + 1.0*t)*pow(g, 2.0);
 }
-// k: cuántas veces mayor que un píxel de verdad es px
+// k: cuántas veces mayor que un píxel de verdad es px. En deja queda cuánto se ve de lo que haya detrás; con SUELTO, sin estrellas.
+float deja = 0.;
 vec3 elAbismo(vec3 d, float px, float k){
   float co = clamp(-dot(d, uE), -1., 1.), th = acos(co); vec3 t = d + uE*co; float st = length(t); t /= max(st, 1e-5);
   float g = th < uM.x ? 1. - th/uM.x : (th - uM.x)/(3.14159 - uM.x), x = .5 + (th < uM.x ? -.5 : .5)*pow(max(g, 0.), .33333), a = atan(-dot(uE, uN), dot(t, uN)); a += step(a, 0.)*3.14159265;
@@ -64,7 +65,11 @@ vec3 elAbismo(vec3 d, float px, float k){
   VUELTA(1, 3.14159265, 1.)
   VUELTA(2, 6.2831853, .8)
   // lo que haya detrás, por donde le toque salir
-  float sale = T0.g, ve = smoothstep(uM.x - px, uM.x + px, th); if (ve > 0.) { vec3 s = uE*cos(sale) + t*sin(sale); float estira = smoothstep(uM.x*1.04, uM.x*1.5, th); c += fondo(normalize(s), px, smoothstep(.015, .16, abs(sin(sale))))*luz*ve*(.12 + .88*estira); }
+  float sale = T0.g, ve = smoothstep(uM.x - px, uM.x + px, th); if (ve > 0.) { vec3 s = uE*cos(sale) + t*sin(sale); float estira = smoothstep(uM.x*1.04, uM.x*1.5, th); deja = luz*ve;
+  #ifndef SUELTO
+    c += fondo(normalize(s), px, smoothstep(.015, .16, abs(sin(sale))))*luz*ve*(.12 + .88*estira);
+  #endif
+  }
   { vec3 v = d - uVentana.xyz; float s = max(px*.9, .0014); c += vec3(1., .69, .35)*uVentana.w*(exp(-dot(v, v)/(s*s))*min(1., .000004/(s*s)) + .02*exp(-dot(v, v)*9e3)); }
   return min(max(c, 0.)*uFuerza, vec3(40.));
 }`;
@@ -73,7 +78,11 @@ const F = `varying vec3 vD; ${VER}
 void main(){ vec3 d = normalize(vD); float px = length(fwidth(vD))/length(vD)*.75; gl_FragColor = vec4(elAbismo(d, px, 1.), 1.); }`;
 
 /** Lo que se ve por el catalejo: un cristal delante de la cara, con un ojo a cada lado. Cada uno apunta y enfoca por su cuenta; cuando los dos ven lo mismo, se juntan en un solo círculo. */
-const FL = `varying vec2 vU; uniform vec4 uOjo; uniform vec4 uLados[2]; uniform mat3 uMira; uniform float uZoom, uJunta, uAbre, uPx; uniform vec4 uCosas[6]; uniform sampler2D uAtlas; ${VER}
+const FL = `varying vec2 vU; uniform vec4 uOjo; uniform vec4 uLados[2]; uniform mat3 uMira; uniform float uZoom, uJunta, uAbre, uPx; uniform vec4 uCosas[6]; uniform sampler2D uAtlas, uNumeros; uniform vec3 uDcha, uSube; uniform float uReloj; ${VER}
+// las doce horas, rayadas en el cristal alrededor del agujero: para saber dónde se mira
+float esfera(vec3 d, float px){ vec2 g = vec2(dot(d, uDcha), dot(d, uSube)); float R = length(g); if (R < .27 || R > .37) return 0.; float t = atan(g.x, g.y), h = floor(t*1.90985932 + .5), a = h*.52359878, q = floor(t*9.54929659 + .5)*.10471976, w = max(px*.8, .0004), g3 = mod(h + 12., 3.) < .5 ? 1.7 : 1.;
+  float m = smoothstep(w*2., w*.5, abs(t - a)*R - .0005*g3)*smoothstep(.0008, 0., abs(R - .3035) - .0085); m = max(m, .5*smoothstep(w*2., w*.5, abs(t - q)*R)*smoothstep(.0008, 0., abs(R - .3085) - .0035)); m = max(m, .42*smoothstep(w*2., w*.4, abs(R - .3125)));
+  vec2 n = (g - .333*vec2(sin(a), cos(a)))/.03; if (max(abs(n.x), abs(n.y)) < .5) m = max(m, textureLod(uNumeros, vec2((mod(h + 12., 12.) + n.x + .5)/12., n.y + .5), clamp(log2(max(px/.03*96., 1.)), 0., 5.)).a); return m; }
 vec3 cosa(vec3 c, vec3 d, vec4 k, float i, float px){ if (k.w <= 0.) return c; vec3 x = normalize(cross(vec3(0., 1., 0.), k.xyz)), y = cross(k.xyz, x); vec2 q = vec2(-dot(d, x), dot(d, y))/k.w; if (max(abs(q.x), abs(q.y)) > .5) return c; vec4 t = textureLod(uAtlas, vec2((q.x + .5 + i)/6., q.y + .5), clamp(log2(max(px/k.w*170., 1.)), 0., 7.)); return mix(c, t.rgb*uFuerza, t.a*(1. - smoothstep(.3, 1.1, px/k.w))*(1. - smoothstep(.4, .5, max(abs(q.x), abs(q.y))))); }
 void main(){
   float lado = vU.x < 0. ? -1. : 1.; vec4 L = lado < 0. ? uLados[0] : uLados[1]; vec2 c = vec2(lado*uOjo.x*(1. - uJunta), uOjo.y), q = (vU - c)/uOjo.z; float r = length(q), aa = 1.5*uPx/uOjo.z;
@@ -85,27 +94,41 @@ void main(){
       v = elAbismo(d, px, px/p0);
     #endif
     for (int i = 0; i < 6; i++) v = cosa(v, d, uCosas[i], float(i), px);
+    if (uReloj > .001) v += vec3(.80, .66, 1.)*uFuerza*(.8*uReloj*esfera(d, px));
     float borde = smoothstep(1., .80, r), cruz = max(smoothstep(aa*1.1, 0., abs(q.x))*step(.93, abs(q.y)), smoothstep(aa*1.1, 0., abs(q.y))*step(.93, abs(q.x))); col = mix(col, v*(.25 + .75*borde) + vec3(.012, .006, .022)*(1. - borde), dentro); col += vec3(.6, .25, 1.)*exp(-pow((r - .985)*38., 2.))*.10*dentro; col += vec3(.9, .55, .3)*cruz*.35*dentro; }
   gl_FragColor = vec4(col, 1.);
 }`;
-const VL = 'varying vec2 vU; uniform vec2 uPantalla; void main(){ vU = position.xy*uPantalla; gl_Position = vec4(position.xy, 0., 1.); }';
+const VL = 'varying vec2 vU; uniform vec2 uPantalla; void main(){ vU = position.xy*uPantalla; gl_Position = vec4(position.xy, -.999, 1.); }';
 
 /**
  * crearAbismo(S, { hacia, alza, gira, dista, borde, fuerza, ventana }) → { boveda, lente, hacia, sombra }
  *   hacia: dónde está; alza: grados que se mira el disco por encima; gira: cuánto se ladea; dista y borde: a cuánto está y hasta dónde llega el disco, en radios del agujero.
  */
-export function crearAbismo(S, { hacia = [0, 0, -1], alza = 9, gira = 0, dista = 15, borde = 8.6, fuerza = 1, ventana = null } = {}) {
+function base(S, { hacia = [0, 0, -1], alza = 9, gira = 0, dista = 15, borde = 8.6, fuerza = 1, ventana = null }) {
   const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), H = V3(...hacia).normalize(), E = H.clone().negate(), dcha = V3().crossVectors(H, V3(0, 1, 0)).normalize(), sube = V3().crossVectors(dcha, H).normalize(), a = alza * PI / 180, g = gira * PI / 180;
   const N = E.clone().multiplyScalar(sin(a)).addScaledVector(sube, cos(a) * cos(g)).addScaledVector(dcha, cos(a) * sin(g)).normalize(), X = V3().crossVectors(N, E).normalize(), Z = V3().crossVectors(X, N).normalize(), u = value => ({ value });
   const comun = { uTabla: u(S.horno ? null : tabla(dista)), uRuido: u(S.horno ? null : ruidoTex(256)), uE: u(E), uN: u(N), uX: u(X), uZ: u(Z), uM: u(new THREE.Vector4(critico(dista), 1 / 3, 1 / borde, 0)), uVentana: u(new THREE.Vector4(0, -1, 0, 0)), uT: S.uniformes?.uTiempo || u(0), uFuerza: u(fuerza) };
   if (ventana) { const v = V3(...ventana).normalize(); comun.uVentana.value.set(v.x, v.y, v.z, 5); }
+  return { comun, hacia: H, sombra: critico(dista), dcha, sube, eje: N };
+}
+export function crearAbismo(S, op = {}) {
+  const A = base(S, op), { comun } = A;
   const boveda = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2, 6, 6, 6), new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: F, uniforms: comun, side: THREE.BackSide, depthWrite: false, toneMapped: false })); boveda.frustumCulled = false; boveda.renderOrder = -100;
-  return { boveda, comun, hacia: H, sombra: critico(dista), dcha, sube, eje: N };
+  return { boveda, ...A };
+}
+/** El Abismo suelto, en un cuadro de lado 2 que siempre mira a la cámara: para verlo crecer desde la cabina. `abre`: cuánto abarca de centro a borde, en radianes. */
+export function abismoSuelto({ abre = .6, ...op } = {}) {
+  const t = { value: 0 }, A = base({ uniformes: { uTiempo: t } }, { alza: 11, gira: -9, ...op }), u = value => ({ value }), m = new THREE.ShaderMaterial({
+    defines: { SUELTO: 1 }, uniforms: { ...A.comun, uH: u(A.hacia), uDcha: u(A.dcha), uSube: u(A.sube), uAbre: u(abre) }, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    vertexShader: 'varying vec2 vU; void main(){ vU = position.xy; vec4 c = modelViewMatrix*vec4(0., 0., 0., 1.); gl_Position = projectionMatrix*(c + vec4(position.xy*length(modelMatrix[0].xyz), 0., 0.)); }',
+    fragmentShader: `varying vec2 vU; uniform vec3 uH, uDcha, uSube; uniform float uAbre; ${VER}
+void main(){ float r = length(vU); if (r > 1.) discard; vec3 c = elAbismo(normalize(uH + (uDcha*vU.x + uSube*vU.y)*uAbre), max(length(fwidth(vU))*.71*uAbre, 1e-4), 1.); float b = smoothstep(1., .84, r); gl_FragColor = vec4(c*b, (1. - deja)*b); }` }), malla = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
+  malla.frustumCulled = false; const t0 = performance.now(); malla.onBeforeRender = () => { t.value = (performance.now() - t0) / 1000; }; return malla;
 }
 /** El cristal del catalejo. `lados[0]` y `lados[1]`: { x, y (hacia dónde se le va), borroso } de cada ojo; `junta`, de 0 a 1. */
-export function crearLente(S, abismo, atlas) {
-  const u = value => ({ value }), L = [new THREE.Vector4(), new THREE.Vector4()], fuerza = u(abismo.comun.uFuerza.value * .55), cosas = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -1, 0)), uni = { ...abismo.comun, uFuerza: fuerza, uM: u(abismo.comun.uM.value.clone()), uOjo: u(new THREE.Vector4(.5, 0, .46, 0)), uLados: u(L), uMira: u(new THREE.Matrix3()), uZoom: u(.16), uJunta: u(0), uAbre: u(0), uPx: u(.002), uPantalla: u(new THREE.Vector2(1, 1)), uCosas: u(cosas), uAtlas: u(atlas) };
-  const malla = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: VL, fragmentShader: FL, defines: { MUESTRAS: S.calidad === 'bajo' ? 1 : 4 }, uniforms: uni, depthTest: false, depthWrite: false, toneMapped: false })); malla.frustumCulled = false; malla.renderOrder = 40; malla.visible = false;
+export function crearLente(S, abismo, atlas, numeros = null) {
+  const u = value => ({ value }), L = [new THREE.Vector4(), new THREE.Vector4()], fuerza = u(abismo.comun.uFuerza.value * .55), cosas = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -1, 0)), uni = { ...abismo.comun, uFuerza: fuerza, uM: u(abismo.comun.uM.value.clone()), uOjo: u(new THREE.Vector4(.5, 0, .46, 0)), uLados: u(L), uMira: u(new THREE.Matrix3()), uZoom: u(.16), uJunta: u(0), uAbre: u(0), uPx: u(.002), uPantalla: u(new THREE.Vector2(1, 1)), uCosas: u(cosas), uAtlas: u(atlas), uNumeros: u(numeros), uReloj: u(0), uDcha: u(abismo.dcha), uSube: u(abismo.sube) };
+  const malla = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: VL, fragmentShader: FL, defines: { MUESTRAS: S.calidad === 'bajo' ? 1 : 4 }, uniforms: uni, depthFunc: THREE.AlwaysDepth, toneMapped: false })); malla.frustumCulled = false; malla.renderOrder = 40; malla.visible = false;
   const yo = {
     malla, lados: L, cosas, uni, get visible() { return malla.visible; }, set visible(v) { malla.visible = v; },
     /** `q`: hacia dónde se mira (Quaternion). `campo`: radio de lo que se ve, en radianes. */

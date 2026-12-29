@@ -106,6 +106,8 @@ export function crearInvento(S, T, est, O, A, op = {}) {
     pone(q) {
       if (P[q] !== 1) return; P[q] = 2; S.guardar(); S.emitir('pieza', { id: q, puesta: true }); visible(); if (q === 'ficha') { son.golpe({ tipo: 'madera', hz: 7.88, fuerza: .22, en: yo.donde.hueco }); ponF(G, vuelca(G, 0)); if (est.paso === 1 && !corre()) { fase = 'rehace'; t = 0; } } if (q === 'via') { son.golpe({ tipo: 'madera', hz: 2.55, fuerza: .35, en: yo.donde.via }); if (est.paso === 2 && !corre()) { fase = 'tren'; t = -.5; } } if (q === 'canica') { alPrincipio(); son.golpe({ tipo: 'vidrio', hz: 1, fuerza: .2, en: yo.donde.canica }); if (est.paso === 3 && !corre()) { fase = 'canica'; t = -.35; } }
     },
+    /** Para la historia: puesto y acabado, sin verlo. */
+    acaba() { if (est.paso >= 4 && est.luz >= 3) return; P.ficha = P.via = P.canica = 2; est.paso = 4; est.luz = 3; est.encendida = true; fase = 'quieto'; luz.fuerza = 0; S.guardar(); coloca(); },
     /** Las campanillas, con la mano: las seis notas en fila. */
     repica() { NOTAS.forEach((hz, i) => S.espera(i * .13 + .001).then(() => { vaiven[i].v = 4; son.campana({ hz, fuerza: .18, dura: 2.4, en: V3(-2.82, 1.5, BZ[i]) }); })); },
     /** La palanca: todo de pie otra vez. Lo encendido, encendido se queda. */

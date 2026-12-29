@@ -1,7 +1,7 @@
 // Los papeles de El Trastero: etiquetas, planos y carteles de alguien que lo empezaba todo. Lo que está a lápiz es lo que no llegó a hacerse.
 import * as THREE from 'three';
 import * as D from './dibujos.js';
-import { manuscrito, MANOS } from './letra.js';
+import { manuscrito, medida, renglones, MANOS } from './letra.js';
 const { PI, sin, cos, min, max, abs, round, floor } = Math, TAU = PI * 2;
 export const TINTA = '#39406b', LAPIZ = '#6d6672', ROJO = '#c5523f';
 
@@ -73,14 +73,39 @@ export function papeles(S) {
 }
 /** Lo que se ve por el catalejo, parado en el borde: seis dibujos en fila, con el fondo transparente. */
 export const VISTAS = ['tostada', 'paraguas', 'calcetin', 'lista', 'sombrero', 'luz'];
+/** Cada cosa que está a punto de caer, dibujada alrededor de (0, 0) y con unos 130 de lado. */
+const pintaVista = (() => {
+  const luz = (x, a, b, r = 85) => { const g = x.createLinearGradient(-r, r * .6, r, -r * .6); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+  const D = [
+    x => { x.rotate(-.35); x.fillStyle = luz(x, '#8a4a1e', '#e0a255'); x.beginPath(); x.roundRect(-44, -38, 88, 84, 12); x.fill(); x.beginPath(); x.ellipse(-22, -36, 27, 20, 0, 0, TAU); x.ellipse(22, -36, 27, 20, 0, 0, TAU); x.fill(); x.fillStyle = luz(x, '#c98a45', '#f3cf8d'); x.beginPath(); x.roundRect(-35, -34, 70, 72, 9); x.fill(); x.fillStyle = '#ffe9a0'; x.beginPath(); x.roundRect(-16, -14, 30, 26, 6); x.fill(); },
+    x => { x.rotate(.5); x.fillStyle = luz(x, '#5a1f4a', '#e0607a'); x.beginPath(); x.moveTo(-64, 6); x.bezierCurveTo(-58, -62, 58, -62, 64, 6); for (let i = 0; i < 4; i++) x.quadraticCurveTo(48 - i * 32, -10, 32 - i * 32, 6); x.fill(); x.strokeStyle = 'rgba(40,10,30,.6)'; x.lineWidth = 2; for (const a of [-32, 0, 32]) { x.beginPath(); x.moveTo(0, -46); x.quadraticCurveTo(a * .9, -30, a, 6); x.stroke(); } x.strokeStyle = '#d9b27c'; x.lineWidth = 5; x.lineCap = 'round'; x.beginPath(); x.moveTo(0, -52); x.lineTo(0, 50); x.quadraticCurveTo(0, 66, 13, 62); x.stroke(); },
+    x => { x.rotate(-.7); x.strokeStyle = luz(x, '#3b2a6a', '#b89cf0'); x.lineWidth = 34; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(-14, -44); x.lineTo(-14, 18); x.lineTo(28, 34); x.stroke(); x.strokeStyle = '#ffc27a'; x.lineWidth = 7; x.lineCap = 'butt'; for (const y of [-26, -8, 10]) { x.beginPath(); x.moveTo(-31, y); x.lineTo(3, y); x.stroke(); } x.fillStyle = '#e9e2ff'; x.fillRect(-33, -62, 38, 15); },
+    x => { x.rotate(.18); x.fillStyle = luz(x, '#a89a80', '#fff6e0'); x.fillRect(-34, -48, 68, 96); x.strokeStyle = '#39406b'; x.lineWidth = 3; for (let i = 0; i < 6; i++) { x.strokeRect(-26, -34 + i * 13, 6, 6); x.beginPath(); x.moveTo(-14, -30 + i * 13); x.lineTo(24 - (i * 7) % 17, -30 + i * 13); x.stroke(); } },
+    x => { x.rotate(-.25); x.fillStyle = luz(x, '#3a2a1c', '#d9a23c'); x.beginPath(); x.ellipse(0, 22, 62, 14, 0, 0, TAU); x.fill(); x.beginPath(); x.moveTo(-33, 22); x.bezierCurveTo(-34, -40, -14, -36, 0, -28); x.bezierCurveTo(14, -36, 34, -40, 33, 22); x.fill(); x.fillStyle = '#c5523f'; x.fillRect(-33, 8, 66, 9); },
+    x => { const g = x.createRadialGradient(0, 0, 0, 0, 0, 78); g.addColorStop(0, 'rgba(255,252,240,1)'); g.addColorStop(.1, 'rgba(255,240,200,.95)'); g.addColorStop(.35, 'rgba(255,214,140,.35)'); g.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = g; x.fillRect(-85, -85, 170, 170); },
+  ];
+  return (x, i, cx, cy, e = 1) => { x.save(); x.translate(cx, cy); x.scale(e, e); D[i](x); x.restore(); };
+})();
 export function atlas(S) {
-  if (S.horno) return null; const q = 170, c = document.createElement('canvas'); c.width = q * 6; c.height = q; const x = c.getContext('2d'); const en = (i, f) => { x.save(); x.beginPath(); x.rect(i * q, 0, q, q); x.clip(); x.translate(i * q + q / 2, q / 2); f(); x.restore(); }, luz = (a, b, r = q * .5) => { const g = x.createLinearGradient(-r, r * .6, r, -r * .6); g.addColorStop(0, a); g.addColorStop(1, b); return g; }, tapa = f => { x.globalCompositeOperation = 'source-atop'; f(); x.globalCompositeOperation = 'source-over'; };
-  en(0, () => { x.rotate(-.35); x.fillStyle = luz('#8a4a1e', '#e0a255'); x.beginPath(); x.roundRect(-44, -38, 88, 84, 12); x.fill(); x.beginPath(); x.ellipse(-22, -36, 27, 20, 0, 0, TAU); x.ellipse(22, -36, 27, 20, 0, 0, TAU); x.fill(); x.fillStyle = luz('#c98a45', '#f3cf8d'); x.beginPath(); x.roundRect(-35, -34, 70, 72, 9); x.fill(); x.fillStyle = '#ffe9a0'; x.beginPath(); x.roundRect(-16, -14, 30, 26, 6); x.fill(); });
-  en(1, () => { x.rotate(.5); x.fillStyle = luz('#5a1f4a', '#e0607a'); x.beginPath(); x.moveTo(-64, 6); x.bezierCurveTo(-58, -62, 58, -62, 64, 6); for (let i = 0; i < 4; i++) x.quadraticCurveTo(48 - i * 32, -10, 32 - i * 32, 6); x.fill(); x.strokeStyle = 'rgba(40,10,30,.6)'; x.lineWidth = 2; for (const a of [-32, 0, 32]) { x.beginPath(); x.moveTo(0, -46); x.quadraticCurveTo(a * .9, -30, a, 6); x.stroke(); } x.strokeStyle = '#d9b27c'; x.lineWidth = 5; x.lineCap = 'round'; x.beginPath(); x.moveTo(0, -52); x.lineTo(0, 50); x.quadraticCurveTo(0, 66, 13, 62); x.stroke(); });
-  en(2, () => { x.rotate(-.7); x.strokeStyle = luz('#3b2a6a', '#b89cf0'); x.lineWidth = 34; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(-14, -44); x.lineTo(-14, 18); x.lineTo(28, 34); x.stroke(); x.strokeStyle = '#ffc27a'; x.lineWidth = 7; x.lineCap = 'butt'; for (const y of [-26, -8, 10]) { x.beginPath(); x.moveTo(-31, y); x.lineTo(3, y); x.stroke(); } x.fillStyle = '#e9e2ff'; x.fillRect(-33, -62, 38, 15); });
-  en(3, () => { x.rotate(.18); x.fillStyle = luz('#a89a80', '#fff6e0'); x.fillRect(-34, -48, 68, 96); x.strokeStyle = '#39406b'; x.lineWidth = 3; for (let i = 0; i < 6; i++) { x.strokeRect(-26, -34 + i * 13, 6, 6); x.beginPath(); x.moveTo(-14, -30 + i * 13); x.lineTo(24 - (i * 7) % 17, -30 + i * 13); x.stroke(); } });
-  en(4, () => { x.rotate(-.25); x.fillStyle = luz('#3a2a1c', '#d9a23c'); x.beginPath(); x.ellipse(0, 22, 62, 14, 0, 0, TAU); x.fill(); x.beginPath(); x.moveTo(-33, 22); x.bezierCurveTo(-34, -40, -14, -36, 0, -28); x.bezierCurveTo(14, -36, 34, -40, 33, 22); x.fill(); x.fillStyle = '#c5523f'; x.fillRect(-33, 8, 66, 9); });
-  en(5, () => { const g = x.createRadialGradient(0, 0, 0, 0, 0, q * .46); g.addColorStop(0, 'rgba(255,252,240,1)'); g.addColorStop(.1, 'rgba(255,240,200,.95)'); g.addColorStop(.35, 'rgba(255,214,140,.35)'); g.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = g; x.fillRect(-q / 2, -q / 2, q, q); });
-  void tapa; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  if (S.horno) return null; const q = 170, c = document.createElement('canvas'); c.width = q * 6; c.height = q; const x = c.getContext('2d'); for (let i = 0; i < 6; i++) { x.save(); x.beginPath(); x.rect(i * q, 0, q, q); x.clip(); pintaVista(x, i, i * q + q / 2, q / 2); x.restore(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+/**
+ * Para la historia: el cuaderno de guardia, abierto por donde se ha escrito hoy.
+ *   parteDeHoy({ entradas: [{ hora: 'A la una', texto, vista: 'paraguas' }], ultima: 'Novedad.' }) → canvas para C.lee({ dibujo })
+ */
+export function parteDeHoy({ entradas = [], ultima = '', antes = 'Sin novedad.', ciclo = 2026 } = {}) {
+  const W = 640, H = 430, e = 2, c = document.createElement('canvas'); c.width = W * e; c.height = H * e; const x = c.getContext('2d'); x.scale(e, e); const suya = MANOS.limpia, mia = MANOS.redonda, tinta = '#2e2c38', lila = '#5d34a8', g = (a, b, l) => { const q = x.createLinearGradient(a, 0, b, 0); l.forEach(([k, s]) => q.addColorStop(k, s)); return q; };
+  x.fillStyle = '#4a2a8c'; x.beginPath(); x.roundRect(2, 6, W - 4, H - 10, 10); x.fill(); for (const s of [0, 1]) { x.fillStyle = '#d8cdb2'; x.fillRect(s ? W / 2 : 14, 18, W / 2 - 14, H - 32); x.fillStyle = '#f4efe2'; x.fillRect(s ? W / 2 : 10, 13, W / 2 - 10, H - 32); }
+  x.fillStyle = g(W / 2 - 46, W / 2 + 46, [[0, 'rgba(70,50,60,0)'], [.5, 'rgba(70,50,60,.34)'], [1, 'rgba(70,50,60,0)']]); x.fillRect(W / 2 - 46, 13, 92, H - 32); x.strokeStyle = 'rgba(93,52,168,.16)'; x.lineWidth = 1; for (let y = 78; y < H - 30; y += 34) { x.beginPath(); x.moveTo(26, y); x.lineTo(W / 2 - 24, y); x.stroke(); }
+  manuscrito(x, `Ciclo ${ciclo - 1}`, 30, 42, 17, { mano: suya, color: lila }); for (let i = 0; i < 10; i++) manuscrito(x, antes, 30, 74 + i * 34, 20, { mano: suya, color: tinta }); manuscrito(x, `Ciclo ${ciclo}`, W / 2 + 26, 42, 17, { mano: suya, color: lila });
+  const n = entradas.length, t = n > 3 ? 14 : 16.5, hueco = ultima ? 78 : 14, alto = (H - 62 - 18 - hueco) / Math.max(n, 3); entradas.forEach((q, i) => { const y = 68 + i * alto, x0 = W / 2 + 26; manuscrito(x, q.hora, x0, y, t * .74, { mano: suya, color: lila }); renglones(q.texto, t, 200, mia).slice(0, 3).forEach((l, j) => manuscrito(x, l, x0, y + t * 1.32 * (j + 1), t, { mano: mia, color: tinta })); const v = VISTAS.indexOf(q.vista); if (v >= 0) pintaVista(x, v, W - 52, y + t * 1.1, n > 3 ? .33 : .43); });
+  if (ultima) { manuscrito(x, ultima, W / 2 + 34, H - 52, 38, { mano: { ...suya, grosor: .075 }, color: tinta }); x.strokeStyle = '#c5523f'; x.lineWidth = 2.2; x.lineCap = 'round'; for (const k of [0, 6]) { x.beginPath(); x.moveTo(W / 2 + 34, H - 40 + k); x.quadraticCurveTo(W / 2 + 110, H - 43 + k, W / 2 + 34 + medida(ultima, 38, suya) - k * 3, H - 40 + k); x.stroke(); } }
+  return c;
+}
+/** Los números del cristal del catalejo, del doce al once, en una tira: letra de quien no levanta la mano hasta que está recto. */
+export function numeros(S) {
+  if (S.horno) return null; const q = 96, c = document.createElement('canvas'); c.width = q * 12; c.height = q; const x = c.getContext('2d'); for (let i = 0; i < 12; i++) manuscrito(x, String(i || 12), q * (i + .5), q * .68, q * (i % 3 ? .34 : .5), { alinea: 'center', mano: MANOS.limpia, color: '#fff', grosor: i % 3 ? 1.1 : 1.35 });
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
 }
 void abs; void floor; void max;

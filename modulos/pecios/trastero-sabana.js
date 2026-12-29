@@ -12,9 +12,17 @@ const V = `
 uniform float uTiempo, uQuieta; varying vec3 vP, vN; varying vec2 vU;
 void main(){ vec3 p = position; float k = uQuieta * (1. - uv.y); p.z += k * (.012 * sin(uTiempo * .55 + p.x * 1.7) + .008 * sin(uTiempo * .83 + p.x * 3.1 + p.y * 1.3)); vP = p; vN = normal; vU = uv; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`;
 const F = `
-uniform vec3 uAmb[6], uDir, uDirC, uHacia, uDcha, uSube, uMontantes; uniform vec4 uSilueta; uniform float uAtras, uFrente; varying vec3 vP, vN; varying vec2 vU;
+uniform vec3 uAmb[6], uDir, uDirC, uHacia, uDcha, uSube, uMontantes; uniform vec4 uSilueta; uniform vec3 uGesto; uniform float uAtras, uFrente; varying vec3 vP, vN; varying vec2 vU;
 __GLSL__
-float man(vec2 p, vec2 c, vec2 r, float b){ vec2 q = (p - c) / r; return 1. - smoothstep(1. - b, 1. + b, length(q)); }
+// quien está detrás, a contraluz: tres patas, el cuerpo, la cabeza cuadrada con sus dos cámaras y la antena. uGesto: cuánto mueve la cabeza (x, y) y cuánto se le enciende la bolita (z)
+float bloque(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+float palo(vec2 p, vec2 a, vec2 b, float r){ vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)) - r; }
+vec2 punta(){ return vec2(-.12 + uGesto.x * 2.6, 1.335 + uGesto.y * .7); }
+float quien(vec2 p){
+  vec2 l = vec2(abs(p.x), p.y), h = p - uGesto.xy, k = vec2(abs(h.x), h.y); float d = bloque(p, vec2(0., .59), vec2(.172, .15), .05); d = min(d, bloque(p, vec2(0., .41), vec2(.135, .04), .02)); d = min(d, bloque(p, vec2(uGesto.x * .5, .77), vec2(.045, .05), .01));
+  d = min(d, min(palo(l, vec2(.1, .41), vec2(.2, .385), .015), min(palo(l, vec2(.2, .385), vec2(.275, .24), .015), palo(l, vec2(.275, .24), vec2(.28, .03), .015)))); d = min(d, min(palo(p, vec2(0., .4), vec2(0., .03), .016), min(bloque(l, vec2(.28, .012), vec2(.05, .014), .01), bloque(p, vec2(0., .012), vec2(.05, .014), .01))));
+  d = min(d, min(bloque(h, vec2(0., .875), vec2(.163, .085), .03), min(bloque(h, vec2(0., .96), vec2(.176, .013), .008), bloque(k, vec2(.18, .878), vec2(.022, .034), .01)))); vec2 a = vec2(-.12, .965) + uGesto.xy, b = punta(); d = min(d, min(palo(p, a, b, .0085), length(p - b) - .024)); return d;
+}
 void main(){
   vec3 V = normalize(cameraPosition - vP), N = normalize(vN); if (dot(N, V) < 0.) N = -N;
   vec3 c = vec3(.80, .76, .86); float raya = smoothstep(.0, .004, abs(vU.y - .055) - .012) * smoothstep(.0, .004, abs(vU.y - .095) - .005); c = mix(vec3(.33, .17, .72), c, raya);
@@ -25,7 +33,7 @@ void main(){
   vec3 r = -V; float x = dot(r, uDcha), y = dot(r, uSube), z = max(0., dot(r, uHacia)); vec2 e = vec2(x, y + .02); float foco = exp(-dot(e / vec2(.62, .34), e / vec2(.62, .34))), ancho = exp(-dot(e / vec2(1.25, .7), e / vec2(1.25, .7))), hueco = exp(-dot(e / vec2(.13, .12), e / vec2(.13, .12)));
   float canto = .45 + .55 * abs(N.z); vec3 atras = (vec3(.62, .30, .95) * (.10 + .34 * ancho) + vec3(1.6, .72, .34) * foco * (1. - .55 * hueco)) * z * canto;
   float s = 1.; for (int i = 0; i < 3; i++) { float q = (vP.x - uMontantes[i]) / .14; s *= 1. - .22 * exp(-q * q); } { float q = (vP.y - .96) / .12; s *= 1. - .16 * exp(-q * q); }
-  if (uSilueta.w > .001) { vec2 p = vP.xy - uSilueta.xy; float m = max(max(man(p, vec2(0., .62), vec2(.30, .42), .35), man(p, vec2(0., .22), vec2(.12, .34), .5)), max(man(p, vec2(-.15, 1.12), vec2(.17, .16), .4), man(p, vec2(.15, 1.12), vec2(.17, .16), .4))); s *= 1. - .82 * m * uSilueta.w; }
+  if (uSilueta.w > .001) { vec2 p = (vP.xy - uSilueta.xy) / uSilueta.z; float m = 1. - smoothstep(-.016, .022, quien(p)); s *= 1. - .86 * m * uSilueta.w; vec2 q = p - punta(); atras += vec3(2.2, .34, .22) * (exp(-dot(q, q) * 900.) + .22 * exp(-dot(q, q) * 60.)) * uGesto.z * uSilueta.w; }
   vec3 o = c * luz * uFrente * (.93 + .14 * trama) + atras * s * uAtras * (.88 + .24 * trama) * mix(vec3(1.), c * 1.2, .6); o *= 1. - .16 * pliegue; gl_FragColor = vec4(o, 1.);
 }`;
 
@@ -45,11 +53,11 @@ export function crearSabana(S, A, { zona = 'mirador' } = {}) {
   cuelga(); for (let k = 0; k < 90; k++) paso(1 / 60, 6);
   // las pinzas: saltan una detrás de otra
   const nace = Array.from({ length: PINZAS }, (_, k) => lugar(pinzaX(k), Y1 + .012, Z)), colores = ['#e8b45c', '#c5523f', '#8fc7b2', '#7a4fd0'], parte = [K.une([K.caja(.012, .075, .008, .002), lugar(0, 0, .007, .05)], [K.caja(.012, .075, .008, .002), lugar(0, 0, -.007, -.05)])], pinzas = despieza(S.movil(nace.map((M0, k) => [parte[0], mat.madera(colores[k % 4]), M0]), { hornea: true, zona, fino: 1, id: 'pinzas' }), nace.map(M0 => ({ M: M0, a: [-.01, -.045, -.016], b: [.01, .045, .016] })), { alcance: 3 });
-  if (S.horno) return { suelta() {}, caida() {}, actualiza() {}, vista: false, silueta() {}, pinzas: null };
+  if (S.horno) return { suelta() {}, caida() {}, actualiza() {}, vista: false, silueta() {}, gesto() {}, pinzas: null };
 
   const geo = new THREE.BufferGeometry(), nor = new Float32Array(n * 3); geo.setAttribute('position', new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.boundingSphere = new THREE.Sphere(V3((X0 + X1) / 2, 1.5, Z), 3.2);
   const normales = () => { nor.fill(0); for (let i = 0; i < idx.length; i += 3) { const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const q of [a, b, c]) { nor[q] += x; nor[q + 1] += y; nor[q + 2] += z; } } for (let k = 0; k < n; k++) { const a = k * 3, l = hypot(nor[a], nor[a + 1], nor[a + 2]) || 1; nor[a] /= l; nor[a + 1] /= l; nor[a + 2] /= l; } geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true; };
-  const amb = Array.from({ length: 6 }, () => V3()), dir = new THREE.Vector4(), propias = { uAmb: { value: amb }, uDir: { value: V3(0, 1, 0) }, uDirC: { value: V3() }, uHacia: { value: A.hacia }, uDcha: { value: A.dcha }, uSube: { value: A.sube }, uMontantes: { value: V3(...BAHIA.palos.slice(1)) }, uSilueta: { value: new THREE.Vector4(-1.35, 0, 1, 0) }, uAtras: { value: ATRAS }, uFrente: { value: FRENTE[0] }, uQuieta: { value: 1 } };
+  const amb = Array.from({ length: 6 }, () => V3()), dir = new THREE.Vector4(), propias = { uAmb: { value: amb }, uDir: { value: V3(0, 1, 0) }, uDirC: { value: V3() }, uHacia: { value: A.hacia }, uDcha: { value: A.dcha }, uSube: { value: A.sube }, uMontantes: { value: V3(...BAHIA.palos.slice(1)) }, uSilueta: { value: new THREE.Vector4(-1.35, 0, 1.5, 0) }, uGesto: { value: V3() }, uAtras: { value: ATRAS }, uFrente: { value: FRENTE[0] }, uQuieta: { value: 1 } };
   const m = new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: F.replace('__GLSL__', S.glsl || ''), uniforms: { ...S.uniformes, ...propias }, side: THREE.DoubleSide, toneMapped: false }), malla = new THREE.Mesh(geo, m); malla.frustumCulled = true; S.propio(malla, { zona }); normales();
 
   const vuelo = nace.map(() => null); let estado = 'colgada', t = 0, resto = 0, cuadro = 0, quieta = 0, avisa = 0; const m4 = new THREE.Matrix4();
@@ -61,8 +69,8 @@ export function crearSabana(S, A, { zona = 'mirador' } = {}) {
     suelta() { if (estado !== 'colgada') return; estado = 'suelta'; t = 0; cae(); },
     /** Ya en el suelo, sin verla caer. */
     caida() { estado = 'suelo'; cae(); fija.fill(0); for (let k = 0; k < 260; k++) paso(1 / 60, 5, suave(60, 150, k)); propias.uAtras.value = 0; propias.uFrente.value = FRENTE[1]; normales(); for (let k = 0; k < PINZAS; k++) { pinzas.pon(k, lugar(pinzaX(k) + (az() - .5) * .4, .012, Z + .5 + az() * .5, PI / 2, az() * 6, 0)); } },
-    /** Para la historia: alguien detrás. k, de 0 a 1. */
-    silueta(k, x = -1.35, y = 0) { propias.uSilueta.value.set(x, y, 1, k); },
+    /** Para la historia: alguien detrás. k, de 0 a 1; `escala`, cuánto la agranda la luz. `gesto(x, y, luz)`: cuánto mueve la cabeza, en metros, y cuánto se le enciende la antena. */
+    silueta(k, x = -1.35, y = 0, escala = 1.5) { propias.uSilueta.value.set(x, y, escala, k); }, gesto(x = 0, y = 0, luz = 0) { propias.uGesto.value.set(x, y, luz); },
     actualiza(dt) {
       if ((avisa -= dt) <= 0) { avisa = .5; mide(); } for (let k = 0; k < PINZAS; k++) { const q = vuelo[k]; if (!q) continue; q.vy -= 4.9 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.a += q.w * dt; if (q.y < .012) { q.y = .012; if (q.vy < -.6) { q.vy *= -.35; q.vx *= .5; q.vz *= .5; q.w *= .4; S.sonido.golpe({ tipo: 'madera', hz: 9.09, fuerza: .06, en: V3(q.x, 0, q.z) }); } else { pinzas.pon(k, lugar(q.x, .012, q.z, PI / 2, q.b, 0)); vuelo[k] = null; continue; } } pinzas.pon(k, m4.copy(lugar(q.x, q.y, q.z, q.a, q.b, 0))); }
       if (estado !== 'suelta') return; t += dt; const j = min(PINZAS, floor((t - .05) / .19) + 1); for (let k = 0; k < j; k++) if (fija[I(pinzaI(k), 0)]) suelta1(k);
