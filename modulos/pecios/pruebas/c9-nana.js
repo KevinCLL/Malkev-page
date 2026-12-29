@@ -125,7 +125,7 @@ await R.usa('recuerdo-nana', 20); await R.corre(1);
 R.pulsa('KeyE'); await R.hasta(() => H.P.fin('nana'), 90).catch(e => R.dicho.push(String(e).slice(0, 300))); await R.corre(2); return [R.paso(), R.dicho.slice(-18)];
 ---
 // visita
-await R.usa('nana', 20); await R.corre(1); await R.usa('nana', 20); await R.corre(1); return R.dicho.slice(-4);
+const a = H.C; H.capitulo('nana', { viaje: false }); await R.hasta(() => H.C && H.C !== a && H.donde === 'sitio' && H.C.sonda && !H.C.enPaso, 60); await R.corre(4); H.M.capitan.coloca(3.6, 0, -4.7, -1.5, -0.5); await R.corre(1); await R.usa('nana', 20); await R.corre(1); await R.usa('nana', 20); await R.corre(1); return [R.paso(), R.dicho.slice(-4), H.C.estado.charlas];
 ---
 // fuera
-await R.anda([[2.6, -4.5], [0.4, -4], [0, -1.5]]); await R.anda([[0, 0.4]]); await R.corre(2); return R.paso();
+await R.anda([[2.6, -4.5], [0.4, -4], [0, -1.5]], { tope: 40 }); await R.anda([[0, 0.4]]); await R.corre(2); return R.paso();

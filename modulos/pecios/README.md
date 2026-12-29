@@ -15,14 +15,14 @@ Siguen `CONTRATO-SITIOS.md`, de `modulos/historia/`. Cada nave trae su `.luz.jso
 
 Llega dormida: sin gravedad, a oscuras y con las cosas flotando. La puerta se abre con tres vueltas de manivela (evento `manivela`). Cada vaivén del sillón carga un sexto de noche (`mecer`, con `carga` de 1 a 6): con tres hay luz de noche y radio, y con seis la nave se despierta (`encendido`), vuelve la gravedad y todo se posa.
 
-**Puntos**: `sonda` (Nana cuelga ahí, sobre la cuna), `sillon`, `hueco` (el de la balda, del tamaño de un cuaderno) y `libelula` (hueco para la nave aparcada).
+**Puntos**: `sonda` (Nana flota ahí, junto a la cabecera de la cuna), `cuna` (dentro, contra la almohada, para cuando ya hay peso), `sillon`, `hueco` (el de la balda, del tamaño de un cuaderno) y `libelula` (hueco para la nave aparcada).
 
 **Piezas**
 
-- `sillon`: `empuja(fuerza)`, `enciende(yaEstaba)`, `carga` y `tope`. Con `tope = 3` se queda en luz de noche hasta que el capítulo quiera; luego, `enciende()`.
+- `sillon`: `empuja(fuerza)`, `enciende(yaEstaba)`, `carga` y `tope`. Con `tope = 3` se queda en luz de noche hasta que el capítulo quiera; luego, `enciende()`. Para un capítulo: `pon(n)` deja la carga puesta, `ocupado` dice si hay alguien sentado, `mece` es por dónde va, `compas` (segundos por vaivén), `guia = dt => posición` lo mueve a mano, `libre = false` quita sus letreros y `avisa = false`, el aviso de que la nave se despierta.
 - `movil`: `figuras` (cinco: luna, pez, estrella, nave y nube), `notas` en Hz, `suena(i, fuerza)` y `toca(i)`, que además emite `figura` con `{ i, id }`.
-- `radio`: dos diales. `punto` es `banda.afina` (`3.3`, por ejemplo) y emite `radio` en cada giro. En `emisoras` se cambia lo que dice cada punto.
-- `luzNoche`: `encendida` y `enciende(si)`; emite `luna`.
+- `radio`: dos diales. `punto` es `banda.afina` (`3.3`, por ejemplo) y emite `radio` en cada giro. En `emisoras` se cambia lo que dice cada punto; `pon(banda, afina)` la coloca y `fija = true` quita los diales.
+- `luzNoche`: `encendida`, `enciende(si)` y `fija`; emite `luna`.
 - `cesta`, `puerta` (`abre()`), `sueltos` (`de(id)`, `tocar(id, fuerza)`) y `encendida`.
 
 ## El Rodeo
@@ -77,6 +77,13 @@ Las salas están a más de veinte metros unas de otras. Entre dos puertas hay un
 - `caja`: `libre = false` impide abrirla con la E hasta que el capítulo quiera; `abre()`, `cierra()` y `abierta`. Dentro hay otra caja.
 - `fondo`: puerta que solo mueve el capítulo, para que alguien se vaya por ella. `abre()`, `cierra()` y `abierta`.
 - `sala` (en cuál se está) y `lleva(sala)`, que pone la lógica en una sala sin pasar por ninguna puerta. Se usa al retomar, junto con el `en` del paso.
+
+## Los capítulos
+
+Los tres que pasan aquí (Nana, Vigía-3 y Linterna) se escriben en `capitulos/` de esta carpeta, y se entregan en `modulos/historia/capitulos/`. Su robot está en `pruebas/`. Lo que usan:
+
+- `mecedora-lejos.js`: la nave vista desde la cabina de la Libélula, `mundo.modelo`.
+- `tarareo.js`: voces que tararean y van de nota en nota sin cortarse. `polvo-sonoro.js`: el polvo que se enciende al pasarle una nota. `parpados.js`: los párpados de quien se está durmiendo.
 
 ## Para tocarlas
 

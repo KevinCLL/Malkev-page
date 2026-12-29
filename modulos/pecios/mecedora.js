@@ -211,7 +211,7 @@ export async function construir(S) {
       const g = encendida && S.capitan.pos.z < (gravedad ? .5 : .1) ? .8 : 0; if (g !== gravedad) { gravedad = g; S.gravedad(g, g ? 2.4 : .8); }
       if (!encendida && (cruje -= dt) < 0) { cruje = 7 + 9 * Math.random(); S.sonido.golpe({ tipo: 'madera', en: V3(-2 + 4 * Math.random(), 2, -9 + 7 * Math.random()), fuerza: .16, hz: .6 }); }
     },
-    puntos: { sonda: V3(4.82, 1.98, -4.5), sillon: V3(-.12, 1.1, -8.42), hueco: V3(...cosas.hueco), libelula: V3(3.4, -1.2, 13.5) },
+    puntos: { sonda: V3(4.82, 1.42, -4.98), cuna: V3(4.86, .585, -4.72), sillon: V3(-.12, 1.1, -8.42), hueco: V3(...cosas.hueco), libelula: V3(3.4, -1.2, 13.5) },
     piezas: { movil, radio, luzNoche, sillon: { objeto: sillon, empuja, enciende, get carga() { return est.carga; }, get tope() { return tope; }, set tope(n) { tope = n; }, pon(n) { est.carga = n; grupos(0); }, get ocupado() { return quien.asiento === 'sillon'; }, get mece() { return mece; }, set compas(seg) { muelle = seg ? (TAU / seg) ** 2 : 5.2; }, set guia(f) { guia = f; }, set libre(si) { suelto = si; }, set avisa(si) { avisa = si; } }, cesta, sueltos: F, puerta: E, get encendida() { return encendida; } },
   };
 }
@@ -250,9 +250,9 @@ function dentro(S, P, F) {
 }
 /** El móvil de la cuna: gira apenas, y cada figura tiene su nota. Las cinco son de la misma familia, así que en cualquier orden suenan bien. */
 function movilCuna(S) {
-  const cae = [.2, .27, .17, .25, .21], NOTAS = [1318.5, 659.3, 1760, 880, 1046.5], DE = ['la luna', 'el pez', 'la estrella', 'la nave', 'la nube'], aro = S.movil(M.aroMovil(cae), { en: { x: 4.82, y: 1.5, z: -4.5 }, zona: 'cuna' }), figuras = M.FIGURAS.map(f => Object.assign(S.movil(M.figura(f.id, f.c, f.r), { zona: 'cuna' }), { golpe: 0, fase: 0, luz: 0, id2: f.id }));
+  const cae = [.2, .27, .17, .25, .21], NOTAS = [1318.5, 659.3, 1760, 880, 1046.5], DE = ['la luna', 'el pez', 'la estrella', 'la nave', 'la nube'], aro = S.movil(M.aroMovil(cae), { en: { x: 4.82, y: 1.5, z: -4.2 }, zona: 'cuna' }), figuras = M.FIGURAS.map(f => Object.assign(S.movil(M.figura(f.id, f.c, f.r), { zona: 'cuna' }), { golpe: 0, fase: 0, luz: 0, id2: f.id }));
   const m = { aro, figuras, notas: NOTAS, nombres: M.FIGURAS.map(f => f.id), suena(i, f = 1) { figuras[i].golpe = 1; figuras[i].fase = 0; figuras[i].luz = 1; S.sonido.campana({ hz: NOTAS[i], fuerza: .13 * f, dura: 2.6, en: figuras[i].position, alcance: 16 }); }, toca(i) { m.suena(i); S.emitir('figura', { i, id: M.FIGURAS[i].id }); },
-    paso(dt, t) { const g = t * .12; aro.rotation.y = g; figuras.forEach((f, i) => { const an = g + TAU * i / 5; f.golpe *= Math.exp(-dt * 1.3); f.luz *= Math.exp(-dt * 1.6); f.fase += dt * 7; f.brillo = f.luz; f.position.set(4.82 + .2 * sin(an), 1.5 - f.cae - .045, -4.5 + .2 * cos(an)); f.rotation.set(0, an + .5 * sin(t * .7 + i * 1.3) + f.golpe * sin(f.fase) * .8, f.golpe * .5 * sin(f.fase * 1.1)); }); } };
+    paso(dt, t) { const g = t * .12; aro.rotation.y = g; figuras.forEach((f, i) => { const an = g + TAU * i / 5; f.golpe *= Math.exp(-dt * 1.3); f.luz *= Math.exp(-dt * 1.6); f.fase += dt * 7; f.brillo = f.luz; f.position.set(4.82 + .2 * sin(an), 1.5 - f.cae - .045, -4.2 + .2 * cos(an)); f.rotation.set(0, an + .5 * sin(t * .7 + i * 1.3) + f.golpe * sin(f.fase) * .8, f.golpe * .5 * sin(f.fase * 1.1)); }); } };
   figuras.forEach((f, i) => { f.cae = cae[i]; S.usar({ id: 'figura-' + M.FIGURAS[i].id, en: f, radio: 1.5, tol: .16, texto: 'Tocar ' + DE[i], cuando: () => f.visible, hacer: () => m.toca(i) }); }); return m;
 }
 /** La radio de la balda: el dial grande cambia de banda (cinco) y el pequeño afina (ocho puntos). */

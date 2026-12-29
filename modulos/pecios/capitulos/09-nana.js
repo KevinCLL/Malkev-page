@@ -49,22 +49,23 @@ export const capitulo = {
 
   // ——— lo que el capítulo pone en el sitio ———
   preparar(S, { puntos, piezas }) {
-    const p = puntos.sonda, sonda = crearSonda(S, 'nana', { en: { x: p.x, y: p.y, z: p.z, ry: -PI / 2 }, zona: 'cuna', choca: false }), gato = ponerGato(S, { en: { x: 2.5, y: 0.6, z: 12, ry: 2.8 }, zona: '' });
+    const p = puntos.sonda, sonda = crearSonda(S, 'nana', { en: { x: p.x, y: p.y, z: p.z, ry: -PI / 2 }, zona: 'cuna', choca: false }), cuna = puntos.cuna, gato = ponerGato(S, { en: { x: 2.5, y: 0.6, z: 12, ry: 2.8 }, zona: '' });
     const recuerdo = crearRecuerdo(S, 'nana', { en: { x: 4.86, y: 0.606, z: -4.28, ry: -1.35 }, zona: 'cuna', oculto: true, texto: 'Coger la cajita', textoLlevar: 'Llevártela a bordo', textoDejar: 'Dejarla en la cuna' }); recuerdo.usar.atraves = true; recuerdo.usar.tol = 0.5;   // los barrotes de la cuna no estorban a la mano
     // la nube del móvil, que se soltó y se fue con las estrellas del techo de la litera
+    sonda.figura.sinSombra = true; sonda.cuna = cuna; { const b = sonda.raiz.getObjectByName('balancin'); if (b) b.position.y = -0.042; }   // en el aire, el pie de goma va recogido
     const f = FIGURAS[4], nube = S.objeto({ id: 'nube', partes: figura('nube', f.c, f.r), en: { x: -4.72, y: 1.98, z: -4.62 }, zona: 'litera', texto: 'Coger la nube', titulo: 'Una nube de tela', nota: 'Del móvil de la cuna. Aún lleva un trozo de hilo, roído por una punta.', llevar: true, textoLlevar: 'Llevártela', textoDejar: 'Dejarla flotar', radio: 1.8 });
     const polvo = crearPolvoSonoro(S, { semilla: 'mecedora', cajas: [[[-2.5, 0.15, -6.4], [2.5, 2.35, -2.5], 760], [[3, 0.15, -6], [5.6, 2.3, -3], 480], [[-5.6, 0.15, -6], [-3, 2.3, -3], 240], [[-2.4, 0.2, -10.4], [2.4, 2.3, -6.9], 560], [[-1, 0.2, -2], [1, 2.2, -0.3], 90], [[-8, -2.5, -24], [8, 6, -12], 420]] });
     const parpados = crearParpados(S), r = piezas.radio.en, l = piezas.luzNoche.objeto.position, luz = (x, y, z, color, alcance) => S.luzViva({ x, y, z, color, alcance, fuerza: 0 });
-    const luces = { la: luz(r.x, r.y + 0.1, r.z - 0.25, TINTE.la, 3.4), do: luz(4.5, 1.35, -4.5, TINTE.do, 3.2), mi: luz(l.x - 0.15, l.y + 0.35, l.z + 0.2, TINTE.mi, 3.6), nana: luz(p.x - 0.55, p.y + 0.2, p.z, TINTE.nana, 3.6) };
+    const luces = { la: luz(r.x, r.y + 0.1, r.z - 0.25, TINTE.la, 3.4), do: luz(4.5, 1.35, -4.2, TINTE.do, 3.2), mi: luz(l.x - 0.15, l.y + 0.35, l.z + 0.2, TINTE.mi, 3.6), nana: luz(p.x - 0.55, p.y + 0.2, p.z, TINTE.nana, 3.6) };
     return { sonda, gato, recuerdo, nube, polvo, parpados, luces };
   },
 
   // ——— en La Mecedora ———
   async jugar(C) {
     const { S, M, sonda, gato, piezas, cosas, THREE } = C, { movil, radio, luzNoche, sillon, puerta } = piezas, { nube, polvo, parpados, luces } = cosas, cap = S.capitan, tactil = M.tactil, V = (x, y, z) => new THREE.Vector3(x, y, z), hecho = id => C.partida.hecho('nana', id);
-    const NUBE = movil.figuras[4], donde = { la: radio.en, do: V(4.82, 1.24, -4.5), mi: V(luzNoche.objeto.position.x, luzNoche.objeto.position.y + 0.18, luzNoche.objeto.position.z) }, pulso = { la: 0, do: 0, mi: 0 }, guia = { q: null }, dist = p => Math.hypot(p.x - cap.pos.x, p.z - cap.pos.z);
+    const NUBE = movil.figuras[4], donde = { la: radio.en, do: V(4.82, 1.24, -4.2), mi: V(luzNoche.objeto.position.x, luzNoche.objeto.position.y + 0.18, luzNoche.objeto.position.z) }, pulso = { la: 0, do: 0, mi: 0 }, guia = { q: null }, dist = p => Math.hypot(p.x - cap.pos.x, p.z - cap.pos.z);
     const voz = crearVoz(C, { en: sonda.raiz.position, quien: 'nana', alcance: 24 }), quieta = { la: 1, do: 1, mi: 1 };
-    NUBE.visible = false; sillon.tope = 3; sonda.antena = 0.3; sonda.mirar(null);
+    NUBE.visible = false; sillon.tope = 3; sonda.antena = 0.28; sonda.mirar(null);
 
     /** Una de las tres da su nota: se oye, se enciende y mueve el polvo. `f`: con cuántas ganas. `muda`: ya suena sola. */
     const suena = (q, f = 1, muda = false) => {
@@ -75,7 +76,9 @@ export const capitulo = {
     // la vida de fondo: cuando nadie le habla, Nana da cuatro vueltas a la canción y descansa hasta que se cumplen los cuarenta y un segundos
     let libre = true, vuelta = 0, turno = 1.4, fuera = null, noche = null; const MEDIA = 0.3;
     // con la nave dormida se anda a media luz: así cada nota ilumina de verdad
-    const penumbra = (si, seg = 1.8) => { noche = si; S.exposicion(si ? 0.5 : 0.62, si ? 1 : 2.1); S.luces.poner('base', si ? 0.34 : 1, seg); if (sillon.carga >= 3) S.luces.poner('noche', piezas.encendida ? 1 : MEDIA, seg); }; const frase = (o = {}) => voz.frase(VAIVEN, { ...o, al(i, q) { polvo.onda({ x: donde.nana.x, y: donde.nana.y, z: donde.nana.z }, TINTE.nana, 0.6); o.al?.(i, q); } }); donde.nana = V(sonda.raiz.position.x - 0.25, sonda.raiz.position.y + 0.25, sonda.raiz.position.z);
+    const penumbra = (si, seg = 1.8) => { noche = si; S.exposicion(si ? 0.5 : 0.62, si ? 1 : 2.1); S.luces.poner('base', si ? 0.34 : 1, seg); if (sillon.carga >= 3) S.luces.poner('noche', piezas.encendida ? 1 : MEDIA, seg); }; const frase = (o = {}) => voz.frase(VAIVEN, { ...o, al(i, q) { polvo.onda({ x: donde.nana.x, y: donde.nana.y, z: donde.nana.z }, TINTE.nana, 0.6); o.al?.(i, q); } }); donde.nana = V();
+    // dormida la nave, Nana flota sobre la cuna; despierta, y con peso, se queda dentro, en la almohada
+    const nanaEn = p => { sonda.en({ x: p.x, y: p.y, z: p.z, ry: -PI / 2 }); donde.nana.set(p.x - 0.25, p.y + 0.27, p.z); luces.nana.x = p.x - 0.5; luces.nana.y = p.y + 0.35; luces.nana.z = p.z; }; nanaEn(sonda.raiz.position); const aLaCuna = () => { nanaEn(sonda.cuna); sonda.antena = 1; };
     const callate = (seg = 2.4) => { voz.calla(0.2); turno = Math.max(turno, seg); }, habla = async (l, o) => { libre = false; callate(); try { await C.charla(l, o); } finally { libre = true; } };
     // una pregunta y lo que se contesta a cada respuesta, dentro de la misma charla: así nadie se cuela por la radio entre medias
     let dijo = 0; const elige = (t, l, o, q = 'sonda') => async () => { dijo = await C.elige(q, t, l, o); }, segun = (l, o, q = 'sonda') => () => C.decir(q, l[dijo], o);
@@ -196,10 +199,10 @@ export const capitulo = {
       await C.charla([async () => {
         await C.anima(0.7, k => { parpados.k = mezcla(parpados.k, 1, k); }); parpados.k = 1; C.musica(null); await C.espera(1.7); quieta.mi = 1;
         // dormido, sigues meciéndote: tres vaivenes más, y con seis la nave se despierta
-        sillon.guia = null; sillon.tope = 6; sillon.avisa = false; for (let j = 0; j < 3; j++) { sillon.empuja(0.7); if (j < 2) await C.espera(1.35); } C.aparte(() => C.anima(4.5, k => { parpados.luz = k; })); await C.espera(5.4); gato.maulla('queja'); await C.espera(0.8); C.musica(despierta); M.capitan.pitch = -0.12;
+        sillon.guia = null; sillon.tope = 6; sillon.avisa = false; for (let j = 0; j < 3; j++) { sillon.empuja(0.7); if (j < 2) await C.espera(1.35); } aLaCuna(); C.aparte(() => C.anima(4.5, k => { parpados.luz = k; })); await C.espera(5.4); gato.maulla('queja'); await C.espera(0.8); C.musica(despierta); M.capitan.pitch = -0.12;
         const abre = async (a, seg) => { const b = parpados.k; await C.anima(seg, k => { parpados.k = mezcla(b, a, k * k * (3 - 2 * k)); }); }; await abre(0.8, 0.8); await abre(1, 0.35); await C.espera(0.6); await abre(0.66, 0.7); await abre(0.98, 0.3); await abre(0, 1.5); parpados.luz = 0;
       }], { mira: false }); sillon.compas = 0; sillon.libre = true; luzNoche.fija = false; libre = true; turno = 9;
-    }, { hecho: () => { sillon.enciende(true); sillon.tope = 6; luzNoche.fija = false; siesta.va = siesta.regazo = false; }, en: { x: 3.5, y: 0.1, z: -4.45, yaw: PI / 2 } });
+    }, { hecho: () => { sillon.enciende(true); aLaCuna(); sillon.tope = 6; luzNoche.fija = false; siesta.va = siesta.regazo = false; }, en: { x: 3.5, y: 0.1, z: -4.45, yaw: PI / 2 } });
     const baja = async () => { if (!siesta.va) return; await C.hasta(() => !cap.sentado); siesta.va = siesta.regazo = false; gato.raiz.rotation.x = gato.raiz.rotation.z = 0; await C.vivo(gato.salta({ x: -0.7, y: 0, z: -7.5 }, { alto: 0.15, espera: 0.25 })); gato.sigue(true); }; C.aparte(baja); polvo.reposo = 0.02; if (!siesta.va) gato.sigue(true); sillon.tope = 6;
 
     // 7 · nadie se ha dormido
@@ -213,7 +216,7 @@ export const capitulo = {
 
     // 8 · una cajita, y una llamada
     await C.paso('cajita', async () => {
-      C.cosas.recuerdo.grupo.visible = true; await C.cerca('sonda', 2.6, 3.4); await habla([['sonda', 'En la cuna hay una cosa para ti. Soy yo, pero en pequeño.', { gesto: 'si' }]]); C.rumbo('Coge la cajita de la cuna.'); C.pistas([[40, 'sonda', 'En la cuna. Encima de la manta. Mmm.']]); libre = false; voz.calla(0.3); await C.coge(C.cosas.recuerdo); C.recuerdo(); C.rumbo(null); C.pistas(null);
+      C.cosas.recuerdo.grupo.visible = true; await C.cerca('sonda', 2.6, 3.4); await habla([['sonda', 'A mi lado hay una cosa para ti. Soy yo, pero en pequeño.', { gesto: 'si' }]]); C.rumbo('Coge la cajita de la cuna.'); C.pistas([[40, 'sonda', 'En la cuna. Encima de la manta. Mmm.']]); libre = false; voz.calla(0.3); await C.coge(C.cosas.recuerdo); C.recuerdo(); C.rumbo(null); C.pistas(null);
       VAIVEN.slice(0, 4).forEach(([q, s], j) => S.sonido.campana({ hz: HZ[q] * 4, dura: 1.3, fuerza: 0.045, retraso: 0.5 + s * 1.05 + (j === 3 ? 0.18 : 0) })); await C.espera(5.2);
       await habla([['sputnik', 'Mrrp. «Le falta un trozo.»'], ['sonda', 'Mmm. A mí también.'], 0.6, ['sonda', 'A esta hora me llaman.']]); const tono = () => { for (const a of [0, 0.22, 1.1, 1.32]) S.sonido.tono({ hz: a % 1 > 0.2 ? 659 : 880, dura: 0.2, fuerza: 0.07, forma: 'triangle', retraso: a, en: radio.en, alcance: 24 }); pulso.la = 1; }; tono(); await C.espera(2);
       await habla([elige('Aquí El Cuaderno Azul. ¿Ese sillón que suena es el nuestro?', ['El mismo.', 'Nana os manda recuerdos.', 'Me he dormido en él.'], { mira: false }, CUADERNO), segun(['No pasaba por la puerta. Lo intentamos de lado.', 'Dadle las buenas noches. A la hora que sea.', 'Todo el mundo. A mí me pilló con un libro en la cara.'], {}, CUADERNO), [CUADERNO, 'Ahí aprendí a contar cuentos. Nadie me llegaba despierto al final. Por eso ahora los leo cortitos.'], [PEQUE, '¿Es Nana? ¡Hoy me quedo hasta el final!']], { mira: false });
@@ -223,17 +226,17 @@ export const capitulo = {
   },
   /** Cuando se vuelve de visita. */
   visita(C) {
-    const D = ['Hoy he cantado dos mil ciento siete veces. Mmm. Ocho.', 'La luna se funde a ratos. Canta igual.', 'Una vez soñé que me dormía yo. Qué cosa más rara.', 'Si te sientas en el sillón, no respondo.', 'Ha pasado un carguero. Se ha ido haciendo eses, tan a gusto.'];
-    C.usa({ id: 'nana', en: C.sonda, texto: 'Hablar con Nana', radio: 2.4, tol: 0.5, hacer: (_, n) => C.charla([['sonda', D[n % D.length], { gesto: n % 2 ? 'si' : 'saludo' }]]) });
+    const D = ['Hoy he cantado dos mil ciento siete veces. Mmm. Ocho.', 'La luna se funde a ratos. Canta igual.', 'Una vez soñé que me dormía yo. Qué cosa más rara.', 'Si te sientas en el sillón, no respondo.', 'Ha pasado un carguero. Se ha ido haciendo eses, tan a gusto.', 'He probado a cantar más deprisa. No duerme a nadie.', 'Aún queda un calcetín en el tendedero. Será para volver.', 'Se está bien aquí dentro. Es blandito. Nadie me lo había dicho.'], E = C.estado;
+    C.usa({ id: 'nana', en: C.sonda, texto: 'Hablar con Nana', radio: 2.4, tol: 0.5, hacer: () => { const n = E.charlas || 0; E.charlas = n + 1; C.guarda(); return C.charla([['sonda', D[n % D.length], { gesto: n % 2 ? 'si' : 'saludo' }]]); } });
   },
 
   // ——— de vuelta ———
   async vuelta(C) {
     await C.charla([
       ['pulcro', '¡Bip! ¡He encontrado a todo el equipo dormido! ¡Los he tapado! ¡Con el mantel!'],
-      ['vega', 'He puesto las trece en la carta, una por una. No forman ninguna figura.'],
-      ['vega', 'Es raro. Para ir cada una a su aire, miran todas al mismo lado.', { gesto: 'duda' }],
-      ['sputnik', 'Mrrp. «Yo también miro siempre hacia la cocina. No es tan raro.»'],
+      ['ada', 'He apuntado a qué hora me dormí. No entiendo mi letra.', { gesto: 'duda' }],
+      ['tuerca', 'El altavoz del puente ya no silba. No lo he tocado. Hmpf.'],
+      ['sputnik', 'Mrrp. «Hoy llevo ocho siestas. Una era de trabajo.»'],
     ]);
   },
 };

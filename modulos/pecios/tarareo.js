@@ -8,9 +8,9 @@ export const VAIVEN = [['la', 0, 0.86], ['do', 0.73, 0.86], ['mi', 1.46, 1.05], 
 
 // de qué está hecha cada garganta: parciales [forma, veces, cuánto], por dónde pasa, cuánto tiembla y cuánto aire se le escapa
 const GARGANTAS = {
-  nana: { octava: 1, fuerza: 0.15, parciales: [['sine', 1, 1], ['triangle', 1, 0.3], ['sine', 2, 0.3], ['sine', 3, 0.07]], filtros: [['highpass', 230, 0.5], ['peaking', 980, 0.8, 5], ['lowpass', 2500, 0.5]], tiembla: [5.3, 0.0065], aire: 0.05 },
-  capitan: { octava: 0.5, fuerza: 0.2, parciales: [['sine', 1, 1], ['triangle', 1, 0.42], ['sine', 2, 0.3], ['sine', 3, 0.1]], filtros: [['peaking', 270, 0.9, 4], ['lowpass', 850, 0.5]], tiembla: [4.6, 0.008], aire: 0.09 },
-  radio: { octava: 1, fuerza: 0.085, parciales: [['triangle', 1, 1], ['sine', 2, 0.2]], filtros: [['highpass', 420, 0.6], ['lowpass', 2000, 0.6]], tiembla: [0.7, 0.0004], aire: 0.03 },
+  nana: { octava: 1, fuerza: 0.052, parciales: [['sine', 1, 1], ['triangle', 1, 0.3], ['sine', 2, 0.3], ['sine', 3, 0.07]], filtros: [['highpass', 230, 0.5], ['peaking', 980, 0.8, 5], ['lowpass', 2500, 0.5]], tiembla: [5.3, 0.0065], aire: 0.05 },
+  capitan: { octava: 0.5, fuerza: 0.055, parciales: [['sine', 1, 1], ['triangle', 1, 0.42], ['sine', 2, 0.3], ['sine', 3, 0.1]], filtros: [['peaking', 270, 0.9, 4], ['lowpass', 850, 0.5]], tiembla: [4.6, 0.008], aire: 0.09 },
+  radio: { octava: 1, fuerza: 0.036, parciales: [['triangle', 1, 1], ['sine', 2, 0.2]], filtros: [['highpass', 420, 0.6], ['lowpass', 2000, 0.6]], tiembla: [0.7, 0.0004], aire: 0.03 },
 };
 export function crearVoz(C, { en = null, quien = 'nana', alcance = 16, fuerza = 1 } = {}) {
   const G = GARGANTAS[quien], son = C.M.sonido, fondo = C.S.sonido.fondo({ tipo: 'garganta', fuerza: 1, en, alcance }), cola = []; let n = null, t = 0, k = 0, meta = 0, hz = HZ.la, fin = 0, fija = false;
