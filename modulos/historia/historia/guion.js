@@ -4,14 +4,15 @@ import * as THREE from 'three';
 import { quien as deQuien, maullidoDe } from './voces.js';
 import { SONDAS } from '../personajes/sondas.js';
 
-const NUNCA = new Promise(() => {}), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), OJO = 1.62;
+// `nunca()`: una promesa que no llega. Nueva cada vez: a una sola para todos se le quedarían apuntados los que esperan, y con ellos el sitio entero del que se ha salido
+const nunca = () => new Promise(() => {}), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), OJO = 1.62;
 
 /** M: motor · sitio: M.sitio · cap: el capítulo · partida · cosas: lo que devolvió `preparar` · medio: cómo llegan los de a bordo · presentes: quién de ellos está delante */
 export function crearGuion({ M, sitio, cap, partida, cosas = {}, medio = 'por la radio', presentes = [], alMostrar = null, alCambiar = null, donde = null }) {
   let S = sitio.S, era = 0; const hud = M.hud, yo = partida.cap(cap.id), vigias = new Set(), suelta = [], delante = new Set(presentes);
   let vive = true, charlas = 0, saltado = false, mostrado = false, plan = null, tPaso = 0, frente = null, miraAhora = null, caminos = null, onda = Promise.resolve();
   // `vivo`: no despierta si el capitán se ha ido, ni si el capítulo ha cambiado de sitio mientras tanto. `firme`: lo segundo le da igual, porque es quien lo cambia.
-  const vivo = p => { const e = era; return Promise.resolve(p).then(v => vive && e === era ? v : NUNCA); }, firme = p => Promise.resolve(p).then(v => vive ? v : NUNCA), actor = q => q === 'sonda' || q === cap.sonda ? cosas.sonda : q === 'sputnik' ? cosas.gato : cosas[q];
+  const vivo = p => { const e = era; return Promise.resolve(p).then(v => vive && e === era ? v : nunca()); }, firme = p => Promise.resolve(p).then(v => vive ? v : nunca()), actor = q => q === 'sonda' || q === cap.sonda ? cosas.sonda : q === 'sputnik' ? cosas.gato : cosas[q];
   const lugar = p => { if (typeof p === 'function') p = p(); if (typeof p === 'string') { const q = sitio.puntos[p] ?? cosas[p]; if (!q) throw new Error(`«${cap.id}»: no hay ningún punto «${p}»`); return q; } return p; };
   const pos = (p, v = V()) => { p = lugar(p); if (p.raiz) p = p.raiz; if (p.isObject3D) { p.updateWorldMatrix(true, false); return v.setFromMatrixPosition(p.matrixWorld); } return v.set(p.x, p.y ?? 0, p.z); };
   const vigila = f => { vigias.add(f); return () => vigias.delete(f); }, hasta = f => vivo(new Promise(ok => { const q = dt => { const v = f(dt); if (v) { vigias.delete(q); ok(v); } }; vigias.add(q); }));
@@ -28,7 +29,7 @@ export function crearGuion({ M, sitio, cap, partida, cosas = {}, medio = 'por la
     // ——— hablar ———
     /** Una frase. quien: 'sonda' | 'sputnik' | 'vega' | 'ada' | 'tuerca' | 'pulcro' | otra sonda | { nombre, color, voz }. o: { gesto, mira, espera, pausa, medio }. */
     decir(q, texto, { gesto = null, mira = null, medio: por = null, ...o } = {}) {
-      if (!vive) return NUNCA; const a = actor(q), gato = q === 'gato' || q === 'sputnik', cerca = gato || a?.quien || delante.has(q) || typeof q !== 'string', p = a?.quien && !gato ? (por ? { ...a.quien, medio: por } : a.quien) : deQuien(q === 'sonda' ? cap.sonda : q, por ?? (cerca ? '' : q === 'sonda' || SONDAS.includes(q) ? 'por la radio' : medio));
+      if (!vive) return nunca(); const a = actor(q), gato = q === 'gato' || q === 'sputnik', cerca = gato || a?.quien || delante.has(q) || typeof q !== 'string', p = a?.quien && !gato ? (por ? { ...a.quien, medio: por } : a.quien) : deQuien(q === 'sonda' ? cap.sonda : q, por ?? (cerca ? '' : q === 'sonda' || SONDAS.includes(q) ? 'por la radio' : medio));
       return vivo(hud.decir(p, texto, { ...o, alEmpezar() { if (!vive) return; if (gesto) a?.gesto?.(gesto); miraAhora = mira && a?.mirar ? { a, en: mira } : null; if (miraAhora && a !== frente) { const m = pos(mira); a.mirar(m.x, m.y, m.z); } if (gato && cosas.gato) cosas.gato.maulla(o.maullido || maullidoDe(texto)); C.alDecir?.(q, texto, p); } }));
     },
     /** Una conversación: el capitán se para y escucha. Cada línea es [quien, texto, o], un número (segundos de silencio) o una función. */
@@ -66,7 +67,7 @@ export function crearGuion({ M, sitio, cap, partida, cosas = {}, medio = 'por la
     /** En cuál se está ahora. Se guarda: quien vuelve otro día aparece en el último. */
     get donde() { return donde; },
     /** Pasa a otro sitio del mismo capítulo: funde a `velo`, lo monta y lo enseña, con el capitán en `en` o en su entrada. Lo que siguiera esperando en el de antes se queda sin despertar. Después, `C.puntos`, `C.piezas`, `C.sonda` y lo demás ya son los del nuevo. */
-    async cambia(id, { velo = '#07050f', en = null, seg = 0.9 } = {}) { if (!vive) return NUNCA; era++; limpia(); yo.donde = donde = id; partida.guarda(); const r = await firme(alCambiar(id, { velo, seg })); if (!r) return NUNCA; sitio = r.sitio; cosas = r.cosas; S = sitio.S; alMostrar = r.alMostrar; mostrado = saltado = false; M.guion = paso; await C.muestra(en); },
+    async cambia(id, { velo = '#07050f', en = null, seg = 0.9 } = {}) { if (!vive) return nunca(); era++; limpia(); yo.donde = donde = id; partida.guarda(); const r = await firme(alCambiar(id, { velo, seg })); if (!r) return nunca(); sitio = r.sitio; cosas = r.cosas; S = sitio.S; alMostrar = r.alMostrar; mostrado = saltado = false; M.guion = paso; await C.muestra(en); },
     /** Va trayendo otro de sus sitios mientras se juega en este, para que el cambio sea corto. */
     adelanta(id) { alCambiar(id, { solo: true }); },
 

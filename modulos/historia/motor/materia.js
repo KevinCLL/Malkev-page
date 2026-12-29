@@ -90,7 +90,7 @@ vec3 rayos(vec3 pos, vec3 n){
 
 const VERT = /* glsl */`
 attribute vec4 aColor, aMat, aDir, aLuz0, aLuz1, aLuz2, aLuz3; attribute vec2 aPieza, aUv;
-uniform highp sampler2D uPiezas, uHuesos; uniform vec4 uGrupos, uGiro; uniform float uMovil; uniform vec3 uAmb[6]; uniform vec4 uAmbDir;
+uniform highp sampler2D uPiezas, uHuesos; uniform vec4 uGrupos, uGiro; uniform float uMovil, uPapelK; uniform vec3 uAmb[6]; uniform vec4 uAmbDir;
 varying vec3 vP, vW, vN, vLuz; varying vec4 vColor, vDir; varying vec2 vUvL; flat varying vec4 vQ, vMat;
 #ifdef FARO
 uniform vec4 uFaroPos, uFaroCorte, uBarrido; varying float vFaro;
@@ -104,7 +104,7 @@ void main(){
   int i = int(aPieza.x + .5); ivec2 t = ivec2((i & 127)*2, i >> 7);
   vec4 q = texelFetch(uPiezas, t, 0), o = texelFetch(uPiezas, t + ivec2(1, 0), 0);
   vP = gira(vec4(-q.xyz, q.w), position - o.xyz)*o.w + fract(vec3(aPieza.x*.3719, aPieza.x*.7193, aPieza.x*.1327))*7.;
-  vec3 P = position, m = normal; vec4 Q = uGiro; vColor = aColor; vMat = aMat; vUvL = aUv;
+  vec3 P = position, m = normal; vec4 Q = uGiro; vColor = aColor; vMat = aMat; vUvL = vec2(aUv.x, aUv.y*uPapelK);
   if (uMovil > 1.5) { int b = int(aDir.x + .5)*3; vec4 hp = texelFetch(uHuesos, ivec2(b + 1, 0), 0), hs = texelFetch(uHuesos, ivec2(b + 2, 0), 0); Q = texelFetch(uHuesos, ivec2(b, 0), 0); P = gira(Q, position*hs.xyz) + hp.xyz; m = normal*sign(hs.xyz)/max(abs(hs.xyz), vec3(1e-4)); vMat.w *= hp.w; vColor.rgb *= hs.w; }   // personajes: cada vértice cuelga de un hueso
   vec4 w = modelMatrix*vec4(P, 1.); vW = w.xyz;
   if (uMovil > .5) {
@@ -194,7 +194,7 @@ export class Materia {
   constructor({ uniformes, fino = true, rayos = 0, faro = false }) {
     this.uniformes = uniformes; this.fino = fino; this.faro = !!faro; this.rayos = Math.min(rayos | 0, RAYOS_MAX);
     this.propios = {
-      uDetalle: { value: null }, uPiezas: { value: null }, uHuesos: { value: texturaHuesos(1) }, uLaminas: { value: unPixel(255, 255, 255) }, uCubo: { value: this.cuboNegro = negro() }, uCuboEn: { value: new THREE.Vector4() },
+      uDetalle: { value: null }, uPiezas: { value: null }, uHuesos: { value: texturaHuesos(1) }, uLaminas: { value: unPixel(255, 255, 255) }, uPapelK: { value: 1 }, uCubo: { value: this.cuboNegro = negro() }, uCuboEn: { value: new THREE.Vector4() },
       uCajaA: { value: new THREE.Vector3(-1e3, -1e3, -1e3) }, uCajaB: { value: new THREE.Vector3(1e3, 1e3, 1e3) },
       uTipo: { value: TIPOS.map(t => { const [e, r, c, g] = AJUSTES[t]; return new THREE.Vector4(e, r * 1.6, c, g); }) },
     };

@@ -140,5 +140,5 @@ export class Vista {
     const c = this.camSol; c.position.set(0, 0, 0); c.up.set(0, 1, 0); c.lookAt(-S.x, -S.y, -S.z); c.updateMatrixWorld(); const I = c.matrixWorldInverse.copy(c.matrixWorld).invert(), b = new THREE.Box3(), p = V3(); for (let i = 0; i < NP; i++) for (const q of this.puntas[i]) for (const y of [-14, 14]) b.expandByPoint(hoja.punto(i, q[0], q[1], y, p).applyMatrix4(I)); c.left = b.min.x; c.right = b.max.x; c.bottom = b.min.y; c.top = b.max.y; c.near = -b.max.z - 1; c.far = -b.min.z + 1; c.updateProjectionMatrix();
     u.uSombraM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(I);
   }
-  dispose() { this.rt.dispose(); this.u.uSombra.value.dispose(); this.escSol.traverse(o => o.material?.dispose()); }
+  dispose() { this.rt.dispose(); this.u.uSombra.value.dispose(); this.escSol.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); }
 }

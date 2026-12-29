@@ -20,11 +20,11 @@ export function azar(semilla) {
 /** El papel donde van todas las láminas de un sitio: una sola textura. `lado`: un número (cuadrado) o [ancho, alto].
  *  Lleva el perfil de lo ya ocupado y pone cada lámina en el hueco más bajo donde quepa, contando lo que deja tapado: apenas se pierde sitio, vengan en el orden que vengan. */
 class Papel {
-  constructor(lado) { [this.ancho, this.alto] = Array.isArray(lado) ? lado : [lado, lado]; this.perfil = [{ x: 4, y: 4, w: this.ancho - 8 }]; this.c = null; }
+  constructor(lado) { [this.ancho, this.alto] = Array.isArray(lado) ? lado : [lado, lado]; this.tope = this.alto; this.perfil = [{ x: 4, y: 4, w: this.ancho - 8 }]; this.c = null; }
   sitio(w0, h0) {
     const G = 6, w = Math.min(w0 + G, this.ancho - 8), h = h0 + G, P = this.perfil; let m = null;
     for (let i = 0; i < P.length && P[i].x + w0 + 4 <= this.ancho; i++) {
-      let y = 0, falta = w, j = i, tapa = 0; for (; j < P.length && falta > 0; j++) { y = Math.max(y, P[j].y); falta -= P[j].w; } if (y + h0 + 4 > this.alto) continue;
+      let y = 0, falta = w, j = i, tapa = 0; for (; j < P.length && falta > 0; j++) { y = Math.max(y, P[j].y); falta -= P[j].w; } if (y + h0 + 4 > this.tope) continue;
       falta = w; for (let k = i; k < j; k++) { const a = Math.min(falta, P[k].w); tapa += (y - P[k].y) * a; falta -= P[k].w; }
       const p = y + h + tapa / w * 0.6; if (!m || p < m.p - 1e-6) m = { p, x: P[i].x, y };
     }
@@ -33,6 +33,8 @@ class Papel {
     this.perfil = n.reduce((l, s) => { const u = l[l.length - 1]; if (u && u.y === s.y) u.w += s.w; else l.push({ ...s }); return l; }, []); return [m.x, m.y];
   }
   ctx() { if (!this.c) { this.c = document.createElement('canvas'); this.c.width = this.ancho; this.c.height = this.alto; this.g = this.c.getContext('2d', { willReadFrequently: true }); this.g.fillStyle = '#fff'; this.g.fillRect(0, 0, this.ancho, this.alto); } return this.g; }
+  /** Con todo ya pintado, tira lo que sobra por abajo: en un sitio con cuatro carteles eran más de 30 MB en blanco. Devuelve cuántas veces cabe lo que queda en el alto de antes, que es lo que corrige el sombreador. */
+  recorta() { const usa = Math.min(this.alto, Math.ceil((Math.max(...this.perfil.map(s => s.y)) + 4) / 64) * 64); if (!this.c || usa > this.alto * 0.85) return 1; const c = document.createElement('canvas'); c.width = this.ancho; c.height = usa; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(this.c, 0, 0); this.c.width = this.c.height = 1; this.c = c; this.g = g; this.tope = usa; return this.alto / usa; }
 }
 
 export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, respiro = async () => {}, progreso = () => {} }) {
