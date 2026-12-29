@@ -11,7 +11,7 @@ export function papeles(S) {
   /** A mano, en un renglón que no se sale de `w`. */
   const t = (x, s, a, b, w, q, o = {}) => manuscrito(x, s, a, b, q, { ancho: w, ajusta: true, mano: MANOS.prisa, color: TINTA, ...o });
   /** De imprenta. */
-  const imp = (x, s, a, b, w, q, o = {}) => { x.save(); x.fillStyle = o.color || TINTA; x.textAlign = o.alinea || 'center'; x.textBaseline = 'alphabetic'; let k = q; const f = () => { x.font = `${o.peso || 700} ${k}px ${o.letra || D.TITULO}`; }; f(); while (x.measureText(s).width > w && k > 5) { k -= .5; f(); } x.fillText(s, a, b); x.restore(); };
+  const imp = (x, s, a, b, w, q, o = {}) => D.impreso(x, s, a, b, w, q, { ...o, color: o.color || TINTA });
   const tacha = (x, w, h, c = ROJO, g = .03) => { const m = min(w, h) * .14, q = min(w, h) * g; D.cera(x, az, [[m, m], [w * .48, h * .52], [w - m * 1.1, h - m]], c, q); D.cera(x, az, [[w - m, m * 1.2], [w * .5, h * .5], [m, h - m * .9]], c, q); };
   const punto = (x, a, b, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(a, b, r, 0, TAU); x.fill(); };
   const linea = (x, pts, c, g, raya = null) => { x.save(); x.strokeStyle = c; x.lineWidth = g; x.lineCap = x.lineJoin = 'round'; if (raya) x.setLineDash(raya); x.beginPath(); pts.forEach(([a, b], i) => { if (!i) return x.moveTo(a, b); const p = pts[i - 1]; i < pts.length - 1 ? x.quadraticCurveTo(a, b, (a + pts[i + 1][0]) / 2, (b + pts[i + 1][1]) / 2) : x.lineTo(a, b); void p; }); x.stroke(); x.restore(); };

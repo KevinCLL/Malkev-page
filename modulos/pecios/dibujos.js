@@ -1,6 +1,6 @@
 // Dibujos de cera, listas y papeles de los pecios, para S.lamina. Todo con ctx de lienzo 2D, sin letras de sistema raras.
 const { PI, sin, cos, random: _ } = Math, TAU = PI * 2; void _;
-export const MANO = '"Caveat", "Segoe Print", "Comic Sans MS", cursive', TITULO = 'Orbitron, sans-serif', TEXTO = '"Exo 2", sans-serif', FIJA = '"JetBrains Mono", monospace';
+export const MANO = '"Caveat", "Segoe Print", "Comic Sans MS", cursive', TITULO = 'Orbitron, "Exo 2", sans-serif', TEXTO = '"Exo 2", sans-serif', FIJA = '"JetBrains Mono", monospace';
 const CERAS = ['#d8566f', '#e08a3c', '#e2bf45', '#4f9f7c', '#4a78c8', '#8258c0', '#3f3a52'];
 
 /** Un pulso de tres años: línea que tiembla y se pasa. */
@@ -21,4 +21,6 @@ export function gato(x, azar, cx, cy, r, c = '#e08a3c') { relleno(x, azar, cx, c
 export function garabato(x, azar, cx, cy, r, c) { const p = []; let a = azar() * TAU; for (let i = 0; i < 46; i++) { a += .55 + azar() * .4; const q = r * (.35 + .65 * azar()); p.push([cx + q * cos(a), cy + q * sin(a) * .8]); } cera(x, azar, p, c, r * .07); }
 export const colorCera = i => CERAS[((i % 7) + 7) % 7];
 /** Texto a mano con renglones; si no cabe, encoge. Devuelve la y siguiente. */
+/** Un letrero de imprenta que cabe en `ancho`: baja de medio en medio píxel. El texto se mide una vez, a 100 px, porque en Windows cada tamaño de letra que se prueba cuesta. */
+export function impreso(x, t, px, py, ancho, tam, { color, letra = TITULO, peso = 700, alinea = 'center', solo = 0 } = {}) { x.save(); x.textAlign = alinea; x.textBaseline = 'alphabetic'; x.font = `${peso} 100px ${letra}`; const m = x.measureText(t).width / 100, k = tam - Math.max(0, Math.min(Math.ceil((tam - ancho / m) * 2), Math.ceil((tam - 5) * 2))) / 2; x.font = `${peso} ${k}px ${letra}`; if (solo) { x.strokeStyle = color; x.lineWidth = solo; x.strokeText(t, px, py); } else { x.fillStyle = color; x.fillText(t, px, py); } x.restore(); }
 export function aMano(x, t, px, py, ancho, tam, { color = '#4a3d66', letra = MANO, peso = 600, alinea = 'left', gira = 0 } = {}) { x.save(); x.translate(px, py); x.rotate(gira); x.fillStyle = color; x.textAlign = alinea; x.textBaseline = 'alphabetic'; let q = tam; x.font = `${peso} ${q}px ${letra}`; while (x.measureText(t).width > ancho && q > 6) { q -= .5; x.font = `${peso} ${q}px ${letra}`; } x.fillText(t, 0, 0); x.restore(); return py + tam * 1.12; }

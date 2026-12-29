@@ -9,7 +9,7 @@ export function papeles(S) {
   const az = S.azar('trastero-papeles'), cola = [], CENTRO = { alinea: 'center' };
   const L = (w, h, f, px = 420, extra) => { const m = {}; cola.push([m, round(w * px), round(h * px), f, extra]); return m; };
   const t = (x, s, a, b, w, q, o = {}) => manuscrito(x, s, a, b, q, { ancho: w, ajusta: true, mano: MANOS.limpia, color: TINTA, ...o });
-  const imp = (x, s, a, b, w, q, o = {}) => { x.save(); x.fillStyle = o.color || TINTA; x.textAlign = o.alinea || 'center'; x.textBaseline = 'alphabetic'; let k = q; const f = () => { x.font = `${o.peso || 700} ${k}px ${o.letra || D.TITULO}`; }; f(); while (x.measureText(s).width > w && k > 5) { k -= .5; f(); } if (o.solo) { x.strokeStyle = o.color || TINTA; x.lineWidth = o.solo; x.strokeText(s, a, b); } else x.fillText(s, a, b); x.restore(); };
+  const imp = (x, s, a, b, w, q, o = {}) => D.impreso(x, s, a, b, w, q, { ...o, color: o.color || TINTA });
   const linea = (x, pts, c, g, raya = null) => { x.save(); x.strokeStyle = c; x.lineWidth = g; x.lineCap = x.lineJoin = 'round'; if (raya) x.setLineDash(raya); x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.stroke(); x.restore(); };
   /** A lápiz: tres pasadas flojas que no casan del todo. */
   const lapiz = (x, pts, g = 1.6, c = LAPIZ, cierra = false) => { x.save(); x.strokeStyle = c; x.lineCap = x.lineJoin = 'round'; for (let k = 0; k < 3; k++) { x.globalAlpha = .55; x.lineWidth = g * (.6 + .5 * az()); x.beginPath(); const j = () => (az() - .5) * g * 1.5; pts.forEach(([a, b], i) => i ? x.lineTo(a + j(), b + j()) : x.moveTo(a + j(), b + j())); if (cierra) x.closePath(); x.stroke(); } x.restore(); };

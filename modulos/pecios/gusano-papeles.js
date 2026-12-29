@@ -5,8 +5,10 @@ const { PI, sin, cos, min, max, round } = Math, TAU = PI * 2, TINTA = '#33304a',
 const CENTRO = { alinea: 'center' };
 
 /** De imprenta, sin pasarse de `w`. */
-const imp = (x, s, a, b, w, q, o = {}) => { x.save(); x.fillStyle = o.color || TINTA; x.textAlign = o.alinea || 'center'; x.textBaseline = 'alphabetic'; let k = q; const f = () => { x.font = `${o.peso || 700} ${k}px ${o.letra || D.TITULO}`; }; f(); while (x.measureText(s).width > w && k > 5) { k -= .5; f(); } x.fillText(s, a, b); x.restore(); };
+const imp = (x, s, a, b, w, q, o = {}) => D.impreso(x, s, a, b, w, q, { ...o, color: o.color || TINTA });
 const linea = (x, pts, c, g) => { x.save(); x.strokeStyle = c; x.lineWidth = g; x.lineCap = x.lineJoin = 'round'; x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.stroke(); x.restore(); };
+/** La π, dibujada: ninguna de nuestras letras la trae, y la del sistema es otra en cada ordenador. */
+const pi = (x, u, v, h, c) => { x.save(); x.strokeStyle = c; x.lineWidth = h * .23; x.lineJoin = 'round'; x.beginPath(); x.moveTo(u - h * .62, v - h * .885); x.lineTo(u + h * .62, v - h * .885); x.moveTo(u - h * .3, v - h * .885); x.lineTo(u - h * .3, v); x.moveTo(u + h * .3, v - h * .885); x.lineTo(u + h * .3, v - h * .3); x.quadraticCurveTo(u + h * .3, v - h * .115, u + h * .48, v - h * .115); x.lineTo(u + h * .62, v - h * .115); x.stroke(); x.restore(); };
 const punto = (x, a, b, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(a, b, r, 0, TAU); x.fill(); };
 const marcoDe = (x, w, h, m, c, g) => { x.strokeStyle = c; x.lineWidth = g; x.strokeRect(m, m, w - 2 * m, h - 2 * m); };
 
@@ -28,7 +30,7 @@ export function papeles(S) {
   const az = S.azar('gusano-papeles'), cola = [], L = (w, h, f, px = 500, extra) => { const m = {}; cola.push([m, round(w * px), round(h * px), f, extra]); return m; };
   const t = (x, s, a, b, w, q, o = {}) => manuscrito(x, s, a, b, q, { ancho: w, ajusta: true, mano: MANOS.prisa, color: TINTA, ...o }), renglones = (x, r, a, y, w, q, paso, o) => r.forEach((s, i) => s && t(x, s, a, y + i * paso, w, q, o));
   const tarjeta = (w, h, c, f, px, e) => L(w, h, (x, a, b) => { x.fillStyle = c; x.fillRect(0, 0, a, b); f(x, a, b); }, px, e), hoja = (w, h, c, f, px, e) => L(w, h, (x, a, b) => { D.hoja(x, a, b, c); f(x, a, b); }, px, e);
-  const chapaN = s => tarjeta(.185, .105, '#d8b060', (x, a, b) => { marcoDe(x, a, b, b * .08, '#5a3f1a', 2); imp(x, s, a / 2, b * .72, a * .8, b * .6, { color: '#3a2510' }); }, 520, { rugosidad: .35 });
+  const chapaN = s => tarjeta(.185, .105, '#d8b060', (x, a, b) => { marcoDe(x, a, b, b * .08, '#5a3f1a', 2); s === 'π' ? pi(x, a / 2, b * .72, b * .43, '#3a2510') : imp(x, s, a / 2, b * .72, a * .8, b * .6, { color: '#3a2510' }); }, 520, { rugosidad: .35 });
   const flecha = (s, c) => tarjeta(.58, .12, '#e9d8b4', (x, a, b) => { x.strokeStyle = c; x.lineWidth = 4; x.strokeRect(4, 4, a - 8, b - 8); t(x, s, a / 2, b * .68, a * .86, b * .42, { ...CENTRO, color: c, grosor: 1.3 }); }, 420);
   const pomo = r => tarjeta(.1, .25, '#c8402f', (x, a, b) => { punto(x, a / 2, b * .17, a * .27, '#3a1c2a'); renglones(x, r, a / 2, b * .5, a * .84, b * .082, b * .125, { ...CENTRO, color: '#fbeedd', mano: MANOS.limpia }); }, 900);
   const boceto = (pie, f) => hoja(.4, .3, '#f3ead6', (x, a, b) => { x.save(); x.beginPath(); x.rect(0, 0, a, b * .8); x.clip(); linea(x, [[a * .2, b * .3], [a * .2, b * .74], [a * .8, b * .74], [a * .8, b * .3]], LAPIZ, 3); linea(x, [[a * .2, b * .3], [a * .08, b * .18]], LAPIZ, 3); linea(x, [[a * .8, b * .3], [a * .92, b * .18]], LAPIZ, 3); f(x, a, b); x.restore(); t(x, pie, a / 2, b * .93, a * .9, b * .085, { ...CENTRO, color: ROJO, mano: MANOS.redonda }); }, 560);
