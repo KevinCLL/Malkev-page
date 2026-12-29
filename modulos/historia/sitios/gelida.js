@@ -22,9 +22,9 @@ export const ATRIL = V(0, 1.62, CZ), ASTRO = [0.11, 0.2, -1];
 export async function construir(S) {
   S.zona('fuera', { nombre: 'El pie del glaciar', caja: [[-20, -2, -1.5], [20, 20, 28]], exterior: true, eco: 0.1, se_ve: ['fachada', 'boca', 'galeria', 'hornacinas'] });
   S.zona('galeria', { nombre: 'La galería', caja: [[-5, -1, -38], [5, 14, -1.5]], eco: 0.62, se_ve: ['boca', 'fuera', 'hornacinas', 'sala', 'mirador', 'lejos'] });
-  S.zona('sala', { nombre: 'La sala de lectura', caja: [[-19.5, -1, -64.2], [19.5, 16, -35.8]], eco: 0.7, centro: [0, 2.4, CZ + 3.4], se_ve: ['galeria', 'boca', 'mirador', 'lejos'] });
+  S.zona('sala', { nombre: 'La sala de lectura', caja: [[-19.5, -1, -64.2], [19.5, 16, -35.8]], eco: 0.7, centro: [0, 2.4, CZ + 3.4], se_ve: ['galeria', 'hornacinas', 'boca', 'mirador', 'lejos'] });
   S.zona('umbral', { nombre: 'La sala de lectura', caja: [[-7, -1, -46], [7, 16, -37.6]], eco: 0.7, reflejo: 'sala', se_ve: ['sala', 'galeria', 'hornacinas', 'boca', 'mirador', 'lejos'] });
-  S.zona('mirador', { nombre: 'El mirador', caja: [[-9, -2, -78], [9, 16, -64]], exterior: true, eco: 0.12, se_ve: ['sala', 'galeria', 'lejos'] });
+  S.zona('mirador', { nombre: 'El mirador', caja: [[-9, -2, -78], [9, 16, -64]], exterior: true, eco: 0.12, se_ve: ['sala', 'galeria', 'boca', 'fuera', 'lejos'] });
   const solidos = [], solido = (g, M = null) => { if (!S.horno) solidos.push([g, M]); }; const { punta } = await glaciar(S, solido), PUNTA = V(...punta), { puntos, piezas } = amuebla(S, solido, punta);
   piezas.libelula = S.libelula({ en: { x: -6.4, y: nevada(-6.4, 12.5) + 0.02, z: 12.5, ry: 0.9 }, zona: 'fuera' });
 

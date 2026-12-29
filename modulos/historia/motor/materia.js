@@ -119,7 +119,7 @@ void main(){
 }`;
 
 const FRAG = /* glsl */`
-uniform highp sampler2DArray uDetalle; uniform sampler2D uLaminas; uniform highp samplerCube uCubo; uniform vec4 uCuboEn, uTipo[16], uTono; uniform vec3 uCajaA, uCajaB; uniform float uOpaco;
+uniform highp sampler2DArray uDetalle; uniform sampler2D uLaminas; uniform highp samplerCube uCubo; uniform vec4 uCuboEn, uTipo[17], uTono; uniform vec3 uCajaA, uCajaB; uniform float uOpaco;
 varying vec3 vP, vW, vN, vLuz; varying vec4 vColor, vDir; varying vec2 vUvL; flat varying vec4 vQ, vMat;
 ${GLSL}
 //RAYOS
@@ -130,7 +130,7 @@ vec3 gira(vec4 q, vec3 v){ return v + 2.*cross(q.xyz, cross(q.xyz, v) + q.w*v); 
 float luma(vec3 c){ return dot(c, vec3(.27, .67, .06)); }
 void main(){
   vec3 N = normalize(vN), V = cameraPosition - vW; float dist = max(length(V), 1e-4); V /= dist; if (!gl_FrontFacing) N = -N;
-  int marca = int(vMat.x*255. + .5), tipo = marca & 15, grupo = marca >> 4;
+  int marca = int(vMat.x*255. + .5), tipo = marca & 31, grupo = marca >> 5;
   vec4 T = uTipo[tipo], lam = texture2D(uLaminas, vUvL);
   // el dibujo fino, por las tres caras de la pieza
   vec3 nl = gira(vec4(-vQ.xyz, vQ.w), N), p = vP*T.x, w = nl*nl; w *= w; w /= w.x + w.y + w.z;

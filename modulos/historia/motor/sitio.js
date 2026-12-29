@@ -163,7 +163,7 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   S.espera = seg => S.anima(seg, nada); S.alAcabar = f => R.alAcabar.push(f);
   S.sonido = vivo ? { tono: o => motor.sonido.tono(o), campana: o => motor.sonido.campana(o), golpe: o => motor.sonido.golpe(o), ruido: o => motor.sonido.ruido(o), fondo: o => { const f = motor.sonido.fondo(o); R.fondos.push(f); return f; }, musica: o => motor.sonido.musica(o), maullido: o => motor.sonido.maullido(o), ronroneo: o => motor.sonido.ronroneo(o) } : { tono: nada, campana: nada, golpe: nada, ruido: nada, fondo: () => ({ fuerza: nada, para: nada }), musica: nada, maullido: nada, ronroneo: nada };
   /** Quién está hablando ahora mismo (el `quien` que se le pasó a la conversación), o null. */
-  S.quienHabla = () => { const h = motor?.hud.habla; return h && !h.fin ? h.quien : null; }; S.sueloEn = (x, y, z, baja = 3) => { if (!vivo || !motor.sitio) return y; const g = motor.sitio.choques.rayo(x, y, z, 0, -1, 0, baja); return g ? g : null; };
+  S.quienHabla = () => { const h = motor?.hud.habla; return h && !h.fin ? h.quien : null; }; /** Saca una bola de radio `r` de paredes y muebles: mueve `p` y dice si tocaba algo. */ S.saca = (p, r, n = V3()) => !!(vivo && motor.sitio?.choques.saca(p, r, n)); S.sueloEn = (x, y, z, baja = 3) => { if (!vivo || !motor.sitio) return y; const g = motor.sitio.choques.rayo(x, y, z, 0, -1, 0, baja); return g ? g : null; };
   S.capitan = vivo ? motor.quien : { pos: V3(), vel: V3(), mira: V3(0, 0, -1), sentado: false }; S.camara = motor?.camara; /** ¿Lleva el capitán la linterna encendida? */ S.linterna = () => !!motor?.conLinterna; return { S, R };
 }
 const giro = new THREE.Quaternion(), ejeY = V3(0, 1, 0), eu = new THREE.Euler(0, 0, 0, 'YXZ');

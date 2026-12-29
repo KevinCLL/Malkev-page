@@ -60,7 +60,7 @@ await R.usa('soltar'); await R.corre(5); return [T().norte.fase, R.paso().rumbo,
 await R.hasta(() => H.C.enPaso === 'ensayo', 40); await otra('ensayo'); await R.corre(1); return [R.paso(), R.dicho.slice(-3)];
 ---
 // ensayo
-if (H.M.capitan.pos.z < -80) await R.anda([[0, -86.5], [0, -80.6], [8, -76.5]]); else await R.anda([[0, -51], [6, -55]]); await R.corre(3); { const c = P().cantores[0].en; R.mira(c.x, 1.6, c.z); } await R.corre(1.4); return [R.paso().rumbo, H.C.gato.modo, R.dicho.slice(-3)];
+if (H.M.capitan.pos.z < -80) await R.anda([[0, -86.5], [0, -80.6], [6.9, -75.2]]); else await R.anda([[0, -51], [6, -55]]); await R.corre(3); { const c = P().cantores[0].en; R.mira(c.x, 1.6, c.z); } await R.corre(1.4); return [R.paso().rumbo, H.C.gato.modo, R.dicho.slice(-3)];
 ---
 // falta
 await R.hasta(() => H.C.enPaso === 'callada', 90); await otra('callada'); await R.corre(1); return [R.paso(), H.C.gato.modo, H.C.gato.raiz.position.toArray(), R.dicho.slice(-9)];

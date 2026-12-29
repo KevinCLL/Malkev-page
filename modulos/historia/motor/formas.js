@@ -93,13 +93,13 @@ function cose(a, b, I, db, da) {   // une dos corros con distinto número de pun
 /** Mueve los vértices de una geometría con ruido: para paredes de cueva, telas o hielo. f(v, n) la cambia a mano. */
 export function mueve(geo, f) { const p = geo.attributes.position, n = geo.attributes.normal, v = new THREE.Vector3(), m = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (n) m.fromBufferAttribute(n, i); f(v, m, i); p.setXYZ(i, v.x, v.y, v.z); } geo.computeVertexNormals(); return geo; }
 
-/** Una valla invisible por donde f(x, z) vale 0 (negativa dentro): para S.choque. caja: [[x0, z0], [x1, z1]]. */
+/** Una valla invisible por donde f(x, z) vale 0 (negativa dentro): para S.choque. caja: [[x0, z0], [x1, z1]]. Mira hacia dentro: aunque una piedra empuje al capitán hasta el otro lado, lo devuelve. */
 export function valla(f, [[x0, z0], [x1, z1]], { paso = 0.8, y0 = -5, y1 = 5 } = {}) {
   const nx = Math.ceil((x1 - x0) / paso), nz = Math.ceil((z1 - z0) / paso), W = nx + 1, v = new Float32Array(W * (nz + 1)), P = [], I = []; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) v[j * W + i] = f(x0 + i * paso, z0 + j * paso);
   const tramo = (a, b) => { const o = P.length / 3; P.push(a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y1, a[1]); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {   // cada cuadro, en dos triángulos: no hay casos dudosos
-    const q = (a, b) => [x0 + (i + a) * paso, z0 + (j + b) * paso, v[(j + b) * W + i + a]]; for (const T of [[q(0, 0), q(1, 0), q(1, 1)], [q(0, 0), q(1, 1), q(0, 1)]]) { const c = []; for (let e = 0; e < 3; e++) { const a = T[e], b = T[(e + 1) % 3]; if (a[2] < 0 !== b[2] < 0) { const k = a[2] / (a[2] - b[2]); c.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); } } if (c.length === 2) tramo(c[0], c[1]); }
-  } return deListas(P, null, I);
+    const q = (a, b) => [x0 + (i + a) * paso, z0 + (j + b) * paso, v[(j + b) * W + i + a]]; for (const T of [[q(0, 0), q(1, 0), q(1, 1)], [q(0, 0), q(1, 1), q(0, 1)]]) { const c = []; for (let e = 0; e < 3; e++) { const a = T[e], b = T[(e + 1) % 3]; if (a[2] < 0 !== b[2] < 0) { const k = a[2] / (a[2] - b[2]); c.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); } } if (c.length === 2) { const [A, B] = c, D = T.find(q => q[2] < 0), dentro = (B[0] - A[0]) * (D[1] - A[1]) - (B[1] - A[1]) * (D[0] - A[0]) > 0; tramo(dentro ? A : B, dentro ? B : A); } }
+  } const g = deListas(P, null, I); g.userData.valla = true; return g;
 }
 
 /** Un risco que se levanta solo: ancho abajo, con repisas y tajos, y roto por arriba. El pie, en y = 0. */

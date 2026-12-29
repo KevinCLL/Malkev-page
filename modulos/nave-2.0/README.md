@@ -2,7 +2,7 @@
 
 Lo que hay que cambiar en la nave unificada 1.9.9 para que la historia de las trece sondas se juegue desde a bordo. **La 1.9.9 no se toca**: la 2.0 se monta aparte, a partir de una copia.
 
-Aquí están los seis ficheros de la capa que cambian, enteros, y `cambios.diff` con lo que cambia en cada uno. La parte de la historia vive con ella, en `modulos/historia/`:
+Aquí están los siete ficheros de la capa que cambian, enteros, y `cambios.diff` con lo que cambia en cada uno. La parte de la historia vive con ella, en `modulos/historia/`:
 
 | Fichero | Qué hace | Cuándo se baja |
 |---|---|---|
@@ -19,7 +19,7 @@ Aquí están los seis ficheros de la capa que cambian, enteros, y `cambios.diff`
        piezas/modulos/historia     con todo lo suyo, y estos tres ficheros
        piezas/modulos/pecios  piezas/modulos/ciudades
 
-2. Una copia de `malkevnia-unificada/` con los ficheros de esta carpeta encima: `construir.py` y los cinco de `unificada/`.
+2. Una copia de `malkevnia-unificada/` con los ficheros de esta carpeta encima: `construir.py` y los seis de `unificada/`.
 
 3. Construir, sin `--publicar` ni `--artefacto`:
 
@@ -36,6 +36,7 @@ En `version.json` no puede haber nada en `omitidas`, y en `parches_perdidos` sol
 - `capa.js`: versión 2.0.0, y al volver de un viaje no enciende el sonido si se ha quitado dentro.
 - `audio.js`: el ambiente `historia`, en silencio. El sonido de la historia sale por el bus de la nave, con un solo interruptor para las dos.
 - `paneles.js`: la historia, entre los viajes que preparan ellos mismos sus paneles.
+- `hud.js`: `otroPulgar`. Con un pulgar en la palanca, los navegadores no dan `click` al toque del otro, y el plano, la pausa, los logros, el reloj y el sonido solo escuchan eso. Se lo da él, en toda la nave y en los viajes, con las reglas de un clic de verdad, para que nada se pulse dos veces.
 
 ## Lo que guarda en el navegador
 
@@ -57,6 +58,7 @@ Con `humo/visita.cjs` de la nave, desde la carpeta de `malkevnia-unificada/`, y 
       HASTA=vueltas VUELTAS=10 …                  entra y sale diez veces, y dice la memoria
     PARTE=capitulo … --guion $P/aledanos.cjs      un capítulo entero y lo que deja a bordo (también adelanto, sonido, tropiezo, callados, esc, roto y tarjeta; aviso y arranque con su `--antes`)
     … --guion $P/cuaderno.cjs                     el diario, la misión y los logros, con partidas puestas a mano
+    … --movil --ancho 844 --alto 390 --antes $P/antes-partida.js --guion $P/pulgar.cjs      en un móvil, lo que se pulsa con un pulgar mientras el otro anda (QUE=viajes, los botones de los demás viajes)
     … --antes $P/antes-partida.js --guion $P/capitulos.cjs      abre cada capítulo desde a bordo (CAPS=vigia,sextante)
     … --antes $P/antes-partida.js --guion $P/salidas.cjs      en cada capítulo, volver andando hasta lo que trae de vuelta (MAPA=1 dibuja desde dónde sale su letrero)
     … --antes $P/antes-trece.js --guion $P/trece.cjs      con las trece hechas, lo que queda, entero (cuenta el final; DESDE=vuelta, como si se cerrara la página al acabar)
@@ -79,4 +81,5 @@ Las de la propia nave valen también para la historia: `humo/destino.cjs URL his
 - **`diario.note`** solo escribe en una anotación que ya existe. Las nuevas se crean con `importJSON({ diario: […] }, { modo: 'fusionar' })`.
 - **Los avisos de logros.** El módulo de logros los suelta con cada cambio de viaje, aunque se le haya pedido que esperen. Por eso `montaje.js` se queda con su `hold` mientras se está en la historia y se lo devuelve al volver.
 - **Firefox** no vuelve a pedir un módulo que no llegó hasta que se recarga la página. Por eso, si la historia no se abre dos veces seguidas, `montaje.js` dice que se recargue.
+- **Dos dedos.** `otroPulgar` da el clic con `detail` a 1, como el de un toque. Un mando que ya responda al apoyar el dedo tiene que hacer caso solo a los clics con `detail` a 0, que son los del teclado; si no, se pulsaría dos veces, y con un dedo también.
 - **Rehacer la 1.9.9.** Su `construir.py` copia todas las carpetas de `modulos/`, también `historia`, `pecios`, `ciudades` y `nave-2.0`. Para volver a construirla hay que apartar esas cuatro.

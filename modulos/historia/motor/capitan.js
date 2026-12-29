@@ -9,7 +9,7 @@ const v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Quaternion
 function conArea(t, s) { const n = t.length / 9, si = []; for (let i = 0; i < n; i++) { const q = i * 9, x = t[q + 3] - t[q], y = t[q + 4] - t[q + 1], z = t[q + 5] - t[q + 2], X = t[q + 6] - t[q], Y = t[q + 7] - t[q + 1], Z = t[q + 8] - t[q + 2]; if (Math.hypot(y * Z - z * Y, z * X - x * Z, x * Y - y * X) > 1e-10) si.push(i); } if (si.length === n || !si.length) return [t, s]; const T = new t.constructor(si.length * 9), U = s ? new s.constructor(si.length) : s; si.forEach((i, k) => { for (let j = 0; j < 9; j++) T[k * 9 + j] = t[i * 9 + j]; if (s) U[k] = s[i]; }); return [T, U]; }
 /** Todo lo que para al capitán. Lo quieto va en un árbol; cada móvil con `choca`, en el suyo, y se le pregunta en sus propias medidas. */
 export class Choques {
-  constructor(tris, suelos) { [tris, suelos] = conArea(tris, suelos); this.b = new Bvh(tris); this.suelos = suelos; this.moviles = []; this.golpe = { d: -1, nx: 0, ny: 1, nz: 0, suelo: 0, movil: null }; }
+  constructor(tris, suelos) { [tris, suelos] = conArea(tris, suelos); this.b = new Bvh(tris); this.suelos = suelos; this.vallas = suelos?.includes(255); this.moviles = []; this.golpe = { d: -1, nx: 0, ny: 1, nz: 0, suelo: 0, movil: null }; }
   /** `tris` en coordenadas del grupo. */
   movil(grupo, tris, suelo = 0) { [tris] = conArea(tris); const m = { grupo, b: new Bvh(tris), suelo, M: new THREE.Matrix4(), I: new THREE.Matrix4(), e: 1, antes: new THREE.Matrix4(), radio: 0, c: new THREE.Vector3() }; const N = m.b.nodos; m.c.set((N[0] + N[3]) / 2, (N[1] + N[4]) / 2, (N[2] + N[5]) / 2); m.radio = Math.hypot(N[3] - N[0], N[4] - N[1], N[5] - N[2]) / 2; m.cw = new THREE.Vector3(); this.moviles.push(m); this._pon(m); m.antes.copy(m.M); return m; }
   _pon(m) { m.grupo.updateWorldMatrix(true, false); m.M.copy(m.grupo.matrixWorld); m.I.copy(m.M).invert(); m.e = m.M.getMaxScaleOnAxis(); m.cw.copy(m.c).applyMatrix4(m.M); }
@@ -28,12 +28,14 @@ export class Choques {
     if (m) { v.set(nx, ny, nz).transformDirection(m.M); nx = v.x; ny = v.y; nz = v.z; } g.nx = nx; g.ny = ny; g.nz = nz; g.cara = b.cara;
   }
   libre(x, y, z, dx, dy, dz, max) { if (this.b.tapa(x, y, z, dx, dy, dz, max)) return false; for (const m of this.moviles) { if (!m.vale) continue; v.set(x, y, z).applyMatrix4(m.I); w.set(dx, dy, dz).transformDirection(m.I); if (m.b.tapa(v.x, v.y, v.z, w.x, w.y, w.z, max / m.e)) return false; } return true; }
-  /** Saca una bola de lo que toque. Mueve p y devuelve cuántas veces ha tocado; deja en `n` la última normal. */
+  /** Saca una bola de lo que toque; de una valla, siempre hacia dentro, esté a un lado o al otro. Mueve p y devuelve cuántas veces ha tocado; deja en `n` la última normal. */
   saca(p, r, n) {
     let toques = 0;
     const uno = (b, m) => {
       let x = p.x, y = p.y, z = p.z, R = r; if (m) { v.set(x, y, z).applyMatrix4(m.I); x = v.x; y = v.y; z = v.z; R = r / m.e; } let hay = false;
-      b.caja(x - R, y - R, z - R, x + R, y + R, z + R, j => { const d2 = cercano(b, j, x, y, z, S); if (d2 >= R * R || d2 < 1e-12) return; const d = Math.sqrt(d2), k = (R - d) / d, dx = (x - S[0]) * k, dy = (y - S[1]) * k, dz = (z - S[2]) * k; x += dx; y += dy; z += dz; const l = Math.hypot(dx, dy, dz) || 1; w.set(dx / l, dy / l, dz / l); hay = true; toques++; });
+      b.caja(x - R, y - R, z - R, x + R, y + R, z + R, j => {
+        if (!m && this.vallas && this.suelos[b.orden[j]] === 255) { const T = b.t, q = j * 9, bx = T[q + 3], by = T[q + 4], bz = T[q + 5], cx = T[q + 6], cy = T[q + 7], cz = T[q + 8], l = Math.hypot(by * cz - bz * cy, bx * cy - by * cx) || 1, nx = (by * cz - bz * cy) / l, nz = (bx * cy - by * cx) / l, u = x - T[q], v = z - T[q + 2], a = bz * nx - bx * nz, c = cz * nx - cx * nz, k = v * nx - u * nz, s = u * nx + v * nz; if (s >= R) return; const e = s < 0 ? 0.12 : 0; if (k >= Math.min(0, a, c) - e && k <= Math.max(0, a, c) + e) { x += nx * (R - s); z += nz * (R - s); w.set(nx, 0, nz); hay = true; toques++; return; } }
+        const d2 = cercano(b, j, x, y, z, S); if (d2 >= R * R || d2 < 1e-12) return; const d = Math.sqrt(d2), k = (R - d) / d, dx = (x - S[0]) * k, dy = (y - S[1]) * k, dz = (z - S[2]) * k; x += dx; y += dy; z += dz; const l = Math.hypot(dx, dy, dz) || 1; w.set(dx / l, dy / l, dz / l); hay = true; toques++; });
       if (hay) { if (m) { v.set(x, y, z).applyMatrix4(m.M); p.copy(v); n?.copy(w.transformDirection(m.M)); } else { p.set(x, y, z); n?.copy(w); } }
     };
     uno(this.b, null); for (const m of this.moviles) if (m.vale && m.cw.distanceToSquared(p) < (m.radio * m.e + r) ** 2) uno(m.b, m); return toques;
@@ -44,7 +46,7 @@ export class Capitan {
   constructor(camara) {
     this.camara = camara; this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.g = 1; this.modo = 'andar'; this.enSuelo = false; this.suelo = 0; this.andar = 3.1; this.correr = 5.4; this.quieto = false;
     this.ojo = OJO; this.balanceo = 0; this.fase = 0; this.hundido = 0; this.vhund = 0; this.altura = 0; this.seguro = new THREE.Vector3(); this.seguroEn = null; this.tSeguro = 0; this.apoyo = null; this.limite = null; this.mira = new THREE.Vector3(0, 0, -1); this.calma = false; this.avance = 0; this.asiento = null; this.escala = null; this.transito = 0; this.desde = new THREE.Vector3(); this.pisa = () => {}; this.cae = () => {}; this.fondo = -1e9; this.cabeza = new THREE.Vector3();
-    this.base = new THREE.Quaternion(); this.girada = false; this.andares = null;   // `base`: hacia dónde cae «arriba» (S.andares); quieta, no cambia nada
+    this.cx = this.cz = 0; this.tapado = false; this.base = new THREE.Quaternion(); this.girada = false; this.andares = null;   // `base`: hacia dónde cae «arriba» (S.andares); quieta, no cambia nada
   }
   coloca(x, y, z, yaw = this.yaw, pitch = 0) { this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = pitch; this.altura = y; this.seguro.copy(this.pos); this.seguroEn = null; this.apoyo = null; if (this.modo === 'sentado' || this.modo === 'escala') this.modo = this.g > 0.02 ? 'andar' : 'flotar'; this.asiento = null; this.escala = null; this.transito = 0; this.camaraYa(); }
   get sentado() { return this.modo === 'sentado'; }
@@ -82,20 +84,31 @@ export class Capitan {
     if (this.limite) this._limita(dt);
     const pasos = Math.max(1, Math.ceil(Math.hypot(this.vel.x, this.vel.y, this.vel.z) * dt / 0.09)), h = dt / pasos, x0 = this.pos.x, z0 = this.pos.z;
     for (let i = 0; i < pasos; i++) {
-      this.pos.x += this.vel.x * h; this.pos.z += this.vel.z * h; if (!this.enSuelo) this.pos.y += this.vel.y * h;
+      const xa = this.pos.x, za = this.pos.z; this.pos.x += this.vel.x * h; this.pos.z += this.vel.z * h; if (!this.enSuelo) this.pos.y += this.vel.y * h;
       // el cuerpo: cuatro bolas por encima de la altura de un escalón
-      for (let k = 0; k < 4; k++) { const y = lerp(ESCALON + RADIO, ALTO - RADIO, k / 3); p.set(this.pos.x, this.pos.y + y, this.pos.z); if (ch.saca(p, RADIO, n)) { const dx = p.x - this.pos.x, dy = p.y - this.pos.y - y, dz = p.z - this.pos.z; this.pos.x += dx; this.pos.z += dz; if (dy < -0.001 && this.vel.y > 0) { this.vel.y = 0; this.pos.y += dy; } else if (!this.enSuelo && dy > 0 && n.y > 0.4) { this.pos.y += dy; } const q = this.vel.x * n.x + this.vel.z * n.z; if (q < 0) { const l = n.x * n.x + n.z * n.z || 1; this.vel.x -= n.x * q / l; this.vel.z -= n.z * q / l; } } }
-      this._pisa(ch, h);
+      for (let k = 0; k < 4; k++) { const y = lerp(ESCALON + RADIO, ALTO - RADIO, k / 3); p.set(this.pos.x, this.pos.y + y, this.pos.z); if (ch.saca(p, RADIO, n)) { if (!k && Math.hypot(n.x, n.z) > 0.08) { const l = Math.hypot(n.x, n.z); this.cx = n.x / l; this.cz = n.z / l; } const dx = p.x - this.pos.x, dy = p.y - this.pos.y - y, dz = p.z - this.pos.z; this.pos.x += dx; this.pos.z += dz; if (dy < -0.001 && this.vel.y > 0) { this.vel.y = 0; this.pos.y += dy; } else if (!this.enSuelo && dy > 0 && n.y > 0.4) { this.pos.y += dy; } const q = this.vel.x * n.x + this.vel.z * n.z; if (q < 0) { const l = n.x * n.x + n.z * n.z || 1; this.vel.x -= n.x * q / l; this.vel.z -= n.z * q / l; } } }
+      // un banco es más alto que un escalón y más bajo que la primera bola: por ahí se colaban los pies, y dentro no siempre hay suelo. Se queda en el canto y a lo largo de él se sigue andando; si ya estaba dentro (lo dejaron ahí), que salga por donde quiera
+      if (this._pisa(ch) && !this._debajo(ch, xa, za)) {
+        const dx = this.pos.x - xa, dz = this.pos.z - za, l = Math.hypot(dx, dz) || 1, g = ch.rayo(xa, this.canto - 0.04, za, dx / l, 0, dz / l, 0.6); let nx = this.cx, nz = this.cz; if (g && Math.hypot(g.nx, g.nz) > 0.3) { const m = Math.hypot(g.nx, g.nz) * (g.nx * dx + g.nz * dz > 0 ? -1 : 1); nx = g.nx / m; nz = g.nz / m; }
+        this.pos.x = xa; this.pos.z = za; this.tapado = false; const q = dx * nx + dz * nz; if (this.enSuelo && q < 0) { const X = xa + dx - nx * q, Z = za + dz - nz * q; if (!this._debajo(ch, X, Z)) { this.pos.x = X; this.pos.z = Z; } const w = this.vel.x * nx + this.vel.z * nz; if (w < 0) { this.vel.x -= nx * w; this.vel.z -= nz * w; } }
+      }
     }
+    // sacarlo de una pared son centímetros. Si de golpe es más de medio metro, lo han dejado metido dentro de algo y saldría por el lado malo, debajo del suelo: se vuelve al último sitio bueno (una vez; si no era eso, que siga)
+    this.tMetido = Math.max(0, (this.tMetido || 0) - dt); if (!this.tMetido && !this.seguroEn && Math.hypot(this.pos.x - x0, this.pos.z - z0) > 0.55 + this.correr * dt && this.seguro.distanceTo(this.pos) < 12) { this.tMetido = 1.5; this.pos.copy(this.seguro); this.vel.set(0, 0, 0); this.enSuelo = false; this.altura = this.pos.y; this.metido?.(Math.hypot(this.pos.x - x0, this.pos.z - z0)); }
     const d = Math.hypot(this.pos.x - x0, this.pos.z - z0); if (this.enSuelo) { this.avance += d; const z = o.corre ? 1.28 : 0.86; if (this.avance > z) { this.avance %= z; this.pisa(this.suelo, o.corre ? 1 : 0.6); } } else this.avance = 0.4;
     this.rapidez = d / dt; if (this.enSuelo && (this.tSeguro += dt) > 0.8) { this.tSeguro = 0; const m = this.apoyo?.movil; if (!m) { this.seguro.copy(this.pos); this.seguroEn = null; } else this.seguroEn = { m, p: this.pos.clone().applyMatrix4(m.I) }; }
   }
+  /** ¿Quedarían ahí los pies por debajo de la tapa de algo más alto que un escalón? */
+  _debajo(ch, x, z) { const g = ch.rayo(x, this.pos.y + 0.62, z, 0, -1, 0, 0.62); return !!g && g.ny > 0.62 && g.cara > 0 && 0.62 - g.d > (this.enSuelo ? ESCALON + 0.04 : 0.12); }
+  /** Pone los pies en el suelo, si lo hay. Dice si acaban de meterse por debajo de la tapa de algo demasiado alto para subirlo de un paso. */
   _pisa(ch) {
-    const { x, y, z } = this.pos, subida = this.enSuelo ? ESCALON + 0.04 : 0.12, bajada = this.enSuelo ? 0.42 : 0.02; let mejor = -1e9, su = 0, mo = null;
-    for (let i = 0; i < 5; i++) { const a = i * Math.PI / 2, r = i ? 0.17 : 0, g = ch.rayo(x + Math.cos(a) * r, y + 0.62, z + Math.sin(a) * r, 0, -1, 0, 0.62 + bajada + (this.enSuelo ? 0 : Math.max(0, -this.vel.y * 0.02))); if (g && g.ny > 0.62 && g.cara > 0) { const h = y + 0.62 - g.d; if (h <= y + subida && h > mejor) { mejor = h; su = g.suelo; mo = g.movil; } } }
+    const { x, y, z } = this.pos, subida = this.enSuelo ? ESCALON + 0.04 : 0.12, bajada = this.enSuelo ? 0.42 : 0.02; let mejor = -1e9, su = 0, mo = null, tapa = false;
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI / 2, r = i ? 0.17 : 0, g = ch.rayo(x + Math.cos(a) * r, y + 0.62, z + Math.sin(a) * r, 0, -1, 0, 0.62 + bajada + (this.enSuelo ? 0 : Math.max(0, -this.vel.y * 0.02))); if (g && g.ny > 0.62 && g.cara > 0) { const h = y + 0.62 - g.d; if (h > y + subida) { if (!i) { tapa = true; this.canto = h; } } else if (h > mejor) { mejor = h; su = g.suelo; mo = g.movil; } } }
+    const entra = tapa && !this.tapado; this.tapado = tapa; if (entra) return true;
     if (mejor > -1e8 && (this.enSuelo || this.vel.y <= 0.01)) {
       if (!this.enSuelo) { const f = -this.vel.y; this.vhund = -Math.min(2.2, f * 0.32); if (f > 1.2) this.pisa(su, Math.min(1.6, f / 3)); } this.enSuelo = true; this.pos.y = mejor; this.vel.y = 0; this.suelo = su; this.apoyo = mo ? { movil: mo } : null;
     } else { if (this.enSuelo) { this.enSuelo = false; this.vel.y = Math.min(0, this.vel.y); this.aire = 0; } this.apoyo = null; }
+    return false;
   }
   _flota(dt, o, ch) {
     const cp = Math.cos(this.pitch), s = Math.sin(this.yaw), c = Math.cos(this.yaw), r = o.corre ? 3.6 : 2.1, sube = (o.sube || 0) + (o.salta ? 1 : 0); v.set(o.x * c - o.y * s * cp, o.y * Math.sin(this.pitch) + sube, -o.x * s - o.y * c * cp); if (v.lengthSq() > 1) v.normalize();

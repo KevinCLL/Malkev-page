@@ -29,13 +29,13 @@ export async function construir(S) {
   S.progreso(0.2, 'Levantando la torre'); await S.respiro();
 
   // ——— el lomo de roca ———
-  const color = (x, y, z, nx, ny) => { const s = sendero(x, z), f = fuera(x, z, s), k = lomas(x * 0.4, y * 0.4, z * 0.4, { octavas: 3, s: 3 }), pisado = (1 - esc(0.35, 1.25, s.d + (k - 0.5) * 0.9)) * (y > -6 ? 1 : 0), b = mez(0.72, 1.16, k) * mez(0.72, 1, esc(0.35, 0.8, ny)); return [mez(0.3, 0.82, pisado) * b, mez(0.26, 0.76, pisado) * b, mez(0.41, 0.86, pisado) * b * (f > 0 ? 1.04 : 1)]; };
+  const color = (x, y, z, nx, ny) => { const s = sendero(x, z), f = fuera(x, z, s), k = lomas(x * 0.4, y * 0.4, z * 0.4, { octavas: 3, s: 3 }), pisado = (1 - esc(0.35, 1.25, s.d + (k - 0.5) * 0.9)) * (y > -6 ? 1 : 0), b = mez(0.72, 1.16, k) * mez(0.72, 1, esc(0.35, 0.8, ny)); return [mez(0.375, 0.82, pisado) * b, mez(0.33, 0.76, pisado) * b, mez(0.5, 0.86, pisado) * b * (f > 0 ? 1.04 : 1)]; };
   const suelo = terreno(altura, { radio: 49, paso0: 0.95, paso1: 1.05, x: 3.5, z: 29, hasta: (P, a, b, c) => Math.max(P[a * 3 + 1], P[b * 3 + 1], P[c * 3 + 1]) > -9.5 }); S.pieza(suelo, { tipo: 'roca', color, rugosidad: 0.93, grano: 0.8 }, { fino: 1.5, ...fueraZ }); await S.respiro();
   S.choque(valla((x, z) => fuera(x, z) - 2.1, [[-20, -11], [28, 70]], { paso: 0.7, y0: -9, y1: 9 }));
   // piedras sueltas por los bordes
   const molde = Array.from({ length: 7 }, (_, i) => piedra(r, { radio: 1, detalle: i < 3 ? 3 : 2, bulto: 0.42, chata: 0.62 + 0.2 * r(), caras: 6 })), grupos = new Map(), matas = [], enSuelo = sobre(suelo);
   for (let i = 0, k = 0; i < 1400 && k < 88; i++) { const x = r.entre(-19, 27), z = r.entre(-10, 69), f = fuera(x, z); if (f < 0.55 || f > 3.4 || Math.hypot(x, z) < 4.2) continue; const t = f < 1 ? r.entre(0.16, 0.42) : r.entre(0.28, 1.25), y = altura(x, z), m = new THREE.Matrix4().compose(V(x, y + t * 0.12, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(r.entre(-0.3, 0.3), r() * TAU, r.entre(-0.3, 0.3))), V(t * r.entre(0.8, 1.2), t, t * r.entre(0.8, 1.2))), c = `${Math.floor(x / 20)},${Math.floor(z / 20)}`; if (!grupos.has(c)) grupos.set(c, []); grupos.get(c).push([r.uno(molde), m]); k++; if (t > 0.5) for (let j = 0; j < 3; j++) { const a = r() * TAU, q = t * 0.95; const p = enSuelo(x + Math.cos(a) * q, z + Math.sin(a) * q); if (fuera(p.x, p.z) < 2.4) matas.push({ ...p, r: r.entre(0.09, 0.2) }); } }
-  for (const l of grupos.values()) S.pieza(junta(l), { tipo: 'roca', color: (x, y, z, nx, ny) => { const k = 0.75 + 0.45 * lomas(x * 1.1, y * 1.1, z * 1.1, { octavas: 3, s: 9 }); return [0.36 * k, 0.32 * k, 0.47 * k * (ny > 0.4 ? 1.05 : 0.95)]; }, rugosidad: 0.9 }, { fino: 0, ...fueraZ });
+  for (const l of grupos.values()) S.pieza(junta(l), { tipo: 'roca', color: (x, y, z, nx, ny) => { const k = 0.75 + 0.45 * lomas(x * 1.1, y * 1.1, z * 1.1, { octavas: 3, s: 9 }); return [0.45 * k, 0.4 * k, 0.57 * k * (ny > 0.4 ? 1.05 : 0.95)]; }, rugosidad: 0.9 }, { fino: 0, ...fueraZ });
   await S.respiro();
   // riscos que asoman a lo lejos
   const lejos = []; for (let i = 0; i < 15; i++) { const a = i / 15 * TAU + r.entre(-0.16, 0.16), d = 95 + r() * r() * 420, t = d * r.entre(0.05, 0.12); lejos.push([risco(r, { radio: t * r.entre(0.5, 1.1), alto: t * r.entre(1.1, 2.7) + 9 }), new THREE.Matrix4().compose(V(Math.sin(a) * d + 5, -15, Math.cos(a) * d + 28), new THREE.Quaternion().setFromEuler(new THREE.Euler(r.entre(-0.06, 0.06), r() * TAU, r.entre(-0.06, 0.06))), V(1, 1, 1))]); }
@@ -76,7 +76,7 @@ export async function construir(S) {
   const musgo = S.musgo({ matas, color: '#5cf2b8', frio: '#3f5cff', guarda: 19 }); musgo.cuantas = matas.length;
 
   // ——— luz ———  la de fuera es un planeta en cuarto; dentro, ninguna
-  S.ambiente({ cielo: '#3a2f78', suelo: '#150f2a', fuerza: 0.27, minimo: 0.03 }); S.sol({ dir: [-0.62, 0.5, -0.9], color: '#a9b2ff', fuerza: 0.22, grosor: 7 });
+  S.ambiente({ cielo: '#4a3d94', suelo: '#1d1540', fuerza: 0.34, minimo: 0.03 }); S.sol({ dir: [0.75, 0.42, 0.6], color: '#9a6fe0', fuerza: 0.13, grosor: 14 }); S.sol({ dir: [-0.62, 0.5, -0.9], color: '#a9b2ff', fuerza: 0.32, grosor: 7 });
   S.luz({ x: 0, y: F.lampara.y, z: 0, color: '#fff1c8', fuerza: 5.5, alcance: 34, grupo: 'lampara', radio: 0.3 }); S.luz({ x: 0, y: H0 + 2.2, z: 0, color: '#a48bff', fuerza: 1.2, alcance: 9, grupo: 'lampara', radio: 0.4, sinSombra: true });
   for (let i = 0; i < 5; i++) S.luz({ x: 0, y: 0.9 + i * 2.7, z: 0, color: '#9fe8dc', fuerza: 0.15, alcance: 5, grupo: 'eter', radio: 0.09, sinSombra: true });
   S.luces.poner('lampara', 0, 0); S.luces.poner('eter', 0, 0); S.luces.poner('escalera', 0, 0); S.exposicion(0.62, 2.6);

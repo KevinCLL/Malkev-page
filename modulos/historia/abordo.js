@@ -22,6 +22,8 @@ export async function abordar({ M, canvas, contenedor, salir, calidad, carga = n
 
   try { H = crearHistoria({ lienzo: canvas, contenedor, calidad: nivel(calidad), tactil, audio, salir, alCambiarAjuste, textoSalir: 'Salir al pasillo' }); } catch (e) { fueraCarga(0); throw e; }
   const E = H.M; E.ponAjustes({ ...lee(), ...(M.audio ? { sonido: !!M.audio.on } : {}) }); E.sonido.despierta();
+  // el motor ya baja la resolución por su cuenta. Si ni así llega, se dice una vez: la calidad es la de la nave, y se cambia en su pausa
+  E.on('lento', () => { if (E.calidad === 'bajo' || lee().avisado) return; guarda({ avisado: true }); E.hud.aviso('Si va a tirones, al volver a la nave puedes bajar la calidad en la pausa.'); });
   quitar.push(M.audio?.onChange?.(si => { if (!cerrada) { E.sonido.calla(!si); if (si) alSonar(); } }));
   canvas.tabIndex = 0; canvas.setAttribute('aria-label', 'La historia, en 3D'); canvas.style.outline = 'none'; canvas.focus({ preventScroll: true });
 

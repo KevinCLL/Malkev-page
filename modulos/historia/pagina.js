@@ -3,6 +3,8 @@
 import { crearHistoria, pideLuz } from './historia/historia.js';
 import { abrirPartida, ORDEN } from './historia/partida.js';
 import { CAPITULOS, de } from './capitulos/indice.js';
+import { NIVELES } from './motor/motor.js';
+import { adelantaTelar } from './motor/telar.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), prueba = q.has('prueba'), CLAVE = 'malkevnia.historia.v1', AJ = 'malkevnia.historia.ajustes', NIV = ['bajo', 'medio', 'alto', 'ultra'], NOMBRE = { bajo: 'Baja', medio: 'Media', alto: 'Alta', ultra: 'Máxima' };
 const portada = $('portada'), caja = $('caja'), entra = $('entra'), nueva = $('nueva'), tactil = matchMedia('(pointer:coarse)').matches, listos = CAPITULOS.filter(c => c.listo).length;
@@ -48,4 +50,4 @@ entra.addEventListener('click', abre);
 nueva.addEventListener('click', () => { if (!nueva.dataset.k) { nueva.dataset.k = 1; nueva.textContent = 'Se borra lo hecho. ¿Seguro?'; setTimeout(() => { if (nueva.dataset.k) { nueva.dataset.k = ''; nueva.textContent = 'Empezar de nuevo'; } }, 5000); return; } nueva.dataset.k = ''; (H?.P || P).borra(); P.borra(); pinta(); abre(); });
 window.portadaLista = true; if (propia) pinta(); else { entra.textContent = 'No se puede abrir'; window.avisaPortada('Este navegador no da permiso para dibujar en 3D. Prueba con otro, o activa la aceleración por hardware en sus ajustes.'); }
 // lo del principio, adelantado mientras se lee la portada
-const adelanta = () => { import('./historia/cuarto.js').catch(() => {}); pideLuz(new URL('./sitios/cuarto.luz.json', import.meta.url).href); }; if (propia) (window.requestIdleCallback || setTimeout)(adelanta);
+const adelanta = () => { if (!H) adelantaTelar(NIVELES[calidad()].detalle); import('./historia/cuarto.js').catch(() => {}); pideLuz(new URL('./sitios/cuarto.luz.json', import.meta.url).href); }; if (propia) (window.requestIdleCallback || setTimeout)(adelanta);

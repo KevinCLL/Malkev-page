@@ -6,7 +6,7 @@ module.exports = async ({ page, foto, pasos, espera, seg }) => {
   await page.evaluate(() => { const M = Malkevnia; M.teleport(21.6, 11.4, 0.05); M.player.pitch = -0.1; }); await pasos(4); await page.keyboard.down('KeyE'); await espera(60); await page.keyboard.up('KeyE');
   await hasta(() => !!Malkevnia.modos.instancia?.historia, 150, 'se abre'); await hasta(() => !!document.querySelector('.mk-modo') && +getComputedStyle(document.getElementById('fade')).opacity < 0.02, 60, 'se aclara'); await espera(1800); await pasos(3);
   await page.evaluate(async src => { window.H = Malkevnia.modos.instancia.historia; window.R = (await import(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })))).crearRobot(window.H); }, ROBOT);
-  for (const id of process.env.CAPS?.split(',') || await page.evaluate(() => H.capitulos.filter(c => c.listo).map(c => c.id))) {
+  for (const id of process.env.CAPS ? process.env.CAPS.split(',') : await page.evaluate(() => H.capitulos.filter(c => c.listo).map(c => c.id))) {
     const r = await page.evaluate(async id => {
       const D = ms => new Promise(r => setTimeout(r, ms)); H.capitulo(id, { viaje: false }); await D(50); try { await R.hasta(() => H.donde === 'sitio' && H.C && H.cap?.id === id && H.M.sitio && H.M.usables().length, 160); await R.corre(6); } catch (e) { return ['no se abre', e.message.slice(0, 200)]; }
       const M = H.M, u = M.usables().find(u => u.id === 'salida'), p0 = M.capitan.pos.toArray().map(v => +v.toFixed(1)); if (!u) return ['sin salida a la vista', p0, M.usables().map(u => u.id).slice(0, 8)]; let para = null; try { await R.anda([[u.x, u.z]], { cerca: 1.1, tope: 14 }); } catch (e) { para = e.message.slice(0, 60); }

@@ -38,6 +38,7 @@ export async function construir(S) {
   hasta 0,3 m; pendientes de hasta 45°. Techo libre de 2,1 m.
 - Todo lo que salga al azar, con `S.azar('semilla')`: el mismo sitio, siempre igual.
 - `construir` puede ser `async` y soltar la página: `await S.respiro()` cada unos 8 ms de trabajo.
+- Las cuentas largas, mejor durante el viaje y en otro hilo: si el módulo del sitio exporta `adelanta({ calidad })`, la historia lo llama al salir de la nave. Ahí se encargan con `aparte()` (motor/aparte.js) y `construir` las recoge ya hechas. El ejemplo es sitios/umbra.js.
 
 ## 2. Geometría ✔
 
@@ -52,7 +53,7 @@ S.pantalla({ ancho, alto, en, pintar(ctx, w, h, t), cadaMs, mate })   // lienzo 
 
 - `geometria`: cualquier `THREE.BufferGeometry` (con `normal`; el `uv` sobra). `en`: `Matrix4` o `{ x, y, z, rx, ry, rz, e }` (e = escala).
 - `material`: `{ tipo, color, rugosidad, metal, brillo }`, o un nombre de `S.paleta` (`'piedra-farera'`, `'metal-farero'`, `'espuma'`…).
-  - `tipo` elige el dibujo fino de la superficie: `'liso' | 'piedra' | 'chapa' | 'madera' | 'tela' | 'espuma' | 'hielo' | 'papel' | 'arena' | 'vidrio' | 'planta' | 'latón' | 'tierra' | 'roca' | 'nieve'`.
+  - `tipo` elige el dibujo fino de la superficie: `'liso' | 'piedra' | 'chapa' | 'madera' | 'tela' | 'espuma' | 'hielo' | 'papel' | 'arena' | 'vidrio' | 'planta' | 'latón' | 'tierra' | 'roca' | 'nieve' | 'cuero'`.
   - Nombres de `S.paleta`: piedra-farera, metal-farero, cristal-apagado, cristal-encendido, eter, espuma, alga, casco, casco-oscuro, mamparo, acero, latón, cobre, goma, madera, madera-clara, madera-oscura, tela, lana, cuero, papel, roca, tierra, arena, hielo, nieve. Para cambiar algo de uno: `{ base: 'tela', color: '#4a7bff' }`.
   - `color`: `'#rrggbb'` en sRGB. `brillo`: 0 a 4, luz propia (con más de 1 hace halo). También vale una función `(x, y, z) => color`.
 - **Un solo sombreador para todo**: no crees materiales de Three.js ni sombreadores tuyos. Si algo no se puede hacer con esto, dímelo y lo añado
@@ -274,7 +275,7 @@ g.maulla('saludo' | 'pregunta' | 'queja' | 'aviso' | 'prr') · g.interes = punto
 Sigue tus pasos por donde has pasado, sube escaleras, flota sin gravedad, se aparta si le pasas por encima y, si te paras, se sienta, se lava y acaba dormido.
 
 Para un personaje tuyo: `S.figura(raiz, { zona, radio, sombra, choca: { r, alto }, ojo })`. `raiz` es un `Object3D` con sus huesos colgando; lo que se ve va en `hueso.userData.partes = [[geometría, material, en], …]`. Se dibuja entero en una o dos llamadas y se mueve moviendo los huesos; `hueso.userData.brillo` y `.tono` valen 1.
-`S.quienHabla()` dice quién habla ahora mismo, y `S.sueloEn(x, y, z, baja)`, qué suelo hay debajo (`{ d, nx, ny, nz }` o null).
+`S.quienHabla()` dice quién habla ahora mismo, y `S.sueloEn(x, y, z, baja)`, qué suelo hay debajo (`{ d, nx, ny, nz }` o null). `S.saca(p, r)` saca de paredes y muebles una bola de radio `r`: mueve `p` y dice si tocaba algo.
 
 ### Rayos de sol sueltos
 En la ficha, `rayos: n` (hasta 6). Sin eso, el programa es el de siempre.
@@ -350,3 +351,14 @@ Nada de lo de antes cambia y **no hay que volver a hornear**. Para usarla basta 
 - **La resolución se ajusta en tres segundos** (`motor/cuida.js`), y si bajarla no arregla nada, porque el aparato va a treinta fijos o justo de procesador, vuelve a la buena. Se prueba con `node pruebas/cuida.mjs`.
 - **A la Libélula se sube por los dos lados** (`S.libelula` devuelve también `lados`). `pruebas/salidas.js` anda hasta ella desde donde se llega y mira si sale el letrero.
 - **De visita**, si el capítulo no dice qué hacer, sale «Vuelve a la Libélula cuando quieras.»
+
+### Añadido al final de la tarde del 29 (la misma 0.8)
+
+- **Texturas finas nuevas** (`motor/detalle.js`): madera con veta y nudos, latón cepillado, tela tejida, piedra con poros… y un tipo más, `'cuero'` (`{ base: 'cuero' }` ya lo lleva). El tipo viaja en 5 bits, así que `obra.js`, `materia.js` y `detalle.js` **van siempre juntos**, lo mismo que `sitios/umbra.js` con `motor/aparte.js`.
+- **Las texturas se tejen en otro hilo** (`motor/telar.js`), y un sitio con cuentas largas puede hacerlas durante el viaje: exporta `adelanta({ calidad })` y lánzalas con `motor/aparte.js`. El ejemplo es `sitios/umbra.js`.
+- **Mientras un sitio se prepara no se dibuja**, porque dibujarlo detrás del telón obligaba a la página a esperar sombreador por sombreador. Si pintas algo una sola vez con un material tuyo (un mapa, un cielo), ponlo también en una malla vacía con `S.propio`, para que su programa se pida con los demás: así lo hace `modulos/ciudades/comun/pintar.js`.
+- **Los pies ya no se cuelan debajo de lo que mide entre 40 y 70 cm** (bancos, mesas bajas, gradas). Antes se entraba andando, y dentro no siempre hay suelo: uno se quedaba encajado o se hundía. Ahora se para en el canto y se sigue a lo largo de él; para subir, se salta. Un escalón que haya que subir andando no puede pasar de 40 cm.
+- **`valla()` es de un solo sentido**: empuja siempre hacia dentro, también a quien ya esté fuera. «Dentro» es donde `f(x, z)` sale negativa, como siempre.
+- **Si algo deja al capitán metido en una pared** (lo levanta de un asiento, lo coloca un capítulo), vuelve al último sitio bueno en vez de salir por el lado malo. Aun así, mira con `S.sueloEn` antes de llamar a `coloca` en una cuesta: la altura calculada y la malla de choque difieren hasta medio metro.
+- **`S.saca(p, r)`** saca una bola de paredes y muebles y dice si tocaba algo. Flotando, Sputnik la usa para no ponerse delante de la cara.
+- **`pruebas/al-azar.js`**: diez minutos de juego andando sin rumbo por un sitio, de visita. Apunta dónde se cae uno del mundo, dónde lo dejan metido en algo y dónde se queda encajado, que es lo que los robots de capítulo no ven. Tarda unos veinte segundos: pásala con dos o tres semillas (`&azar=2`).

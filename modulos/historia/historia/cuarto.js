@@ -82,7 +82,7 @@ export async function abreCuarto(H, { monta, cargaCapitulo, viene = null }) {
   /** Deja la radio como estaba antes de sentarse. */
   function apaga() { turno++; if (X) yo.estado.d = X.d; X = H.sintonia = null; M.desvia = M.alGirar = M.alDejar = null; M.atado = false; hud.quitaFicha(); radio.viva(false); luz('radio', 0.55); estatica.fuerza(0, 0.5); nana.solo(null); nana.fuerza(0.8, 2); }
   async function busca() {
-    const mio = ++turno, l = CAPITULOS.map(c => ({ id: c.id, dial: c.dial, modo: c.modo, texto: textoDe(c), abierta: puede(c.id) })); X = H.sintonia = crearSintonia(l, { d: yo.estado.d ?? 0.5 }); giro = tecla = 0; M.atado = true; radio.viva(true); luz('radio', 1, 0.5); nana.fuerza(0.22, 0.6); S.sonido.golpe({ tipo: 'madera', en: puntos.radio, fuerza: 0.35, hz: 2.4 }); C.rumbo(null);
+    const mio = ++turno, l = CAPITULOS.map(c => ({ id: c.id, dial: c.dial, modo: c.modo, texto: textoDe(c), abierta: puede(c.id), vista: P.fin(c.id) })); X = H.sintonia = crearSintonia(l, { d: yo.estado.d ?? 0.5 }); giro = tecla = 0; M.atado = true; radio.viva(true); luz('radio', 1, 0.5); nana.fuerza(0.22, 0.6); S.sonido.golpe({ tipo: 'madera', en: puntos.radio, fuerza: 0.35, hz: 2.4 }); C.rumbo(null);
     M.desvia = a => { giro -= a * 0.15; }; M.alGirar = n => { giro += n * 0.0024; }; M.alDejar = () => M.capitan.levanta();
     hud.ficha({ titulo: 'La radio', texto: tactil ? 'Desliza el dedo hasta que se cierre el ojo verde.' : 'Mueve el ratón, o usa A y D, hasta que se cierre el ojo verde.', botones: [['Dejarlo', 'Q', () => M.capitan.levanta()]] });
     let ayuda = 0, dicho = 0, clic = X.d, antes = null;

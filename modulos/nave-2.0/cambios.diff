@@ -126,6 +126,15 @@
  }
 --- unificada/capa.js
 +++ unificada/capa.js
+@@ -10,7 +10,7 @@
+ import AudioNave from '../modulos/audio-nave/audio-nave.js';
+ import { crearAudio, vigilarBoton } from './audio.js';
+ import { catalogo as planetas } from './planetas.js';
+-import { crearHud, crearCarga, crearBarraTactil, crearListaSalas, vigilarVolver, vigilarLogros } from './hud.js';
++import { crearHud, crearCarga, crearBarraTactil, crearListaSalas, vigilarVolver, vigilarLogros, otroPulgar } from './hud.js';
+ import { crearPausa, botonPlano, ajustesSonido, listaControles } from './pausa.js';
+ import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre, enlaceDe } from './enlaces.js';
+ import { vigilarUniverso } from './universo-extra.js';
 @@ -29,7 +29,7 @@
  import { vigilarApagones } from './apagon.js';
  import EXTENSIONES from './extensiones.js';
@@ -135,6 +144,15 @@
  const PRE = 'malkevnia:';
  
  export default async function capa(N) {
+@@ -52,7 +52,7 @@
+   const derivar = (ev, d) => { if (nativos.has(ev)) return; imitando = true; try { bus.emit(ev, d); } finally { imitando = false; } };
+ 
+   /* ---------- HUD, pausa y carga ---------- */
+-  const hud = crearHud(); vigilarVolver(bus); vigilarLogros(bus);
++  const hud = crearHud(); vigilarVolver(bus); vigilarLogros(bus); otroPulgar();
+   const pausa = crearPausa();
+   const carga = crearCarga({ alAvanzar: f => elEmbarque()?.avance(f) });
+ 
 @@ -261,7 +261,7 @@
        try { await inst?.dispose?.(); } catch (e) { console.warn(e); }
        wrap.remove(); N.setAway?.(false);
@@ -165,6 +183,59 @@
 +  { id: 'historia', nombre: 'Registros del pasillo', entrada: '../modulos/historia/montaje.js' },
  ];
  export default extensiones;
+--- unificada/hud.js
++++ unificada/hud.js
+@@ -157,6 +157,50 @@
+   document.addEventListener('focusin', e => { if (e.target.closest?.('[role=dialog],dialog,#panel,#pause')) apartar(++vez, 3); });
+ }
+ 
++/**
++ * Con un pulgar en la palanca, ningún navegador da `click` al toque del otro, y casi todo lo que se pulsa andando (el plano, la pausa,
++ * el reloj, los logros, el sonido) solo escucha eso: no hacía nada hasta soltar la palanca. Aquí se le da, también en los viajes y con las
++ * reglas de uno de verdad, para que nada se pulse dos veces:
++ *   - lleva `detail` a 1, como cualquier toque. Los botones que ya responden al apoyar el dedo (los de controles-moviles, los de las
++ *     recreativas) solo hacen caso al clic del teclado, que lleva 0;
++ *   - si alguien ha anulado el toque no hay clic, y si otro se ha adelantado a darlo (la historia, con los suyos), tampoco;
++ *   - dos dedos que se posan a la vez son un pellizco: hace falta que el primero lleve ya un momento. En un lienzo, nunca.
++ */
++export function otroPulgar() {
++  const MANDOS = 'button,a[href],summary,label,input,[role=button],[role=tab],[role=switch]', SUYOS = 'canvas,select,textarea,input:not([type=checkbox],[type=radio],[type=button])';   // SUYOS: los que se entienden solos con los dedos
++  const apoyados = new Map(), vivos = new Set(); let ult = null, mio = false;
++  const mando = n => {
++    if (n.closest(SUYOS)) return null; const b = n.closest(MANDOS); if (b) return b; if (getComputedStyle(n).cursor !== 'pointer') return null;
++    while (n.parentElement && getComputedStyle(n.parentElement).cursor === 'pointer') n = n.parentElement; return n;
++  };
++  addEventListener('touchstart', e => {
++    // los que siguen puestos de antes. El que se posa ahora puede llevar el número de uno que ya se levantó
++    const nuevos = [...e.changedTouches].map(t => t.identifier), siguen = [...e.touches].map(t => t.identifier).filter(id => !nuevos.includes(id));
++    for (const id of apoyados.keys()) if (!siguen.includes(id)) apoyados.delete(id);
++    const andando = [...apoyados.values()].some(t => e.timeStamp - t > 150);
++    for (const { identifier: id, target: el, clientX: x, clientY: y } of e.changedTouches) {
++      apoyados.set(id, e.timeStamp); const b = andando && el instanceof Element ? mando(el) : null; if (!b) continue;
++      const q = { b, hecho: false }; vivos.add(q);
++      // se escucha en el propio elemento: si lo quitan de la página con el dedo encima, el final del toque ya no pasa por `window`
++      const fin = f => {
++        const u = [...f.changedTouches].find(u => u.identifier === id); if (!u) return; for (const n of ['touchend', 'touchcancel']) el.removeEventListener(n, fin, true);
++        const vale = f.type === 'touchend' && f.timeStamp - e.timeStamp < 900 && Math.hypot(u.clientX - x, u.clientY - y) < 24, { clientX, clientY } = u;
++        setTimeout(() => {
++          vivos.delete(q); if (!vale || q.hecho || e.defaultPrevented || f.defaultPrevented || !b.isConnected || b.disabled) return;
++          mio = true; try { (el.isConnected ? el : b).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX, clientY })); } finally { mio = false; }
++          ult = { x: clientX, y: clientY, t: performance.now() };
++        });
++      };
++      for (const n of ['touchend', 'touchcancel']) el.addEventListener(n, fin, { capture: true, passive: true });
++    }
++  }, { capture: true, passive: true });
++  addEventListener('click', e => {
++    if (mio) return; for (const q of vivos) if (q.b.contains(e.target)) q.hecho = true;
++    // por si algún navegador sí lo diera, con retraso. Por el sitio y no por el botón: si al pulsarlo ha salido algo encima, caería ahí
++    if (e.isTrusted && e.detail && ult && performance.now() - ult.t < 400 && Math.hypot(e.clientX - ult.x, e.clientY - ult.y) < 24) { e.stopImmediatePropagation(); e.preventDefault(); }
++  }, true);
++}
++
+ /** Botones de arriba a la derecha en pantallas táctiles: sin teclado no hay M ni Esc para el plano y la pausa. */
+ export function crearBarraTactil({ plano, menu }) {
+   const nav = document.createElement('div'); nav.id = 'mk-barra'; nav.hidden = true;
 --- unificada/paneles.js
 +++ unificada/paneles.js
 @@ -52,7 +52,7 @@

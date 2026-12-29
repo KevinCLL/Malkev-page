@@ -2,7 +2,7 @@
 //   new Sonido({ ctx, salida })   ctx: el AudioContext de la nave (o uno propio en una página suelta); salida: a dónde va (el bus de la nave)
 const lim = (x, a, b) => Math.min(b, Math.max(a, x)), azar = (a, b) => a + Math.random() * (b - a);
 // por tipo de superficie (el orden de TIPOS, en detalle.js): qué suena al pisar
-const PISADAS = ['suela', 'piedra', 'metal', 'madera', 'tela', 'espuma', 'hielo', 'papel', 'arena', 'vidrio', 'hierba', 'metal', 'arena', 'piedra', 'nieve', 'papel'];
+const PISADAS = ['suela', 'piedra', 'metal', 'madera', 'tela', 'espuma', 'hielo', 'papel', 'arena', 'vidrio', 'hierba', 'metal', 'arena', 'piedra', 'nieve', 'papel', 'tela'];
 
 export class Sonido {
   constructor({ ctx = null, salida = null, crear = null } = {}) { this.crear = crear; this.fuera = salida; this.fuentes = new Set(); this.oido = { x: 0, y: 0, z: 0, yaw: 0 }; this.volumen = 1; this.mudo = false; this.t = 0; if (ctx) this._monta(ctx, salida); }

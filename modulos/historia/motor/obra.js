@@ -10,7 +10,7 @@ export const PALETA = {
   casco: { tipo: 'chapa', color: '#cdc6e2', rugosidad: 0.46, metal: 0.2 }, 'casco-oscuro': { tipo: 'chapa', color: '#3a3054', rugosidad: 0.5, metal: 0.35 }, mamparo: { tipo: 'chapa', color: '#6d6390', rugosidad: 0.55, metal: 0.15 },
   acero: { tipo: 'chapa', color: '#a9a6b8', rugosidad: 0.36, metal: 0.9 }, 'latón': { tipo: 'latón', color: '#b08a4a', rugosidad: 0.32, metal: 0.95 }, cobre: { tipo: 'latón', color: '#b4694a', rugosidad: 0.34, metal: 0.95 }, goma: { tipo: 'liso', color: '#1d1a28', rugosidad: 0.85 },
   madera: { tipo: 'madera', color: '#8a5f43', rugosidad: 0.62 }, 'madera-clara': { tipo: 'madera', color: '#c49a6c', rugosidad: 0.6 }, 'madera-oscura': { tipo: 'madera', color: '#4d3329', rugosidad: 0.55 },
-  tela: { tipo: 'tela', color: '#7a5fb0', rugosidad: 0.95 }, lana: { tipo: 'tela', color: '#e8dcc6', rugosidad: 1 }, cuero: { tipo: 'planta', color: '#5a3a30', rugosidad: 0.6 }, papel: { tipo: 'papel', color: '#efe6d2', rugosidad: 0.92, translucido: 0.3 },
+  tela: { tipo: 'tela', color: '#7a5fb0', rugosidad: 0.95 }, lana: { tipo: 'tela', color: '#e8dcc6', rugosidad: 1 }, cuero: { tipo: 'cuero', color: '#5a3a30', rugosidad: 0.55 }, papel: { tipo: 'papel', color: '#efe6d2', rugosidad: 0.92, translucido: 0.3 },
   roca: { tipo: 'roca', color: '#6f667f', rugosidad: 0.92 }, tierra: { tipo: 'tierra', color: '#5b4a5e', rugosidad: 0.98 }, arena: { tipo: 'arena', color: '#c9b3d6', rugosidad: 0.98 }, hielo: { tipo: 'hielo', color: '#d6ecff', rugosidad: 0.18, translucido: 0.4 }, nieve: { tipo: 'nieve', color: '#eef2ff', rugosidad: 0.8 },
 };
 
@@ -84,7 +84,7 @@ export class Tejido {
     const m = P.length / 3, v0 = this.vertices, i0 = this.idx.n, c = this.col, a = this.mat; for (const [t, k] of [[this.pos, 3], [this.nor, 3], [c, 4], [a, 4], [this.pie, 2], [this.uv, 2], [this.tras, 1]]) t.hazSitio(m * k);
     this.pos.a.set(P, this.pos.n); this.pos.n += m * 3; this.nor.a.set(N, this.nor.n); this.nor.n += m * 3;
     const fn = typeof mt.color === 'function', gc = g.color && P.length === n * 3 ? g.color : null; let lc = fn ? null : lineal(mt.color);
-    const marca = mt.t | ((mt.g || 0) << 4), rug = Math.round(Math.min(1, Math.max(0, mt.rugosidad)) * 255), met = Math.round(mt.metal * 255), bri = Math.round(Math.min(4, mt.brillo) / 4 * 255), op = Math.round(mt.opacidad * 255), tr = Math.round(mt.translucido * 255);
+    const marca = mt.t | ((mt.g || 0) << 5), rug = Math.round(Math.min(1, Math.max(0, mt.rugosidad)) * 255), met = Math.round(mt.metal * 255), bri = Math.round(Math.min(4, mt.brillo) / 4 * 255), op = Math.round(mt.opacidad * 255), tr = Math.round(mt.translucido * 255);
     const [lx, ly, lw, lh] = mt.lamina?.sitio || [0.5, 0.5, 0, 0];
     for (let i = 0; i < m; i++) {
       if (fn) lc = lineal(mt.color(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2]));
@@ -119,7 +119,7 @@ export class Obra {
   grupo(g = 'base') { let i = this.grupos.indexOf(g); if (i < 0) { if (this.grupos.length >= 4) throw new Error(`no caben más de 4 grupos de luz: «${g}»`); i = this.grupos.push(g) - 1; } return i; }
   pieza(geo, m, op = {}) { const mt = material(m); mt.g = this.grupo(mt.grupo); this.piezas.push({ geo, mt, M: matriz(op.en), zona: op.zona || '', choca: op.choca ?? true, fino: op.fino, sombra: op.sombra ?? true, vidrio: op.vidrio ?? mt.opacidad < 1, movil: op.movil ?? null, local: op.local ?? null }); }
   cristal(geo, op = {}) { const mt = material({ tipo: 'vidrio', color: '#dff2ff', rugosidad: 0.06, opacidad: 0.12, ...op, lamina: op.lamina }); mt.g = this.grupo(mt.grupo); this.piezas.push({ geo, mt, M: matriz(op.en), zona: op.zona || '', choca: op.choca ?? true, fino: op.fino, sombra: false, vidrio: true, movil: null, local: null }); }
-  choque(geo, op = {}) { this._choca(geo, matriz(op.en), op.suelo ?? 0); }
+  choque(geo, op = {}) { this._choca(geo, matriz(op.en), geo.userData?.valla ? 255 : op.suelo ?? 0); }   // 255: una valla (formas.js), que solo se toca por dentro
   _choca(geo, M, suelo) {
     const p = geo.attributes.position, I = geo.index?.array, n = I ? I.length : p.count, t = this.choques, s = this.suelos; t.hazSitio(n * 3); s.hazSitio(n / 3);
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, I ? I[i] : i).applyMatrix4(M); t.a[t.n++] = v.x; t.a[t.n++] = v.y; t.a[t.n++] = v.z; } for (let i = 0; i < n / 3; i++) s.a[s.n++] = suelo;
