@@ -1,0 +1,99 @@
+// forma.js · El núcleo del cometa: dos bultos de hielo y polvo pegados por el cuello, cuatrocientos metros de punta a punta.
+// Solo números. La superficie es una distancia al centro para cada dirección, guardada en las seis caras de un cubo: así se le puede dar la vuelta andando y nada se cae.
+// Ejes: +Y es arriba en la entrada y −Z va hacia el otro bulto. El sol da vueltas alrededor del eje X: sale por −Z, pasa por encima y se pone por +Z.
+import { dado } from '../ceniza/relieve.js';
+
+export const Q = 256, M = Q + 1, A = [0, 0, 85], RA = 120, B = [0, 10, -95], RB = 100, G = 0.196;
+const lim = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, suave = (a, b, x) => { const t = lim((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mez = (a, b, t) => a + (b - a) * t;
+
+// ——— ruido de gradiente en tres dimensiones ———
+const PE = new Uint8Array(1024), GR = new Float32Array(768); { const r = dado(1004); for (let i = 0; i < 256; i++) { PE[i] = i; const z = r() * 2 - 1, a = r() * 6.2831853, q = Math.sqrt(1 - z * z); GR[i * 3] = q * Math.cos(a) * 1.55; GR[i * 3 + 1] = q * Math.sin(a) * 1.55; GR[i * 3 + 2] = z * 1.55; } for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)), t = PE[i]; PE[i] = PE[j]; PE[j] = t; } for (let i = 256; i < 1024; i++) PE[i] = PE[i & 255]; }
+export function ruido3(x, y, z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = x - i, v = y - j, w = z - k, U = u * u * u * (u * (u * 6 - 15) + 10), V = v * v * v * (v * (v * 6 - 15) + 10), W = w * w * w * (w * (w * 6 - 15) + 10), a = PE[i & 255] + (j & 255), b = PE[(i & 255) + 1] + (j & 255), K = k & 255;
+  const g = (h, x, y, z) => { h = PE[h] * 3; return GR[h] * x + GR[h + 1] * y + GR[h + 2] * z; }, aa = PE[a] + K, ab = PE[a + 1] + K, ba = PE[b] + K, bb = PE[b + 1] + K;
+  const p = g(aa, u, v, w), q = g(ba, u - 1, v, w), r = g(ab, u, v - 1, w), s = g(bb, u - 1, v - 1, w), P = g(aa + 1, u, v, w - 1), R = g(ba + 1, u - 1, v, w - 1), S = g(ab + 1, u, v - 1, w - 1), T = g(bb + 1, u - 1, v - 1, w - 1), e = p + (q - p) * U, f = r + (s - r) * U, m = P + (R - P) * U, n = S + (T - S) * U, c = e + (f - e) * V; return c + (m + (n - m) * V - c) * W;
+}
+
+// ——— hacia dónde se cae: lo que tiran los dos bultos ———
+const KA = RA ** 3, KB = RB ** 3;
+/** Deja en `s` la vertical (hacia arriba) en un punto. */
+export function vertical(x, y, z, s = [0, 1, 0]) { const ax = x - A[0], ay = y - A[1], az = z - A[2], bx = x - B[0], by = y - B[1], bz = z - B[2], a = KA / Math.pow(ax * ax + ay * ay + az * az + 900, 1.5), b = KB / Math.pow(bx * bx + by * by + bz * bz + 900, 1.5), X = ax * a + bx * b, Y = ay * a + by * b, Z = az * a + bz * b, l = 1 / Math.hypot(X, Y, Z); s[0] = X * l; s[1] = Y * l; s[2] = Z * l; return s; }
+export const hondura = (x, y, z) => KA / Math.sqrt((x - A[0]) ** 2 + (y - A[1]) ** 2 + (z - A[2]) ** 2 + 900) + KB / Math.sqrt((x - B[0]) ** 2 + (y - B[1]) ** 2 + (z - B[2]) ** 2 + 900);
+
+// ——— la superficie ———
+const AA = A[0] ** 2 + A[1] ** 2 + A[2] ** 2 - RA * RA, BB = B[0] ** 2 + B[1] ** 2 + B[2] ** 2 - RB * RB;
+/** Los dos bultos lisos, soldados. */
+export function bultos(x, y, z) { const a = x * A[0] + y * A[1] + z * A[2], b = x * B[0] + y * B[1] + z * B[2], s = a + Math.sqrt(a * a - AA), t = b + Math.sqrt(b * b - BB), k = Math.max(26 - Math.abs(s - t), 0); return Math.max(s, t) + k * k / 104; }
+/** Las lomas grandes, con sus escalones. */
+function lomas(X, Y, Z) { const a = 6.2 * ruido3(X / 61 + 3.1, Y / 61, Z / 61) + 2.7 * ruido3(X / 27, Y / 27 + 9.4, Z / 27), m = suave(0.0, 0.34, ruido3(X / 71 + 7.7, Y / 71, Z / 71 + 2.2)); if (m < 0.001) return a; const T = 3.3, q = a / T, i = Math.floor(q); return mez(a, T * (i + suave(0.02, 0.2, q - i) + 0.12 * (q - i)), m); }
+const PLANOS = [], POZOS = [];
+/** Punto del suelo (sin lo menudo) en la dirección que va de `c` hacia (x, y, z). */
+function ancla(c, x, y, z) { let px = c[0] + x, py = c[1] + y, pz = c[2] + z, l = Math.hypot(px, py, pz); px /= l; py /= l; pz /= l; const r0 = bultos(px, py, pz), r = r0 + lomas(px * r0, py * r0, pz * r0); return [px * r, py * r, pz * r]; }
+const plano = (id, p, r, w, baja = 0) => { const u = vertical(...p); for (let k = 0; k < 3; k++) p[k] -= u[k] * baja; PLANOS.push({ id, p, u, r, w, k: p[0] * u[0] + p[1] * u[1] + p[2] * u[2] }); return p; };
+{ // la entrada: donde caer es caer hacia −Y exactamente
+  let a = 0, b = 0.6; for (let i = 0; i < 40; i++) { const m = (a + b) / 2, p = ancla(A, 0, RA * Math.cos(m), -RA * Math.sin(m)); if (vertical(...p)[2] > 0) a = m; else b = m; } const m = (a + b) / 2; plano('entrada', ancla(A, 0, RA * Math.cos(m), -RA * Math.sin(m)), 6.5, 11);
+}
+/** Centro del cometa, en el mundo: la entrada cae en el origen. */
+export const CENTRO = PLANOS[0].p.map(v => -v);
+plano('charca', ancla([0, 0, -17], 14, 63, 2), 10.5, 5, 1.6); plano('cresta', ancla(B, -26, 96, -8), 3.2, 6, -1.2); plano('punta', ancla(B, 6, 14, -99), 4.2, 7); plano('alba', ancla(B, 97, 6, 24), 5, 7);
+// los pozos de los géiseres: [id, dirección desde el bulto, radio, hondura, hacia dónde sopla]
+for (const [id, c, d, r, h] of [['campo1', A, [31, 101, -56], 5.6, 3.6], ['campo2', A, [49, 88, -64], 4.2, 2.8], ['campo3', A, [22, 90, -76], 4.8, 3.2], ['campo4', A, [58, 98, -38], 3.6, 2.4], ['campo5', A, [44, 76, -81], 3.8, 2.6], ['campo6', A, [12, 104, -58], 3.2, 2.0], ['cuello', [0, 0, -17], [-17, 60, -12], 4.6, 3.0], ['cima', B, [30, 92, -22], 4.8, 3.2], ['proa', B, [-34, 40, -84], 5.2, 3.4], ['orilla', B, [91, 26, 22], 4.4, 2.8]]) { const p = ancla(c, ...d); POZOS.push({ id, p, u: vertical(...p), r, h }); }
+/** Distancia al centro en una dirección, con todo. `sal`, si se da, recibe [polvo 0..1, hielo 0..1]. */
+export function talla(x, y, z, sal = null) {
+  const r0 = bultos(x, y, z), X = x * r0, Y = y * r0, Z = z * r0; let a = lomas(X, Y, Z); const hon = suave(20900, 22900, hondura(X, Y, Z)), n1 = ruido3(X / 43 + 5.5, Y / 43, Z / 43), polvo = lim(suave(-0.12, 0.30, n1) * 0.75 + hon * 0.6), q = 1 - polvo * 0.93;
+  const c = ruido3(X / 12.5, Y / 12.5, Z / 12.5 + 4), e = ruido3(X / 5.1 + 2, Y / 5.1, Z / 5.1); let r = r0 + a + q * ((Math.abs(c) - 0.24) * 2.6 + 0.55 * e) + (1 - q) * 0.10 * e, hielo = 0;
+  for (const P of POZOS) { const dx = X + x * a - P.p[0], dy = Y + y * a - P.p[1], dz = Z + z * a - P.p[2], s = Math.sqrt(dx * dx + dy * dy + dz * dz) / P.r; if (s > 2.2) continue; const w = s + 0.10 * e; r += -P.h * (1 - suave(0.55, 0.96, w)) + 0.55 * suave(0.75, 1.06, w) * (1 - suave(1.1, 2.1, w)) - P.h * 0.35 * (1 - suave(0, 0.26, w)); hielo = Math.max(hielo, 1 - suave(0.62, 1.12, w)); }
+  let llano = 0; for (const P of PLANOS) { const co = x * P.u[0] + y * P.u[1] + z * P.u[2]; if (co < 0.2) continue; const t = P.k / co, dx = x * t - P.p[0], dy = y * t - P.p[1], dz = z * t - P.p[2], s = Math.sqrt(dx * dx + dy * dy + dz * dz); if (s > P.r + P.w || t < 0) continue; const k = 1 - suave(P.r, P.r + P.w, s + (P.id === 'charca' ? 1.6 * e : 0)); r = mez(r, t + (P.id === 'charca' ? 0 : 0.05 * e), k); llano = Math.max(llano, k); if (P.id === 'charca') hielo = Math.max(hielo, suave(0.75, 0.97, k) * 2); }
+  if (sal) { sal[0] = Math.max(polvo * (1 - hielo), llano * (hielo > 0.5 ? 0 : 0.8)); sal[1] = hielo; } return r;
+}
+export { PLANOS, POZOS };
+
+// ——— las seis caras ———
+/** Dirección (sin normalizar) de un punto de la cara `f`, con s y t de −1 a 1, como las pide un cubo de OpenGL. */
+export function hacia(f, s, t, d) { switch (f) { case 0: d[0] = 1; d[1] = -t; d[2] = -s; break; case 1: d[0] = -1; d[1] = -t; d[2] = s; break; case 2: d[0] = s; d[1] = 1; d[2] = t; break; case 3: d[0] = s; d[1] = -1; d[2] = -t; break; case 4: d[0] = s; d[1] = -t; d[2] = 1; break; default: d[0] = -s; d[1] = -t; d[2] = -1; } return d; }
+/** Distancia al centro en cualquier dirección, entre las cuatro de alrededor. */
+export function radio(R, x, y, z) {
+  const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); let f, s, t, m; if (ax >= ay && ax >= az) { m = ax; if (x > 0) { f = 0; s = -z; } else { f = 1; s = z; } t = -y; } else if (ay >= az) { m = ay; s = x; if (y > 0) { f = 2; t = z; } else { f = 3; t = -z; } } else { m = az; t = -y; if (z > 0) { f = 4; s = x; } else { f = 5; s = -x; } }
+  const u = (s / m + 1) * 0.5 * Q, v = (t / m + 1) * 0.5 * Q, i = u >= Q ? Q - 1 : u | 0, j = v >= Q ? Q - 1 : v | 0, a = u - i, b = v - j, H = R[f], o = j * M + i; return (H[o] * (1 - a) + H[o + 1] * a) * (1 - b) + (H[o + M] * (1 - a) + H[o + M + 1] * a) * b;
+}
+export async function levantar(respiro = async () => {}) {
+  const R = [], T = [], d = [0, 0, 0], sal = [0, 0]; for (let f = 0; f < 6; f++) { const H = new Float32Array(M * M), C = new Float32Array(M * M * 2); for (let j = 0; j < M; j++) { for (let i = 0; i < M; i++) { hacia(f, i / Q * 2 - 1, j / Q * 2 - 1, d); const l = 1 / Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), o = j * M + i; H[o] = talla(d[0] * l, d[1] * l, d[2] * l, sal); C[o * 2] = sal[0]; C[o * 2 + 1] = sal[1]; } if (!(j & 7)) await respiro(); } R.push(H); T.push(C); } return { R, T };
+}
+
+/** Las normales en cada punto de la rejilla. */
+export async function normales(R, respiro = async () => {}) {
+  const N = [], d = [0, 0, 0], e = 2 / Q, p = new Float32Array(12); for (let f = 0; f < 6; f++) { const H = R[f], n = new Float32Array(M * M * 3); for (let j = 0; j < M; j++) { for (let i = 0; i < M; i++) {
+    const s = i * e - 1, t = j * e - 1, dentro = i > 0 && j > 0 && i < Q && j < Q; for (let k = 0; k < 4; k++) { const di = k === 0 ? -1 : k === 1 ? 1 : 0, dj = k === 2 ? -1 : k === 3 ? 1 : 0; hacia(f, s + di * e, t + dj * e, d); const l = 1 / Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), r = dentro ? H[(j + dj) * M + i + di] : radio(R, d[0], d[1], d[2]); p[k * 3] = d[0] * l * r; p[k * 3 + 1] = d[1] * l * r; p[k * 3 + 2] = d[2] * l * r; }
+    const ax = p[3] - p[0], ay = p[4] - p[1], az = p[5] - p[2], bx = p[9] - p[6], by = p[10] - p[7], bz = p[11] - p[8]; let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; hacia(f, s, t, d); const g = (x * d[0] + y * d[1] + z * d[2] < 0 ? -1 : 1) / (Math.hypot(x, y, z) || 1), o = (j * M + i) * 3; n[o] = x * g; n[o + 1] = y * g; n[o + 2] = z * g;
+  } if (!(j & 15)) await respiro(); } N.push(n); } return N;
+}
+
+/** Cuándo le sale y cuándo se le pone el sol a cada punto: la mitad del día (un vector unidad en el plano YZ) y media duración, en radianes. Con eso las sombras del relieve son exactas a cualquier hora. */
+export async function dias(R, N, respiro = async () => {}) {
+  const D = [], d = [0, 0, 0], PASOS = [1.0, 1.5, 2.2, 3.2, 4.6, 6.6, 9.4, 13.4, 19, 27, 38, 54, 76, 107, 150, 205]; for (let f = 0; f < 6; f++) { const H = R[f], n = N[f], S = new Float32Array(M * M * 4); for (let j = 0; j < M; j++) { for (let i = 0; i < M; i++) {
+    hacia(f, i / Q * 2 - 1, j / Q * 2 - 1, d); const l = 1 / Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), o = j * M + i, r = H[o] + 0.05, x = d[0] * l * r, y = d[1] * l * r, z = d[2] * l * r; let uy = n[o * 3 + 1] * 0.55 + d[1] * l * 0.45, uz = n[o * 3 + 2] * 0.55 + d[2] * l * 0.45; const m = Math.hypot(uy, uz) || 1; uy /= m; uz /= m; const ey = -uz, ez = uy, W = [0, 0];
+    for (let k = 0; k < 2; k++) { const g = k ? -1 : 1; let t = -1e3; for (const s of PASOS) { const Y = y + ey * s * g, Z = z + ez * s * g, L = Math.sqrt(x * x + Y * Y + Z * Z), q = radio(R, x, Y, Z) / L, vy = Y * q - y, vz = Z * q - z, a = vy * uy + vz * uz, b = (vy * ey + vz * ez) * g; if (b > 0.2) { const T = a / b; if (T > t) t = T; } } W[k] = Math.atan(t); }
+    // W: lo que se levanta el horizonte a cada lado. El sol va de −Z hacia +Y: la fase crece
+    const fu = Math.atan2(uy, -uz), signo = ey * Math.cos(fu) + ez * Math.sin(fu) > 0 ? 1 : -1, mas = signo > 0 ? W[0] : W[1], menos = signo > 0 ? W[1] : W[0], medio = fu + (menos - mas) / 2, w = Math.PI / 2 - (mas + menos) / 2; S[o * 4] = Math.cos(medio); S[o * 4 + 1] = Math.sin(medio); S[o * 4 + 2] = w; S[o * 4 + 3] = 1 - lim((W[0] + W[1]) / 2.4 + 0.05);
+  } if (!(j & 7)) await respiro(); } D.push(S); } return D;
+}
+
+/** Malla con más triángulos donde hace falta, hasta `tope`. Los bordes de las caras van enteros para que casen. Devuelve, por cada trozo, sus puntos y sus triángulos, ya en el mundo. */
+export async function mallar(R, tope = 170000, corte = 5, respiro = async () => {}) {
+  const Es = [], T = Q * Q * 2 - 2, P0 = T - Q * Q, X = new Float32Array(M * M * 3), d = [0, 0, 0], puntos = []; for (let f = 0; f < 6; f++) {
+    const H = R[f], E = new Float32Array(M * M), V = new Float32Array(M * M * 3); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { hacia(f, i / Q * 2 - 1, j / Q * 2 - 1, d); const o = j * M + i, r = H[o] / Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); V[o * 3] = d[0] * r; V[o * 3 + 1] = d[1] * r; V[o * 3 + 2] = d[2] * r; if (i === 0 || j === 0 || i === Q || j === Q) E[o] = 1e6; } puntos.push(V); await respiro();
+    for (let i = T - 1; i >= 0; i--) {
+      let id = i + 2, ax = 0, ay = 0, bx = 0, by = 0, cx = 0, cy = 0; if (id & 1) { bx = by = cx = Q; } else { ax = ay = cy = Q; }
+      while ((id >>= 1) > 1) { const mx = (ax + bx) >> 1, my = (ay + by) >> 1; if (id & 1) { bx = ax; by = ay; ax = cx; ay = cy; } else { ax = bx; ay = by; bx = cx; by = cy; } cx = mx; cy = my; }
+      const mx = (ax + bx) >> 1, my = (ay + by) >> 1, kx = mx + my - ay, ky = my + ax - mx, m = my * M + mx, a = (ay * M + ax) * 3, b = (by * M + bx) * 3, qx = (V[a] + V[b]) / 2, qy = (V[a + 1] + V[b + 1]) / 2, qz = (V[a + 2] + V[b + 2]) / 2, e = Math.abs(Math.sqrt(qx * qx + qy * qy + qz * qz) - radio(R, qx, qy, qz)); if (e > E[m]) E[m] = e;
+      if (i < P0) { const l = ((ay + ky) >> 1) * M + ((ax + kx) >> 1), r = ((by + ky) >> 1) * M + ((bx + kx) >> 1); if (E[l] > E[m]) E[m] = E[l]; if (E[r] > E[m]) E[m] = E[r]; } if (!(i & 32767)) await respiro();
+    } Es.push(E);
+  }
+  const corre = (f, umbral, hoja) => { const E = Es[f], pila = [0, 0, Q, Q, Q, 0, Q, Q, 0, 0, 0, Q]; let n = 0; while (pila.length) { const cy = pila.pop(), cx = pila.pop(), by = pila.pop(), bx = pila.pop(), ay = pila.pop(), ax = pila.pop(), mx = (ax + bx) >> 1, my = (ay + by) >> 1; if (Math.abs(ax - cx) + Math.abs(ay - cy) > 1 && E[my * M + mx] > umbral) pila.push(cx, cy, ax, ay, mx, my, bx, by, cx, cy, mx, my); else { n++; if (hoja) hoja(ax, ay, bx, by, cx, cy); } } return n; };
+  let umbral = 0.05; for (let k = 0; k < 14; k++) { let n = 0; for (let f = 0; f < 6; f++) n += corre(f, umbral, null); await respiro(); if (n <= tope) break; umbral *= 1.22; }
+  const trozos = [], w = Q / corte; for (let f = 0; f < 6; f++) {
+    const V = puntos[f], L = Array.from({ length: corte * corte }, () => ({ P: [], I: [], de: new Map() })); corre(f, umbral, (ax, ay, bx, by, cx, cy) => { const t = L[Math.min(corte - 1, Math.floor((ay + by + cy) / 3 / w)) * corte + Math.min(corte - 1, Math.floor((ax + bx + cx) / 3 / w))], v = (x, y) => { const o = y * M + x; let k = t.de.get(o); if (k === undefined) { k = t.P.length / 3; t.de.set(o, k); t.P.push(V[o * 3] + CENTRO[0], V[o * 3 + 1] + CENTRO[1], V[o * 3 + 2] + CENTRO[2]); } return k; }; t.I.push(v(ax, ay), v(bx, by), v(cx, cy)); });
+    // que miren hacia fuera
+    for (const t of L) { const P = t.P, I = t.I; if (I.length) { const a = I[0] * 3, b = I[1] * 3, c = I[2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2]; if ((uy * vz - uz * vy) * (P[a] - CENTRO[0]) + (uz * vx - ux * vz) * (P[a + 1] - CENTRO[1]) + (ux * vy - uy * vx) * (P[a + 2] - CENTRO[2]) < 0) for (let i = 0; i < I.length; i += 3) { const s = I[i]; I[i] = I[i + 1]; I[i + 1] = s; } } delete t.de; trozos.push(t); } await respiro();
+  } return { trozos, umbral };
+}
