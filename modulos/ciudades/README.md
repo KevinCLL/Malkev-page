@@ -37,8 +37,10 @@ Tarda unos dos minutos y medio. Hay que repetirlo si cambia la geometría, un co
 - Puntos: `sonda` (mirador), `hueco` (el sitio vacío de la carta), `vecinos` (seis puntos de la calle), `silla` (la del capitán en la Mesa Larga), `asamblea`, `nave`.
 - `piezas.visores` (también por nombre: `.verdanza`, `.anillo`, `.luna`): `yaw`, `pitch`, `libre`, `usando`, `dir()`, `apunta(yaw, pitch, seg)`, `hacia(punto)` y `pivote`. `piezas.visores.suelta()` aparta el ojo. Con `libre = false`, ese visor no se puede usar.
 - `piezas.trazos`: hasta cuatro rayas de luz sobre la carta del suelo. `pon(i, desde, hasta, k, ancho)` y `luz(i, k)`.
-- `piezas.asamblea`: `votos`, `abre`, `vota(i)`, `cae(i, desde)`. `piezas.tablero`: la partida de la Mesa Larga.
+- `piezas.asamblea`: `votos`, `abre`, `vota(i)`, `cae(i, desde)`. `piezas.tablero`: la partida de la Mesa Larga. Con `asamblea.abierta = false` no se puede votar; `responde(i)` recibe el voto de quien visita y `suelo(x, z)` da la altura de las gradas.
 - `piezas.vecinos.<nombre>`: `habla(seg)`, `mira(punto)`, `inclina(0…1)`, `pos`. `piezas.pausa(k, seg)` tapa los soles; `piezas.esperaPausa()` hace la merienda entera. `piezas.calla(1)` deja la ciudad en silencio y `calla(0)` la devuelve.
+- `arbol.callado = true` quita su «Saludar a…» mientras un capítulo lo hace hablar, y `arbol.quedo = true` lo para donde está. `piezas.vivero` son los cinco de la escuela y el charco; `piezas.bandos`, los cuatro de la Mesa Larga. Con `piezas.sinPausa = true`, el quiosco no puede empezar una pausa por su cuenta.
+- `corona/hojas.js`: montones que se apartan, hojas que vuelan hasta la mano y una lluvia de votos, en una sola malla. `corona/atrezo.js`: el guante, la pieza, el sombrero, el barquito, el taburete y el lápiz sobre la carta. Los pone el capítulo 13, no el sitio.
 - Sucesos: `visor {id, yaw, pitch, abre?, fin?}`, `voto`, `jugada`, `marcador`, `silla`, `pausa {empieza}`, `saludo`, `medirse`, `riego`, `brotes`, `ducha`, `ascensor`.
 
 ## Trampas
@@ -47,7 +49,8 @@ Tarda unos dos minutos y medio. Hay que repetirlo si cambia la geometría, un co
 - Una cuerda que se estira escalando el móvil sale plana. Para eso está `comun/cabos.js`.
 - Con la espuma blanca, la luz rebota tanto que los interiores quedan planos: paredes a 0,45 y lámparas a la mitad.
 - Las funciones de color reciben coordenadas del mundo, no de la pieza.
-- `S.asiento({ mira })` quiere un `Vector3`. Con una lista, la mirada sale NaN y la pantalla se queda negra al sentarse.
+- El `brillo` de `S.sonido.musica` va en hercios (unos 560): con 0,4 no se oye nada.
+- El papel de la Corona va casi lleno. `comun/pliego.js` pinta las láminas grandes al 86 % para que quepan las de la sonda y el recuerdo de cada capítulo.
 - Lo que se usa y está metido en su propia caja de choque (un tiesto, un pedestal) necesita `atraves: true`, o no hay forma de apuntarle.
 - Dos piezas con el mismo contorno y distinto número de lados se cortan en dientes de sierra. Una, cinco centímetros mayor.
 - Una pared donde se corta el sol va en cuadros iguales (`pasadizo({ paso: 0.13 })`): con triángulos al azar, la sombra sale a escalones.
