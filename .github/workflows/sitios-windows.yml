@@ -1,5 +1,5 @@
 # Todos los sitios de la historia, abiertos en un Windows: qué programas no enlazan con Direct3D, cuánto tarda en prepararse cada uno y una foto en cada dirección (modulos/pecios/dev/medidas/windows/sitios.mjs).
-# Solo corre en esta rama, y solo al tocar ese guion o este fichero. No publica nada.
+# Solo corre en esta rama, y solo al tocar esa carpeta o este fichero: con [sitios] en el mensaje abre los sitios; con [aperturas], mide cuánto tarda en abrirse cada capítulo con el motor de siempre y con el parche de esa carpeta, por turnos. No publica nada.
 name: Los sitios en Windows
 on:
   push:
@@ -12,6 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   abrir:
+    if: contains(github.event.head_commit.message, '[sitios]')
     name: ${{ matrix.que }}
     strategy:
       fail-fast: false
@@ -78,5 +79,66 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: sitios-${{ matrix.que }}
+          path: salida
+          retention-days: 2
+  aperturas:
+    if: contains(github.event.head_commit.message, '[aperturas]')
+    name: abrir ${{ matrix.que }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { que: a, lista: 'vigia,nana,linterna,farolillo' }
+          - { que: b, lista: 'cuarto,duermevela,sextante' }
+          - { que: c, lista: 'viaje,marea,lirio,grulla,polilla' }
+    runs-on: windows-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: modulos/pecios
+      - uses: actions/checkout@v7
+        with:
+          ref: fdde86fc88895f7bbee75e254f8cdebecebc341f
+          path: motor
+          sparse-checkout: modulos/historia
+      - uses: actions/checkout@v7
+        with:
+          ref: 1d833db7a658f0762c40c6925f1d0161d306dd48
+          path: ciudades
+          sparse-checkout: modulos/ciudades
+      # el cronómetro de las aperturas, del hilo que repasa la historia
+      - uses: actions/checkout@v7
+        with:
+          ref: 82d74e58de49faa54e34b2f78d665c51cf4043a9
+          path: repaso
+          sparse-checkout: modulos/historia/pruebas
+      - uses: actions/checkout@v7
+        with:
+          ref: 28b1346245e46bb8aa90603708d5764640512b4e
+          path: nave
+          sparse-checkout: |
+            web/modulos/nave-unificada/three
+            web/modulos/nave-unificada/letras
+            web/modulos/nave-unificada/modulos/controles-moviles
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: cp -r motor telon && (cd telon && patch -p1 < ../modulos/pecios/dev/medidas/windows/telon.diff)
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund --prefix repaso/modulos/historia/pruebas playwright@1.63.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: for v in 1 2; do for k in motor telon; do echo "== $k $v"; RAICES=$k,ciudades,.,nave/web/modulos/nave-unificada node repaso/modulos/historia/pruebas/aperturas.mjs salida/$k-$v alto "${{ matrix.lista }}"; done; done
+        env:
+          NAVEGADOR: chrome
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: aperturas-${{ matrix.que }}
           path: salida
           retention-days: 2
