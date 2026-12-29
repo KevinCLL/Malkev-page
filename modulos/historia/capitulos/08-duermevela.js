@@ -7,7 +7,7 @@ import { tubo } from '../motor/formas.js';
 import { crearRecuerdo, RECUERDOS } from '../historia/recuerdos.js';
 import { zarpa } from '../sitios/umbra/zarpa.js';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), NUNCA = new Promise(() => {}), hacia = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), nunca = () => new Promise(() => {}), hacia = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 /** Las siete cosas, por el orden de sus fichas, y dónde buscar la que falte. */
 const COSAS = ['farola', 'paraguas', 'puerta', 'vaso', 'escalera', 'telefono', 'cama'], DONDE = {
   farola: 'Con la Libélula a la espalda, la farola queda delante, a la derecha.', paraguas: 'Hay un paraguas abierto a la izquierda, pasada la primera duna.', puerta: 'A la derecha hay una puerta roja, de pie. Búscala de reojo.',
@@ -90,7 +90,7 @@ export const capitulo = {
       if (casa === 'nido') { enCama = false; gatoEn(SITIO, NIDO, 'tumba'); } else if (tinta || por === 'cama') { gatoEn(PIES, ALMOHADA, 'tumba'); enCama = true; } else if (gato.modo !== 'sigue' || gato.pos.distanceTo(capi.pos) > 4) { const m = capi.mira, l = Math.hypot(m.x, m.z) || 1, x = capi.pos.x - m.x / l * 1.1, z = capi.pos.z - m.z / l * 1.1; enCama = false; orden++; gato.en({ x, y: alto(x, z), z, ry: Math.atan2(m.x, m.z) }).sigue(true); }
     };
     async function escena(n, por) {
-      const va = () => n === vez && sonando(), hasta = f => C.hasta(() => !va() || f()).then(() => va() ? 0 : NUNCA), di = async (...l) => { for (let x of l) { if (!va()) return NUNCA; if (typeof x === 'function' && !(x = x())) continue; if (typeof x === 'number') await C.espera(x); else await C.decir(x[0], x[1], { espera: false, ...x[2] }); } return va() ? 0 : NUNCA; }, primera = !S.estado.tintero;
+      const va = () => n === vez && sonando(), hasta = f => C.hasta(() => !va() || f()).then(() => va() ? 0 : nunca()), di = async (...l) => { for (let x of l) { if (!va()) return NUNCA; if (typeof x === 'function' && !(x = x())) continue; if (typeof x === 'number') await C.espera(x); else await C.decir(x[0], x[1], { espera: false, ...x[2] }); } return va() ? 0 : NUNCA; }, primera = !S.estado.tintero;
       await C.espera(por === 'cama' ? 3.1 : 0.7); if (primera && est.noches < 2 && cama.tumbado) C.mira({ x: PIES.x, y: PIES.y + 0.34, z: PIES.z }, 1.7); if (est.vela) { fase = 'sola'; return di([GATO, 'Arriba no hay nadie. Está despierta. Qué poca seriedad.']); }
       const y0 = puntos.escalera.y, a = k => capi.pos.y > y0 + (CIMA.y - y0) * k; C.aparte(() => primera && est.noches < 2 ? di([GATO, 'Buenas noches, capitán. Aquí no hace falta traductor.'], 0.4, () => a(0.8) ? null : [lejos(), '¡Sube! La escalera está entera. La acabo de terminar.'], 0.3, () => a(0.25) ? null : [GATO, por === 'cama' ? 'Te sigo. O te espero arriba.' : 'Por la puerta. Eso también vale.']) : di([GATO, 'Buenas noches otra vez.'], 0.3, () => a(0.8) ? null : [lejos(), '¡Sube! Le he puesto un peldaño más.'])); await hasta(() => a(0.4)); if (primera) C.aparte(() => di(() => a(0.85) ? null : [lejos(), 'Pisa flojo, que está a lápiz.'])); await hasta(() => a(0.82) || a(0.45) && V().subVectors(gato.pos, S.camara.position).normalize().dot(capi.mira) < 0.25); gatoEn(MESA, VASO, 'sienta'); enCama = false; gato.mira(VASO);
       await hasta(() => a(0.985) && Math.hypot(capi.pos.x - CIMA.x, capi.pos.z - CIMA.z) < 1.05); fase = 'arriba'; C.aparte(() => C.vivo(sonda.encara(capi.pos, 0.9))); gato.mira(null);
