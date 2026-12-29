@@ -16,8 +16,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        en:   # los demás: { que: safari, maquina: ubuntu-latest, navegador: webkit }, { que: iphone, maquina: ubuntu-latest, navegador: webkit, mas: '--movil --ancho 390 --alto 760' }, { que: windows, maquina: windows-latest, navegador: chrome } y { que: safari-mac, maquina: macos-latest, navegador: webkit }
+        en:
+          - { que: safari, maquina: ubuntu-latest, navegador: webkit }
+          - { que: iphone, maquina: ubuntu-latest, navegador: webkit, mas: '--movil --ancho 390 --alto 760' }
           - { que: firefox, maquina: ubuntu-latest, navegador: firefox, ventana: 1 }   # sin tarjeta gráfica, Firefox solo tiene WebGL en una ventana
+          - { que: windows, maquina: windows-latest, navegador: chrome }
+          - { que: safari-mac, maquina: macos-latest, navegador: webkit }
     runs-on: ${{ matrix.en.maquina }}
     timeout-minutes: 35
     continue-on-error: true
@@ -34,7 +38,7 @@ jobs:
       # la historia, en la rama del hilo que la junta
       - uses: actions/checkout@v7
         with:
-          ref: 466c88f87aee068ee0f165f70e491a0fd6a69211
+          ref: 91ff2c8bd09ce42f506c04a809fb0b84fd59d074
           path: historia
           sparse-checkout: modulos/historia
       # la nave 1.9.9 ya construida
