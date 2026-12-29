@@ -17,8 +17,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { que: safari, navegador: webkit }
+          - { que: chrome-ventana, navegador: chrome, ventana: 1 }
           - { que: chrome, navegador: chrome }
+          - { que: safari, navegador: webkit }
+          - { que: chrome-ventana-otro, navegador: chrome, ventana: 1, cap: farolillo, guion: motor/modulos/historia/pruebas/c1-farolillo.js }   # otro sitio del mismo motor, para comparar
     runs-on: macos-latest
     timeout-minutes: 25
     continue-on-error: true
@@ -51,11 +53,14 @@ jobs:
         run: cd modulos/historia/pruebas && npx playwright install ${{ matrix.navegador }}
       - run: |
           node -e 'const fs=require("fs"); fs.writeFileSync("llegada.js", fs.readFileSync("modulos/historia/pruebas/c10-grulla.js","utf8").split("\n---\n")[0])'
-          node modulos/historia/pruebas/navegadores.mjs grulla llegada.js,modulos/historia/pruebas/c10-peso.js salida "&calidad=alto" || true
+          node modulos/historia/pruebas/navegadores.mjs ${{ matrix.cap || 'grulla' }} ${{ matrix.guion || 'llegada.js' }}${{ matrix.desglose && ',modulos/historia/pruebas/c10-peso.js' || '' }} salida "&calidad=alto" || true
         env:
           NAVEGADOR: ${{ matrix.navegador }}
           RAICES: .,motor,nave/web/modulos/nave-unificada
+          CON_VENTANA: ${{ matrix.ventana }}
           LIENZO: 1600x900
+          PESO: 1
+          VIVO: 1
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
