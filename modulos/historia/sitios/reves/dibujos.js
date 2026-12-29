@@ -93,7 +93,7 @@ export async function dibujar(S, vista) {
   T.dibuja({ ...tin, trazos: [circ(28, 121, 7.6, 20, 384)], ancho: 0.12 }); nota('volver con calma', 24, 111.4, 4, 0.95); T.dibuja({ ...tin, trazos: [circ(26, 158, 17.6, 0, 366), circ(26, 158, 18.3, 30, 392)], ancho: 0.13 }); nota('esto no debería existir', 44, 180, 6, 1.15);
   nota('aquí caen deseos', -14, 135, -4, 1.5); nota('y algún paraguas', -18, 131.8, 2, 1.05); T.pon(PARAGUAS(), { ...tin, x: -40, s: 134.4, e: 0.7, ang: 16, ancho: 0.12 }); T.pon(ROSA(), { ...tin, x: -60, s: 120.6, e: 0.72, ang: 24, ancho: 0.12 });
   nota('ya se nos ocurrirá', 16, 240, 0, 1.3); nota('Sigue al dorso', 8, 251.2, 0, 1.0); nota('Sigue al dorso', 50.6, 104.4, 0, 0.8, { alto: 0.8 });
-  T.texturas(); aguada(S, vista, M); densidades(S, T, vista); const u = vista.u; u.uRayas.value = T.tRayas; u.uCeldas.value = T.tCel; u.uAvance.value = T.tAv; u.uRayasT.value.set(T.W, T.H, T.m); vista.alPintar = r => { if (T.suben.length) T.sube(r); }; S.alAcabar(() => { for (const t of [T.tRayas, T.tCel, T.tAv, u.uDibujo.value, u.uAguada.value]) t.dispose(); }); return D;
+  T.texturas(); aguada(S, vista, M); densidades(S, T, vista); const u = vista.u; u.uRayas.value = T.tRayas; u.uPuntos.value = T.tPuntos; u.uCeldas.value = T.tCel; u.uAvance.value = T.tAv; u.uRayasT.value.set(T.W, T.H, T.m); vista.alPintar = r => { if (T.suben.length) T.sube(r); }; S.alAcabar(() => { for (const t of [T.tRayas, T.tPuntos, T.tCel, T.tAv, u.uDibujo.value, u.uAguada.value]) t.dispose(); }); return D;
 }
 /** Curvas de nivel de unas nieblas inventadas, por cuadrados que marchan. */
 function niveles(r, libre) {

@@ -10,11 +10,11 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), f = x => { const
 export const SOL = V3(0.24, -0.70, -0.67).normalize();
 
 export const PAPEL = /* glsl */`
-uniform mat4 uPanel[${NP}]; uniform vec3 uSolR, uSolC, uTras, uNoche, uDia, uOrilla; uniform highp sampler2DShadow uSombra; uniform mat4 uSombraM; uniform float uSombraT; uniform sampler2D uPapel;
-/** Cuánto sol llega a un punto de la hoja (0..1): cuatro miradas a la sombra. */
+uniform mat4 uPanel[${NP}]; uniform vec3 uSolR, uSolC, uTras, uNoche, uDia, uOrilla; uniform highp sampler2DShadow uSombra; uniform mat4 uSombraM; uniform float uSombraT; uniform int uMiras; uniform sampler2D uPapel;
+/** Cuánto sol llega a un punto de la hoja (0..1): unas cuantas miradas a la sombra (uMiras por lado), que pesan menos cuanto más lejos. */
 float sol(vec3 r){
-  vec3 p = (uSombraM*vec4(r, 1.)).xyz; float s = 0., en = step(0., p.x)*step(p.x, 1.)*step(0., p.y)*step(p.y, 1.);
-  for (int i = uCero; i < 4; i++) { vec2 o = vec2(float(i & 1), float(i >> 1)) - .5; s += textureLod(uSombra, vec3(p.xy + o*uSombraT*2.1, p.z), 0.); } return mix(1., s*.25, en);
+  vec3 p = (uSombraM*vec4(r, 1.)).xyz; float s = 0., t = 0., m = float(uMiras - 1)*.5, en = step(0., p.x)*step(p.x, 1.)*step(0., p.y)*step(p.y, 1.);
+  for (int i = uCero; i < uMiras*uMiras; i++) { vec2 o = vec2(float(i % uMiras), float(i / uMiras)) - m, w = m + 1. - abs(o); float k = w.x*w.y; s += k*textureLod(uSombra, vec3(p.xy + o*uSombraT*2., p.z), 0.); t += k; } return mix(1., s/t, en);
 }
 /** Lo que alumbra el cielo a una cara: de noche por el reverso, de día por el derecho. */
 vec3 cielo(vec3 n){ float k = clamp(n.y*.5 + .5, 0., 1.); return mix(uDia, uNoche, k*k*(3. - 2.*k)); }
@@ -116,9 +116,9 @@ const unPixel = (r, g, b) => { const t = new THREE.DataTexture(new Uint8Array([r
 
 /** Los uniform que comparten todos los dibujos de la hoja. */
 export class Vista {
-  constructor(S, hoja, mundo, { lado = 2048 } = {}) {
+  constructor(S, hoja, mundo, { lado = 2048, miras = 2 } = {}) {
     this.S = S; this.hoja = hoja; this.mundo = mundo; const u = value => ({ value }), n = PLIEGUES.length; this.sucia = true; this.echada = false; this.turno = 0; this.cada = 1; this.v = -1; this.lado = lado; this.puntas = TROZOS;
-    this.u = { ...S.uniformes, uPanel: u(hoja.M), uSolR: u(SOL.clone()), uSolC: u(V3(0.98, 0.83, 0.62)), uTras: u(V3(1.02, 0.60, 0.225)), uNoche: u(V3(0.080, 0.058, 0.178)), uDia: u(V3(0.155, 0.16, 0.215)), uOrilla: u(V3(0.17, 0.088, 0.062)), uFija: u(V3(-0.8, 0.1, 0.62).normalize()), uPapel: u(texturaPapel(S)), uDibujo: u(unPixel(0, 0, 0)), uAguada: u(unPixel(255, 255, 255)), uRayas: u(unPixel(0, 0, 0)), uCeldas: u(unPixel(0, 0, 0)), uAvance: u(unPixel(0, 0, 0)), uRayasT: u(V3(1, 1, 1)), uSombra: u(null), uSombraM: u(new THREE.Matrix4()), uSombraT: u(1 / lado), uAlMundo: u(new THREE.Matrix3()), uAHoja: u(new THREE.Matrix3()),
+    this.u = { ...S.uniformes, uPanel: u(hoja.M), uSolR: u(SOL.clone()), uSolC: u(V3(0.98, 0.83, 0.62)), uTras: u(V3(1.02, 0.60, 0.225)), uNoche: u(V3(0.080, 0.058, 0.178)), uDia: u(V3(0.155, 0.16, 0.215)), uOrilla: u(V3(0.17, 0.088, 0.062)), uFija: u(V3(-0.8, 0.1, 0.62).normalize()), uPapel: u(texturaPapel(S)), uDibujo: u(unPixel(0, 0, 0)), uAguada: u(unPixel(255, 255, 255)), uRayas: u(unPixel(0, 0, 0)), uPuntos: u(unPixel(0, 0, 0)), uCeldas: u(unPixel(0, 0, 0)), uAvance: u(unPixel(0, 0, 0)), uRayasT: u(V3(1, 1, 1)), uSombra: u(null), uSombraM: u(new THREE.Matrix4()), uSombraT: u(1 / lado), uMiras: u(miras), uAlMundo: u(new THREE.Matrix3()), uAHoja: u(new THREE.Matrix3()),
       uDobla: u(Array.from({ length: NP }, () => new THREE.Vector4())), uAncho: u(Array.from({ length: NP }, (_, i) => new THREE.Vector4(ANCHOS[Math.max(0, i - 1)], ANCHOS[Math.min(NP - 1, i + 1)], 0, 0))), uRaya: u(PLIEGUES.map(l => new THREE.Vector4(l.s, l.t, 1 / Math.hypot(1, l.t), 0))), uReb: u(Array.from({ length: NP * 2 }, () => V3())) }; void n;
     const dt = new THREE.DepthTexture(lado, lado, THREE.UnsignedIntType); dt.compareFunction = THREE.LessEqualCompare; dt.magFilter = dt.minFilter = THREE.LinearFilter; this.rt = new THREE.WebGLRenderTarget(lado, lado, { depthTexture: dt, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.u.uSombra.value = dt;
     this.camSol = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.escSol = new THREE.Scene(); this.escSol.matrixWorldAutoUpdate = true; this.luz = null;
