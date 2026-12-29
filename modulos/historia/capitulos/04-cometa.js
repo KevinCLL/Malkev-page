@@ -51,7 +51,7 @@ export const capitulo = {
       ['ada', 'Va en un cometa de verdad. Se enganchó en el 1004, para descansar un rato. Sigue descansando.'],
       ['vega', 'Entonces no hay que alcanzarlo. Hay que ponerse a su lado y llevar el mismo paso.'],
       ['tuerca', 'Allí no pesa nada ni nadie. Te dejo una cuerda. Veinte metros, y los he contado.'],
-      ['sputnik', 'Mrrau. «Una cuerda. Por fin alguien ha pensado en mí.»'],
+      ['sputnik', 'Mrrau. «Una cuerda. Ya era hora de que alguien pensara en mí.»'],
     ]);
   },
   viaje: { charla: [

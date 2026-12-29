@@ -1,30 +1,18 @@
 // suelo.js · Cómo se ve Ceniza: polvo gris sin aire, con el sol a ras de suelo. Un programa para el terreno (el de cerca y el de lejos), otro para las rocas y otro para la escarcha.
 // La sombra del sol no se calcula al pintar: relieve.js dice hasta qué altura llega en cada punto, y aquí basta con mirar si se está por encima. Vale igual para el suelo, una roca o un grano de polvo en el aire.
 import * as THREE from 'three';
-import { N, PASO, LADO, X0, Z0, K, PK, NL, LADO_L, PL, CX, CZ, SOL_ALTO, dado } from './relieve.js';
+import { N, PASO, LADO, X0, Z0, LADO_L, CX, CZ, SOL_ALTO } from './relieve.js';
 import { TESELA, HONDO } from './grano.js';
 
 export const CELDA = 3, LH = 384, CUERPOS = 14;   // huellas: tres casillas por metro, en un cuadro de 128 m
-const medio = (() => { const f = new Float32Array(1), u = new Uint32Array(f.buffer); return v => { f[0] = v; const x = u[0], s = (x >> 16) & 0x8000, e = ((x >> 23) & 255) - 112, m = x & 0x7fffff; return e <= 0 ? (e < -10 ? s : s | ((m | 0x800000) >> (14 - e))) : e > 30 ? s | 0x7bff : s | (e << 10) | (m >> 13); }; })();
 function textura(datos, w, h, formato, mapas, aniso = 1) { const t = new THREE.DataTexture(datos, w, h, formato, THREE.HalfFloatType); t.magFilter = THREE.LinearFilter; t.minFilter = mapas ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.generateMipmaps = mapas; t.anisotropy = aniso; t.needsUpdate = true; return t; }
 
-/** Pendientes y sombra en una textura; altura en otra. Todo en medios números: caben con holgura. */
-export async function texturasCerca({ fino, sombra, luz, hielo }, respiro) {
-  const M = N + 1, R = new Uint16Array(N * N * 4), A = new Uint16Array(N * N), C = new Uint8Array(N * N * 4), r = dado(3);
-  for (let j = 0; j < N; j++) {
-    const j0 = Math.max(0, j - 1), j1 = j + 1; for (let i = 0; i < N; i++) {
-      const o = j * M + i, q = (j * N + i) * 4, i0 = Math.max(0, i - 1), i1 = i + 1, h = fino[o]; R[q] = medio((fino[j * M + i0] - fino[j * M + i1]) / ((i1 - i0) * PASO)); R[q + 1] = medio((fino[j0 * M + i] - fino[j1 * M + i]) / ((j1 - j0) * PASO));
-      const a = Math.max(-40, sombra.baja[o] - h), b = Math.max(a + 0.02, Math.max(-40, sombra.alta[o] - h)); R[q + 2] = medio(a); R[q + 3] = medio(b); A[j * N + i] = medio(h);
-      const u = i / 4, v = j / 4, x = u | 0, y = v | 0, fx = u - x, fy = v - y, p = y * (K + 1) + x, mez = T => (T[p] * (1 - fx) + T[p + 1] * fx) * (1 - fy) + (T[p + K + 1] * (1 - fx) + T[p + K + 2] * fx) * fy; C[q] = Math.min(255, mez(hielo) * 255 + r() * 0.99); C[q + 1] = Math.min(255, Math.sqrt(mez(luz) / 0.04) * 255 + r() * 0.99); C[q + 2] = 0; C[q + 3] = 255;
-    } if (!(j & 31)) await respiro();
-  }
+/** Lo de cerca y lo de lejos, que ya vienen hechos de numeros.js, convertidos en texturas: pendientes y sombra en una, altura en otra, escarcha y rebote en la tercera. */
+export function texturasCerca({ R, A, C }) {
   const mate = new THREE.DataTexture(C, N, N); mate.magFilter = THREE.LinearFilter; mate.minFilter = THREE.LinearMipmapLinearFilter; mate.generateMipmaps = true; mate.needsUpdate = true;
   return { relieve: textura(R, N, N, THREE.RGBAFormat, true, 16), alto: textura(A, N, N, THREE.RedFormat, false), mate };
 }
-export async function texturaLejos(H, sombra, n, respiro) {
-  const p = LADO_L / n, R = new Uint16Array(n * n * 4); for (let j = 0; j < n; j++) { const j0 = Math.max(0, j - 1), j1 = Math.min(n - 1, j + 1); for (let i = 0; i < n; i++) { const o = j * n + i, q = o * 4, i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1), h = H[o]; R[q] = medio((H[j * n + i0] - H[j * n + i1]) / ((i1 - i0) * p)); R[q + 1] = medio((H[j0 * n + i] - H[j1 * n + i]) / ((j1 - j0) * p)); const a = Math.max(-900, sombra.baja[o] - h); R[q + 2] = medio(a - 0.5); R[q + 3] = medio(Math.max(a + 0.5, sombra.alta[o] - h)); } if (!(j & 63)) await respiro(); }
-  return textura(R, n, n, THREE.RGBAFormat, true, 16);
-}
+export const texturaLejos = (R, n) => textura(R, n, n, THREE.RGBAFormat, true, 16);
 
 /** Lo que comparten el suelo, las rocas y la escarcha. */
 const COMUN = glsl => /* glsl */`
