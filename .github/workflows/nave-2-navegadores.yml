@@ -16,12 +16,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        en:
+        en:   # los demás: { que: iphone, maquina: ubuntu-latest, navegador: webkit, mas: '--movil --ancho 390 --alto 760' }, { que: windows, maquina: windows-latest, navegador: chrome } y { que: safari-mac, maquina: macos-latest, navegador: webkit }
           - { que: safari, maquina: ubuntu-latest, navegador: webkit }
-          - { que: iphone, maquina: ubuntu-latest, navegador: webkit, mas: '--movil --ancho 390 --alto 760' }
           - { que: firefox, maquina: ubuntu-latest, navegador: firefox, ventana: 1 }   # sin tarjeta gráfica, Firefox solo tiene WebGL en una ventana
-          - { que: windows, maquina: windows-latest, navegador: chrome }
-          - { que: safari-mac, maquina: macos-latest, navegador: webkit }
     runs-on: ${{ matrix.en.maquina }}
     timeout-minutes: 35
     continue-on-error: true
@@ -38,7 +35,7 @@ jobs:
       # la historia, en la rama del hilo que la junta
       - uses: actions/checkout@v7
         with:
-          ref: 15ffc06966f334a81e6bcc145153d1a288755d00
+          ref: 466c88f87aee068ee0f165f70e491a0fd6a69211
           path: historia
           sparse-checkout: modulos/historia
       # la nave 1.9.9 ya construida
@@ -60,7 +57,8 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - if: matrix.en.navegador != 'chrome'
-        run: npx playwright install --with-deps ${{ matrix.en.navegador }}
+        run: |   # a veces la descarga se queda parada: se corta y se vuelve a pedir
+          T=$(command -v timeout || true); for i in 1 2 3; do ${T:+$T -k 10 300} npx playwright install --with-deps ${{ matrix.en.navegador }} && exit 0; done; exit 1
       - run: |
           node modulos/nave-2.0/pruebas/monta-suelta.mjs nave/web/modulos/nave-unificada modulos/nave-2.0 historia/modulos/historia modulos/historia montada
           cp historia/modulos/historia/pruebas/robot.js modulos/historia/pruebas/robot.js

@@ -208,6 +208,7 @@ export default async function montar(M) {
     const L = M.logros, suya = L?.hold; if (!suya) return () => {}; suya(true); L.hold = () => {};   // el propio módulo los soltaría con cada cambio de viaje
     for (const e of document.querySelectorAll('.lg-avisos .lg-t')) e.dispatchEvent(new Event('animationend')); return () => { L.hold = suya; suya(false); };
   }
+  let fallidas = 0;
   async function entrar() {
     if (activo || !M.modos?.entrar) return; activo = true; meta = ABIERTO; const pronto = import('./abordo.js'), suelta = callaAvisos(); pronto.catch(() => {});
     window.AudioNave?.setWalking?.(false); M.player.moving = false;   // si no, los pasos de la nave siguen sonando dentro
@@ -215,8 +216,11 @@ export default async function montar(M) {
     try {
       if (M.modos.actual !== 'nave') await M.modos.cerrado;
       carga = await pantallaDeCarga();
-      await M.modos.entrar(MODO, { lienzo: true, salirConEsc: false, botonSalir: false, ambiente: 'historia', enlace: '#historia', async crear(op) { const h = await (await pronto).abordar({ M, ...op, carga, alSalir }); apunta({ dentro: 1, oido: 1 }); libre = -1; elCuaderno().then(c => c?.sigue(h.historia)); return h; } });
-    } catch (e) { console.error('[historia]', e); } finally { carga?.hide({ duracion: 0 }); activo = false; suelta(); alDia(); panel?.gira(meta); vel = 0; if (visto()) setTimeout(alTablero, 900); }
+      await M.modos.entrar(MODO, { lienzo: true, salirConEsc: false, botonSalir: false, ambiente: 'historia', enlace: '#historia', async crear(op) { const h = await (await pronto).abordar({ M, ...op, carga, alSalir }); fallidas = 0; apunta({ dentro: 1, oido: 1 }); libre = -1; elCuaderno().then(c => c?.sigue(h.historia)); return h; } });
+    } catch (e) {
+      // la nave ya ha dicho que no se ha podido abrir. Firefox no vuelve a pedir un módulo que no llegó: a la segunda, se dice qué hacer
+      console.error('[historia]', e); if (++fallidas > 1) M.hud?.toast?.('Si sigue sin abrirse, recarga la página. Lo que llevas hecho está guardado.', { ms: 9000 });
+    } finally { carga?.hide({ duracion: 0 }); activo = false; suelta(); alDia(); panel?.gira(meta); vel = 0; if (visto()) setTimeout(alTablero, 900); }
   }
   // al volver, la hoja ya está entornada cuando se aclara la imagen
   const alModo = e => { if (e.detail?.mode === 'nave' && activo) { alDia(); panel?.gira(meta); vel = 0; } }; addEventListener('malkevnia:mode', alModo);
