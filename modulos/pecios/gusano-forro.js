@@ -116,7 +116,7 @@ export function crearCruces(S, { puertas, F, destino, luces, cruza, suena }) {
   const abre = (p, vel = 1.7) => { if (activa && activa !== p && activa.hoja.k > 0) { espera = p; cierra(activa, 5); return; } espera = null; activa = p; F.pon(p); p.hoja.abre = true; p.hoja.vel = vel; p.hoja.t = 0; suena('abre', p); };
   const empieza = (p, d) => { R.modo = 'cerrando'; R.p = p; R.d = d; espera = null; cierra(p, 4.2); };
   const salta = () => { const { p, d } = R; T.copy(d.W).multiply(MEDIA).multiply(p.I); S.traslada({ de: p.W, a: por(d.W, MEDIA) }); F.pasa(d); R.sala = d.sala; R.modo = 'saliendo'; R.t = 0; R.fondo.set(0, 1.05, -LARGO + .1).applyMatrix4(d.W); luces(d.sala, 0); cruza(p, d, T); abre(d, 1.9); };
-  Object.assign(R, {
+  Object.defineProperties(R, Object.getOwnPropertyDescriptors({
     abre, cierra, vuelve() { if (R.modo !== 'saliendo') return; empieza(R.d, R.p); }, get dentro() { return R.modo !== 'fuera'; }, get activa() { return activa; },
     /** Todo cerrado y el capitán fuera, sin más ceremonia. */
     limpia(sala) { for (const p of puertas) { const h = p.hoja; h.abre = false; h.k = 0; h.puesta = null; mueveHoja(h, 0); h.m.choca = true; } activa = espera = R.p = R.d = null; R.modo = 'fuera'; R.sala = sala; R.fondo.y = -99; F.quita(); },
@@ -130,5 +130,5 @@ export function crearCruces(S, { puertas, F, destino, luces, cruza, suena }) {
       if (R.modo !== 'fuera') { const r = hypot(c.vel.x, c.vel.y, c.vel.z); if (r > 3.1) c.vel.multiplyScalar(mezcla(1, 3.1 / r, min(1, dt * 18))); }
       if (activa) { if (R.modo === 'fuera' && activa.hoja.k <= 0 && !activa.hoja.abre) { activa = null; F.quita(); if (espera) abre(espera); } else F.paso(); }
     },
-  }); return R;
+  })); return R;
 }

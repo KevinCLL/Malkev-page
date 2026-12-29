@@ -6,6 +6,7 @@ Naves de un solo capitán que se quedaron vacías porque su dueño se mudó a ot
 | --- | --- | --- | --- |
 | `mecedora.js` | La Mecedora | meciéndose en el sillón del capitán, que lleva una dinamo | de quien hoy lleva El Cuaderno Azul |
 | `rodeo.js` | El Rodeo | tendiendo un cable de bombillas por toda la vuelta | de quien hoy lleva El Quinto Pino |
+| `trastero.js` | El Trastero | acabando un invento de fichas, tren y canica al que le faltan tres piezas | de quien hoy lleva La Tostadora |
 | `gusano.js` | (dentro del agujero) | colgando una bombilla en cada sala | de media galaxia: no es una nave |
 
 Siguen `CONTRATO-SITIOS.md`, de `modulos/historia/`. Cada nave trae su `.luz.json` con la luz ya calculada.
@@ -40,6 +41,26 @@ La puerta de la calle ni se empuja ni se tira: se corre (evento `puerta`, con `i
 - `atajo` (`abre()`, `abierto`): la puerta alta se tumba y es un tobogán.
 - `agujero` (`aviva(0 a 1)`), `puerta`, `sueltos`, `enciende()` y `encendida`.
 
+## El Trastero
+
+Seis cajas de mudanza en la última órbita tranquila de El Abismo: la entrada, el taller, la cocina, el altillo, la habitación n.º 5 (aún es plástico y listones) y el mirador, que es lo único terminado. Gravedad .5. Se entra con la nave dormida, a la luz que se cuela de El Abismo.
+
+**Cómo se enciende**: se despega la cinta de la puerta, se empuja la primera ficha y la fila se para donde falta algo. Las tres piezas están a bordo haciendo de otra cosa: una ficha calza la mesa de la cocina, un trozo de vía sujeta los libros del altillo y la canica es el pomo de un cajón. Cada tramo enciende unas lámparas; al final cae la sábana del ventanal y aparece El Abismo. Una palanca lo pone todo de pie otra vez.
+
+**Lo que se acaba**: el barco de la botella (tirar del hilo, tres veces), la partida (una bola) y el jersey (seis vueltas). Luego se llevan de uno en uno a la estantería «DONDE SE VEA». La O del letrero es de propina.
+
+**Avisa de**: `puerta` con `{ cinta }` o `{ abierta }`, `invento` con `{ fase }`, `hueco` con `{ id }`, `pieza` con `{ id, cogida | puesta }`, `luces` con `{ grupo }`, `embudo`, **`encendido`**, `repetido`, `levantado`, `media` con `{ id, k }`, **`acabada`** con `{ id, n }`, `llevar` y `puesta` con `{ id, n }`, `catalejo` con `{ mira }`, `ocular` con `{ id }`, **`enfocado`**, `vista` con `{ id, primera }`, `brocha` y `mira` con `{ id }`.
+
+**Puntos**: `sonda` (junto al ventanal, a la izquierda, mirando fuera), `cuaderno` y `estante`.
+
+**Piezas**
+
+- `invento`: `empuja()`, `coge(id)` y `pone(id)` con `ficha`, `via` o `canica`, `levanta()`, `paso` (0 a 4), `fase`, `corre` y `donde` (los sitios que importan). `encendida`: si ya se ve El Abismo.
+- `medias`: lista de `{ id, nombre, hecha, puesta, llevada, grupo }`. `manos.lleva`: qué se lleva, o null; `manos.suelta()` lo devuelve a su sitio.
+- `catalejo`: `entra()`, `sale()`, `mirando`, `enfocado`, `izquierdo` y `derecho` (0 a 2 cada ocular), `hacia` ([giro, alzada]) y `ve` (qué se tiene en el centro). `cosa(id, { x, y, e })` mueve, agranda o apaga (`e: 0`) algo de lo que se ve; `luz` viene apagada y es para el capítulo.
+- `silueta(k, x, y)`: alguien detrás de la sábana mientras está colgada, de 0 a 1.
+- `cuaderno`: el móvil del cuaderno abierto. Con `S.estado.sinCuaderno = true` ya no se ofrece leerlo.
+
 ## Dentro del agujero
 
 Se entra desde la proa de El Rodeo. Son ocho salas cosidas unas con otras (`rellano`, `armario`, `hotel`, `carton`, `fichero`, `nevera`, `calcetines` y `caja`) y una puerta puede dar a otra que ya se ha cruzado. En el rellano se coge un carrete de bombillas. Donde se cuelga una, la sala se queda quieta y sus letreros dicen la verdad; donde no, las cosas y los letreros cambian de sitio al dejar de mirarlos. No se puede perder nadie: la puerta por la que se entró siempre vuelve por donde se venía.
@@ -59,8 +80,10 @@ Las salas están a más de veinte metros unas de otras. Entre dos puertas hay un
 
 ## Para tocarlas
 
-- `kit.js`: geometría. `obra.js`: materiales y piezas. `cosas.js`: cacharros. `letra.js`: letra a mano, dibujada, sin fuentes. `dibujos.js`: dibujos de cera. `sueltos.js`: lo que flota y se posa. `cable.js`: el cable de bombillas, que también cruza de una sala a otra. `gusano-forro.js`: puertas que dan a sitios lejanos sin que se note. `agujero.js`: la boca del agujero de gusano.
+- `kit.js`: geometría. `obra.js`: materiales y piezas. `cosas.js`: cacharros. `letra.js`: letra a mano, dibujada, sin fuentes. `dibujos.js`: dibujos de cera. `sueltos.js`: lo que flota y se posa. `cable.js`: el cable de bombillas, que también cruza de una sala a otra. `gusano-forro.js`: puertas que dan a sitios lejanos sin que se note. `agujero.js`: la boca del agujero de gusano. `abismo.js`: El Abismo, visto a ojo (`crearAbismo`) y por un catalejo (`crearLente`). `despiece.js`: muchas piezas dentro de un solo móvil, caminos y filas que caen.
 - La luz se rehace con `node modulos/historia/horno/hornear.mjs modulos/pecios/mecedora.js` si cambia una pieza de sitio.
 - En la rama hay un `dev/` con lo de probar: `medir.mjs` cuenta triángulos, `reves.mjs` busca piezas vueltas del revés y `alcance.js` comprueba que todo se puede usar.
 - `trozos`, en `obra.js`, parte las piezas grandes por la mitad en vez de en tiras: el mismo detalle de luz con un tercio menos de triángulos.
 - Un vértice metido dentro de otra pieza sale negro al calcular la luz. En piezas cortas con los extremos tapados se arregla con `fino: .13`.
+- `ficha.ventana` es hacia dónde queda la estrella que no se mueve: siempre la misma, vista desde cada sitio. No se nombra.
+- Entre dos muebles, o no se cabe o hay más de 70 cm: en un paso más estrecho el capitán se queda encajado.
