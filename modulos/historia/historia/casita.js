@@ -15,6 +15,8 @@ const PAREDES = {
   delante: { c: [1, 1, 3, 2], g: [2, 2], de: 'fachada', eje: 'x', a: -PI / 6, t: [0.48, 0.7] }, detras: { c: [1, 0, 3, 1], g: [2, 1], de: 'delante', eje: 'x', a: -PI * 2 / 3, t: [0.58, 0.88] }, porche: { c: [3, 2, 4, 3], g: [3, 3], de: 'fachada', eje: 'z', a: 0.42, t: [0.8, 1] },
 };
 
+/** Cuánto se le nota a cada pared la luz de dentro: el tejado, menos, para que se vea dónde dobla. */
+const LUCE = { delante: 0.3, detras: 0.3, izq: 0.8, der: 0.8, porche: 0.6 };
 export function crearCasita(S, { en = {}, casilla = 0.125, zona = '', px = 116, cuales = undefined, tinte = '#a698ae' } = {}) {
   const c = casilla, raiz = new THREE.Group(), cuerpo = new THREE.Group(), N = {}, W = Math.round(px * 4), H = Math.round(px * 5); raiz.add(cuerpo); raiz.rotation.order = cuerpo.rotation.order = 'YXZ';
   const hoja = S.lamina(W, H, (g, w) => { g.fillStyle = '#efe6d2'; g.fillRect(-2, -2, W + 4, H + 4); pintaHoja(g, { lado: w / 4, cuales }); }, { rugosidad: 0.94, brillo: 1, tinte });
@@ -38,7 +40,7 @@ export function crearCasita(S, { en = {}, casilla = 0.125, zona = '', px = 116, 
     /** Media vuelta por el borde de abajo, como se le da a un papel. */
     vuelta(k) { kv = k; cuerpo.rotation.x = PI * (1 - k); return o; },
     dobla(k) { kd = k; for (const [id, w] of Object.entries(PAREDES)) if (w.eje) { const antes = N[id].rotation[w.eje] / w.a, v = doblez(...w.t, k); N[id].rotation[w.eje] = w.a * v; if (pasos && antes < 0.5 && v >= 0.5) pasos(id); } o.luz(kl); return o; }, sonidos(f) { pasos = f; return o; },
-    luz(k) { kl = k; for (const n of Object.values(N)) n.userData.brillo = k * 0.07; for (const l of luces) { l.visible = k > 0.01 && raiz.visible; l.userData.brillo = k; } if (!raiz.visible) return o; raiz.updateWorldMatrix(true, true); ventana.getWorldPosition(p); q.set(0, -1, 0).transformDirection(ventana.matrixWorld); viva.x = p.x + q.x * 0.09; viva.y = p.y + q.y * 0.09; viva.z = p.z + q.z * 0.09; viva.fuerza = 0.16 * k * (c / 0.125); halo.pon(0, { x: p.x + q.x * 0.012, y: p.y + q.y * 0.012, z: p.z + q.z * 0.012, tam: c * 2.6, k: k * 0.4 }); return o; },
+    luz(k) { kl = k; for (const [id, n] of Object.entries(N)) n.userData.brillo = k * 0.07 * (LUCE[id] || 1); for (const l of luces) { l.visible = k > 0.01 && raiz.visible; l.userData.brillo = k; } if (!raiz.visible) return o; raiz.updateWorldMatrix(true, true); ventana.getWorldPosition(p); q.set(0, -1, 0).transformDirection(ventana.matrixWorld); viva.x = p.x + q.x * 0.09; viva.y = p.y + q.y * 0.09; viva.z = p.z + q.z * 0.09; viva.fuerza = 0.16 * k * (c / 0.125); halo.pon(0, { x: p.x + q.x * 0.012, y: p.y + q.y * 0.012, z: p.z + q.z * 0.012, tam: c * 2.6, k: k * 0.4 }); return o; },
     get ventana() { return ventana.getWorldPosition(new THREE.Vector3()); },
     /** [r, g, b]: cuánta más luz le da la lámpara que tenga al lado. */
     set tinte(t) { fig.tinte = t; },

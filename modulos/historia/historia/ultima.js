@@ -9,8 +9,8 @@ import { manuscrito, MANOS } from '../motor/letra.js';
 import { MESA } from '../sitios/cuarto.js';
 
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), suave = x => { x = lim(x); return x * x * (3 - 2 * x); };
-/** El centro de la mesa, a la altura del fieltro, y lo que se pone alrededor. */
-const M0 = { x: MESA.x, y: MESA.y + 0.006, z: MESA.z }, SUELO_CASA = { ...M0, y: M0.y + 0.001 }, BRUJULA = { x: -0.27, y: MESA.y + 0.001, z: 0.8, ry: 0.4 }, SITIO_GATO = { x: 0.33, y: MESA.y, z: 0.6 }, TARJETA = { x: -0.215, y: MESA.y + 0.004, z: 0.63, ry: 0.42 };
+/** El centro de la mesa, a la altura del fieltro, y lo que se pone alrededor. La casita queda un poco de lado: de frente, el tejado y la fachada parecen un papel liso. */
+const M0 = { x: MESA.x, y: MESA.y + 0.006, z: MESA.z }, GIRO = 0.52, SUELO_CASA = { ...M0, y: M0.y + 0.001, ry: GIRO }, BRUJULA = { x: -0.27, y: MESA.y + 0.001, z: 0.8, ry: 0.4 }, SITIO_GATO = { x: 0.33, y: MESA.y, z: 0.6 }, TARJETA = { x: -0.215, y: MESA.y + 0.004, z: 0.63, ry: 0.42 };
 export const SIN_TITULO = 'a mí tampoco';
 
 /** Lo de siempre, con una palabra cambiada. Cada día toca otra. */
@@ -40,14 +40,14 @@ export const CHARLA_DESPUES = {
 export function prepara(S, { puntos, piezas, cosas, partida: P, vuelve }) {
   const d = P.d, e = P.cap('cuarto').estado, casita = crearCasita(S, { casilla: MESA.casilla, zona: 'cuarto' }), doblada = (e.casa || 0) >= 1 || d.final;
   const o = { casita, brujula: null, tarjeta: null, ocupada: false, fija: false, get puesta() { return casita.visible && !o.ocupada; } };
-  if (doblada) { casita.vuelta(1).dobla(1).luz(1).en(SUELO_CASA); if (d.final ? vuelve === 'casa' : P.hecho('casa', 'hoja')) casita.visible = false; } else casita.visible = false;
+  if (doblada) { casita.vuelta(1).dobla(1).luz(1).en(SUELO_CASA); if (d.final ? !e.contado : P.hecho('casa', 'hoja')) casita.visible = false; } else casita.visible = false;
   // la brújula de Errante: en el estante o, si ya dijo por dónde, en la mesa hasta que se vuelva
   if (!cosas.recuerdos.errante) cosas.recuerdos.errante = crearRecuerdo(S, 'errante', { en: piezas.estante.hueco('errante'), llevar: false, zona: 'cuarto' }); o.brujula = cosas.recuerdos.errante; if (e.casa === 2 && !d.final) o.enMesa = true;
   if (o.enMesa) { o.brujula.grupo.position.set(BRUJULA.x, BRUJULA.y, BRUJULA.z); o.brujula.grupo.rotation.set(0, BRUJULA.ry, 0); }
   // la tarjeta del título, de pie delante de la casa
   if (d.final) { const w = 0.15, h = 0.062, t = d.titulo || SIN_TITULO, m = S.lamina(420, 174, (g, a, b) => { g.fillStyle = '#efe6d2'; g.fillRect(-2, -2, a + 4, b + 4); g.strokeStyle = 'rgba(91,63,160,.35)'; g.lineWidth = 2; g.strokeRect(9, 9, a - 18, b - 18); const l = parte(t, 20); manuscrito(g, l.join('\n'), a / 2, b * (l.length > 1 ? 0.45 : 0.6), b * (l.length > 1 ? 0.25 : 0.32), { mano: MANOS.limpia, ancho: a * 0.86, color: '#4a3580', alinea: 'center', ajusta: true }); }, { rugosidad: 0.94 }), papel = { tipo: 'papel', color: '#e6dcc4', rugosidad: 0.95 }, cara = g => g.translate(0, h / 2, 0).rotateX(-0.34);
-    o.tarjeta = S.movil([[cara(new THREE.PlaneGeometry(w, h)), m, new THREE.Matrix4().makeTranslation(0, 0, 0.0208)], [cara(new THREE.PlaneGeometry(w, h)), papel, new THREE.Matrix4().makeRotationY(PI).setPosition(0, 0, -0.0208)], [new THREE.BoxGeometry(w, 0.0012, 0.0018), papel, new THREE.Matrix4().makeTranslation(0, h * Math.cos(0.34), 0)]], null, { en: TARJETA, choca: false, zona: 'cuarto', id: 'tarjeta' }); if (vuelve === 'casa') o.tarjeta.visible = false; }
-  void puntos; return o;
+    o.tarjeta = S.movil([[cara(new THREE.PlaneGeometry(w, h)), m, new THREE.Matrix4().makeTranslation(0, 0, 0.0208)], [cara(new THREE.PlaneGeometry(w, h)), papel, new THREE.Matrix4().makeRotationY(PI).setPosition(0, 0, -0.0208)], [new THREE.BoxGeometry(w, 0.0012, 0.0018), papel, new THREE.Matrix4().makeTranslation(0, h * Math.cos(0.34), 0)]], null, { en: TARJETA, choca: false, zona: 'cuarto', id: 'tarjeta' }); if (!e.contado) o.tarjeta.visible = false; }
+  void puntos; void vuelve; return o;
 }
 /** Un texto en una línea o en dos, cortado por donde menos se note. */
 function parte(t, tope) { if (t.length <= tope) return [t]; let m = -1; for (let i = 0; i < t.length; i++) if (t[i] === ' ' && (m < 0 || Math.abs(i - t.length / 2) < Math.abs(m - t.length / 2))) m = i; return m < 0 ? [t] : [t.slice(0, m), t.slice(m + 1)]; }
@@ -76,7 +76,9 @@ export async function sigue(C, ctx) {
       await C.anima(1.1, k => casita.dobla(0.045 * Math.sin(k * PI) * (0.6 + 0.4 * Math.sin(k * 26))), x => x); papel(0.05); await C.espera(0.5);
       const pon = k => casita.en({ x: M0.x, y: SUELO_CASA.y, z: M0.z - MESA.casilla * (1 - suave(k)) }); await C.anima(7.6, k => { casita.dobla(k); pon(k); }, x => x); casita.sonidos(null); await C.espera(1);
       // y alguien da la luz
-      S.sonido.golpe({ tipo: 'metal', en: mesa, fuerza: 0.12, hz: 3.4 }); await C.anima(0.12, k => casita.luz(0.7 * k)); await C.anima(0.1, k => casita.luz(0.7 - 0.5 * k)); await C.anima(0.9, k => casita.luz(0.2 + 0.8 * k)); e.casa = 1; P.guarda(); await C.espera(1.4);
+      S.sonido.golpe({ tipo: 'metal', en: mesa, fuerza: 0.12, hz: 3.4 }); await C.anima(0.12, k => casita.luz(0.7 * k)); await C.anima(0.1, k => casita.luz(0.7 - 0.5 * k)); await C.anima(0.9, k => casita.luz(0.2 + 0.8 * k)); e.casa = 1; P.guarda(); await C.espera(0.7);
+      // se acomoda, un poco de lado, y así se le ve el tejado
+      papel(0.05, 1500, 0.3); await C.anima(1.5, k => casita.en({ ...SUELO_CASA, ry: GIRO * suave(k) }), x => x); await C.espera(0.8);
     }, ['ada', 'Hoja 991.'], ['ada', 'No es un mapa. Es una casa.'], ['tuerca', 'Hmpf. El fregadero quedaba ahí. Lo dije.'], 0.6, ['vega', 'No tiene sitio en la carta.'], ['vega', 'Tiene ventana.'], 0.8]);
     C.alDecir = gira; S.campo(null, 1.4); for (const h of [vega, ada]) h.mirar(null); luz('lampara', 0.75, 2.5); luz('estante', 0.85, 2.5); nana.fuerza(0.8, 3);
   }
@@ -101,11 +103,13 @@ export async function sigue(C, ctx) {
   /** De vuelta. La hoja de verdad se ha quedado allí; esta la ha hecho Grulla. */
   async function vuelta() {
     const gira = C.alDecir, t = d.titulo; M.enCharla = true; await C.espera(0.5); C.mira(mesa, 0.8); await C.espera(0.4); casita.visible = true; const c = M.camara, a = c.position.clone().addScaledVector(M.capitan.mira, 0.55), q = V(), b = V(SUELO_CASA.x, SUELO_CASA.y, SUELO_CASA.z); a.y -= 0.24; S.sonido.golpe({ tipo: 'tela', en: mesa, fuerza: 0.4 });
-    await C.anima(1.9, k => { const s = suave(k); q.lerpVectors(a, b, s); q.y += Math.sin(PI * s) * 0.12; casita.en({ x: q.x, y: q.y, z: q.z, ry: (1 - s) * 1.4 }); }); papel(0.05, 1700); await C.espera(0.3); U.tarjeta.visible = true; const y0 = TARJETA.y; await C.anima(0.7, k => { U.tarjeta.position.set(TARJETA.x, y0 + 0.16 * (1 - k), TARJETA.z); }); S.sonido.campana({ hz: 1318.5, dura: 1.8, fuerza: 0.05, en: mesa }); await C.espera(0.9); M.enCharla = false;
+    await C.anima(1.9, k => { const s = suave(k); q.lerpVectors(a, b, s); q.y += Math.sin(PI * s) * 0.12; casita.en({ x: q.x, y: q.y, z: q.z, ry: GIRO + (1 - s) * 1.4 }); }); papel(0.05, 1700); await C.espera(0.3); U.tarjeta.visible = true; const y0 = TARJETA.y; await C.anima(0.7, k => { U.tarjeta.position.set(TARJETA.x, y0 + 0.16 * (1 - k), TARJETA.z); }); S.sonido.campana({ hz: 1318.5, dura: 1.8, fuerza: 0.05, en: mesa }); await C.espera(0.9); M.enCharla = false;
     await C.charla([['vega', 'Se fue la radio nada más pasar la tercera estrella. ¿Estaban?']]); const r = await C.elige('vega', 'Los de la casa. ¿Estaban?', ['Habían salido un momento', 'Las zapatillas, sí']);
     await C.charla([['vega', r ? 'Las zapatillas cuentan.' : 'Un momento. Eso son ochocientos ciclos, o mil.'], ['vega', 'Habrán ido a ver si la galaxia de al lado tiene luz. Es lo que yo decía.'], ['ada', '¿Y la ventana, siempre encendida? Viven dentro de la luz. Es lo que decía yo.'], ['tuerca', 'Zapatillas tibias. No se han ido. Hmpf. Lo digo desde el primer día.'], ['pulcro', '¡Bip! ¿¡Y las migas!? ¿¡Quién ha recogido las migas!?'], 0.5, ['sputnik', 'Mrrau. «Yo no he visto nada. Estaba en la zapatilla.»']]);
     C.mira(TARJETA, 0.9); await C.espera(0.7); await C.charla(t ? [['ada', `«${t}».`, { gesto: 'duda' }], ['ada', 'Mil ciclos con el hueco en blanco. Ya era hora de que alguien lo escribiera.']] : [['ada', '«A mí tampoco».', { gesto: 'duda' }], ['ada', 'Mil ciclos buscándole título. Pues se queda ese. Me gusta.']]);
-    C.alDecir = gira; await C.charla([['ada', 'Lo archivo en la letra C. De casa.'], ['vega', 'Las trece han vuelto a su aire. Pero ahora, si tocas la campana, contestan.'], 0.9, ['tuerca', 'He puesto una silla más en la cambusa.'], 0.7, ['tuerca', 'Por si acaso. Hmpf.']]); e.contado = 1; P.guarda(); pinta(); await C.espera(1.2); C.lugar(t || 'A mí tampoco', 'Las trece sondas · fin', 9000); S.sonido.campana({ hz: 880, dura: 4, fuerza: 0.06, en: mesa, retraso: 1.8 }); S.sonido.campana({ hz: 1046.5, dura: 4, fuerza: 0.06, en: mesa, retraso: 0.9 }); S.sonido.campana({ hz: 1318.5, dura: 4, fuerza: 0.06, en: mesa });
+    C.alDecir = gira; await C.charla([['ada', 'Lo archivo en la letra C. De casa.'], ['vega', 'Las trece han vuelto a su aire. Pero ahora, si tocas la campana, contestan.'], 0.9, ['tuerca', 'He puesto una silla más en la cambusa.'], 0.7, ['tuerca', 'Por si acaso. Hmpf.']]); e.contado = 1; P.guarda(); pinta(); await C.espera(0.8);
+    // lo último que se ve: la mesa a media luz, la casa encendida y su nombre
+    C.mira(V(M0.x - 0.03, M0.y + (M.hud.raiz.clientHeight < 480 ? 0.55 : 0.1), M0.z), 1.5); luz('lampara', 0.4, 2.6); luz('estante', 0.45, 2.6); nana.fuerza(1.3, 2); C.aparte(async () => { await C.espera(12); luz('lampara', 1, 4); luz('estante', 1, 4); nana.fuerza(0.8, 4); }); await C.espera(1.4); C.lugar(t || 'A mí tampoco', 'Las trece sondas · fin', 9000); S.sonido.campana({ hz: 880, dura: 4, fuerza: 0.06, en: mesa, retraso: 1.8 }); S.sonido.campana({ hz: 1046.5, dura: 4, fuerza: 0.06, en: mesa, retraso: 0.9 }); S.sonido.campana({ hz: 1318.5, dura: 4, fuerza: 0.06, en: mesa }); await C.espera(5.5);
   }
 }
 
