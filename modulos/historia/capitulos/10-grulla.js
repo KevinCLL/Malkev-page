@@ -2,7 +2,7 @@
 import { crearSonda } from '../personajes/sondas.js';
 import { ponerGato } from '../personajes/gato.js';
 import { crearRecuerdo } from '../historia/recuerdos.js';
-import { Hoja, PANEL, GRUESO, LLEGADA, TROZOS, panelDe } from '../sitios/reves/hoja.js';
+import { Hoja, PANEL, GRUESO, LLEGADA, TROZOS, panelDe, aUV } from '../sitios/reves/hoja.js';
 import { crearCompania, partesDelLapiz } from '../sitios/reves/compania.js';
 import { HUECO } from '../sitios/reves/dibujos.js';
 
@@ -90,7 +90,7 @@ export const capitulo = {
         { cerca: pared, radio: 13, alto: 9, async di() { visto = true; await C.radio([[lejos, 'Por ahí no se sube.'], ['vega', 'Sesenta y dos grados y ciento cuatro metros. Tiene razón.'], [lejos, 'Por el otro lado.']]); if (C.enPaso === 'loma') C.rumbo('Busca cómo pasar al otro lado.'); } },
       ]);
       C.pistas([[60, () => C.radio([[lejos, 'Dobla donde pone «lo que quieras». Luego se pasa por el canto.']])], [110, 'vega', 'La última esquina está en la meseta, antes de la pared. Tira o empuja.']]); void visto;
-      await C.hasta(doblada); const monte = J.tiras.loma.k > 0.5; C.aparte(() => C.radio([0.9, [lejos, monte ? 'Monte. Se ve más.' : 'Valle. Se está más a gusto.'], ['ada', '¿Y la otra opción se queda sin hacer?'], [lejos, 'Se queda para la vuelta.']]));
+      await C.hasta(() => doblada() || J.cara < 0); const monte = J.tiras.loma.k > 0.5; C.aparte(() => C.radio([0.9, [lejos, monte ? 'Monte. Se ve más.' : 'Valle. Se está más a gusto.'], ['ada', '¿Y la otra opción se queda sin hacer?'], [lejos, 'Se queda para la vuelta.']]));
     }, { hecho: () => deja({ loma: doblada() ? J.tiras.loma.k > 0.5 ? 1 : 0 : 1 }), en: llega(mesa, -2, 84.6, 0.35, 1) });
 
     // 4 · por debajo del suelo
@@ -215,10 +215,14 @@ export const capitulo = {
   },
 };
 
-/** La hoja vista desde la Libélula: los mismos trozos que se pisan, doblados como están al llegar. Hueso por detrás y con mapa por delante. */
+/** La hoja vista desde la Libélula: los mismos trozos que se pisan, doblados como están al llegar. Por detrás, papel con rayas de lápiz; por delante, mapa. */
 function hojita(THREE) {
-  const h = new Hoja({ ...LLEGADA }), P = [], N = [], L = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), caja = new THREE.Box3(), pon = (i, q, v) => v.set(q[0], 0, -q[1]).applyMatrix4(h.M[i]); h.calcula();
-  TROZOS.forEach((t, i) => { for (let j = 1; j + 1 < t.length; j++) { pon(i, t[0], a); pon(i, t[j], b); pon(i, t[j + 1], c); n.crossVectors(b.clone().sub(a), c.clone().sub(a)).normalize(); for (const v of [a, b, c]) { P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); caja.expandByPoint(v); } } t.forEach((q, j) => { pon(i, q, a); pon(i, t[(j + 1) % t.length], b); L.push(a.x, a.y, a.z, b.x, b.y, b.z); }); });
-  const g = new THREE.BufferGeometry(), l = new THREE.BufferGeometry(), F = x => new THREE.Float32BufferAttribute(x, 3); g.setAttribute('position', F(P)); g.setAttribute('normal', F(N)); l.setAttribute('position', F(L)); const e = 2 / caja.getSize(a).length(), o = caja.getCenter(b).multiplyScalar(-e), raiz = new THREE.Group(), cuerpo = new THREE.Group(); raiz.add(cuerpo); cuerpo.scale.setScalar(e); cuerpo.position.copy(o);
-  const papel = (color, side, emissive) => new THREE.MeshStandardMaterial({ color, side, roughness: 0.95, metalness: 0, emissive, emissiveIntensity: 0.22 }); cuerpo.add(new THREE.Mesh(g, papel('#efe2c6', THREE.FrontSide, '#8a6f4a')), new THREE.Mesh(g, papel('#c9b4ea', THREE.BackSide, '#4a3a86')), new THREE.LineSegments(l, new THREE.LineBasicMaterial({ color: '#6a55b8', transparent: true, opacity: 0.7 }))); return raiz;
+  const h = new Hoja({ ...LLEGADA }), P = [], N = [], U = [], L = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), caja = new THREE.Box3(), pon = (i, q, v) => v.set(q[0], 0, -q[1]).applyMatrix4(h.M[i]); h.calcula();
+  TROZOS.forEach((t, i) => { for (let j = 1; j + 1 < t.length; j++) { const T = [t[0], t[j], t[j + 1]], V3 = [a, b, c]; T.forEach((q, k) => pon(i, q, V3[k])); n.crossVectors(b.clone().sub(a), c.clone().sub(a)).normalize(); V3.forEach((v, k) => { P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); U.push(...aUV(...T[k])); caja.expandByPoint(v); }); } t.forEach((q, j) => { pon(i, q, a); pon(i, t[(j + 1) % t.length], b); L.push(a.x, a.y, a.z, b.x, b.y, b.z); }); });
+  const g = new THREE.BufferGeometry(), l = new THREE.BufferGeometry(), F = (x, k = 3) => new THREE.Float32BufferAttribute(x, k); g.setAttribute('position', F(P)); g.setAttribute('normal', F(N)); g.setAttribute('uv', F(U, 2)); l.setAttribute('position', F(L)); const e = 2 / caja.getSize(a).length(), o = caja.getCenter(b).multiplyScalar(-e), raiz = new THREE.Group(), cuerpo = new THREE.Group(); raiz.add(cuerpo); cuerpo.scale.setScalar(e); cuerpo.position.copy(o);
+  // las dos caras, pintadas pequeñas: desde aquí solo se ven manchas y rayas
+  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, W = 1024, H = 452, pinta = f => { const z = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = z.getContext('2d', { willReadFrequently: true }); f(x); const m = new THREE.CanvasTexture(z); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 4; return m; };
+  const mancha = (x, c, k) => { x.fillStyle = c; x.globalAlpha = k; x.beginPath(); x.ellipse(r() * W, r() * H, 24 + r() * 70, 18 + r() * 46, r() * 3, 0, 7); x.fill(); }, raya = (x, c, w, k) => { x.strokeStyle = c; x.lineWidth = w; x.globalAlpha = k; x.beginPath(); let p = r() * W, q = r() * H, d = r() * 6.3; x.moveTo(p, q); for (let i = 0; i < 9; i++) { d += (r() - 0.5) * 1.3; p += Math.cos(d) * 22; q += Math.sin(d) * 22; x.lineTo(p, q); } x.stroke(); };
+  const detras = pinta(x => { x.fillStyle = '#c9a878'; x.fillRect(0, 0, W, H); for (let i = 0; i < 26; i++) mancha(x, i % 2 ? '#a87f58' : '#e2c79a', 0.22); for (let i = 0; i < 9; i++) mancha(x, ['#8f6ad0', '#c4605a', '#4f8f96'][i % 3], 0.2); for (let i = 0; i < 30; i++) raya(x, '#3a2a44', 3, 0.55); }), delante = pinta(x => { x.fillStyle = '#e8dcc0'; x.fillRect(0, 0, W, H); for (let i = 0; i < 22; i++) mancha(x, ['#9f86dd', '#7fb4b6', '#e0b45c', '#d98a78', '#8f9be0'][i % 5], 0.5); for (let i = 0; i < 26; i++) raya(x, '#4a35a0', 2.4, 0.7); x.globalAlpha = 0.6; x.strokeStyle = '#4a35a0'; x.lineWidth = 2; for (let i = 0; i < 16; i++) { x.beginPath(); x.arc(r() * W, r() * H, 8 + r() * 18, 0, 7); x.stroke(); } });
+  const papel = (map, side, k, emissive) => new THREE.MeshStandardMaterial({ map, side, color: new THREE.Color(k, k, k), roughness: 0.95, metalness: 0, emissive, emissiveMap: map, emissiveIntensity: 0.2 }); cuerpo.add(new THREE.Mesh(g, papel(detras, THREE.FrontSide, 0.5, '#ffd9b0')), new THREE.Mesh(g, papel(delante, THREE.BackSide, 0.36, '#b9a4ff')), new THREE.LineSegments(l, new THREE.LineBasicMaterial({ color: '#8d7ad0', transparent: true, opacity: 0.6 }))); return raiz;
 }
