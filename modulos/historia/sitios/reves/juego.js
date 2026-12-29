@@ -10,23 +10,25 @@ export const TIRADORES = {
   ladera: { trozo: PANEL.bosque, ra: [-6, 66.6], hacia: [-0.05, -1], largo: 7, k0: 0, angulo: senA(60, 0), topes: [0, 1] },
   loma: { trozo: PANEL.mesa, ra: [6, 93.6], hacia: [0.06, -1], largo: 7, k0: 0.5, angulo: senA(-42, 42), topes: [0, 0.5, 1] },
 };
-const ASOMA = 1.25, MANO = 0.95, REVES = 1, DERECHO = -1;
+const ASOMA = 1.25, MANO = 0.95, REVES = 1;
+/** Un letrero que cambia solo: `S.usar` copia lo que se le da, así que el texto vivo se le pone después a lo que devuelve. */
+export const letrero = (u, f) => Object.defineProperty(u, 'texto', { get: f, set() {}, configurable: true });
 
 export function crearJuego({ S, hoja, mundo, trozos, pon, estado, avisa = () => {} }) {
-  const cap = S.capitan, W = mundo.matrix, IW = new THREE.Matrix4(), J = { cara: REVES, aqui: null, agarre: null, ocupado: false, desliza: null, tiras: {}, pasos: {}, cierre: 0, cerrada: false, calma: false }; mundo.matrixAutoUpdate = false; mundo.updateMatrix();
+  const cap = S.capitan, W = mundo.matrix, IW = new THREE.Matrix4(), J = { cara: REVES, aqui: null, agarre: null, ocupado: false, desliza: null, tiras: {}, pasos: {}, cierre: 0, cerrada: false, capitan: null, get calma() { return !!J.capitan?.calma; }, puede: { cierra: true, abre: true, baja: true, vuelta: true } }; mundo.matrixAutoUpdate = false; mundo.updateMatrix();
   const p0 = V(), p1 = V(), p2 = V(), t1 = V(), t2 = V(), nn = V(), m0 = new THREE.Matrix4(), m1 = new THREE.Matrix4(); let C = null;
   /** Del papel en llano al mundo. */
   J.punto = (i, x, s, y = 0, r = V()) => hoja.punto(i, x, s, y, r).applyMatrix4(W);
   J.rumbo = (i, dx, ds, r = V()) => r.set(dx, 0, -ds).transformDirection(m0.multiplyMatrices(W, hoja.M[i]));
   const alMundo = () => { mundo.matrixWorldNeedsUpdate = true; mundo.updateMatrixWorld(true); IW.copy(W).invert(); };
   /** Mientras `f` manda, el capitán va donde ella diga. `f(dt, o, c)` devuelve true para seguir. */
-  const lleva = f => { const g = (dt, o, c) => { C = c; c.apoyo = null; c.enSuelo = true; c.rapidez = 0; if (f(dt, o, c) === false) { S.andares(null); c.altura = c.pos.y; if (J._lleva === g) J._lleva = null; } }; J._lleva = g; S.andares(g); };
+  const lleva = f => { const g = (dt, o, c) => { C = J.capitan = c; c.apoyo = null; c.enSuelo = true; c.rapidez = 0; if (f(dt, o, c) === false) { S.andares(null); c.altura = c.pos.y; if (J._lleva === g) J._lleva = null; } }; J._lleva = g; S.andares(g); };
   const mirar = (c, yaw, pitch, dt, f = 3) => { const k = 1 - Math.exp(-dt * f); if (yaw !== null) c.yaw += giro(yaw - c.yaw) * k; if (pitch !== null) c.pitch += (pitch - c.pitch) * k; };
 
   // ——— tirar de una esquina ———
   for (const [id, T] of Object.entries(TIRADORES)) {
     const h = Math.hypot(...T.hacia), t = J.tiras[id] = { id, ...T, dir: [T.hacia[0] / h, T.hacia[1] / h], k: estado.dobleces?.[id] ?? T.k0, v: 0, obj: null, mano: 0, cabo: new THREE.Group() }; t.obj = t.k; t.cabo.matrixAutoUpdate = false; mundo.add(t.cabo);
-    S.usar({ id: `tira-${id}`, en: t.cabo, radio: 1.9, tol: 0.6, atraves: true, get texto() { return J.agarre?.t === t ? 'Soltar la esquina' : 'Tirar de la esquina'; }, set texto(_) {}, cuando: () => !J.ocupado && !J.cerrada && J.cara === REVES && (!J.agarre || J.agarre.t === t), hacer() { J.agarre ? J.suelta() : J.coge(t); } });
+    letrero(S.usar({ id: `tira-${id}`, en: t.cabo, radio: 1.9, tol: 0.6, atraves: true, texto: 'Tirar de la esquina', cuando: () => !J.ocupado && !J.cerrada && J.cara === REVES && (!J.agarre || J.agarre.t === t), hacer() { J.agarre ? J.suelta() : J.coge(t); } }), () => J.agarre?.t === t ? 'Soltar la esquina' : 'Tirar de la esquina');
   }
   const punta = t => { const l = ASOMA + t.k * t.largo; return [t.ra[0] + t.dir[0] * l, t.ra[1] + t.dir[1] * l]; }, llano = r => { p0.copy(cap.pos).applyMatrix4(IW).applyMatrix4(hoja.I[r]); return [p0.x, -p0.z, p0.y]; };
   J.coge = t => { const [x, s] = llano(t.trozo), a = (x - t.ra[0]) * t.dir[0] + (s - t.ra[1]) * t.dir[1]; J.agarre = { t, d: a - ASOMA - t.k * t.largo }; S.sonido.golpe({ tipo: 'tela', fuerza: 0.7, hz: 1.6 }); avisa('coge', { id: t.id }); };
@@ -65,7 +67,7 @@ export function crearJuego({ S, hoja, mundo, trozos, pon, estado, avisa = () => 
   /** Un sitio del borde por el que se pasa a la otra cara. `en`: punto del canto en llano; `hacia`: para qué lado cae el vacío. */
   J.paso = ({ id, trozo, en, hacia, cuando = () => true, texto = () => 'Dar la vuelta', radio = 2.3, antes = null }) => {
     const g = new THREE.Group(); g.matrixAutoUpdate = false; mundo.add(g); const P = J.pasos[id] = { id, trozo, en, hacia, g }; P.pon = () => { const [x, s] = en(); g.matrix.copy(hoja.M[trozo]).multiply(m0.makeTranslation(x - hacia[0] * 0.5, J.cara * 0.9, -(s - hacia[1] * 0.5))); }; P.pon();
-    S.usar({ id: `paso-${id}`, en: g, radio, tol: 0.7, atraves: true, get texto() { return texto(P); }, set texto(_) {}, cuando: () => !J.ocupado && !J.agarre && !J.desliza && !J.cerrada && cuando(P), async hacer() { const [x, s] = en(), E = J.punto(trozo, x, s), o = J.rumbo(trozo, hacia[0], hacia[1]); o.y = 0; o.normalize(); (estado.pasos ||= {})[id] = 1; antes?.(); await J.voltea(E, o); } }); return P;
+    letrero(S.usar({ id: `paso-${id}`, en: g, radio, tol: 0.7, atraves: true, texto: texto(P), cuando: () => J.puede.vuelta && !J.ocupado && !J.agarre && !J.desliza && !J.cerrada && cuando(P), async hacer() { const [x, s] = en(), E = J.punto(trozo, x, s), o = J.rumbo(trozo, hacia[0], hacia[1]); o.y = 0; o.normalize(); (estado.pasos ||= {})[id] = 1; antes?.(); await J.voltea(E, o); } }), () => texto(P)); return P;
   };
 
   // ——— resbalar: en llano es una canica que rueda por la hoja, y la hoja dice dónde queda eso ———
@@ -78,11 +80,13 @@ export function crearJuego({ S, hoja, mundo, trozos, pon, estado, avisa = () => 
         D.i = panelDe(D.x, D.s); ejes(D.i); cuesta = Math.hypot(t1.y, t2.y); const g = 8.8; let ax = -g * t1.y, as = -g * t2.y; const wx = (o.x * cs - o.y * sn) * 5, wz = (-o.x * sn - o.y * cs) * 5; ax += wx * t1.x + wz * t1.z; as += wx * t2.x + wz * t2.z;
         D.vx += ax * h; D.vs += as * h; const v = Math.hypot(D.vx, D.vs), roce = (cuesta > 0.5 ? 1.1 : 7.4) + v * v * (cuesta > 0.5 ? 0.044 : 0.02), q = Math.max(0, v - roce * h) / (v || 1); D.vx *= q; D.vs *= q; D.x += D.vx * h; D.s += D.vs * h; const [a, b] = alcance(D.s, 0.75); if (D.x < a) { D.x = a; D.vx = Math.max(0, D.vx) * 0.3; } if (D.x > b) { D.x = b; D.vx = Math.min(0, D.vx) * 0.3; } D.s = lim(D.s, 1.4, 258.4);
       }
-      D.v = Math.hypot(D.vx, D.vs); D.cuesta = cuesta; J.punto(D.i, D.x, D.s, J.cara * GRUESO, c.pos); c.vel.copy(t1).multiplyScalar(D.vx).addScaledVector(t2, D.vs); D.ojo += ((cuesta > 0.5 ? 1 : 0) - D.ojo) * (1 - Math.exp(-dt * 4)); c.ojo = 1.65 - 0.62 * D.ojo; c.altura = c.pos.y; if (cuesta > 0.5 && D.v > 3 && !J.calma) mirar(c, D.t < 2.2 ? Math.atan2(-c.vel.x, -c.vel.z) : null, D.t < 3 ? -0.62 : null, dt, 1.7);
+      D.v = Math.hypot(D.vx, D.vs); D.cuesta = cuesta; J.punto(D.i, D.x, D.s, J.cara * GRUESO, c.pos); c.vel.copy(t1).multiplyScalar(D.vx).addScaledVector(t2, D.vs); D.ojo += ((cuesta > 0.5 ? 1 : 0) - D.ojo) * (1 - Math.exp(-dt * 4)); c.ojo = 1.65 - 0.62 * D.ojo; c.altura = c.pos.y; if (cuesta > 0.5 && D.v > 3 && !J.calma) mirar(c, D.t < 2.2 ? Math.atan2(-c.vel.x, -c.vel.z) : null, D.t < 3.2 ? -0.94 : null, dt, 1.7);
       if (cuesta < 0.62 && D.v < 1.9 && D.t > 0.3) { c.ojo = 1.65; c.vel.y = 0; J.desliza = null; avisa('para', { trozo: D.i, cara: J.cara }); return false; }
       if (cuesta >= 0.62 && D.v < 0.12 && D.t > 1.2 && !D.quieto) { D.quieto = true; D.t = 0; } if (D.quieto && D.t > 0.9) { D.quieto = false; D.t = -9; c.ojo = 1.65; J.desliza = null; J.rescata(); return false; } return true;
     });
   };
+  /** Un salto corto hasta un punto de la hoja, y desde ahí, resbalando. */
+  J.brinca = (x, s, vs = -4) => { if (J.ocupado || J.desliza) return; J.ocupado = true; const de = cap.pos.clone(), a = V(); let t = 0; S.sonido.golpe({ tipo: 'tela', fuerza: 0.8, hz: 1.3 }); lleva((dt, o, c) => { t = Math.min(1, t + dt / 0.55); J.punto(panelDe(x, s), x, s, J.cara * GRUESO, a); c.pos.lerpVectors(de, a, t); c.pos.y += Math.sin(t * Math.PI) * 0.45; c.enSuelo = false; if (t < 1) return true; J.ocupado = false; J._lleva = null; J.empieza(x, s, 0, vs); return true; }); };
   function pasoResbala() {
     const a = J.aqui; if (!a || J.ocupado || J.desliza || J.cerrada || J.agarre || J._lleva) return; const y = a.y * J.cara; if (y < -0.35 || y > 0.55) return; ejes(a.i); if (nn.y > 0.62 || nn.y < 0.02) return; m1.multiplyMatrices(W, hoja.M[a.i]); t1.setFromMatrixColumn(m1, 0); t2.setFromMatrixColumn(m1, 2).negate(); J.empieza(a.x, a.s, cap.vel.dot(t1), cap.vel.dot(t2));
   }
@@ -102,7 +106,7 @@ export function crearJuego({ S, hoja, mundo, trozos, pon, estado, avisa = () => 
     if (J.cerrada || J.ocupado) return ok(false); J.ocupado = true; J.suelta(); const a = J.aqui && J.aqui.i === PANEL.pico ? J.aqui : { x: 3, s: 253 }, R = { x: a.x, s: a.s, k: 0, t: 0 }; J.viaje = R; avisa('cierra', {});
     lleva((dt, o, c) => {
       // andar por el balcón mientras va: despacio y sin salirse
-      const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), r = 1.5, wx = (o.x * cs - o.y * sn) * r, wz = (-o.x * sn - o.y * cs) * r; ejes(PANEL.pico); const vx = wx * t1.x + wz * t1.z, vs = wx * t2.x + wz * t2.z, x = R.x + vx * dt, s = R.s + vs * dt; if (dentro(TROZOS[PANEL.pico], x, s, 1.15)) { R.x = x; R.s = s; } c.rapidez = Math.hypot(vx, vs); c.avance += c.rapidez * dt; if (c.avance > 0.86) { c.avance = 0; c.pisa(c.suelo, 0.5); }
+      const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), r = 1.5, wx = (o.x * cs - o.y * sn) * r, wz = (-o.x * sn - o.y * cs) * r; ejes(PANEL.pico); const vx = wx * t1.x + wz * t1.z, vs = wx * t2.x + wz * t2.z, x = R.x + vx * dt, s = R.s + vs * dt; if (dentro(TROZOS[PANEL.pico], x, s, 0.42)) { R.x = x; R.s = s; } c.rapidez = Math.hypot(vx, vs); c.avance += c.rapidez * dt; if (c.avance > 0.86) { c.avance = 0; c.pisa(c.suelo, 0.5); }
       R.t += dt; const u = lim(R.t / dura), v = suave(u) * 0.55 + u * u * (3 - 2 * u) * (0.45); J.cierre = v; J.punto(PANEL.pico, R.x, R.s, GRUESO, c.pos); c.altura = c.pos.y; c.vel.set(0, 0, 0);
       if (u < 1) return true; J.cierre = 1; J.cerrada = true; J.ocupado = false; J.viaje = null; estado.cerrada = 1; S.guardar(); avisa('cerrada', {}); ok(true); return false;
     });
@@ -110,8 +114,11 @@ export function crearJuego({ S, hoja, mundo, trozos, pon, estado, avisa = () => 
   /** Se vuelve a abrir, con el capitán en tierra. */
   J.abre = async (dura = 9) => { if (!J.cerrada || J.ocupado) return; J.ocupado = true; J.cerrada = false; avisa('abre', {}); const n = J.aqui && J.aqui.i >= PANEL.oreja; if (n) { const P = J.punto(PANEL.margen, -9.5, 11, GRUESO); let ya = false; lleva((dt, o, c) => { if (!ya) return true; c.pos.copy(P); return false; }); await J.pagina(() => { ya = true; }); } await S.anima(dura, k => { J.cierre = 1 - k; }); J.cierre = 0; J.ocupado = false; estado.cerrada = 0; S.guardar(); avisa('abierta', {}); };
 
+  /** Los dobleces, de golpe y sin ruido: { barranco, ladera, loma } de 0 a 1 y `cerrada`. Lo que no se diga se queda como esté. */
+  J.deja = ({ cerrada = null, ...k } = {}) => { for (const id in k) { const t = J.tiras[id]; t.k = t.obj = k[id]; t.v = 0; (estado.dobleces ||= {})[id] = k[id]; } if (cerrada !== null) { J.cerrada = !!cerrada; J.cierre = cerrada ? 1 : 0; estado.cerrada = cerrada ? 1 : 0; } J.dobla(); pon(); pasoTiras(0); S.guardar(); J.alDejar?.(); };
+
   // ——— cada fotograma ———
-  let antes = -1; J.alMundo = alMundo;
+  let antes = -1; J.alMundo = alMundo; S.andares((dt, o, c) => { J.capitan = c; if (!J._lleva) S.andares(null); });
   J.paso_ = dt => {
     if (pasoTiras(dt) || J.cierre !== antes || J.obliga) { J.obliga = false; antes = J.cierre; J.dobla(); pon(); } for (const k in J.pasos) J.pasos[k].pon(); p0.copy(cap.pos).applyMatrix4(IW); J.aqui = hoja.donde(p0, 7, J.cara) || null; pasoResbala(); pasoCaida(dt);
   };

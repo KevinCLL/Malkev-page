@@ -64,6 +64,11 @@ export class Trazos {
     const t = (d, w, h, f, ty) => { const q = new THREE.DataTexture(d, w, h, f, ty); q.magFilter = q.minFilter = THREE.NearestFilter; q.generateMipmaps = false; q.needsUpdate = true; return q; }; this.tRayas = t(this.dat, this.W, this.H * 2, THREE.RGBAFormat, THREE.UnsignedByteType); this.tCel = t(this.cel, this.CW, this.CH * 2, THREE.RedFormat, THREE.UnsignedByteType); this.tAv = t(this.av, 256, 1, THREE.RGBAFormat, THREE.FloatType); this.dist = null; return this;
   }
   avanza(D, k) { if (D.k === k) return; D.k = k; this.av[D.n * 4] = k; this.tAv.needsUpdate = true; }
+  /** Dónde va la punta del lápiz: [x, s, rumbo], o null si está en el aire. */
+  punta(D) {
+    if (!D.va_) { let w = 0; D.va_ = D.trazos.map(t => { const l = new Float32Array(t.length); l[0] = w; for (let i = 1; i < t.length; i++) l[i] = w += Math.hypot(t[i][0] - t[i - 1][0], t[i][1] - t[i - 1][1]); w += 0.6; return l; }); } const w = D.k * D.largo;
+    for (let j = 0; j < D.va_.length; j++) { const l = D.va_[j]; if (w > l[l.length - 1]) continue; if (w < l[0]) return null; let i = 1; while (l[i] < w) i++; const a = D.trazos[j][i - 1], b = D.trazos[j][i], k = (w - l[i - 1]) / (l[i] - l[i - 1] || 1); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, Math.atan2(b[1] - a[1], b[0] - a[0])]; } return null;
+  }
 }
 
 /** Las rayas en el sombreador. `raya(uv, lado)` da cuánto lápiz o tinta hay (0..1) y lo que aprieta; `hecho(uv, lado)`, cuánto lleva el dibujo que pasa por ahí, para verlo de lejos. */
