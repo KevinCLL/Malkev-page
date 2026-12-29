@@ -17,11 +17,11 @@ jobs:
       fail-fast: false
       matrix:
         en:
-          - { que: windows-a, maquina: windows-latest, navegador: chrome, lista: 'cuarto,farolillo,marea,polilla' }
-          - { que: windows-b, maquina: windows-latest, navegador: chrome, lista: 'duermevela,paciencia,lirio,nana' }
-          - { que: windows-c, maquina: windows-latest, navegador: chrome, lista: 'sextante,cometa,vigia,linterna,grulla' }
-          - { que: firefox, maquina: ubuntu-latest, navegador: firefox, lista: 'farolillo,duermevela' }
-          - { que: safari, maquina: macos-latest, navegador: webkit, lista: 'farolillo,duermevela,sextante' }
+          - { que: windows, maquina: windows-latest, navegador: chrome, lista: 'viaje,vigia,cuarto', veces: '1 2' }
+          - { que: windows-perfil, maquina: windows-latest, navegador: chrome, lista: 'viaje,vigia,sextante', veces: '1', perfil: 1 }   # en qué funciones se va, y la primera noche con su robot
+          - { que: firefox-windows, maquina: windows-latest, navegador: firefox, lista: 'viaje,vigia', veces: '1' }
+          - { que: firefox, maquina: ubuntu-latest, navegador: firefox, lista: 'viaje,duermevela', veces: '1', ventana: 1 }   # sin tarjeta gráfica, Firefox solo tiene WebGL en una ventana
+          - { que: safari, maquina: macos-latest, navegador: webkit, lista: 'viaje,vigia,sextante', veces: '1 2' }
     runs-on: ${{ matrix.en.maquina }}
     timeout-minutes: 30
     continue-on-error: true
@@ -37,18 +37,18 @@ jobs:
             entregas/repaso
       - uses: actions/checkout@v7
         with:
-          ref: 7afcb62bfdb13e7e7e5319bcfc2ec16badefc66d
+          ref: fdde86fc88895f7bbee75e254f8cdebecebc341f
           path: principal
           sparse-checkout: modulos/historia
       # las ciudades y los pecios, de las ramas de sus hilos
       - uses: actions/checkout@v7
         with:
-          ref: 56dfb61549f8f3f10fe9c37d02a2b0f5aea762f3
+          ref: 41f1935ca38a78bbb9f5020ff649310eb5f13ab7
           path: ciudades
           sparse-checkout: modulos/ciudades
       - uses: actions/checkout@v7
         with:
-          ref: e6cbc31c2755f22657e45e8155f28581984a8948
+          ref: aafe42ea5ddb1cb1ab662023b5f531c4182f4977
           path: pecios
           sparse-checkout: modulos/pecios
       # three, las letras y los mandos del móvil, de la nave 1.9.9 construida
@@ -65,15 +65,20 @@ jobs:
           node-version: 22
       # la misma historia dos veces: con el motor como estaba y con lo nuevo. Se abren por turnos, en la misma máquina
       - run: cp -r principal antes && HASTA=7 node entregas/repaso/arreglos.cjs antes/modulos/historia && node entregas/repaso/arreglos.cjs principal/modulos/historia
+      - run: cp -r pecios pecios-antes && mv pecios pecios-principal && P=pecios-principal/modulos/pecios/abismo.js && if ! grep -q 'void lanza' $P; then node entregas/repaso/arregla-ojo.cjs $P $P; fi
       - run: npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - if: matrix.en.navegador != 'chrome'
         run: cd modulos/historia/pruebas && npx playwright install --with-deps ${{ matrix.en.navegador }}
       - run: |
-          for v in 1 2; do for k in antes principal; do echo "== $k $v"; RAICES=$k,ciudades,pecios,nave/web/modulos/nave-unificada node modulos/historia/pruebas/aperturas.mjs salida/$k-$v alto "${{ matrix.en.lista }}"; done; done
+          con() { if [ "$RUNNER_OS" = Linux ] && [ -n "$CON_VENTANA" ]; then xvfb-run -a -s "-screen 0 1400x900x24" "$@"; else "$@"; fi; }
+          for v in ${{ matrix.en.veces }}; do for k in antes principal; do echo "== $k $v"; RAICES=$k,ciudades,pecios-$k,nave/web/modulos/nave-unificada con node modulos/historia/pruebas/aperturas.mjs salida/$k-$v alto "${{ matrix.en.lista }}"; done; done
+          if [ -n "$PERFIL" ]; then RAICES=principal,nave/web/modulos/nave-unificada node modulos/historia/pruebas/navegadores.mjs "" modulos/historia/pruebas/prologo.js salida/prologo "&cuarto=1&calidad=medio" > salida/prologo.txt 2>&1; cut -c1-700 salida/prologo.txt; fi
         env:
           NAVEGADOR: ${{ matrix.en.navegador }}
+          CON_VENTANA: ${{ matrix.en.ventana }}
+          PERFIL: ${{ matrix.en.perfil }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
