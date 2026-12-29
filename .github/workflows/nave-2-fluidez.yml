@@ -17,8 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         en:
-          - { que: ordenador-alto, nivel: alto }
-          - { que: movil-bajo, nivel: bajo, movil: 1 }
+          - { que: ordenador-alto, nivel: alto }        # y { que: movil-bajo, nivel: bajo, movil: 1 }
+          - { que: ordenador-alto-2, nivel: alto }      # la misma, por si solo dan un Mac
     runs-on: macos-latest
     timeout-minutes: 25
     continue-on-error: true

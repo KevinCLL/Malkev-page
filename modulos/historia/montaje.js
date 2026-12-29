@@ -89,20 +89,23 @@ function construye(M, grupo) {
   }
   const malla = (g, m, padre = grupo) => { const o = new THREE.Mesh(g, m); o.receiveShadow = !!pared?.receiveShadow; padre.add(o); return o; };
 
+  // lo que se repite se hace una vez y se copia: partirlo en triángulos es lo que más tarda, y esto pasa mientras la nave arranca
+  const molde = f => { let g; return () => { g ??= suelta(f()); return new THREE.BufferGeometry().copy(g); }; };
   // hojas: una lámina con el canto matado. La de verdad va aparte, porque gira
-  const hoja = () => new THREE.ExtrudeGeometry(new THREE.Shape(silueta(-0.003)), { depth: GRUESO - 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1, curveSegments: 1 });
+  const hoja = molde(() => new THREE.ExtrudeGeometry(new THREE.Shape(silueta(-0.003)), { depth: GRUESO - 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1, curveSegments: 1 }));
   const enSuSitio = (g, x, lado) => (lado < 0 ? g.translate(x, 0, Z) : g.rotateY(PI).translate(x, 0, Z + LADO * 2));
-  const tornillo = (x, y, z) => new THREE.CylinderGeometry(0.0105, 0.0135, 0.005, 10).rotateX(PI / 2).rotateZ(x * 9 + y * 5).translate(x, y, z + 0.0025), TX = 0.425, TY = [0.13, 0.7, 1.34, 1.95], FALTA = 2;
+  const cabeza = molde(() => new THREE.CylinderGeometry(0.0105, 0.0135, 0.005, 10).rotateX(PI / 2)), tornillo = (x, y, z) => cabeza().rotateZ(x * 9 + y * 5).translate(x, y, z + 0.0025), TX = 0.425, TY = [0.13, 0.7, 1.34, 1.95], FALTA = 2;
   const tornillos = (z, falta = false) => TY.flatMap((y, i) => [tornillo(TX, y, z), ...(falta && i === FALTA ? [] : [tornillo(-TX, y, z)])]);
   // el tirador: un marco fino con el fondo oscuro, para meter los dedos
   const pastilla = (w, h) => { const s = new THREE.Shape(), a = w / 2 - h / 2, r = h / 2; s.absarc(a, 0, r, -PI / 2, PI / 2, false); s.absarc(-a, 0, r, PI / 2, PI * 1.5, false); return s; };
-  const marco = z => { const s = pastilla(0.13, 0.044); s.holes.push(new THREE.Path(pastilla(0.114, 0.028).getPoints(8).reverse())); return new THREE.ExtrudeGeometry(s, { depth: 0.004, bevelEnabled: false, curveSegments: 8 }).rotateZ(PI / 2).translate(-0.27, 1.045, z); }, hondo = z => new THREE.ShapeGeometry(pastilla(0.118, 0.032), 8).rotateZ(PI / 2).translate(-0.27, 1.045, z + 0.0012);
+  const aro = molde(() => { const s = pastilla(0.13, 0.044); s.holes.push(new THREE.Path(pastilla(0.114, 0.028).getPoints(8).reverse())); return new THREE.ExtrudeGeometry(s, { depth: 0.004, bevelEnabled: false, curveSegments: 8 }).rotateZ(PI / 2); }), marco = z => aro().translate(-0.27, 1.045, z);
+  const cuenco = molde(() => new THREE.ShapeGeometry(pastilla(0.118, 0.032), 8).rotateZ(PI / 2)), hondo = z => cuenco().translate(-0.27, 1.045, z + 0.0012), sombra = molde(() => new THREE.ShapeGeometry(new THREE.Shape(silueta(0.007))).translate(0, 0, 0.0015));
 
   const M2 = LADO / 2 + 0.002, frente = new THREE.Shape([[-M2, 0], [M2, 0], [M2, ALTO], [-M2, ALTO]].map(([x, y]) => new THREE.Vector2(x, y))); frente.holes.push(new THREE.Path(silueta(0.006).reverse()));
   const RES = 0.008 - GRUESO;   // las cerradas asoman 8 mm; el resto queda dentro de la pared
   malla(junta([comoLaPared(new THREE.ShapeGeometry(frente).translate(X, 0, Z)), ...REGISTROS.map(([, x, l]) => comoLaPared(enSuSitio(hoja().translate(0, 0, RES), x, l)))]), wall).name = 'registros';
   malla(junta(REGISTROS.flatMap(([, x, l]) => [...tornillos(0.008), marco(0.008)].map(g => enSuSitio(g, x, l)))), metal);
-  malla(junta(REGISTROS.flatMap(([, x, l]) => [new THREE.ShapeGeometry(new THREE.Shape(silueta(0.007))).translate(0, 0, 0.0015), hondo(0.008)].map(g => enSuSitio(g, x, l)))), dark);
+  malla(junta(REGISTROS.flatMap(([, x, l]) => [sombra(), hondo(0.008)].map(g => enSuSitio(g, x, l)))), dark);
 
   // el hueco: cuatro paredes y un fondo que brillan con luz propia, porque dentro de la pared la de la nave no llega
   const [cD, gD] = lienzo(DW, DH); pintaDentro(gD); const tD = textura(cD), dentro = std({ color: 0x000000, emissive: 0xffffff, emissiveMap: tD, emissiveIntensity: 1, roughness: 1, metalness: 0 }); dentro.userData.ilumTipo = 'propio';
@@ -120,7 +123,8 @@ function construye(M, grupo) {
   const C = (w, h, t) => lamina(w, h, t, PW, PH), numero = i => C(0.25, 0.1016, CELDA(i)).translate(0.25, 1.86, 0);
   malla(junta([...REGISTROS.map(([, x, l], i) => enSuSitio(numero(i + 1).translate(0, 0, 0.0092), x, l)), C(0.86, 0.392, PELO).rotateX(-PI / 2).translate(X - 0.5, 0.0045, Z + 0.33), C(0.36, 0.46, ROCE).rotateX(-PI / 2).translate(X - 0.42, 0.0035, Z + 0.24)]), calcas).renderOrder = 1;
   malla(junta(enEje([numero(0).translate(0, 0, GRUESO + 0.0012), C(0.2, 0.24, RASPA).translate(-0.35, 0.22, GRUESO + 0.0012), C(0.034, 0.034, AGUJERO).translate(-TX, TY[FALTA], GRUESO + 0.0012)])), calcas, eje).renderOrder = 1;
-  document.fonts?.load('700 58px Orbitron').then(() => document.fonts.load('600 23px "JetBrains Mono"')).then(() => { pintaCalcas(gC); tC.needsUpdate = true; }, () => {});
+  // casi siempre están ya sus letras; si no, se vuelve a pintar cuando lleguen
+  const letras = ['700 58px Orbitron', '600 23px "JetBrains Mono"']; if (!letras.every(l => document.fonts?.check(l) ?? true)) Promise.all(letras.map(l => document.fonts.load(l))).then(() => { pintaCalcas(gC); tC.needsUpdate = true; }, () => {});
 
   // la luz que se escapa, sumada encima de lo que haya: suelo, pared y el costado de la cuaderna de al lado
   const [cL, gL] = lienzo(LW, LH); pintaLuz(gL); const tL = textura(cL), fuga = new THREE.MeshBasicMaterial({ map: tL, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }); mats.push(fuga);
