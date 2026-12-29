@@ -26,8 +26,8 @@ class Papel {
 
 export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, respiro = async () => {}, progreso = () => {} }) {
   const vivo = !!motor, obra = new Obra({ finura: ficha.finura ?? 0.5, celda: ficha.celda ?? 30 }), papel = new Papel(ficha.papel ?? 2048);
-  const R = { obra, papel, moviles: [], vivas: [], usables: [], zonas: [], propios: [], oidos: new Map(), pantallas: [], tareas: new Set(), asientos: [], fondos: [], niebla: null, salidas: [], flotantes: [], grupos: { base: { v: 1, a: 1, s: 1 } }, haces: [], sombras: [], alAcabar: [], rayos: [], huecos: [], figuras: [], alumbra: null, alPisar: null, alTrasladar: [], horneados: 0 };
-  const nada = () => {}, S = { ficha, paleta: PALETA, estado, guardar, glsl: (ficha.faro ? '#define FARO\n' : '') + (ficha.rayos ? GLSL + glslRayos(Math.min(ficha.rayos, RAYOS_MAX)) : GLSL), uniformes: motor?.uniformes ?? {}, calidad: motor?.calidad ?? 'alto', azar, respiro, progreso, lineal, matriz, THREE, horno: !vivo };
+  const R = { obra, papel, moviles: [], vivas: [], usables: [], zonas: [], propios: [], oidos: new Map(), pantallas: [], tareas: new Set(), asientos: [], fondos: [], niebla: null, salidas: [], flotantes: [], grupos: { base: { v: 1, a: 1, s: 1 } }, haces: [], sombras: [], alAcabar: [], rayos: [], huecos: [], figuras: [], alumbra: null, alPisar: null, alTrasladar: [], alLuz: [], horneados: 0 };
+  const nada = () => {}, S = { ficha, paleta: PALETA, estado, guardar, glsl: (ficha.faro ? '#define FARO\n' : '') + (ficha.rayos ? GLSL + glslRayos(Math.min(ficha.rayos, RAYOS_MAX)) : GLSL), uniformes: motor?.uniformes ?? {}, ruido: motor?.ruido ?? null, calidad: motor?.calidad ?? 'alto', azar, respiro, progreso, lineal, matriz, THREE, horno: !vivo };
 
   // ——— geometría ———
   S.pieza = (g, m, op = {}) => obra.pieza(g, m, op); S.cristal = (g, op = {}) => obra.cristal(g, op); S.choque = (g, op = {}) => obra.choque(g, op);
@@ -80,6 +80,8 @@ export function crearS({ ficha, motor = null, estado = {}, guardar = () => {}, r
   S.alumbra = f => { R.alumbra = f; };
   /** Luz horneada en un punto, para lo que pintes con tu propio material: llena seis colores (Vector3: +x −x +y −y +z −z) y la dirección (Vector4). */
   S.luzEn = (p, amb, d) => { if (vivo) return motor.luzEn(p, amb, d); for (const a of amb) a.set(0.4, 0.4, 0.45); d?.set(0, 1, 0, 0.2); return amb; };
+  /** Cuando la luz ya está: `f({ obra, luz })`, antes del primer dibujo. Para llevar la luz horneada de una pieza a un dibujo propio (ejemplo: la hierba de sitios/casa/hierba.js). */
+  S.alLuz = f => { R.alLuz.push(f); };
   /** Andar tuyo: `f(dt, o, c)` mueve `c.pos` y `c.vel`, gira `c.base` si el suelo se curva y dice si pisa (`c.enSuelo`, `c.rapidez`). null: el de siempre. */
   S.andares = f => { if (vivo) { motor.capitan.andares = f; motor.capitan.girada = !!f; if (!f) motor.capitan.base.identity(); } };
   /** Aviso de cada pisada: `f({ quien: 'capitan' | 'gato', en, yaw, pie: −1 | 1, fuerza, suelo })`. Para dejar huellas propias. */
