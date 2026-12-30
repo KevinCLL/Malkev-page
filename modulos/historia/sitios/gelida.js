@@ -10,6 +10,7 @@ import { crearHaces } from './gelida/haces.js';
 import { crearBlanco } from './gelida/blanco.js';
 import { crearCatalejo } from './gelida/catalejo.js';
 import { Bvh } from '../motor/bvh.js';
+import { valla } from '../motor/formas.js';
 
 export const ficha = {
   id: 'gelida', nombre: 'La Biblioteca de Hielo', clase: 'sitio', mundo: 'gelida', gravedad: 0.82, entorno: 'propio',
@@ -45,6 +46,7 @@ export async function construir(S) {
     blanco = await crearBlanco(S, { solidos, bvh, papel, atril: haces.atril, hojas, haces, auroras, punta: PUNTA.clone().add(V(0, 0.75, 0)) }); catalejo = crearCatalejo(S, { ojo: puntos.lente, boca: puntos.catalejo, a: PUNTA.clone().add(V(0, 0.6, 0)) });
   }
   S.limite({ centro: { x: 0, y: 0, z: -24 }, radio: 52, blando: 8 });
+  S.choque(valla((x, z) => z < -2 ? Math.abs(x) - 21 : nevada(x, z) - 3.4, [[-42, -7], [42, 44]], { paso: 0.8, y0: -2, y1: 12 }));   // más arriba, por las laderas, se rodeaba el hielo y se llegaba detrás del glaciar, donde no hay suelo
   // ——— lo que se oye ———  viento fuera, el zumbido del hielo dentro, algún crujido lejano y los Aurorales, que silban de agudo a grave
   if (!S.horno) { S.sonido.fondo({ tipo: 'viento', fuerza: 0.34, en: V(0, 3, 14), alcance: 26 }); S.sonido.fondo({ tipo: 'viento', fuerza: 0.3, en: V(0, 2, -73), alcance: 18 }); S.sonido.fondo({ tipo: 'hielo', fuerza: 0.5, en: V(0, 4, -24), alcance: 34 }); S.sonido.fondo({ tipo: 'hielo', fuerza: 0.4, en: V(0, 5, CZ), alcance: 26 });
     const r = S.azar('ruidos'); let silba = 6, cruje = 14; S.cada(dt => { silba -= dt; cruje -= dt; if (silba <= 0) { silba = r.entre(13, 27); if (S.quienHabla()) silba = 4; else piezas.silba(r.entero(0, haces.lentes.ambar.on ? 5 : 3)); } if (cruje <= 0) { cruje = r.entre(18, 40); const en = V(r.entre(-14, 14), r.entre(4, 11), r.entre(-60, -10)), hz = r.entre(52, 80); S.sonido.tono({ hz, a: hz * 0.6, dura: 0.7, fuerza: 0.05, en, alcance: 60 }); S.sonido.ruido({ hz: 900, a: 260, q: 1.2, dura: 0.35, fuerza: 0.03, en, alcance: 60, retraso: 0.05 }); } }); }

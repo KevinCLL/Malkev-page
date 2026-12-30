@@ -1,7 +1,7 @@
 // taller.mjs · Construye un sitio en node, sin navegador, y dice de qué línea sale cada pieza. Lo usa piezas.mjs.
 // Monta una carpeta de enlaces (/tmp/taller, o TALLER=…) con la historia de esta rama y, para lo que no esté en ella (ciudades, pecios, three), la carpeta común: así un sitio encuentra siempre el mismo motor.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
-const MIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'), COMUN = '/mnt/project-files', T = process.env.TALLER || '/tmp/taller', liga = (de, a) => { try { if (fs.readlinkSync(a) === de) return; fs.unlinkSync(a); } catch (e) { if (e.code === 'EINVAL') return; } fs.symlinkSync(de, a); };
+const MIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'), COMUN = '/mnt/project-files', T = process.env.TALLER || '/tmp/taller', liga = (de, a) => { if (path.resolve(de) === path.resolve(a)) return; try { if (fs.readlinkSync(a) === de) return; fs.unlinkSync(a); } catch (e) { if (e.code === 'EINVAL') return; } fs.symlinkSync(de, a); };
 fs.mkdirSync(T + '/modulos', { recursive: true }); liga(COMUN + '/malkevnia-unificada', T + '/malkevnia-unificada'); for (const n of ['historia', 'ciudades', 'pecios']) liga(fs.existsSync(`${MIO}/${n}`) ? `${MIO}/${n}` : `${COMUN}/modulos/${n}`, `${T}/modulos/${n}`);
 process.env.MALKEVNIA_THREE ||= T + '/malkevnia-unificada/three'; await import(T + '/modulos/historia/horno/tres.mjs');
 export const THREE = await import(T + '/malkevnia-unificada/three/build/three.module.js'), { crearS } = await import(T + '/modulos/historia/motor/sitio.js');

@@ -17,7 +17,22 @@ const callados = new Set();        // los que sonaban al dormirse: al despertar 
 let salidaExterna = null;          // por aquí pasan todos los M.audio.bus(): es lo que calla «Sonido: no»
 const oyentes = new Set();
 
+/**
+ * Safari (y todo lo del iPhone) cierra la página él solo si limpia de la memoria un parámetro de sonido (la frecuencia de un tono, un
+ * volumen) justo después de soltar lo que lo hacía temblar: su hilo del sonido aún lo tiene apuntado. Aquí, cada parámetro al que se
+ * conecta algo se guarda unos segundos más que ese algo, y para entonces ya no lo mira nadie. Lo que se oye no cambia. Va antes del primer
+ * sonido y vale para todos los módulos. La historia trae lo mismo en motor/sonido.js; con la marca `cuida`, la segunda en llegar no hace nada.
+ */
+function cuidarParametros() {
+  const P = window.AudioNode?.prototype, ua = navigator.userAgent;
+  if (!P || P.connect.cuida || !window.AudioParam || !window.FinalizationRegistry || !/AppleWebKit/.test(ua) || /Chrom(e|ium)\//.test(ua)) return;
+  const conecta = P.connect, luego = new FinalizationRegistry(p => setTimeout(() => p, 20000));
+  P.connect = function (a, ...r) { if (a instanceof AudioParam) luego.register(this, a); return conecta.call(this, a, ...r); };
+  P.connect.cuida = true;
+}
+
 export function instalarRegistro() {
+  cuidarParametros();
   if (!Nativo || Nativo.__malkevnia) return;
   class AudioContextMalkevnia extends Nativo {
     constructor(...args) {

@@ -196,7 +196,7 @@ export const capitulo = {
       C.musica(null); await C.espera(2.2); await quieta([['sonda', 'No hay casilla.'], 1.4]);
       // la primera palabra nueva desde el 989
       sonda.mirar(null); await C.vivo(sonda.encara(cap.pos, 1.3)); M.enCharla = true; for (const [h, d] of [[2600, 0.34], [2300, 0.2], [2500, 0.42], [2200, 0.3]]) { son.ruido({ hz: h, a: h * 0.7, dura: d, q: 1.4, fuerza: 0.26, en: sonda.cara }); await C.espera(d + 0.16); } await C.espera(0.7); M.enCharla = false;
-      await habla([['sonda', 'Novedad.'], 2.4, () => pestanea(1), 0.5, ['sonda', 'Es broma.'], 2.2, () => pestanea(2), 0.4, ['sonda', 'No.', { gesto: 'no' }], 1.3, ['sonda', 'Es verdad.', { gesto: 'salto' }]]); son.campana({ hz: 1174.66, fuerza: 0.14, dura: 3, en: sonda.cara }); ojos.suyos = true; C.musica(despierta); E.novedad = 1; C.guarda(); await C.espera(1.2);
+      await habla([['sonda', 'Novedad.'], 2.4, () => pestanea(1), 0.5, ['sonda', 'Es broma.'], 2.2, () => pestanea(2), 0.4, ['sonda', 'No.', { gesto: 'no' }], 1.3, ['sonda', 'Es verdad.', { gesto: 'salto' }]]); son.campana({ hz: 1174.66, fuerza: 0.07, dura: 3, en: sonda.cara }); ojos.suyos = true; C.musica(despierta); E.novedad = 1; C.guarda(); await C.espera(1.2);
     }, { hecho: () => { sonda.en({ x: P.x, y: 0, z: P.z, ry: 0.5 }); cat.libre = true; }, en: { x: 0.2, y: 0, z: -14.6, yaw: 0.1 } });
 
     // 9 · el parte de hoy

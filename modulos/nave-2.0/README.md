@@ -54,7 +54,7 @@ La 2.0 está en https://claude.ai/artifact/Xp2tCs9nVpdyQLKJk3ZWVR (`slug` f98346
 - `construir.py`: `llevar_historia` (lo de arriba) y `A_PEDIDO`, las tres carpetas que no se copian enteras; al final, `empaquetar`. También escribe en `montaje.js` la lista `ALADO`: lo que se va trayendo, sin ejecutarlo, cuando el capitán lleva un par de segundos parado delante del panel.
 - `extensiones.js`: la extensión `historia`, que en la portada se llama «Registros del pasillo». `enlaces.js`: `#historia` y `Malkevnia.ir('historia')`.
 - `capa.js`: versión 2.0.0, al volver de un viaje no enciende el sonido si se ha quitado dentro, y suelta el viaje del todo: antes, el último se quedaba entero en memoria hasta abrir otro.
-- `audio.js`: el ambiente `historia`, en silencio. El sonido de la historia sale por el bus de la nave, con un solo interruptor para las dos.
+- `audio.js`: el ambiente `historia`, en silencio. El sonido de la historia sale por el bus de la nave, con un solo interruptor para las dos. Y `cuidarParametros`, antes del primer sonido: que Safari no cierre la página él solo (en «Trampas»).
 - `paneles.js`: la historia, entre los viajes que preparan ellos mismos sus paneles.
 - `hud.js`: `otroPulgar`. Con un pulgar en la palanca, los navegadores no dan `click` al toque del otro, y el plano, la pausa, los logros, el reloj y el sonido solo escuchan eso. Se lo da él, en toda la nave y en los viajes, con las reglas de un clic de verdad, para que nada se pulse dos veces.
 
@@ -83,13 +83,15 @@ Con `humo/visita.cjs` de la nave, desde la carpeta de `malkevnia-unificada/`, y 
     … --antes $P/antes-partida.js --guion $P/salidas.cjs      en cada capítulo, volver andando hasta lo que trae de vuelta (MAPA=1 dibuja desde dónde sale su letrero)
     … --antes $P/antes-trece.js --guion $P/trece.cjs      con las trece hechas, lo que queda, entero (cuenta el final; DESDE=vuelta, como si se cerrara la página al acabar)
     … --guion $P/entera.cjs                       la partida completa, seguida y sin recargar, con los robots de modulos/historia/pruebas/: unos 13 minutos (CADA=3 sale a la nave cada tres capítulos; DESDE=, HASTA=, solo un tramo)
+    NAVEGADOR=webkit node -r $P/otro-navegador.cjs … --guion $P/sonidos.cjs      que Safari no cierre la página con los sonidos de la nave (con `--antes $P/antes-sin-cuidado.js`, sin el arreglo: se tiene que cerrar)
+    MIN=12 … --antes $P/antes-cuenta.js --guion $P/uso.cjs      un rato largo de uso normal y con sonido, sin entrar en la historia: si la página sigue abierta y cuántos sonidos tiemblan en cada sitio (también para la 1.9.9)
     … --guion $P/criba.cjs                        lo que cuesta dibujar el panel desde toda la nave, y si se nota cuando se quita
     CARPETAS=dist-1.9.9,dist-2.0 node $P/arranque.cjs URL_1.9.9 URL_2.0 12      lo que tarda en dejar embarcar, lo que pide y lo que pesa (MOVIL=1 CPU=4 RED=20, como en un móvil lento)
     QUE=parejas node $P/fluidez.cjs URL_2.0       lo que cuesta el panel en cada mirada de un paseo por la nave (NIVEL=bajo MOVIL=1)
     QUE=paseo node $P/fluidez.cjs URL_1.9.9 URL_2.0      el mismo paseo en las dos: ritmo y tirones
     node $P/cortina.cjs URL CARPETA && python3 $P/cortina.py CARPETA      lo que se ve al entrar y al salir, para buscar destellos
 
-En otros navegadores, con `node -r $P/otro-navegador.cjs humo/visita.cjs …` y `NAVEGADOR=webkit`, `firefox` o `chrome`. Lo hace `.github/workflows/nave-2-navegadores.yml`, en la rama `claude/project-thread-e9eanr`, con una nave de prueba que junta `monta-suelta.mjs`. La fluidez, en un Mac de verdad: `nave-2-fluidez.yml`.
+En otros navegadores, con `node -r $P/otro-navegador.cjs humo/visita.cjs …` y `NAVEGADOR=webkit`, `firefox` o `chrome`. Lo hace `.github/workflows/nave-2-navegadores.yml`, en la rama `claude/project-thread-e9eanr`, con una nave de prueba que junta `monta-suelta.mjs`. La fluidez, en un Mac de verdad: `nave-2-fluidez.yml`. La partida entera en Safari, con la nave de los trece capítulos montada allí: `nave-2-safari.yml`.
 
 Si `entera.cjs` dice que la memoria crece, `VUELCO=carpeta` guarda una foto de todo lo que hay en ella tras cada capítulo, y `node $P/vuelco.mjs ANTES DESPUÉS` dice qué hay de más y quién lo sujeta. `robots.cjs` es lo que comparten las pruebas que juegan con los robots de la historia: también con los módulos juntos, los robots usan los mismos del juego (`window.__trae`).
 
@@ -106,4 +108,5 @@ Las de la propia nave valen también para la historia: `humo/destino.cjs URL his
 - **Firefox** no vuelve a pedir un módulo que no llegó hasta que se recarga la página. Por eso, si la historia no se abre dos veces seguidas, `montaje.js` dice que se recargue.
 - **Dos dedos.** `otroPulgar` da el clic con `detail` a 1, como el de un toque. Un mando que ya responda al apoyar el dedo tiene que hacer caso solo a los clics con `detail` a 0, que son los del teclado; si no, se pulsaría dos veces, y con un dedo también.
 - **La memoria.** Una lista a nivel de módulo que guarda la `S` de un sitio (o algo que la lleve dentro) sujeta el sitio entero, con sus texturas, hasta recargar la página. Con un `WeakMap` cuya llave sea `S`, no.
+- **Safari y los sonidos que tiemblan.** Si algo está conectado a un parámetro (`lfo.connect(osc.frequency)`) y la limpieza de memoria se lleva los dos a la vez, Safari puede cerrar la página: su hilo del sonido mira el parámetro mientras se borra. `cuidarParametros` guarda cada parámetro veinte segundos más que lo que tiene conectado, en todos los módulos y solo en Safari y en el iPhone. No hay que hacer nada en cada sonido.
 - **Rehacer la 1.9.9.** Su `construir.py` copia todas las carpetas de `modulos/`, también `historia`, `pecios`, `ciudades` y `nave-2.0`. Para volver a construirla hay que apartar esas cuatro.

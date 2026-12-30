@@ -67,8 +67,8 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
       }
     },
     /** Quien vuelve otro día con la historia empezada: el tablero ya lo sabe al embarcar, y los avisos salen a bordo. (--antes pruebas/antes-partida.js) */
-    async arranque() {
-      const e = () => page.evaluate(() => { const L = Malkevnia.logros, s = L.state; return { actual: L.currentMission()?.id, pin: s.pin, diario: s.diario.filter(x => /^historia:/.test(x.k)).map(x => x.nombre), hist: L.list({ categoria: 'secretos' }).filter(l => l.hecho).map(l => l.id), pildora: document.querySelector('.lg-rastreo')?.textContent.trim().replace(/\s+/g, ' ') }; });
+    async arranque() {   // «las-tantas» sale solo si la prueba corre de madrugada
+      const e = () => page.evaluate(() => { const L = Malkevnia.logros, s = L.state; return { actual: L.currentMission()?.id, pin: s.pin, diario: s.diario.filter(x => /^historia:/.test(x.k)).map(x => x.nombre), hist: L.list({ categoria: 'secretos' }).filter(l => l.hecho && l.id !== 'las-tantas').map(l => l.id), pildora: document.querySelector('.lg-rastreo')?.textContent.trim().replace(/\s+/g, ' ') }; });
       const a = await e(); bien(a.actual === 'las-trece', 'al embarcar, la misión ya está puesta', JSON.stringify(a)); const v = []; for (let i = 0; i < 40; i++) { await anda(400); for (const x of await avisos()) if (!v.includes(x)) v.push(x); } const b = await e(); bien(b.diario.length === 2 && b.hist.length === 2, 'y a bordo se pone al día', JSON.stringify(b)); console.log('    avisos', JSON.stringify(v, null, 1)); const l = await pide(); bien(l.length <= 3, 'de la historia solo se piden el panel y el cuaderno', JSON.stringify(l));
     },
     /** Que no lleguen los ficheros: lo dice, se queda en la nave y, a la segunda, manda recargar. Al volver la red se entra (Firefox, solo tras recargar: no vuelve a pedir un módulo que falló). */
