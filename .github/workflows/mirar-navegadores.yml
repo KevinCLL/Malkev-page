@@ -1,6 +1,6 @@
-# Los primeros segundos de cada sitio y la calidad automática en un Mac, antes y después; lo que cuesta juntar la profundidad; y el sonido que vuelve, en Firefox.
+# La profundidad que no lee nadie: que la imagen salga igual sin juntarla ni guardarla, en cada navegador, y lo que se ahorra en un Mac. Y dos capítulos jugados así en Safari, con sus fotos.
 # Con la página que construyó «La historia en una sola partida». Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
-name: La fluidez en un Mac, antes y después
+name: La imagen, sin guardar la profundidad
 on:
   push:
     branches: [claude/project-thread-cgqpwa]
@@ -9,51 +9,24 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: mirar-navegadores-fluidez
+  group: mirar-navegadores-hondo
   cancel-in-progress: true
 jobs:
-  mac:
-    name: ${{ matrix.que }}, en ${{ matrix.en }}
+  igual:
+    name: ${{ matrix.con }}, en ${{ matrix.en }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { en: macos-26, que: al abrirse }
-          - { en: macos-15, que: al abrirse }
-          - { en: macos-15, que: el revelado }
+          - { en: macos-26, con: webkit, tam: 1600 900 }
+          - { en: macos-15, con: webkit, tam: 1600 900 }
+          - { en: ubuntu-latest, con: webkit, tam: 640 360 }
+          - { en: windows-latest, con: chrome, tam: 640 360 }
+          - { en: windows-latest, con: firefox, tam: 640 360 }
     runs-on: ${{ matrix.en }}
-    timeout-minutes: 40
+    timeout-minutes: 25
     continue-on-error: true
-    steps:
-      - uses: actions/download-artifact@v7
-        with: { name: junto, run-id: 52673346158, github-token: '${{ github.token }}' }
-      - uses: actions/download-artifact@v7
-        with: { name: fluidez-macos-26-alto, path: puntos, run-id: 52673346158, github-token: '${{ github.token }}' }
-      - uses: actions/checkout@v7
-        with: { path: mio, sparse-checkout: modulos/historia }
-      - uses: actions/setup-node@v7
-        with: { node-version: 22 }
-      - run: |
-          H=mio/modulos/historia; cp $H/pruebas/{fluidez,revelado}.mjs modulos/historia/pruebas/
-          cp -R pagina antes; cp $H/motor/{motor,cuida,revelado,sonido}.js pagina/historia/motor/
-          npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
-          if [ '${{ matrix.que }}' = 'el revelado' ]; then cd modulos/historia/pruebas && npx playwright install webkit | tail -1; fi
-        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - if: matrix.que == 'al abrirse'
-        run: |
-          P=modulos/historia/pruebas/fluidez.mjs; export LUGARES=1,2,3,6,7,8,13
-          for v in antes pagina antes pagina; do echo "—— $v"; node $P viva $v salida puntos/puntos.json calidad=alto px=1; done
-          unset LUGARES; echo "—— pagina, como en un Mac"; node $P viva pagina salida puntos/puntos.json calidad=ultra px=2; node $P viva pagina salida puntos/puntos.json calidad=alto px=2
-        env: { NAVEGADOR: chrome, CON_VENTANA: 1 }
-      - if: matrix.que == 'el revelado'
-        run: |
-          P=modulos/historia/pruebas/revelado.mjs; for c in alto alto; do NAVEGADOR=chrome CON_VENTANA=1 node $P pagina $c 1600 900 20 || true; done
-          for c in alto alto; do NAVEGADOR=webkit node $P pagina $c 1600 900 20 || true; done
-  sonido:
-    name: el sonido vuelve, en Firefox
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    continue-on-error: true
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/download-artifact@v7
         with: { name: junto, run-id: 52673346158, github-token: '${{ github.token }}' }
@@ -62,12 +35,18 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: |
-          H=mio/modulos/historia; cp $H/pruebas/sonido-vuelve.mjs modulos/historia/pruebas/; cp $H/motor/{motor,cuida,revelado,sonido}.js modulos/historia/motor/; cp $H/motor/{motor,cuida,revelado,sonido}.js pagina/historia/motor/
-          sudo apt-get update -qq; sudo apt-get install -y -qq pulseaudio xvfb > /dev/null; pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink sink_name=nada; pactl set-default-sink nada
+          H=mio/modulos/historia; cp $H/pruebas/revelado.mjs $H/pruebas/partida-entera.cjs modulos/historia/pruebas/; cp $H/motor/{motor,cuida,revelado,sonido}.js pagina/historia/motor/; cp $H/motor/{motor,cuida,revelado,sonido}.js modulos/historia/motor/
           npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
-          cd modulos/historia/pruebas && npx playwright install --with-deps firefox | tail -1
+          if [ '${{ matrix.con }}' != chrome ]; then cd modulos/historia/pruebas && npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} ${{ matrix.con }} | tail -1; fi
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - run: |
-          node -e "const h=require('http'),f=require('fs'),p=require('path'),T={'.js':'text/javascript','.html':'text/html; charset=utf-8','.json':'application/json','.css':'text/css','.woff2':'font/woff2','.jpg':'image/jpeg'};h.createServer((q,r)=>{const x=p.join('pagina',decodeURIComponent(q.url.split('?')[0]));f.readFile(x,(e,d)=>{r.writeHead(e?404:200,{'content-type':T[p.extname(x)]||'application/octet-stream'});r.end(d)})}).listen(8130)" & sleep 2
-          xvfb-run -a node modulos/historia/pruebas/sonido-vuelve.mjs http://127.0.0.1:8130/index.html
-        env: { NAVEGADOR: firefox, CON_VENTANA: 1 }
+      - run: for c in medio alto; do IGUAL=1 node modulos/historia/pruebas/revelado.mjs pagina $c ${{ matrix.tam }} || true; done
+        env: { NAVEGADOR: '${{ matrix.con }}' }
+      - if: runner.os == 'macOS'
+        run: for i in 1 2; do node modulos/historia/pruebas/revelado.mjs pagina alto 1600 900 20 || true; done
+        env: { NAVEGADOR: '${{ matrix.con }}' }
+      - if: matrix.con == 'webkit'
+        run: node modulos/historia/pruebas/partida-entera.cjs pagina jugada ${{ runner.os == 'macOS' && 'alto 1280 720' || 'bajo 640 360' }} || true
+        env: { NAVEGADOR: webkit, LISTA: 'farolillo,duermevela', TOPE: 400 }
+      - if: always() && matrix.con == 'webkit'
+        uses: actions/upload-artifact@v7
+        with: { name: 'fotos-${{ matrix.en }}', path: jugada, retention-days: 5 }
