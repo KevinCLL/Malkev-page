@@ -1,6 +1,6 @@
 --- construir.py
 +++ construir.py
-@@ -33,7 +33,9 @@
+@@ -33,10 +33,15 @@
  EXCLUIR_DIR = {'capturas', 'demo', 'prueba', 'pruebas', 'test', 'tests', 'node_modules', '__pycache__', 'build', 'dist', 'out', 'dev', 'trabajo', 'src', 'fuente', 'scripts'}
  PERMITIDAS = {'.js', '.mjs', '.json', '.jpg', '.jpeg', '.webp', '.css', '.woff2', '.glb', '.gltf', '.bin', '.ktx2', '.svg', '.txt'}
  # módulos que viven en otro sitio, que no son de la nave o que se han descartado (la nave se vive en solitario)
@@ -11,7 +11,13 @@
  # arreglos de una línea que ya se han pedido al hilo del módulo: (fichero de la build, texto roto, texto bueno, motivo).
  # En cuanto el módulo trae el suyo, el texto roto deja de aparecer y el parche no hace nada (se puede borrar).
  PARCHES = [
-@@ -311,7 +313,8 @@
++    ('three/build/three.module.js', "if ( renderTarget.depthBuffer ) mask |= _gl.DEPTH_BUFFER_BIT;",
++     "if ( renderTarget.depthBuffer && ( renderTarget.depthTexture || window.__junta ) ) mask |= _gl.DEPTH_BUFFER_BIT;",
++     'con bordes suaves, three juntaba en cada imagen también las muestras de la profundidad, aunque nadie las leyera (window.__junta lo devuelve, para compararlo con pruebas/alterna.cjs)'),
+     ('integracion.js', "ctx.onFrame((t, dt) => { cine.update(dt);",
+      "ctx.onFrame((t, dt) => { if (cine.mode !== 'proyeccion' && window.Malkevnia.visibilidad?.ve('proyeccion') === false) return; cine.update(dt);",
+      'la pantalla del cine se redibujaba y se subía entera (2,7 MB) 30 veces por segundo desde cualquier sala'),
+@@ -311,7 +316,8 @@
      ('modulos/recreativas/decorado.js', "const texCarteles = texturaDe(lienzoCarteles);", "const texCarteles = texturaDe(lienzoCarteles); globalThis.MALKEVNIA_FIJA?.(texCarteles);", 'memoria: los carteles de la recreativa'),
      ('modulos/iluminacion/texturas.js', "  t.needsUpdate = true;\n  return t;\n}\n/** Filtrado", "  t.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(t);\n  return t;\n}\n/** Filtrado", 'memoria: paredes, suelos y techos'),
  ]
@@ -21,7 +27,7 @@
  # De dónde son las letras de letras/, fichero a fichero. En claude.ai solo se garantizan las de unos pocos sitios: allí salen de jsDelivr.
  LETRAS = 'https://cdn.jsdelivr.net/npm/@fontsource{}/{}@6.0.0/files/{}'
  
-@@ -382,6 +385,77 @@
+@@ -382,6 +388,77 @@
      return rotas
  
  
@@ -99,7 +105,7 @@
  def poner_parches(dist: Path, reg: dict) -> set:
      """Pone los PARCHES que encajen y devuelve cuáles. Se llama dos veces (con los módulos recién copiados y tras el canon,
      que cambia textos), así que un parche ya puesto no se repite."""
-@@ -511,6 +585,7 @@
+@@ -511,6 +588,7 @@
      'modulos/camarote': 'camarote montaje',
      'modulos/civilizaciones': 'civilizaciones',
      'modulos/cuerpo-fps': 'cuerpo-fps montaje vestidor',
@@ -107,7 +113,7 @@
      'modulos/iluminacion': 'comun guardado iluminacion luces montaje motor nave pantalla parches plano postproceso reflejos sombras volumetricos',
      'modulos/kallax-3d': 'kallax-3d',
      'modulos/libreria-3d': 'libreria-3d montaje',
-@@ -574,7 +649,9 @@
+@@ -574,7 +652,9 @@
      ap.add_argument('--dist', default=str(AQUI / 'dist'))
      ap.add_argument('--publicar', action='store_true')
      ap.add_argument('--sin-precargas', action='store_true', help='para comparar: deja que el navegador descubra los módulos por capas')
@@ -117,7 +123,7 @@
      ap.add_argument('--anotar', metavar='VERSIÓN', help='después de publicar: apunta lo que hay en la carpeta de --artefacto (o «artefacto») como publicado con esa versión')
      a = ap.parse_args()
      if a.anotar:
-@@ -603,13 +680,14 @@
+@@ -603,13 +683,14 @@
      # 2. universo y módulos
      copiar_arbol(UNIVERSO, dist / 'universo-3d', reg['piezas'], 'universo-3d')
      for m in sorted(p for p in MODULOS.iterdir() if p.is_dir()):
@@ -133,7 +139,7 @@
      puestos = poner_parches(dist, reg)
  
      # 3. capa unificada y datos
-@@ -684,6 +762,16 @@
+@@ -684,6 +765,16 @@
          puestos |= poner_parches(dist, reg)
      reg['parches_perdidos'] = parches_perdidos(dist, puestos)
  
@@ -150,7 +156,7 @@
      # el ordenador de a bordo lee la bitácora de posts.json, que en la web sale de la base de datos; su lista fija queda de reserva
      datos = dist / 'modulos' / 'ordenador-abordo' / 'datos-malkevnia.js'
      if datos.exists() and (dist / 'modulos' / 'bitacora' / 'posts.json').exists():
-@@ -730,7 +818,7 @@
+@@ -730,7 +821,7 @@
          print(f'publicada en {destino} y fuente en {fuente}')
  
      if a.artefacto:
@@ -159,7 +165,7 @@
          # descripción con la que claude.ai la encuentra y la resume (claude:search)
          art = Path(a.artefacto)
          if art.exists():
-@@ -739,9 +827,10 @@
+@@ -739,9 +830,10 @@
          h = (art / 'index.html').read_text(encoding='utf-8')
          buscar = ('Nave espacial en 3D y en primera persona, en español. Se recorre a pie (puente, bitácora, sala de juegos con '
                    'las Kallax, biblioteca, cine, recreativa, máquinas, camarote y esclusa) y desde el puente se viaja por siete '
@@ -172,7 +178,7 @@
          if not re.match(r'\s*<!doctype html>', h, re.I) or 'claude:search' not in h:
              sys.exit('artefacto: index.html no es un documento completo o le falta la descripción')
          (art / 'index.html').write_text(letras_de_fuera(h), encoding='utf-8')
-@@ -754,8 +843,19 @@
+@@ -754,8 +846,19 @@
          previo = json.loads((AQUI / MANIFIESTO).read_text(encoding='utf-8'))['ficheros'] if (AQUI / MANIFIESTO).exists() else {}
          cambian = [k for k, v in ahora.items() if previo.get(k) != v]
          sobran = [k for k in previo if k not in ahora]
@@ -196,7 +202,17 @@
  if __name__ == '__main__':
 --- unificada/audio.js
 +++ unificada/audio.js
-@@ -17,7 +17,22 @@
+@@ -9,15 +9,48 @@
+ // Los módulos nuevos no deben crear contexto propio: M.audio.context() y M.audio.bus(capa).
+ 
+ const Nativo = window.AudioContext || window.webkitAudioContext;
++const SAFARI = /AppleWebKit/.test(navigator.userAgent) && !/Chrom(e|ium)\//.test(navigator.userAgent);   // y todo lo del iPhone
+ const contextos = new Set();
+ let principal = null;              // el contexto de audio-nave
+ let sonidoOn = false;              // lo que dice el botón «Sonido» de la nave
+-let dormida = false;               // con la nave dormida (siesta.js) no suena nada
++let dormida = false;               // con la nave dormida (siesta.js) o en otra pestaña no suena nada
+ const callados = new Set();        // los que sonaban al dormirse: al despertar recuperan la voz
  let salidaExterna = null;          // por aquí pasan todos los M.audio.bus(): es lo que calla «Sonido: no»
  const oyentes = new Set();
  
@@ -207,19 +223,50 @@
 + * sonido y vale para todos los módulos. La historia trae lo mismo en motor/sonido.js; con la marca `cuida`, la segunda en llegar no hace nada.
 + */
 +function cuidarParametros() {
-+  const P = window.AudioNode?.prototype, ua = navigator.userAgent;
-+  if (!P || P.connect.cuida || !window.AudioParam || !window.FinalizationRegistry || !/AppleWebKit/.test(ua) || /Chrom(e|ium)\//.test(ua)) return;
++  const P = window.AudioNode?.prototype;
++  if (!SAFARI || !P || P.connect.cuida || !window.AudioParam || !window.FinalizationRegistry) return;
 +  const conecta = P.connect, luego = new FinalizationRegistry(p => setTimeout(() => p, 20000));
 +  P.connect = function (a, ...r) { if (a instanceof AudioParam) luego.register(this, a); return conecta.call(this, a, ...r); };
 +  P.connect.cuida = true;
 +}
 +
++/**
++ * Con la página escondida (otra pestaña, la pantalla bloqueada) no suena nada: ni un viaje que no lo mire, como el vuelo libre, ni la campanita de un
++ * logro, que despertaba el sonido de toda la nave. Y al volver, un iPhone deja a veces el sonido «interrupted», o en marcha pero sin avanzar, y la nave
++ * se quedaba muda: al verse otra vez la página, o con el primer toque, se pide de nuevo; si ni así, se para antes. Lo que se calló a propósito está
++ * «suspended», y eso no se toca.
++ */
++let mira = 0;
++function alVolver(e) {
++  if (e.type === 'visibilitychange') silenciar(document.hidden, true);
++  if (document.hidden || (e.type !== 'visibilitychange' && ![...contextos].some(c => c.state === 'interrupted'))) return;
++  const antes = [...contextos].map(c => [c, c.currentTime]); for (const c of contextos) if (c.state === 'interrupted') c.resume();
++  clearTimeout(mira); mira = setTimeout(() => {
++    if (!document.hidden) for (const [c, t] of antes) if (c.state === 'interrupted' || (SAFARI && c.state === 'running' && c.currentTime <= t)) c.suspend()?.then(() => c.resume()).catch(() => {});
++  }, 900);
++}
++
  export function instalarRegistro() {
 +  cuidarParametros();
++  for (const q of ['visibilitychange', 'pointerup']) document.addEventListener(q, alVolver, true);
    if (!Nativo || Nativo.__malkevnia) return;
    class AudioContextMalkevnia extends Nativo {
      constructor(...args) {
-@@ -79,6 +94,8 @@
+@@ -51,10 +84,10 @@
+ }
+ 
+ const callar = ctx => { callados.add(ctx); ctx.suspend().catch(() => {}); };
+-/** Calla todo mientras la nave duerme, también lo que empiece a sonar entonces. */
+-export function silenciar(si) {
++/** Calla todo mientras la nave duerme, también lo que empiece a sonar entonces. Al cambiar de pestaña, audio-nave se calla y vuelve por su cuenta: `menosLaNave`. */
++export function silenciar(si, menosLaNave = false) {
+   dormida = si;
+-  if (si) { for (const ctx of contextos) if (ctx.state === 'running') callar(ctx); return; }
++  if (si) { for (const ctx of contextos) if (ctx.state === 'running' && !(menosLaNave && esPrincipal(ctx))) callar(ctx); return; }
+   for (const ctx of callados) if (ctx.state !== 'closed' && (sonidoOn || esPrincipal(ctx))) ctx.resume().catch(() => {});
+   callados.clear();
+ }
+@@ -79,6 +112,8 @@
    }
    if (R.puente) R.espacio = { ...R.puente, name: 'Espacio abierto', mood: 'Crucero entre estrellas', engine: 0.15, air: 0.05, music: 1, reverb: 0.85, texture: 'stars', events: { blip: 0.01 } };
    if (R.espacio) R.paseo = { ...R.espacio, name: 'Paseo espacial', mood: 'Vacío, solo el traje y las estrellas', engine: 0, air: 0, music: 0.7, reverb: 0.9, events: {} };

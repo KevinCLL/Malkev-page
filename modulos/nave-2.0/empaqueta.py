@@ -10,7 +10,8 @@ escriben desde el sitio del paquete, así que los .json y los otros hilos se enc
 
 Lo que no se junta:
   · lo que pide la nave antes de entrar (montaje.js, cuaderno.js y lo que ellos importan);
-  · lo que abre un hilo aparte (`new URL('./x.js', import.meta.url)`): sigue en su fichero, con lo que importe metido dentro.
+  · lo que abre un hilo aparte (`new URL('./x.js', import.meta.url)`): sigue en su fichero, con lo que importe metido dentro. Si la página también lo pide
+    (`import('./x.js')`, para cuando no hay otro hilo), va además en el paquete de quien lo pide: así, si se corta la red de camino a un sitio, se abre igual.
 
 Solo entiende las formas de import y export que se usan aquí. Si encuentra otra, para la construcción y dice en qué fichero; con --suelta se monta sin juntar."""
 import json, os, re
@@ -204,7 +205,7 @@ def empaquetar(dist: Path) -> dict:
                 if r in l or r in comun or r in sueltos:
                     continue
                 l.append(r)
-                cola += [x for x in pide(r) if x not in hilos]
+                cola += pide(r)
         grupos[g] = l
     usan = {}
     for g, l in grupos.items():

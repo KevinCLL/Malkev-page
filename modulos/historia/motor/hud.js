@@ -7,7 +7,7 @@ const CSS = `
 :where(.hs) button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;pointer-events:auto;touch-action:manipulation}
 .hs button:focus-visible{outline:2px solid var(--hs-g);outline-offset:3px}
 .hs-mira{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#efe9ff;opacity:.5;transition:opacity .2s,transform .2s}
-.hs-mira.on{opacity:.95;transform:scale(1.7)}
+.hs-mira.on{opacity:.95;transform:scale(1.7)}.hs-con-ficha .hs-mira{opacity:0}
 .hs-aro{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;opacity:0;transition:opacity .15s}.hs-aro.on{opacity:1}
 .hs-accion{position:absolute;left:50%;top:calc(50% + 46px);transform:translateX(-50%);touch-action:none;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:8px 14px 8px 9px;border:1px solid var(--hs-a);border-radius:999px;background:var(--hs-panel);font:600 14px/1.25 var(--fm);letter-spacing:.02em;white-space:nowrap}
 .hs kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border:1px solid var(--hs-linea);border-radius:6px;background:#241a42;color:var(--hs-g);font:600 12px/1 var(--fm)}
@@ -82,7 +82,7 @@ export class Hud {
   muestra(si) { this.raiz.style.visibility = si ? '' : 'hidden'; }
   /** Que nada de lo que se lee pise a lo demás.
    *  Con algo en la mano, quien habla va arriba, por debajo de lo que toca hacer y de la pausa. Si no cabe todo, primero se quita de en medio lo que toca hacer y, si ni así, lo que se lleva en la mano, solo mientras se habla.
-   *  Con los dedos, la radio va siempre arriba, por debajo de lo que toca hacer, y los avisos por debajo de ella. En una pantalla estrecha, los avisos van también por debajo de lo que toca hacer; en un móvil tumbado, entre lo que toca hacer y la pausa, que es donde queda sitio. */
+   *  Con los dedos, la radio va siempre arriba, por debajo de lo que toca hacer, y los avisos por debajo de ella. En una pantalla estrecha, los avisos van también por debajo de lo que toca hacer; en un móvil tumbado, entre lo que toca hacer y la pausa, que es donde queda sitio, y sin tapar lo que se tenga en la mano. */
   coloca() {
     const R = this.raiz, W = R.clientWidth, H = R.clientHeight; if (!W) return; const d = this.dice, r = this.rumboE, a = this.avisos, f = this.fichaE, x = this.sueltoE, z = this.pararE, op = d.children[2], radio = d.classList.contains('radio');
     const bajoR = r.hidden ? 0 : r.offsetTop + r.offsetHeight + 8, bajoZ = z ? z.offsetTop + z.offsetHeight + 8 : 0, tumbado = this.tactil && H <= 430; let sinR = false, espera = false, corta = false, alto = 0, y = H, lado = 0, cruzaR = false; R.classList.remove('arriba'); d.style.top = '';
@@ -95,7 +95,7 @@ export class Hud {
       if (!f || espera) sinR = !radio && cruzaR && y < bajoR;
     }
     R.classList.toggle('sin-rumbo', sinR); f?.classList.toggle('espera', espera); f?.classList.toggle('corta', corta); if (x) { x.style.bottom = ''; if (!d.hidden && y + alto > x.offsetTop - 8 && W - lado > x.offsetLeft - 8) x.style.bottom = `${H - y + 8}px`; }
-    let bajoA = 0; if (tumbado) { a.style.top = ''; a.style.maxWidth = `${Math.min(340, a.offsetLeft + a.offsetWidth - (r.hidden || sinR ? 18 : r.offsetLeft + r.offsetWidth + 10))}px`; if (a.firstChild) bajoA = a.offsetTop + a.offsetHeight + 8; }
+    let bajoA = 0; if (tumbado) { a.style.top = ''; const der = a.offsetLeft + a.offsetWidth; a.style.maxWidth = `${Math.min(340, der - Math.max(r.hidden || sinR ? 18 : r.offsetLeft + r.offsetWidth + 10, f ? Math.min(W / 2 + 104, der - 150) : 0))}px`; if (a.firstChild) bajoA = a.offsetTop + a.offsetHeight + 8; }
     if (this.tactil && radio && !d.hidden && !f) { const t = Math.max(bajoR, bajoA > (bajoR || 92) ? bajoA : 0); if (t) d.style.top = `${t}px`; }
     if (tumbado) return this.apartaLugar(); a.style.maxWidth = ''; const bajoD = !d.hidden && d.offsetTop < 160 ? d.offsetTop + d.offsetHeight + 8 : 0, bajo = Math.max(bajoD, r.offsetLeft + r.offsetWidth > (a.offsetParent?.clientWidth || 1e4) - 358 ? bajoR : 0); a.style.top = bajo ? `${bajo}px` : ''; this.apartaLugar();
   }

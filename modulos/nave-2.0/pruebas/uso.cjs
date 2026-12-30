@@ -8,7 +8,7 @@ module.exports = async ({ page, seg }) => {
   await ev(() => window.__libre(true)); await D(3000);
   while (!cerrada && ya() < MIN * 60) {
     const modo = donde = VIAJES[n++ % VIAJES.length], a = await ev(() => window.__temblores);
-    if (modo !== 'nave') { await ev(m => { const M = window.Malkevnia; if (m === 'universo') M.openUniverse(); else M.bus.emit('destino', { modo: m, id: null }); }, modo); for (let i = 0; i < 90 && !cerrada && !await ev(m => window.Malkevnia.modos.actual === m, modo); i++) await D(1000); }
+    if (modo !== 'nave') { await ev(m => { const M = window.Malkevnia; if (m === 'universo') M.openUniverse(); else if (m === 'vuelo') M.ir('vuelo'); else M.bus.emit('destino', { modo: m, id: null }); }, modo); for (let i = 0; i < 90 && !cerrada && !await ev(m => window.Malkevnia.modos.actual === m, modo); i++) await D(1000); }
     for (let i = 0; i < RATO && !cerrada; i++) await D(1000);
     const b = await ev(() => [window.__temblores, window.Malkevnia.modos.actual, window.Malkevnia.audio.context()?.state]); if (!b) continue; (total[modo] ||= []).push(b[0] - a); console.log(seg(), modo, `(${b[1]}, ${b[2]})`, 'sonidos que tiemblan:', b[0] - a);
     if (modo !== 'nave') { await ev(() => { const M = window.Malkevnia; if (M.modos.salir) M.modos.salir(); else [...document.querySelectorAll('#uniWrap [data-a="exit"], #uniWrap [data-k="exit"], .mk-volver')].find(b => b.getClientRects().length)?.click(); }); for (let i = 0; i < 60 && !cerrada && !await ev(() => window.Malkevnia.modos.actual === 'nave'); i++) await D(500); await D(1500); }
