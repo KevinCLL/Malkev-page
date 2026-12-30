@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { TAU, V, mezcla, tope, suave, sm, sM, moldear, racimo, boveda, vano, torno, tubo, bola, caja, mover, unir, casquete, hacia, aro, recorta, sinTapados, afina, alReves, gota } from './formas.js';
 
 const ORO = Math.PI * (3 - Math.sqrt(5)), BULTO = bola(1, 1, 1, 9, 6);
+/** Hasta dónde baja la espuma que toca el agua: el mar está a −0,8 y con las olas y el balanceo sube y baja un palmo. */
+const HONDO = -1.12;
 
 /**
  * Cúpula de pompas puestas en espiral, como quien sopla la red de burbujas desde abajo.
@@ -38,9 +40,10 @@ export function cupula({ R, alto, y0 = 1, grosor = 0.42, pompas = 90, ojo = 0, p
     const c = V(x, y, z).addScaledVector(N, -r * hunde); bolas.push([c.x, c.y, c.z, r]); sinf.push({ p: V(x, y, z), n: N, r, i }); if (ventana(i, y, Math.atan2(z, x), t)) vid.push({ p: c, s: V(x, y, z), n: N, r }); else gordas.push({ g: hacia(pompa(A0, paso, r), c, N, r), yo: bolas.length - 1 });
     if (conDentro) { const pi = V(x * Ri / R, y0 + Hi * co, z * Ri / R), v = vid.length && vid[vid.length - 1].n === N; if (v) vid[vid.length - 1].dentro = pi; else { const q = r * (0.80 + 0.10 * ((i * 7) % 5) / 4), g = mover(pompa(1.42, pasoDentro, q), { e: [q, r * (0.34 + 0.12 * ((i * 3) % 4) / 3), q] }); hojas.push({ g: hacia(g, pi.clone().addScaledVector(N, r * 0.05), N.clone().negate()), tono: i % 9 === 4 ? 3 : i % 3, c: pi.clone().addScaledVector(N, r * 0.05), n: N, q, k: r * (0.34 + 0.12 * ((i * 3) % 4) / 3) }); } }
   }
-  // corona de pompas gordas en la línea de flotación
-  const nb = Math.round(TAU * R / (s * 0.78)); for (let i = 0; i < nb; i++) { const a = (i + azar() * 0.4) / nb * TAU, r = Math.min(s * (0.46 + 0.22 * azar()), 1.5), q = R + r * 0.42 - Math.min(0.3, grosor * 0.5), x = Math.cos(a) * q, z = Math.sin(a) * q, y = -0.45 + azar() * 0.55; if (cerca(x, -0.2, z, r + 0.1)) continue; bolas.push([x, y, z, r]); gordas.push({ g: mover(pompa(1.95, paso * 1.12, r), { x, y, z, e: r, ry: i * 2.4 }), yo: bolas.length - 1 }); }
-  const nm = Math.round(TAU * R / 0.62); for (let i = 0; i < nm; i++) { const a = (i + azar() * 0.7) / nm * TAU, r = 0.30 + 0.26 * azar(), q = R + r * 0.15, x = Math.cos(a) * q, z = Math.sin(a) * q, y = -0.62 + azar() * 0.5; if (cerca(x, -0.2, z, r * 0.6) || bolas.some((b) => Math.hypot(b[0] - x, b[1] - y, b[2] - z) < b[3] - r * 0.35)) continue; bolas.push([x, y, z, r]); gordas.push({ g: mover(pompa(1.8, paso * 1.2, r), { x, y, z, e: r, ry: i * 2.4 }), yo: bolas.length - 1 }); }
+  // corona de pompas gordas en la línea de flotación. Llegan hasta debajo del agua: cortadas antes, por su boca se veía la pared con los trozos que ellas mismas tapan ya quitados
+  const calado = (y, r) => { const c = (HONDO - y) / r; return c <= -0.96 ? 3.1416 : Math.round(Math.max(1.8, Math.acos(Math.min(0.2, c))) * 12) / 12; };
+  const nb = Math.round(TAU * R / (s * 0.78)); for (let i = 0; i < nb; i++) { const a = (i + azar() * 0.4) / nb * TAU, r = Math.min(s * (0.46 + 0.22 * azar()), 1.5), q = R + r * 0.42 - Math.min(0.3, grosor * 0.5), x = Math.cos(a) * q, z = Math.sin(a) * q, y = -0.45 + azar() * 0.55; if (cerca(x, -0.2, z, r + 0.1)) continue; bolas.push([x, y, z, r]); gordas.push({ g: mover(pompa(calado(y, r), paso * 1.12, r), { x, y, z, e: r, ry: i * 2.4 }), yo: bolas.length - 1 }); }
+  const nm = Math.round(TAU * R / 0.62); for (let i = 0; i < nm; i++) { const a = (i + azar() * 0.7) / nm * TAU, r = 0.30 + 0.26 * azar(), q = R + r * 0.15, x = Math.cos(a) * q, z = Math.sin(a) * q, y = -0.62 + azar() * 0.5; if (cerca(x, -0.2, z, r * 0.6) || bolas.some((b) => Math.hypot(b[0] - x, b[1] - y, b[2] - z) < b[3] - r * 0.35)) continue; bolas.push([x, y, z, r]); gordas.push({ g: mover(pompa(calado(y, r), paso * 1.2, r), { x, y, z, e: r, ry: i * 2.4 }), yo: bolas.length - 1 }); }
   // pompas menudas entre las grandes, también en la pared recta y junto a las puertas
   const nf = Math.round(pompas * menudas), recta = (y0 + 0.2) / (y0 + 0.2 + H * 0.9); for (let i = 0; i < nf; i++) { const t = (i + 0.5) / nf, a = i * ORO + 1.3, r = s * (0.19 + 0.17 * azar()), abajo = t < recta, co = abajo ? 0 : (t - recta) / (1 - recta), si = Math.sqrt(1 - co * co), x = R * si * Math.cos(a), z = R * si * Math.sin(a), y = abajo ? -0.2 + (y0 + 0.2) * ((i * 0.618) % 1) : y0 + H * co, N = V(x / (R * R), co ? (y - y0) / (H * H) : 0, z / (R * R)).normalize(), c = V(x, y, z).addScaledVector(N, -r * 0.35); if (R * si < ojo + r || cerca(x, y, z, r * 0.6 + 0.1) || bolas.some((b) => Math.hypot(b[0] - c.x, b[1] - c.y, b[2] - c.z) < b[3] - r * 0.1)) continue; bolas.push([c.x, c.y, c.z, r]); gordas.push({ g: hacia(pompa(1.32, paso * 1.1, r), c, N, r), yo: bolas.length - 1 }); }
   // una guirnalda alrededor de cada puerta, donde el marco sale de la pared
@@ -57,7 +60,7 @@ export function cupula({ R, alto, y0 = 1, grosor = 0.42, pompas = 90, ojo = 0, p
 }
 
 /** Portal de espuma: túnel corto con arco de medio punto y el borde lleno de pompas. Mira hacia +X local; se coloca con el azimut de la puerta. `adentro(y, z)`: hasta qué X llega por dentro, para que alcance una pared que se inclina. */
-export function portal({ ancho, alto, largo = 1.6, grueso = 0.32, paso = 0.2, azar, pompas = 22, suelo = -0.3, adentro = () => -largo / 2 }) {
+export function portal({ ancho, alto, largo = 1.6, grueso = 0.32, paso = 0.2, azar, pompas = 22, suelo = HONDO, adentro = () => -largo / 2 }) {
   const f = vano(ancho, alto), b = [], r = ancho / 2, h = alto - r; for (let i = 0; i < pompas; i++) { const t = i / (pompas - 1), L = 2 * h + Math.PI * r, s = t * L, q = grueso * (0.75 + 0.7 * azar()); let w, y; if (s < h) { w = -r - grueso * 0.5; y = s; } else if (s > h + Math.PI * r) { w = r + grueso * 0.5; y = L - s; } else { const a = Math.PI - (s - h) / r; w = Math.cos(a) * (r + grueso * 0.5); y = h + Math.sin(a) * (r + grueso * 0.5); } b.push([largo / 2 - 0.1 + azar() * 0.1, y, w, q]); }
   const rac = racimo(b, 0.14, 0.9), sdf = (x, y, z) => { const d = f(z, y), tun = sM(d - grueso, Math.max(x - largo / 2, Math.min(-largo / 2, adentro(y, z)) - x), 0.36); return Math.max(sM(sm(tun, rac(x, y, z), 0.16), -d, 0.26), suelo - y); };
   return moldear(sdf, [Math.min(-largo / 2, adentro(alto + grueso, 0)) - paso * 2, suelo - paso, -r - grueso * 3.2], [largo / 2 + grueso * 3 + paso, alto + grueso * 3.2, r + grueso * 3.2], paso);

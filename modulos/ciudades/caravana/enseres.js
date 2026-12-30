@@ -23,4 +23,4 @@ export { cojin };
 /** Saco lleno, con la boca atada o abierta. */
 export const saco = (r = 0.24, h = 0.46, abierto = false) => torno(abierto ? [[r * 0.7, 0], [r * 1.02, 0.05], [r * 1.05, h * 0.5], [r * 0.92, h * 0.86], [r * 1.02, h * 0.98], [r * 0.90, h], [r * 0.82, h * 0.86]] : [[r * 0.7, 0], [r * 1.02, 0.05], [r * 1.05, h * 0.45], [r * 0.80, h * 0.74], [r * 0.22, h * 0.90], [r * 0.40, h * 1.04], [r * 0.10, h * 1.0]], 14, { pliegue: 2 });
 /** Tronco de madera de deriva: torcido, con un nudo. */
-export const tronco = (largo, r, az) => { const k = az() * 6, pts = Array.from({ length: 7 }, (_, i) => { const t = i / 6; return V((t - 0.5) * largo, 0.03 * Math.sin(t * 7 + k), 0.04 * Math.sin(t * 5 + k * 2)); }); return tubo(pts, (t) => r * (0.82 + 0.25 * Math.sin(t * 9 + k) * 0.5 + 0.2 * Math.sin(t * 3.1)), 8); };
+export const tronco = (largo, r, az, n = 6) => { const k = az() * 6, pts = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return V((t - 0.5) * largo, 0.03 * Math.sin(t * 7 + k), 0.04 * Math.sin(t * 5 + k * 2)); }); return tubo(pts, (t) => r * (0.82 + 0.25 * Math.sin(t * 9 + k) * 0.5 + 0.2 * Math.sin(t * 3.1)), 8); };
