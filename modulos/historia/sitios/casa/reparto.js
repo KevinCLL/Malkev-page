@@ -9,6 +9,7 @@ import { SALIDA } from '../../historia/partida.js';
 import { MOTIVOS, PULSO } from '../../historia/nana.js';
 import { junta, torno, deListas } from '../../motor/formas.js';
 import { SITIOS, MESA } from './cocina.js';
+import { CORONA } from './muebles.js';
 import { PI, TAU, V, Tr, cil, lim, esc, mez, altura, LLEGADA, LLEGADA_Y } from './medidas.js';
 
 /** Dónde se sienta cada cual: { x, y, z, ry }. */
@@ -21,10 +22,10 @@ const FILA_A = -3.3, FILA_B = -7.86, clara = c => `#${new THREE.Color(c).lerp(ne
 
 /** Un trozo de bizcocho: una de catorce partes, con su corteza y sus dos cortes. Se apoya en y = 0, con la punta hacia −Z. */
 function trozo() {
-  const perfil = [[0.055, 0], [0.05, 0.1], [0.075, 0.15], [0.13, 0.172], [0.185, 0.15], [0.21, 0.09], [0.215, 0]], a = PI / 14 * 0.94, n = 3, P = [], I = [];
+  const perfil = CORONA, a = PI / 14 * 0.94, n = 5, m = perfil.length, P = [], I = [];
   for (let i = 0; i <= n; i++) { const t = -a + 2 * a * i / n; for (const [r, y] of perfil) P.push(Math.sin(t) * r, y, Math.cos(t) * r - 0.13); }
-  const m = perfil.length; for (let i = 0; i < n; i++) for (let j = 0; j < m - 1; j++) { const q = i * m + j; I.push(q, q + m, q + 1, q + 1, q + m, q + m + 1); }
-  const corte = s => { const Q = [], J = []; for (const [r, y] of perfil) Q.push(Math.sin(s * a) * r, y, Math.cos(s * a) * r - 0.13); for (let j = 1; j < m - 1; j++) s > 0 ? J.push(0, j + 1, j) : J.push(0, j, j + 1); return deListas(Q, null, J); };
+  for (let i = 0; i < n; i++) for (let j = 0; j < m - 1; j++) { const q = i * m + j; I.push(q, q + m, q + 1, q + 1, q + m, q + m + 1); }
+  const corte = s => { const Q = [Math.sin(s * a) * 0.132, 0.07, Math.cos(s * a) * 0.132 - 0.13], J = []; for (const [r, y] of perfil) Q.push(Math.sin(s * a) * r, y, Math.cos(s * a) * r - 0.13); for (let j = 1; j <= m; j++) { const k = j < m ? j + 1 : 1; s > 0 ? J.push(0, k, j) : J.push(0, j, k); } return deListas(Q, null, J); };
   return { corteza: deListas(P, null, I), miga: junta([[corte(1), null], [corte(-1), null]]) };
 }
 

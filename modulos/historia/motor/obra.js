@@ -109,7 +109,7 @@ export class TablaPiezas {
     const p = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Vector3(); M.decompose(p, q, e); if (e.x < 0) { e.x = -e.x; }
     let veta = mt.veta; if (!veta && (mt.tipo === 'madera' || mt.tipo === 'chapa')) { geo.boundingBox || geo.computeBoundingBox(); geo.boundingBox.getSize(v); const x = v.x * e.x, y = v.y * Math.abs(e.y), z = v.z * Math.abs(e.z); veta = x >= y && x >= z ? 'x' : y >= z ? 'y' : 'z'; }
     if (veta === 'y') q.multiply(qa.setFromAxisAngle(EJE_Z, Math.PI / 2)); else if (veta === 'z') q.multiply(qa.setFromAxisAngle(EJE_Y, -Math.PI / 2));
-    const n = mt.grano ?? 1, b = Math.sqrt(mt.relieve ?? (mt.tipo === 'madera' && n < 1 ? Math.pow(n, 0.6) : 1)), t = this.t;   // una madera estirada para un mueble de gigante no tiene los surcos más hondos: sin esto parece derretida
+    const n = mt.grano ?? 1, b = Math.sqrt(mt.relieve ?? (mt.tipo === 'madera' && n < 1 ? n : 1)), t = this.t;   // una madera estirada para un mueble de gigante no tiene los surcos más hondos: sin esto parece derretida
     t.hazSitio(8); t.a.set([q.x * b, q.y * b, q.z * b, q.w * b, p.x, p.y, p.z, n], t.n); t.n += 8; return this.n - 1;
   }
   textura() { const h = Math.max(1, Math.ceil(this.n / 128)), a = new Float32Array(256 * h * 4); a.set(this.t.a.subarray(0, this.t.n)); const x = new THREE.DataTexture(a, 256, h, THREE.RGBAFormat, THREE.FloatType); x.needsUpdate = true; return x; }

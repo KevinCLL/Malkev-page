@@ -9,7 +9,7 @@ vec3 abre(vec4 l){ return l.rgb*(l.a*l.a*16.); }
 void main(){
   vec2 c = aMata.xy; if (uFlor < .5) c += uCorro.x*floor((uCam.xz - c)/uCorro.x + .5);   // la mata se queda en su sitio; lo que cambia es qué copia toca ver
   float g = aMata.z*6.2832, cg = cos(g), sg = sin(g); vec2 pie = c + mat2(cg, sg, -sg, cg)*aHoja.xy*(uFlor > .5 ? 0. : 1.), u = (pie - uMapa.xy)*uMapa.z; vec4 s = texture2D(uSuelo, u);
-  float d = distance(pie, uCam.xz), k = uFlor > .5 ? aMata.w*smoothstep(uCorro.z, uCorro.y, d) : s.g*s.b*(.62 + .76*aMata.w)*smoothstep(uCorro.z, uCorro.y, d)*smoothstep(uCorro.w - 1.2, uCorro.w + 1.2, d + (aMata.w - .5)*2.);
+  float d = distance(pie, uCam.xz), k = uFlor > .5 ? aMata.w*smoothstep(uCorro.z, uCorro.y, d)*(uFlor > 1.5 ? step(d, uCorro.w) : step(uCorro.w, d)) : s.g*s.b*(.62 + .76*aMata.w)*smoothstep(uCorro.z, uCorro.y, d)*smoothstep(uCorro.w - 1.2, uCorro.w + 1.2, d + (aMata.w - .5)*2.);
   if (any(lessThan(u, vec2(.004))) || any(greaterThan(u, vec2(.996)))) k = 0.;
   float v = texture2D(uRuido, pie*.021 + uTiempo*vec2(.012, .007)).r - .5, w = texture2D(uRuido, pie*.13 - uTiempo*vec2(.05, .031)).r - .5; vec2 aire = vec2(v*1.5 + w*.7, v*.6 - w*.5);
   vec3 p; if (uFlor > .5) { p = position*k; p.xz = mat2(cg, sg, -sg, cg)*p.xz; float h = position.y; p.xz += aire*h*h*k*.5; vN = normal; vN.xz = mat2(cg, sg, -sg, cg)*vN.xz; }
@@ -22,7 +22,7 @@ ${glsl.replace(/uniform vec4 uGrupos;/, 'uniform vec4 uGrupos;')}
 void main(){
   vec3 V = normalize(uCam - vW), N = normalize(vN), c; float t = clamp(vH.x, 0., 1.);
   if (uFlor > .5) c = vH.w > 1.5 ? vec3(.88, .60, .16) : vH.w > .5 ? vec3(.80, .78, .84)*(.8 + .2*t) : mix(uRaiz, uPunta, t); else { c = mix(uRaiz, uPunta, t*t*.55 + t*.45); c *= .82 + .4*vH.y; }
-  float so = .34 + .66*t, contra = pow(clamp(dot(-V, uSolD)*.5 + .5, 0., 1.), 3.)*uTarde; if (uFlor > .5) so = 1.;
+  float so = .34 + .66*t, contra = pow(clamp(dot(-V, uSolD)*.5 + .5, 0., 1.), 3.)*uTarde; if (uFlor > .5) so = .55 + .45*clamp(N.y, 0., 1.);
   vec3 E = vLuz*so*(1. + contra*1.7*t) + luzViva(vW, vec3(0., 1., 0.))*so + linterna(vW, normalize(N + V))*so; gl_FragColor = vec4(min(c*E, 48.), 1.);
 }`;
 
@@ -47,11 +47,17 @@ export function crearHierba(S, { suelo, lado, x, z, claro, talla, flores = [], r
   const mata = (n, radio, codo) => { const p = [], i = [], a = []; for (let k = 0; k < n; k++) { const q = r() * 6.2832, d = Math.sqrt(r()) * radio, hx = Math.cos(q) * d, hz = Math.sin(q) * d, gi = r(), al = r.entre(0.1, 0.19), o = p.length / 3; if (codo) { p.push(-1, 0, 0, 1, 0, 0, -0.72, 0.52, 0, 0.72, 0.52, 0, 0, 1, 0); i.push(o, o + 1, o + 2, o + 2, o + 1, o + 3, o + 2, o + 3, o + 4); } else { p.push(-1, 0, 0, 1, 0, 0, 0, 1, 0); i.push(o, o + 1, o + 2); } for (let e = 0; e < (codo ? 5 : 3); e++) a.push(hx, hz, gi, al); } return [p, i, a]; };
   const corro = (lado, paso, n, radio, codo, de, a, desde) => { const m = [], c = Math.round(lado / paso); for (let i = 0; i < c; i++) for (let j = 0; j < c; j++) m.push((i + r()) * paso, (j + r()) * paso, r(), r()); const [p, q, h2] = mata(n, radio, codo); return hazlo(p, q, h2, m, [lado, de, a, desde], 0); };
   corro(13, bajo ? 0.42 : medio ? 0.3 : 0.235, bajo ? 7 : 9, 0.2, !bajo, 4.2, 6.3, -9); corro(74, bajo ? 2.1 : 1.42, bajo ? 9 : 16, 1.1, false, 22, 36, 5);
-  if (flores.length) {   // una margarita: tallo, nueve pétalos y el botón
-    const p = [], n = [], i = [], a = [], v = (x, y, z, nx, ny, nz, t) => { p.push(x, y, z); n.push(nx, ny, nz); a.push(0, 0, 0, t); return p.length / 3 - 1; }; { const e = [0, 1, 2].map(k => v(Math.cos(k * 2.09) * 0.012, 0, Math.sin(k * 2.09) * 0.012, 0, 1, 0, 0)), f = v(0, 0.96, 0, 0, 1, 0, 0); for (let k = 0; k < 3; k++) i.push(e[k], f, e[(k + 1) % 3]); }
-    for (let k = 0; k < 11; k++) { const t = k / 11 * 6.2832 + 0.2, c = Math.cos(t), s = Math.sin(t), y = 0.97, V = (q, w, h) => v(c * q - s * w, y + h, s * q + c * w, 0, 1, 0, 1), b = V(0.04, 0, 0), l = V(0.12, 0.034, 0.03), q = V(0.12, -0.034, 0.03), m = V(0.195, 0.036, 0.024), n2 = V(0.195, -0.036, 0.024), f = V(0.222, 0, 0.012); i.push(b, l, q, l, m, q, q, m, n2, m, f, n2); }
-    { const c = v(0, 1.045, 0, 0, 1, 0, 2), e = Array.from({ length: 7 }, (_, k) => v(Math.cos(k / 7 * 6.2832) * 0.058, 0.985, Math.sin(k / 7 * 6.2832) * 0.058, 0, 1, 0, 2)); for (let k = 0; k < 7; k++) i.push(c, e[(k + 1) % 7], e[k]); }
-    hazlo(p, i, a, flores.flatMap(f => [f.x, f.z, f.a, f.e]), [0, bajo ? 26 : 48, bajo ? 34 : 66, -9], 1, n);
+  if (flores.length) {   // una margarita: tallo, once pétalos y el botón. De cerca, `fina`: pétalos redondos con su surco y un botón abombado
+    const margarita = fina => {
+      const p = [], n = [], i = [], a = [], v = (x, y, z, nx, ny, nz, t) => { p.push(x, y, z); n.push(nx, ny, nz); a.push(0, 0, 0, t); return p.length / 3 - 1; }; { const m = fina ? 5 : 3, e = Array.from({ length: m }, (_, k) => v(Math.cos(k / m * 6.2832) * 0.012, 0, Math.sin(k / m * 6.2832) * 0.012, 0, 1, 0, 0)), f = v(0, 0.96, 0, 0, 1, 0, 0); for (let k = 0; k < m; k++) i.push(e[k], f, e[(k + 1) % m]); }
+      for (let k = 0; k < 11; k++) {
+        const t = k / 11 * 6.2832 + 0.2, c = Math.cos(t), s = Math.sin(t), y = 0.97 + (fina ? (k * 7 % 5 - 2) * 0.003 : 0), V = (q, w, h, ny = 1) => { const l = Math.sqrt(1 - ny * ny) * Math.sign(w); return v(c * q - s * w, y + h, s * q + c * w, -s * l, ny, c * l, 1); };
+        if (!fina) { const b = V(0.04, 0, 0), l = V(0.12, 0.034, 0.03), q = V(0.12, -0.034, 0.03), m = V(0.195, 0.036, 0.024), n2 = V(0.195, -0.036, 0.024), f = V(0.222, 0, 0.012); i.push(b, l, q, l, m, q, q, m, n2, m, f, n2); continue; }
+        const f = [[0.045, 0.011, 0], [0.085, 0.025, 0.02], [0.13, 0.0345, 0.0305], [0.172, 0.0375, 0.03], [0.2, 0.0325, 0.024], [0.217, 0.021, 0.0165], [0.2225, 0.008, 0.013]].map(([q, w, h]) => [V(q, w, h, 0.72), V(q, 0.0001, h - w * 0.12, 1), V(q, -w, h, 0.72)]); for (let j = 1; j < f.length; j++) for (const e of [0, 1]) { const [A, B, C, D] = [f[j - 1][e], f[j][e], f[j - 1][e + 1], f[j][e + 1]]; i.push(A, B, C, C, B, D); }
+      }
+      { const m = fina ? 14 : 7, aros = fina ? [[0.028, 1.034, 0.94], [0.047, 1.018, 0.75], [0.057, 0.985, 0.35]] : [[0.058, 0.985, 1]], c = v(0, fina ? 1.039 : 1.045, 0, 0, 1, 0, 2); let antes = null; for (const [q, y, ny] of aros) { const e = Array.from({ length: m }, (_, k) => { const x = Math.cos(k / m * 6.2832), z = Math.sin(k / m * 6.2832), l = Math.sqrt(1 - ny * ny); return v(x * q, y, z * q, x * l, ny, z * l, 2); }); for (let k = 0; k < m; k++) { const k2 = (k + 1) % m; if (antes) i.push(antes[k], antes[k2], e[k], e[k], antes[k2], e[k2]); else i.push(c, e[k2], e[k]); } antes = e; } }
+      return [p, i, a, n];
+    }, matas = flores.flatMap(f => [f.x, f.z, f.a, f.e]), CERCA = bajo ? 0 : 11, [p, i, a, n] = margarita(false); hazlo(p, i, a, matas, [0, bajo ? 26 : 48, bajo ? 34 : 66, CERCA], 1, n); if (CERCA) { const [p, i, a, n] = margarita(true); hazlo(p, i, a, matas, [0, 48, 66, CERCA], 2, n); }
   }
   /** Cuánto da el sol de la tarde (0..1) y desde dónde: para que las puntas se enciendan a contraluz. */
   g.tarde = (k, dir) => { com.uTarde.value = k; if (dir) com.uSolD.value.set(...dir).normalize(); }; S.propio(g, { zona: 'fuera' }); S.alAcabar(() => { mapa.dispose(); luzA.dispose(); luzB.dispose(); }); return g;

@@ -132,7 +132,7 @@ float luma(vec3 c){ return dot(c, vec3(.27, .67, .06)); }
 void main(){
   vec3 N = normalize(vN), V = cameraPosition - vW; float dist = max(length(V), 1e-4); V /= dist; if (!gl_FrontFacing) N = -N;
   int marca = int(vMat.x*255. + .5), tipo = marca & 31, grupo = marca >> 5;
-  vec4 T = uTipo[tipo], lam = texture2D(uLaminas, vUvL); if (tipo == ${TIPOS.indexOf('lamina')}) T.yzw *= smoothstep(.3, .85, vMat.y);   // el grano de papel, solo en lo mate: en una pantalla parecía una roca
+  vec4 T = uTipo[tipo], lam = texture2D(uLaminas, vUvL); if (tipo == ${TIPOS.indexOf('lamina')}) T.yzw *= smoothstep(.3, .85, vMat.y); else if (tipo == 0) T.y *= smoothstep(.1, .7, vMat.y);   // el grano de papel, solo en lo mate: en una pantalla parecía una roca. Y el esmalte y la loza, lisos: con el bulto de la pintura mate parecían martillados
   // el dibujo fino, por las tres caras de la pieza
   float bulto = dot(vQ, vQ); vec4 giro = vQ*inversesqrt(bulto); T.y *= bulto;
   vec3 nl = gira(vec4(-giro.xyz, giro.w), N), p = vP*T.x, w = nl*nl; w *= w; w /= w.x + w.y + w.z;

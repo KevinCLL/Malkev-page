@@ -372,3 +372,38 @@ Nada de lo de antes cambia y **no hay que volver a hornear**. Para usarla basta 
 - **Las láminas mate conservan el grano del papel; las que brillan (esferas, pantallas, chapas pintadas) son lisas**, para que con una luz fuerte no parezcan de piedra.
 - **Pruebas nuevas**: `pasos.mjs` (bordillos, bancos, escaleras y saltos en cuatro gravedades), `solapes.mjs` (que los letreros no se pisen en 290 ventanas) y `alcance.mjs` (recorre un sitio andando y dice a qué no se llega).
 - **`relieve` en un material** (1 si no se dice): cuánto bulto lleva el dibujo fino, sin cambiar el dibujo. Una madera con `grano` por debajo de 1, estirada para un mueble muy grande, ya lo baja sola: con el relieve entero, los poros parecían surcos y la pintura, derretida. No hay que hornear nada.
+
+### Añadido la noche del 29 al 30 (la misma 0.8)
+
+**Formas**
+
+- **`tubo(…, { tapas: true })`** y **`torno(…, { tapas: true })`** cierran las puntas. El motor no dibuja el revés de las caras: un tubo abierto que se ve de punta parece un agujero.
+- **`fino` puede ser una función** `(x, y, z) → largo` de la arista más larga. Así la malla se hace menuda solo donde la luz cambia deprisa: una bombilla pegada a una pared de caras grandes sale a cuadros, y con esto sale redonda. Ejemplo, las bombillas de `sitios/telmo.js`.
+- **Darle la vuelta a una pieza con una escala negativa** le da la vuelta a las caras, no a las normales: se ve, pero alumbrada por detrás. Y la huella de la luz no nota un cambio de orientación, así que `--comprobar` dice que está al día.
+
+**Dos caras en el mismo plano** parpadean al andar. La tarjeta distingue 0,1 mm a 10 metros, 3 mm a 50 y 12 mm a 100: con 3 o 4 mm basta para lo que se ve de cerca, y lo que se ve de lejos necesita más. `pruebas/reves/parpadean.mjs` las saca sin navegador.
+
+**Rendijas**: detrás de unas tablas, un friso o una junta entre dos piezas va siempre algo oscuro (`{ tipo: 'liso', color: '#1a1118' }`, a 1 cm). Sin eso se ve la pared iluminada de detrás, o el cielo, y al andar chispea.
+
+**Luz y materiales**
+
+- **La linterna** tiene un centro suave y un borde que se apaga: ya no quema de blanco la piedra clara.
+- **Lo que brilla en el borde de una cara vista de canto** (puntitos blancos sueltos) venía de extrapolar la luz fuera del triángulo. Arreglado en `materia.js` con `centroid`; quien tenga su propio sombreador y le pase por `varying` una luz fuerte, que ponga lo mismo.
+- **`liso` con `rugosidad` por debajo de 0,7 pierde el bulto**: el esmalte y la loza parecían metal martillado. Si se quiere de verdad martillado, `chapa`.
+- **Una madera con `grano` por debajo de 1** baja su relieve en la misma medida (antes, menos): los poros estirados parecían golpes.
+- **El interior de una pantalla de lámpara** lleva la bombilla a un palmo: con un color claro sale un plato blanco. Un tono medio (`#8a6a46`) y `brillo` de 0,15 dejan ver la forma y la bombilla.
+- **`S.destellos` grandes**: el resplandor se corta en círculo si su centro queda dentro de una bola. Se pone delante, hacia la cámara.
+
+**Letreros**: el de una cosa pegada a una pared ya no sale por el otro lado. Si el pomo de una puerta entornada queda en la otra sala, a su `S.usar` o `C.usa` le hace falta `margen: 0.45`, o no sale nunca.
+
+**Sonido**: `MEZCLA`, al principio de `motor/sonido.js`, pesa por separado música, voces, fondos, golpes, pasos… para que la historia suene a la altura de la nave (entre −20 y −27 LUFS). Con esa mezcla, una música va bien con `fuerza` de 0,2 a 0,34, un fondo de 0,3 a 0,5 y una campana suelta sobre 0,1. Lo mide `PARTES=1 HASTA=300 node pruebas/oido.cjs "<capitulo.html?…>" salida.json pruebas/c11-linterna.js`.
+
+**Pruebas nuevas, en `pruebas/reves/`.** Sin navegador:
+
+- `node pruebas/reves/piezas.mjs reves|normales sitios/x.js` saca las piezas cerradas que están del revés o con la luz al revés; `quien sitios/x.js 172` dice de qué línea sale una pieza y qué sitio ocupa.
+- `node pruebas/reves/parpadean.mjs sitios/x.js ../ciudades/y.js` saca las caras de dos piezas que caen en el mismo plano, se pisan y se ven desde donde se puede estar. Sale con error si hay alguna.
+
+Para `pruebas/foto.cjs`, sobre `banco.html` (ponen la cámara solos en sitios a los que se llega; `window.N` dice cuántas vistas):
+
+- `reveses.js`: de qué piezas se ve el revés. `agujeros.js`: píxeles sueltos entre dos piezas por los que se ve lo de detrás, y cuáles brillan. `chispas.js`: puntos sueltos mucho más claros que lo de alrededor.
+- `vistas.js` da la lista de sitios donde ponerse, por si alguien quiere otra prueba.
