@@ -1,4 +1,4 @@
-# La partida entera desde a bordo en Safari, para ver que no cierra la página él solo: en su motor para Linux (ordenador e iPhone) y en dos Mac. Aparte, que el sonido calle en otra pestaña y vuelva tras una llamada, y qué pasa si se corta la red de camino a un sitio.
+# La partida entera desde a bordo en Safari, para ver que no cierra la página él solo (cuidarParametros, en unificada/audio.js): en su motor para Linux (ordenador e iPhone) y en dos Mac. Aparte, que el sonido calle en otra pestaña y vuelva tras una llamada, y qué pasa si se corta la red de camino a un sitio.
 # Monta aquí la nave con los trece capítulos, las ciudades y los pecios, de las ramas de sus hilos. Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
 name: La partida entera desde la nave, en Safari
 on:
