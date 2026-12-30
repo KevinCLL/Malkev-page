@@ -1,6 +1,6 @@
 diff -ru a/historia/cuarto.js b/historia/cuarto.js
---- a/historia/cuarto.js	2026-12-30 05:51:09.822955149 +0000
-+++ b/historia/cuarto.js	2026-12-30 05:51:09.824331109 +0000
+--- a/historia/cuarto.js	2026-12-30 06:01:42.936172927 +0000
++++ b/historia/cuarto.js	2026-12-30 06:01:42.937411925 +0000
 @@ -104,7 +104,7 @@
    }
    const rumbo = () => { if (d.actual) { H.adelanta(d.actual); C.rumbo(d.actual === 'casa' ? 'Hacia donde huele. Sal por la puerta.' : 'La Libélula espera. Sal por la puerta.'); } else if (quedan().length && !hechos()) C.rumbo('Siéntate a la radio.'); else C.rumbo(null); };
@@ -11,8 +11,8 @@ diff -ru a/historia/cuarto.js b/historia/cuarto.js
    // ——— lo demás del cuarto ———
    S.usar({ id: 'hangar', en: puntos.puerta, texto: 'Bajar al hangar', radio: 1.8, cuando: () => !!d.actual, hacer: () => hangar(d.actual) }); S.usar({ id: 'salida', en: puntos.puerta, texto: 'Salir al pasillo', radio: 1.8, cuando: () => !d.actual, hacer: () => H.sal() });
 diff -ru a/historia/historia.js b/historia/historia.js
---- a/historia/historia.js	2026-12-30 05:51:09.816809113 +0000
-+++ b/historia/historia.js	2026-12-30 05:51:09.818248642 +0000
+--- a/historia/historia.js	2026-12-30 06:01:42.930104305 +0000
++++ b/historia/historia.js	2026-12-30 06:01:42.931206796 +0000
 @@ -17,7 +17,7 @@
  
  export function crearHistoria({ salir = () => {}, almacen = null, clave, textoSalir = 'Salir al pasillo', ...op }) {
@@ -65,9 +65,9 @@ diff -ru a/historia/historia.js b/historia/historia.js
 +  H.start = () => { andando = true; M.start(); }; H.stop = M.stop; H.capitulos = CAPITULOS; H.monta = monta; H.dispose = () => { turno++; H.C?.muere(); P.cierra(); M.dispose(); }; return H;
  }
 diff -ru a/motor/motor.js b/motor/motor.js
---- a/motor/motor.js	2026-12-30 05:51:09.829289598 +0000
-+++ b/motor/motor.js	2026-12-30 05:51:09.830683321 +0000
-@@ -86,9 +86,11 @@
+--- a/motor/motor.js	2026-12-30 06:01:42.941996708 +0000
++++ b/motor/motor.js	2026-12-30 06:01:42.943066588 +0000
+@@ -89,9 +89,11 @@
    /** Las texturas de un material suelto. three no las suelta con él, y en cada cambio de sitio se quedaban las del anterior: el cielo, el mar, las nubes. Las del motor son de todos. Las que pinta la tarjeta (un `WebGLRenderTarget`) las suelta quien las hizo, con `S.alAcabar`. */
    const sueltaTexturas = m => { for (const v of [...Object.values(m.uniforms || {}).flatMap(u => u?.value ?? []), ...Object.values(m)]) if (v?.isTexture && !v.isRenderTargetTexture && v !== ruido && v !== detalle) v.dispose(); };
    function quitar() { if (!sitio) return; const s = sitio; sitio = null; cuida.nuevo(); zona = null; nombrada = ''; mirando = null; enMano = null; M.faro(null); hud.puedeUsar(''); hud.quitaFicha(); hud.quitaSuelto(); M.sacude = 0; M.manda = null; M.campo(null, 0); capitan.limite = null; capitan.apoyo = null; capitan.andares = null; capitan.girada = false; capitan.base.identity(); sonido.vacio(false); for (const c of uniformes.uRayoC.value) c.set(0, 0, 0, 0); for (const b of uniformes.uRayoB.value) b.w = 0; for (const f of s.R.alAcabar) try { f(); } catch (e) { console.error(e); } for (const f of s.R.fondos) f.para(); escena.remove(s.raiz); s.raiz.traverse(o => { if (o.userData.delMotor) o.geometry.dispose(); }); for (const o of s.R.propios) o.traverse?.(x => { if (x.userData.queda) return; x.geometry?.dispose(); for (const m of [].concat(x.material || [])) { sueltaTexturas(m); m.dispose?.(); } }); for (const f of s.R.figuras) f.hueso?.dispose(); s.materia.suelta(); viejas.push(s.materia); s.laminas?.dispose(); for (const c of cubos.values()) c.rt.dispose(); cubos.clear(); uniformes.uNieblaDist.value.set(0, 0); uniformes.uAmbCielo.value.set(0, 0, 0); uniformes.uAmbSuelo.value.set(0, 0, 0); uniformes.uAmbMin.value.set(0.012, 0.011, 0.018); uniformes.uSolColor.value.set(0, 0, 0); renderer.renderLists.dispose(); }
@@ -81,12 +81,12 @@ diff -ru a/motor/motor.js b/motor/motor.js
      await esperaLetras(); if (!sigo()) return null; const cosa = await modulo.construir(S) || {}; if (!sigo()) return null; encarga(R.propios); await R.obra.cierra(respiro); if (!sigo()) return null; progreso(0.45, 'Encendiendo las luces');
      for (const m of R.moviles) { if (m.hor && !m.op.choca) continue; m.tejido = tejerMovil(m.partes, R.obra.tabla, g => R.obra.grupo(g), m.op.fino ?? 0); await respiro(); } for (const f of R.figuras) { f.piel = tejerFigura(f.huesos, R.obra.tabla, g => R.obra.grupo(g)); await respiro(); } await detalles([...new Set([...R.obra.piezas.map(p => p.mt.tipo), 'liso', ...R.moviles.flatMap(m => m.partes), ...R.figuras.flatMap(f => f.huesos.flatMap(h => h.partes))].map(x => typeof x === 'string' ? x : material(x[1]).tipo))]); if (!sigo()) return null;
      materia.propios.uPiezas.value = R.obra.tabla.textura(); materia.propios.uDetalle.value = detalle; let laminas = null; if (R.papel.c) { materia.propios.uPapelK.value = R.papel.recorta(); laminas = new THREE.CanvasTexture(R.papel.c); laminas.colorSpace = THREE.SRGBColorSpace; laminas.flipY = false; laminas.anisotropy = 8; laminas.generateMipmaps = true; laminas.minFilter = THREE.LinearMipmapLinearFilter; materia.propios.uLaminas.value.dispose(); materia.propios.uLaminas.value = laminas; }
-@@ -102,7 +104,7 @@
+@@ -105,7 +107,7 @@
      for (const m of R.moviles) { if (m.op.invisible) { m.mat = materia.movil(false); if (!m.grupo.parent) raiz.add(m.grupo); } else if (!m.hor) { m.mat = materia.movil(m.tejido.vidrio); const x = new THREE.Mesh(m.tejido.geometria, m.mat); x.userData.delMotor = true; x.renderOrder = m.tejido.vidrio ? 9 : 0; m.grupo.add(x); m.malla = x; m.grupo.userData.radio = m.tejido.geometria.boundingSphere.radius; if (!m.grupo.parent) raiz.add(m.grupo); } if (m.op.choca) { const T = m.tejido.tejido, t = new Float32Array(T.idx.length * 3); for (let i = 0; i < T.idx.length; i++) for (let e = 0; e < 3; e++) t[i * 3 + e] = T.pos[T.idx[i] * 3 + e]; m.choque = choques.movil(m.grupo, t, T.mat[0] & 15); } }
      for (const f of R.figuras) { f.hueso = texturaHuesos(f.huesos.length); f.mallas = f.piel.map(({ geometria, vidrio }) => { const x = new THREE.Mesh(geometria, materia.figura(vidrio, f.hueso)); x.matrixAutoUpdate = false; x.userData.zona = f.zona; x.userData.delMotor = true; x.renderOrder = vidrio ? 9 : 0; raiz.add(x); return x; }); }
      for (const o of R.propios) if (!o.parent) raiz.add(o); if (N.polvo && ficha.polvo !== 0) { R.polvo = crearPolvo({ cantidad: Math.round(N.polvo * (ficha.polvo ?? 1)), lado: ficha.ladoPolvo ?? 9, faro: ficha.faro }, uniformes); raiz.add(R.polvo); R.propios.push(R.polvo); }
 -    escena.add(raiz); tapado = true; sitio = M.sitio = { ficha, S, R, raiz, materia, laminas, luz: L, choques, cosa, estado, puntos: cosa.puntos || {}, piezas: cosa.piezas || {} }; const e = entrada || ficha.entrada || {}; capitan.g = 1; capitan.modo = 'andar'; capitan.andar = ficha.andar ?? 3.1; capitan.correr = ficha.correr ?? 5.4; capitan.fondo = ficha.fondo ?? -60; M.gravedad(ficha.gravedad ?? 1); capitan.quieto = false; choques.refresca(); capitan.coloca(e.x || 0, e.y || 0, e.z || 0, e.yaw || 0, e.pitch || 0); if (capitan.modo === 'andar') capitan.enSuelo = true;
 +    escena.add(raiz); tapado = true; yo.medio = null; sitio = M.sitio = { ficha, S, R, raiz, materia, laminas, luz: L, choques, cosa, estado, puntos: cosa.puntos || {}, piezas: cosa.piezas || {} }; const e = entrada || ficha.entrada || {}; capitan.g = 1; capitan.modo = 'andar'; capitan.andar = ficha.andar ?? 3.1; capitan.correr = ficha.correr ?? 5.4; capitan.fondo = ficha.fondo ?? -60; M.gravedad(ficha.gravedad ?? 1); capitan.quieto = false; choques.refresca(); capitan.coloca(e.x || 0, e.y || 0, e.z || 0, e.yaw || 0, e.pitch || 0); if (capitan.modo === 'andar') capitan.enSuelo = true;
-     if (R.niebla) M.niebla(R.niebla); medir(true); progreso(0.82, 'Afinando la imagen'); antesDeMostrar?.(sitio); for (const g of Object.values(R.grupos)) g.v = g.a; alFinal(raiz); await compilar(sigo); if (!sigo()) return null; tiraViejas(); await estrenar(respiro); if (!sigo()) return null; zona = null; pasoZonas(true); fotosDeReflejo(true); expo.v = expo.obj = medirLuz(); tapado = false; progreso(1, 'Listo'); M.emite('sitio', { sitio: ficha.id, evento: 'entrar' }); if (mostrar) M.velo(0, 1.1); return sitio;
+     if (R.niebla) M.niebla(R.niebla); if (ajustar) escala = cuida.entra(ficha.id); medir(true); progreso(0.82, 'Afinando la imagen'); antesDeMostrar?.(sitio); for (const g of Object.values(R.grupos)) g.v = g.a; alFinal(raiz); await compilar(sigo); if (!sigo()) return null; tiraViejas(); await estrenar(respiro); if (!sigo()) return null; zona = null; pasoZonas(true); fotosDeReflejo(true); await alDia(); if (!sigo()) return null; expo.v = expo.obj = medirLuz(); tapado = false; progreso(1, 'Listo'); M.emite('sitio', { sitio: ficha.id, evento: 'entrar' }); if (mostrar) M.velo(0, 1.1); return sitio;
    };
    /** Encarga los programas de unos objetos y no espera por ellos. */

@@ -1,4 +1,4 @@
-// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|tropiezo|sonido|vuelve|pestana|aviso|callados|esc|arranque|roto|cortado|sinsitio|tarjeta|capitulo … --guion pruebas/aledanos.cjs
+// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|tropiezo|sonido|vuelve|juntos|pestana|aviso|callados|esc|arranque|roto|cortado|sinsitio|tarjeta|capitulo … --guion pruebas/aledanos.cjs
 const { trozos, pon } = require('./robots.cjs');
 module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   let mal = 0; const bien = (si, que, mas = '') => { if (!si) mal++; console.log(seg(), si ? '✓' : '✗ FALLA', que, mas); }, PRE = process.env.PRE || '';
@@ -18,13 +18,23 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   /** La pausa de la historia. Soltar el ratón ya la abre, pero no siempre a la primera: un Esc de más la cerraría. */
   const pausa = async () => { const si = () => page.evaluate(() => H.M.enPausa), mira = async n => { for (let i = 0; i < n && !await si(); i++) { await espera(100); await pasos(1); } return si(); }; await page.evaluate(() => document.exitPointerLock?.()); if (!await mira(12)) { await tecla('Escape'); if (!await mira(30)) throw new Error('no se abre la pausa'); } await espera(300); };
   const avisos = () => page.evaluate(() => [...document.querySelectorAll('.lg-aviso, .toast, [class*=toast]')].filter(e => e.getClientRects().length && e.textContent.trim()).map(e => e.textContent.trim().replace(/\s+/g, ' ').slice(0, 110)));
+  /** Una partida con esos capítulos ya hechos. */
+  const partida = l => page.evaluate(l => { localStorage.setItem('malkevnia.historia.v1', JSON.stringify({ v: 1, empezada: true, prologo: 2, caps: Object.fromEntries(l.map(i => [i, { fin: true, vuelta: 1 }])), pliegues: l, recuerdos: l, cuarto: { hechos: {}, sitio: {}, estado: {} }, vistos: {}, actual: null, titulo: null, final: false, t: 1 })); localStorage.setItem('malkevnia.historia.panel', JSON.stringify({ dentro: 1, oido: 1, diario: l })); }, l);
   /** Con los capítulos de antes hechos, del panel a la radio y de ahí al viaje de `id`. `enCuarto`: algo que hacer justo antes de tocar la radio. */
   const alViaje = async (id, enCuarto) => {
     const ids = 'farolillo paciencia marea cometa polilla lirio errante duermevela nana grulla linterna vigia sextante'.split(' ');
-    await page.evaluate(l => { localStorage.setItem('malkevnia.historia.v1', JSON.stringify({ v: 1, empezada: true, prologo: 2, caps: Object.fromEntries(l.map(i => [i, { fin: true, vuelta: 1 }])), pliegues: l, recuerdos: l, cuarto: { hechos: {}, sitio: {}, estado: {} }, vistos: {}, actual: null, titulo: null, final: false, t: 1 })); localStorage.setItem('malkevnia.historia.panel', JSON.stringify({ dentro: 1, oido: 1, diario: l })); }, ids.slice(0, ids.indexOf(id)));
+    await partida(ids.slice(0, ids.indexOf(id)));
     await abre(); await pon(page); await page.evaluate(async () => { await R.hasta(() => H.donde === 'cuarto' && H.C?.cap?.id === 'cuarto' && H.M.usables().some(u => /^radio/.test(u.id)), 90, 1 / 20); }); await enCuarto?.();
     await page.evaluate(async id => { const p = H.M.capitan.pos; if (p.z > 0.9) await R.anda([[0.1, 1.5], [0.62, 1.2]].slice(p.z > 1.7 ? 0 : 1), { cerca: 0.3 }); await R.anda([[0.75, 0.2], [0.35, -0.75]], { cerca: 0.3 }); await R.usa('radio'); await R.corre(3); await R.sintoniza(H.capitulos.find(c => c.id === id).dial); await R.hasta(() => H.donde === 'viaje', 150, 1 / 20); }, id);
   };
+  /** Para hacer pasar el navegador por un iPhone: `__corta` deja el sonido como tras una llamada y `__esconde` manda la página a otra pestaña. `__nivel` dice lo fuerte que suena lo que pasa por un nodo. */
+  const finge = () => page.evaluate(() => {
+    const de = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state').get, D = s => new Promise(r => setTimeout(r, s * 1000)), N = Object.getPrototypeOf(AudioContext.prototype); window.__D = D;
+    window.__corta = async (c, { terco = false, finge = false } = {}) => { let roto = true, parado = false; await N.suspend.call(c); Object.defineProperty(c, 'state', { configurable: true, get: () => roto ? finge ? 'running' : 'interrupted' : de.call(c) }); c.suspend = () => { parado = true; return N.suspend.call(c); }; c.resume = () => { if (terco && !parado) return Promise.resolve(); roto = false; return N.resume.call(c); }; };
+    window.__avanza = async c => { const t = c.currentTime; await D(0.4); return de.call(c) === 'running' && c.currentTime > t + 0.1; }; window.__limpia = c => { for (const k of ['state', 'suspend', 'resume']) delete c[k]; };
+    let oculta = false; const suyo = Object.getOwnPropertyDescriptor(document, 'hidden'); window.__devuelve = () => Object.defineProperty(document, 'hidden', suyo); Object.defineProperty(document, 'hidden', { configurable: true, get: () => oculta }); window.__nivel = async (nodo, s = 1.2) => { const a = nodo.context.createAnalyser(), b = new Float32Array(a.fftSize = 2048); let x = 0, n = 0; nodo.connect(a); for (const t = performance.now(); performance.now() - t < s * 1000;) { await D(0.05); a.getFloatTimeDomainData(b); for (const v of b) x += v * v; n += b.length; } nodo.disconnect(a); return +Math.sqrt(x / n).toFixed(5); };
+    window.__esconde = si => { oculta = si; document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); };
+  });
   const parte = {
     /** Parado cerca del panel se traen los ficheros, sin ejecutar nada ni preparar un programa. */
     async adelanto() {
@@ -42,12 +52,7 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
     },
     /** Que el sonido de la nave vuelva después de una llamada o de irse a otra pestaña: se hace pasar el navegador por un iPhone, que lo deja «interrupted» o en marcha sin avanzar. */
     async vuelve() {
-      await page.evaluate(() => {
-        const de = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state').get, D = s => new Promise(r => setTimeout(r, s * 1000)), P = BaseAudioContext.prototype, N = Object.getPrototypeOf(AudioContext.prototype); window.__D = D; void P;
-        window.__corta = async (c, { terco = false, finge = false } = {}) => { let roto = true, parado = false; await N.suspend.call(c); Object.defineProperty(c, 'state', { configurable: true, get: () => roto ? finge ? 'running' : 'interrupted' : de.call(c) }); c.suspend = () => { parado = true; return N.suspend.call(c); }; c.resume = () => { if (terco && !parado) return Promise.resolve(); roto = false; return N.resume.call(c); }; };
-        window.__avanza = async c => { const t = c.currentTime; await D(0.4); return de.call(c) === 'running' && c.currentTime > t + 0.1; }; window.__limpia = c => { for (const k of ['state', 'suspend', 'resume']) delete c[k]; };
-        let oculta = false; const suyo = Object.getOwnPropertyDescriptor(document, 'hidden'); window.__devuelve = () => Object.defineProperty(document, 'hidden', suyo); Object.defineProperty(document, 'hidden', { configurable: true, get: () => oculta }); window.__esconde = si => { oculta = si; document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); };
-      });
+      await finge();
       const caso = async (que, f) => bien(await page.evaluate(`(async () => { const c = Malkevnia.audio.context(), D = __D; try { ${f} } finally { __limpia(c); await c.resume(); await D(0.3); } })()`), que);
       await caso('la nave suena', 'return await __avanza(c);');
       await caso('calla al esconderse y suena al volver', '__esconde(true); await D(0.6); const calla = !(await __avanza(c)); __esconde(false); await D(0.8); return calla && await __avanza(c);');
@@ -56,6 +61,20 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
       if (await page.evaluate(() => !/Chrom(e|ium)\//.test(navigator.userAgent) && /AppleWebKit/.test(navigator.userAgent))) await caso('dice que suena y no avanza: vuelve al verse', 'await __corta(c, { terco: true, finge: true }); __esconde(false); await D(1.6); return await __avanza(c);');
       await caso('cortada sin irse de la página: vuelve con un toque', "await __corta(c, { terco: true }); document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); await D(1.6); return await __avanza(c);");
       await caso('lo parado a propósito sigue parado', 'await c.suspend(); __esconde(true); await D(0.3); __esconde(false); await D(1.4); return !(await __avanza(c));');
+      await page.evaluate(() => __devuelve());
+    },
+    /** Con la historia abierta, su sonido y el de la nave se recuperan cada uno por su lado tras otra pestaña o una llamada: que no se pisen. Dentro suena solo la historia; al salir, la nave; y con el sonido quitado, nada. */
+    async juntos() {
+      const como = () => page.evaluate(async () => { const c = Malkevnia.audio.context(), S = window.H?.M.sonido, r = { sala: AudioNave.getState().room, avanza: await __avanza(c) }; if (S) { r.historia = await __nivel(S.master); S.calla(true); await __D(1.6); } r.nave = await __nivel(AudioNave.getAnalyser()); if (S) { S.calla(!Malkevnia.audio.on); await __D(0.3); } return r; }), oye = 4e-4, nada = 5e-5;
+      const dentro = (q, s) => bien(s.avanza && s.sala === 'historia' && s.historia > oye && s.nave < nada, q, JSON.stringify(s)), fuera = (q, s) => bien(s.avanza && s.sala !== 'historia' && s.nave > oye, q, JSON.stringify(s)), hace = f => page.evaluate(`(async () => { const c = Malkevnia.audio.context(), D = __D; ${f} })()`), limpia = () => hace('__limpia(c); if (Malkevnia.audio.on) await c.resume();');
+      await finge(); await partida(['farolillo']); await anda(1500); fuera('en el pasillo suena la nave', await como()); await abre(); await anda(7000); dentro('dentro suena solo la historia', await como());
+      const calla = await hace('__esconde(true); await D(0.8); const r = await __avanza(c); __esconde(false); await D(1.8); return !r;'); await anda(1500); bien(calla, 'en otra pestaña no suena nada'); dentro('al volver de otra pestaña, solo la historia', await como());
+      await hace('await __corta(c); __esconde(true); await D(0.4); __esconde(false); await D(2.2);'); await anda(1500); dentro('tras una llamada, solo la historia', await como()); await limpia();
+      await hace('await __corta(c, { terco: true }); __esconde(true); await D(0.4); __esconde(false); await D(2.6);'); await anda(1500); dentro('tras una llamada que cuesta más, también', await como()); await limpia();
+      if (await page.evaluate(() => !/Chrom(e|ium)\//.test(navigator.userAgent) && /AppleWebKit/.test(navigator.userAgent))) { await hace('await __corta(c, { terco: true, finge: true }); __esconde(true); await D(0.4); __esconde(false); await D(2.6);'); await anda(1500); dentro('aunque el iPhone diga que suena y no avance', await como()); await limpia(); }
+      await sale(); await anda(4500); fuera('al salir al pasillo vuelve la nave', await como());
+      await abre(); await anda(2500); await hace('await __corta(c, { terco: true }); __esconde(true); await D(0.4); __esconde(false); H.sal();'); await hasta(() => Malkevnia.modos.actual === 'nave' && !document.querySelector('.mk-modo'), 60); await page.evaluate(() => { window.H = null; }); await anda(5500); fuera('saliendo justo al volver de la llamada, la nave suena igual', await como()); await limpia();
+      await abre(); await anda(2500); await page.evaluate(() => document.getElementById('sound').click()); await anda(1200); await hace('__esconde(true); await D(0.8); __esconde(false); await D(2);'); await anda(1500); let s = await como(); bien(!s.historia && !s.nave && !(await page.evaluate(() => Malkevnia.audio.on)), 'con el sonido quitado, al volver de otra pestaña sigue quitado', JSON.stringify(s)); await page.evaluate(() => document.getElementById('sound').click()); await anda(2500); dentro('y al ponerlo, suena la historia', await como()); await sale();
       await page.evaluate(() => __devuelve());
     },
     /** Que nada suene de fondo en otra pestaña, ni en la nave ni en un viaje, aunque algo pida sonido entonces (la campanita de un logro), y que al volver suene lo de antes. VIAJES=vuelo,atlas… */
