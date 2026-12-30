@@ -5,16 +5,22 @@ const lim = (x, a, b) => Math.min(b, Math.max(a, x)), azar = (a, b) => a + Math.
 const PISADAS = ['suela', 'piedra', 'metal', 'madera', 'tela', 'espuma', 'hielo', 'papel', 'arena', 'vidrio', 'hierba', 'metal', 'arena', 'piedra', 'nieve', 'papel', 'tela'];
 
 /** Safari (y todo lo del iPhone) cierra la página él solo si limpia de la memoria un parámetro de sonido, la frecuencia de un tono o un volumen, justo después de que se suelte lo que lo hacía temblar: el hilo del sonido aún lo tiene apuntado. Así que cada parámetro al que se conecta algo se guarda unos segundos más que ese algo, y para entonces ya no lo mira nadie. No cambia nada de lo que se oye. La prueba, en pruebas/sonido-safari.mjs. */
-let cuidados = false;
 export function cuidaParametros() {
-  const P = globalThis.AudioNode?.prototype, ua = navigator.userAgent; if (cuidados || !P || !globalThis.AudioParam || !globalThis.FinalizationRegistry || !/AppleWebKit/.test(ua) || /Chrom(e|ium)\//.test(ua)) return cuidados; cuidados = true;
-  const conecta = P.connect, luego = new FinalizationRegistry(p => setTimeout(() => p, 20000)); P.connect = function (a, ...r) { if (a instanceof AudioParam) luego.register(this, a); return conecta.call(this, a, ...r); }; return true;
+  const P = globalThis.AudioNode?.prototype, ua = navigator.userAgent; if (P?.connect.cuida) return true;   // ya lo ha hecho la nave, que lleva el suyo (unificada/audio.js)
+  if (!P || !globalThis.AudioParam || !globalThis.FinalizationRegistry || !/AppleWebKit/.test(ua) || /Chrom(e|ium)\//.test(ua)) return false;
+  const conecta = P.connect, luego = new FinalizationRegistry(p => setTimeout(() => p, 20000)); P.connect = function (a, ...r) { if (a instanceof AudioParam) luego.register(this, a); return conecta.call(this, a, ...r); }; P.connect.cuida = true; return true;
 }
 
 export class Sonido {
   constructor({ ctx = null, salida = null, crear = null } = {}) { this.crear = crear; this.fuera = salida; this.fuentes = new Set(); this.oido = { x: 0, y: 0, z: 0, yaw: 0 }; this.volumen = 1; this.mudo = false; this.t = 0; this._tarde = 0; if (ctx) this._monta(ctx, salida); }
   /** En una página suelta el sonido solo puede nacer de un toque: llámalo en el primero. */
-  despierta() { if (!this.ctx && this.crear) { try { const c = this.crear(); if (c) this._monta(c.ctx || c, c.salida); } catch { /* sin sonido */ } } if (this.ctx?.state === 'suspended') this.ctx.resume?.().catch(() => {}); }
+  despierta() { if (!this.ctx && this.crear) { try { const c = this.crear(); if (c) this._monta(c.ctx || c, c.salida); } catch { /* sin sonido */ } } if (/^(suspended|interrupted)$/.test(this.ctx?.state)) this.ctx.resume?.().catch(() => {}); }
+  /** La página se esconde o vuelve a verse. El sonido propio calla mientras no se ve, como el de la nave: el juego también está parado. Y un iPhone corta el de quien se va a otra pestaña, bloquea la pantalla o coge una llamada, y al volver lo deja «interrupted», o en marcha pero sin avanzar: se pide otra vez y, si ni así, se para antes. Lo que se paró a propósito no se toca. `sigue()`: si aún hace falta. */
+  pagina(seVe, sigue = () => true) {
+    const c = this.ctx; clearTimeout(this._mira); if (!c || c.state === 'closed') return; if (!seVe) { if (this.crear && c.state === 'running') { this._oculto = true; c.suspend().catch(() => {}); } return; }
+    const mio = this._oculto; this._oculto = false; if (c.state === 'suspended' && !mio) return; const t = c.currentTime; if (c.state !== 'running') c.resume().catch(() => {});
+    this._mira = setTimeout(() => { if (c !== this.ctx || !sigue() || c.state === 'closed' || c.state === 'running' && c.currentTime > t) return; c.suspend().then(() => c.resume()).catch(() => {}); }, 700);
+  }
   _monta(ctx, salida) {
     cuidaParametros(); this.ctx = ctx; const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
     this.master = g(this.mudo ? 0 : this.volumen); this.master.connect(salida || ctx.destination); this.seco = g(1); this.seco.connect(this.master); this.eco = g(0.15); this.musicaBus = g(0.5); this.musicaBus.connect(this.master);
@@ -117,5 +123,5 @@ export class Sonido {
     Object.assign(this.oido, oido); if (!this.ctx) return; this._compone(); this.t += dt; if (this.t < 0.05) return; const d = this.t; this.t = 0; if (this.sinAire) this._respira(d);
     for (const f of this.fuentes) { if (!f.nodos) continue; f.k += (f.v - f.k) * (1 - Math.exp(-d * 2.4 / (f.vel || 1))); const [v, p] = this._donde(f.en, f.alcance), c = this.ctx.currentTime; f.nodos.g.gain.setTargetAtTime(f.k * v, c, 0.08); f.nodos.l.pan.setTargetAtTime(p, c, 0.08); if (f.chispa && Math.random() < 0.16 * f.k) this.ruido({ hz: azar(1800, 5200), q: 3, dura: 0.03, fuerza: azar(0.02, 0.09), en: f.en }); }
   }
-  dispose() { for (const f of [...this.fuentes]) f.para(); this._m?.g.disconnect(); this._m = null; if (this.ctx) { const m = this.master; m.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); setTimeout(() => m.disconnect(), 800); } }
+  dispose() { clearTimeout(this._mira); for (const f of [...this.fuentes]) f.para(); this._m?.g.disconnect(); this._m = null; if (this.ctx) { const m = this.master; m.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); setTimeout(() => m.disconnect(), 800); } }
 }
