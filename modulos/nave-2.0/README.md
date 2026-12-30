@@ -47,7 +47,7 @@ No publica nada: deja la carpeta lista y dice cuántos ficheros van. Si no caben
 - `tandas`: los envíos para `publish_files`, ya repartidos en lo que admite cada uno (256 ficheros y 64 MiB). El primero lleva `index.html` y crea el artifact; los demás van a ese mismo, con su `slug` y la `base_version` que devuelva el anterior. **Entre el primero y el último la página está a medias.**
 - `quitar`: lo que hay que quitar de la versión anterior, si la hay.
 
-La página se llama «La Malkevnia 2.0» (`--titulo` para otro nombre), y su descripción está en `construir.py`, en `buscar`. Después de publicar, `--artefacto /ruta/artefacto --anotar VERSIÓN` apunta lo publicado en `artefacto-publicado-2.0.json`, y la vez siguiente solo salen los ficheros que cambien. Es otro fichero que el de la 1.9.9 a propósito: son dos artifacts.
+La 2.0 está en https://claude.ai/artifact/Xp2tCs9nVpdyQLKJk3ZWVR (`slug` f98346ff-0ef2-4709-99ae-759dfe61c4c4), privada y aparte de la 1.9.9. La página se llama «La Malkevnia 2.0» (`--titulo` para otro nombre), y su descripción está en `construir.py`, en `buscar`. Después de publicar, `--artefacto /ruta/artefacto --anotar VERSIÓN` apunta lo publicado en `artefacto-publicado-2.0.json`, y la vez siguiente solo salen los ficheros que cambien. Es otro fichero que el de la 1.9.9 a propósito: son dos artifacts.
 
 ## Qué cambia en la capa
 
