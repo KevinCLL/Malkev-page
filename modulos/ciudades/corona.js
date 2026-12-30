@@ -43,7 +43,7 @@ export async function ciudad(S, solo = null) {
   for (const o of crearTramos(S).objetos) S.propio(o, { zona: o.name.startsWith('portal') ? 'casco' : 'fuera' });
   // --- la obra
   S.progreso(0.08, 'Levantando la bóveda'); if (si('calle')) { boveda(S, K.vidrio); fachada(S, K.vidrio, TUBO.z0, PORTON, { zona: 'fuera' }); fachada(S, K.vidrio, TUBO.z1, ASAMBLEA.puerta); await S.respiro(); camino(S, K.vidrio); vientre(S); K.bahias = muros(S); await S.respiro(); S.progreso(0.18, 'Plantando la calle'); await calle(S, K); }
-  for (const b of BOCAS) if (si('calle') || si(b.id)) { b.boca = boca(S, b, { hasta: b.R - Math.sqrt(b.R ** 2 - (BOCA.ancho / 2) ** 2) + 0.35 }); K.brillos.push({ tipo: 'halo', x: b.farol.x, y: b.farol.y, z: b.farol.z, tam: 1.1, color: '#ffc877', fuerza: 0.14 }); }
+  for (const b of BOCAS) if (si('calle') || si(b.id)) { b.boca = boca(S, b, { hasta: b.R - Math.sqrt(b.R ** 2 - (BOCA.ancho / 2) ** 2) - 0.05 }); K.brillos.push({ tipo: 'halo', x: b.farol.x, y: b.farol.y, z: b.farol.z, tam: 1.1, color: '#ffc877', fuerza: 0.14 }); }
   if (si('muelle')) { S.progreso(0.3, 'Barriendo el muelle'); await muelle(S, K); await S.respiro(); }
   if (si('juegos')) { S.progreso(0.4, 'Poniendo la mesa'); await juegos(S, K); await S.respiro(); }
   if (si('vivero')) { S.progreso(0.5, 'Regando a los pequeños'); await vivero(S, K); await S.respiro(); }
