@@ -24,7 +24,7 @@ import { muelle } from './corona/muelle.js';
 import { crearPlantas } from './plantas.js';
 import { crearBrillos } from './efectos.js';
 
-export const ficha = { id: 'corona', nombre: 'La Corona de Vidrio', clase: 'ciudad', mundo: 'verdalia', gravedad: 0.37, entorno: 'propio', entrada: { x: 0, y: 0, z: 9.3, yaw: 0, pitch: 0.16 }, finura: 0.9, celda: 27, fondo: -14, ventana: VENTANA };
+export const ficha = { id: 'corona', nombre: 'La Corona de Vidrio', clase: 'ciudad', mundo: 'verdalia', gravedad: 0.37, entorno: 'propio', entrada: { x: 0, y: 0, z: 9.3, yaw: 0, pitch: 0.16 }, finura: 0.9, celda: 27, fondo: -14, ventana: VENTANA, papel: [2048, 2560] };
 const NEGRO = { cenit: '#05040f', medio: '#07061a', horSol: '#0a0820', horFuera: '#07061a', bajo: '#04030c' };
 
 /** Lo que es solo números, en otro hilo mientras dura el viaje. */
