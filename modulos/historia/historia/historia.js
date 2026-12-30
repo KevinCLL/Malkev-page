@@ -17,7 +17,7 @@ export async function cargaCapitulo(id) { let m = modulos.get(id); if (!m) modul
 
 export function crearHistoria({ salir = () => {}, almacen = null, clave, textoSalir = 'Salir al pasillo', ...op }) {
   const P = abrirPartida({ almacen, clave }), M = crearMotor({ ...op, salir: () => H.sal() }), H = { M, P, C: null, donde: null, cap: null, get scene() { return M.escena; }, get camera() { return M.camara; }, get renderer() { return M.renderer; } };
-  let turno = 0, cortina = null;
+  let turno = 0, cortina = null, andando = false, recado = '';
   const { hud } = M;
 
   /** Trae un sitio con lo que el capítulo pone en él, detrás de su cortina `c`. */
@@ -34,14 +34,17 @@ export function crearHistoria({ salir = () => {}, almacen = null, clave, textoSa
   const quita = c => { c.quita(); if (cortina === c) cortina = null; };
   /** Cambia de sitio: apaga, carga con su cortina y deja el guion preparado. El telón lo levanta el guion (`C.muestra`). */
   async function monta({ cap, nombre, sub = '', carga = nombre, presentes = [], medio = 'por la radio', rapido = false, donde = null, alCambiar = null, ...que }) {
-    const t = ++turno; H.C?.muere(); H.C = null; M.alSalir = null; M.atado = false; await M.velo(1, M.sitio ? 0.5 : 0); if (t !== turno) return null; M.linterna(false, true); cortina?.quita(); const c = cortina = hud.cortina(carga); hud.lugar('', '', 0);
-    const r = await trae(t, c, { cap, ...que }); if (!r) return null; M.velo(1, 0);
-    const C = H.C = crearGuion({ M, ...r, cap: cap || { id: 'farolillo', titulo: '' }, partida: P, medio, presentes, donde, alCambiar, async alMostrar() { quita(c); await M.espera(0.25); M.velo(0, rapido ? 0.6 : 1.3); if (nombre) hud.lugar(nombre, sub, 4200); await M.espera(0.7); } }); C.H = H; return C;
+    const t = ++turno; H.C?.muere(); H.C = null; M.alSalir = null; M.atado = false; await M.velo(1, M.sitio && !cortina ? 0.5 : 0); if (t !== turno) return null; M.linterna(false, true); cortina?.quita(); const c = cortina = hud.cortina(carga); hud.lugar('', '', 0);
+    const r = await trae(t, c, { cap, ...que }).catch(e => { if (t === turno) throw e; console.warn('[historia]', e); return null; }); if (!r) return null; M.velo(1, 0);
+    const C = H.C = crearGuion({ M, ...r, cap: cap || { id: 'farolillo', titulo: '' }, partida: P, medio, presentes, donde, alCambiar, async alMostrar() { quita(c); await M.espera(0.25); M.velo(0, rapido ? 0.6 : 1.3); if (nombre) hud.lugar(nombre, sub, 4200); if (recado) hud.aviso(recado); recado = ''; await M.espera(0.7); } }); C.H = H; return C;
   }
   /** La luz de un capítulo, una vez puesta, ya no hace falta en texto: si se vuelve, el navegador la tiene a mano. */
   const sueltaLuz = u => { if (typeof u === 'string') luces.delete(u); };
   const rotulo = cap => cap.rotulo || `Capítulo ${cap.n}. ${cap.titulo}`;
   const falla = e => { console.error('[historia]', e); hud.aviso('Algo no ha salido como en el guion. Lo hecho está guardado.'); H.fallo = e; };
+
+  /** Del cuarto a un capítulo. Si su sitio no llega a abrirse, nadie se queda mirando la pantalla de carga: se vuelve al cuarto y se dice. */
+  H.va = id => H.capitulo(id).catch(e => { console.error('[historia]', e); H.fallo = e; recado = 'No se ha podido llegar. Prueba otra vez y, si sigue igual, recarga la página.'; return H.cuarto(); });
 
   /** El sitio de un capítulo, tal como se dejó. */
   H.capitulo = async (id, { viaje = true } = {}) => {
@@ -52,10 +55,10 @@ export function crearHistoria({ salir = () => {}, almacen = null, clave, textoSa
     if (viaje && cap.viaje) { const v = await traeViaje(); prepara(ahi); if (v) { H.donde = 'viaje'; M.subtitulo = rotulo(cap); const C = await monta({ modulo: v.viajeA(cap), cap: v.capituloDe(cap), nombre: '', carga: 'La Libélula', luz: v.luz, rapido: true }); if (!C) return; try { await v.vuela(C, cap); } catch (e) { falla(e); } if (H.C !== C) return; } }
     H.donde = 'sitio'; const m = cap.mundo || {}, C = await monta({ cap, nombre: '', carga: m.nombre || cap.titulo, donde, alCambiar, ...trozo(donde, ahi) }); sueltaLuz(ahi.luz); if (!C) return; M.subtitulo = rotulo(cap); M.alSalir = () => H.sal();
     const entra = C.muestra; let dicho = false; C.muestra = async en => { const p = entra(en); if (!dicho) hud.lugar(C.sitio.ficha.nombre, (donde === uno ? m.donde : ahi.donde) || '', 4800); dicho = true; return p; };
-    try { const antes = P.fin(id); await cap.jugar(C); if (!antes) { P.termina(id); M.emite('historia', { evento: 'capitulo', id }); } await C.muestra(); if (antes) { if (hud.rumboE.hidden && id !== 'casa') C.rumbo('Vuelve a la Libélula cuando quieras.'); await cap.visita?.(C); } } catch (e) { falla(e); C.muestra(); }
+    try { const antes = P.fin(id); await cap.jugar(C); if (!antes) { P.termina(id); M.emite('historia', { evento: 'capitulo', id }); } await C.muestra(); if (antes) { if (hud.rumboE.hidden && id !== 'casa') C.rumbo('Vuelve a la Libélula cuando quieras.'); await cap.visita?.(C); } } catch (e) { if (!M.sitio) throw e; falla(e); C.muestra(); }
   };
   /** El cuarto de escucha. `de`: el capítulo del que se vuelve. */
-  H.cuarto = async ({ de: viene = null } = {}) => { const m = await import('./cuarto.js'); H.cap = null; H.donde = 'cuarto'; M.subtitulo = 'Detrás del panel 14'; await m.abreCuarto(H, { monta, cargaCapitulo, viene }).catch(falla); };
+  H.cuarto = async ({ de: viene = null } = {}) => { const m = await import('./cuarto.js'); H.cap = null; H.donde = 'cuarto'; M.subtitulo = 'Detrás del panel 14'; await m.abreCuarto(H, { monta, cargaCapitulo, viene }).catch(e => { falla(e); if (andando && cortina) salir({ fallo: true }); }); };
   /** Irse de donde se está: del sitio, al cuarto; del cuarto, fuera de la historia. */
   H.sal = async (sinPreguntar = false) => {
     if (H.donde === 'viaje') { if (sinPreguntar) H.cuarto({ de: H.cap.id }); return; } if (H.donde !== 'sitio') { P.guarda(true); H.C?.muere(); return salir(); } const id = H.cap.id, C = H.C;
@@ -63,5 +66,5 @@ export function crearHistoria({ salir = () => {}, almacen = null, clave, textoSa
   };
   M.textoSalir = () => ({ cuarto: textoSalir, viaje: 'Dar media vuelta' })[H.donde] || 'Volver a la nave'; M.alAbandonar = () => { if (H.donde === 'sitio' || H.donde === 'viaje') H.sal(true); else if (H.donde === 'cuarto') H.sal(); };
   H.abre = async ({ cap = null, viaje = false } = {}) => { if (cap) return H.capitulo(cap, { viaje }); return H.cuarto(); };
-  H.start = M.start; H.stop = M.stop; H.capitulos = CAPITULOS; H.monta = monta; H.dispose = () => { turno++; H.C?.muere(); P.cierra(); M.dispose(); }; return H;
+  H.start = () => { andando = true; M.start(); }; H.stop = M.stop; H.capitulos = CAPITULOS; H.monta = monta; H.dispose = () => { turno++; H.C?.muere(); P.cierra(); M.dispose(); }; return H;
 }

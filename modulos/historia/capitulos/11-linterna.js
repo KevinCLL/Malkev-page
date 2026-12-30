@@ -82,7 +82,7 @@ export const capitulo = {
       nombre: 'El Rodeo', sitio: () => import('../../pecios/rodeo.js'), luz: new URL('../../pecios/rodeo.luz.json', import.meta.url).href,
       preparar(S) {
         const [x, y, z] = A(G(12), RM, 1.3), gato = ponerGato(S, { en: { x, y, z, ry: 0 }, zona: '' }), P = hazPaquete(S), vuela = { f: null }; gato.sigue(true); S.cada(dt => vuela.f?.(dt));
-        const paquete = S.objeto({ id: 'paquete', partes: P.cerrado, en: { x: 1.72, y: 0.86, z: 9.75, rx: 0.5, ry: 0.7 }, zona: '', texto: 'Coger el paquete', titulo: 'El paquete de Tuerca', nota: 'Pone «3 pilas». Pesa como cuatro.', llevar: true, textoLlevar: 'Llevártelo', radio: 2.4 }); paquete.grupo.visible = false;
+        const paquete = S.objeto({ id: 'paquete', partes: P.cerrado, en: { x: 1.72, y: 0.86, z: 9.75, rx: 0.5, ry: 0.7 }, zona: '', texto: 'Coger el paquete', titulo: 'El paquete de Tuerca', nota: 'Pone «3 pilas». Pesa como cuatro.', inclina: 1.1, llevar: true, textoLlevar: 'Llevártelo', radio: 2.4 }); paquete.grupo.visible = false;
         return { gato, paquete, vuela };
       },
     },

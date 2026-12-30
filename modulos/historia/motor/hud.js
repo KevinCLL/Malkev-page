@@ -157,6 +157,8 @@ export class Hud {
   }
   /** Lo que se tiene en la mano: título, nota y botones. */
   ficha({ titulo, texto, botones }) { this.quitaFicha(); const c = this.fichaE = E('div', 'hs-ficha'); c.append(Object.assign(E('h3'), { textContent: titulo })); if (texto) c.append(Object.assign(E('p'), { textContent: texto })); const f = E('div', 'hs-fila'); botones.forEach(([t, k, fn], i) => { const b = E('button', 'hs-b' + (i ? '' : ' pri')); b.type = 'button'; if (!this.tactil) b.append(Object.assign(E('kbd'), { textContent: k })); b.append(t); let mio = false; b.addEventListener('pointerdown', () => { mio = true; }); b.addEventListener('click', e => { if (mio || e.detail === 0) fn(); }); f.append(b); }); c.append(f); this.raiz.parentNode?.classList.add('hs-con-ficha'); this.raiz.append(c); this.coloca(); }
+  /** Qué parte de la pantalla, desde arriba, deja libre la ficha de lo que se tiene en la mano (de 0 a 1). */
+  libre() { const f = this.fichaE, H = this.raiz.clientHeight; return f?.offsetHeight && H ? Math.max(0.4, Math.min(1, f.offsetTop / H)) : 1; }
   quitaFicha() { if (!this.fichaE) return; this.fichaE.remove(); this.fichaE = null; this.raiz.parentNode?.classList.remove('hs-con-ficha'); this.coloca(); }
   /** Un botón suelto, abajo a la derecha: para saltar algo que se está viendo. */
   suelto(texto, tecla, fn) { this.quitaSuelto(); const b = this.sueltoE = E('button', 'hs-b hs-suelto'); b.type = 'button'; if (!this.tactil) b.append(Object.assign(E('kbd'), { textContent: tecla })); b.append(texto); b.addEventListener('click', () => fn()); this.raiz.append(b); this.coloca(); }

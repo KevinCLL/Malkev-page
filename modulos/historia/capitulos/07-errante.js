@@ -86,7 +86,7 @@ export const capitulo = {
   // ——— lo que el capítulo pone en el sitio ———
   preparar(S, { piezas }) {
     const { alto, arena } = piezas, cap = S.capitan, sonda = crearSonda(S, 'errante', { en: { x: 40, y: alto(40, 60), z: 60, ry: 0 } }), gato = ponerGato(S, { en: { x: 2.4, y: 0, z: 26.4, ry: PI } }), recuerdo = crearRecuerdo(S, 'errante', { en: { x: 0, y: -40, z: 0, e: 1.7 }, oculto: true, tam: 0.10, radio: 2.3, texto: 'Coger la brújula', textoLlevar: 'Llevártela a bordo', textoDejar: 'Dejarla en la arena' });
-    const W = crearMaravillas(S, { arena, alto, cuerpos: piezas.cuerpos }), T = crearTeatro(S, piezas.teatro), farol = crearFarol(S), rodada = crearRodada(arena), marcha = crearMarcha(S, { sonda, alto, rodada }), camino = caminoDe(); sonda.visible = false;
+    const W = crearMaravillas(S, { arena, alto, cuerpos: piezas.cuerpos }), T = crearTeatro(S, piezas.teatro), farol = crearFarol(S), rodada = crearRodada(arena), marcha = crearMarcha(S, { sonda, alto, rodada }), camino = caminoDe(); sonda.visible = false; T.libre = true;   // hasta que empiece el cuento, la sábana es de la rueda de papel
     // su rumbo de hoy, ya hecho: las dos rodadas de cerca y el dibujo entero de lejos
     { const r = crearRodada(arena); for (const [x, z] of camino.todo) r.paso(x, z, 0.75); arena.rastro([camino.todo.map(([x, z]) => [x, z, 0.75, 0.9])]); arena.sube(); }
     // su sombra y la del gato
@@ -96,7 +96,7 @@ export const capitulo = {
     // lo que se queda clavado en la arena se mira siempre en su copia más cercana
     const clavado = { p: null, x: 0, z: 0, pon(p, ry = 0) { clavado.p = { ...p, ry }; clavado.x = 1e9; } };
     S.cada(dt => {
-      t += dt; W.actualizar(dt); T.figuras.forEach((f, i) => { const e = papel[f.n], q = f.vara ? 1 : 0.15; f.x = e.x + 0.013 * q * Math.sin(t * 1.7 + i * 2); f.y = e.y + 0.016 * q * Math.sin(t * 2.1 + i); f.giro = e.giro + 0.022 * q * Math.sin(t * 1.3 + i * 1.7); f.tam = e.tam; f.k = e.k; f.borroso = e.borroso; f.vuelta = e.vuelta; }); T.actualizar();
+      t += dt; W.actualizar(dt); if (!T.libre) T.figuras.forEach((f, i) => { const e = papel[f.n], q = f.vara ? 1 : 0.15; f.x = e.x + 0.013 * q * Math.sin(t * 1.7 + i * 2); f.y = e.y + 0.016 * q * Math.sin(t * 2.1 + i); f.giro = e.giro + 0.022 * q * Math.sin(t * 1.3 + i * 1.7); f.tam = e.tam; f.k = e.k; f.borroso = e.borroso; f.vuelta = e.vuelta; }); if (!T.libre) T.actualizar();
       if (clavado.p) { const x = copia(clavado.p.x, cap.pos.x), z = copia(clavado.p.z, cap.pos.z); if (x !== clavado.x || z !== clavado.z) { clavado.x = x; clavado.z = z; farol.clava(x, alto(x, z), z, clavado.p.ry); } } farol.actualizar(dt);
     });
     piezas.guion(true); return { sonda, gato, recuerdo, W, T, papel, farol, clavado, rodada, marcha, camino };
@@ -164,14 +164,14 @@ export const capitulo = {
     ];
     const sentado = () => cap.sentado && hip(M.camara.position.x, M.camara.position.z) < 4;
     await C.paso('cuento', async () => {
-      if (!sentado()) { C.rumbo('Siéntate en un cojín libre.'); C.pistas([[24, () => C.radio([...dice('erase', 'Hay tres cojines sin nadie. Son los de quien llega.', { g: 'senala' }), () => callan('erase')])]]); await C.hasta(sentado); } C.rumbo(null); C.pistas(null); if (ocaso1) await C.vivo(ocaso1); await C.espera(1.4);
+      if (!sentado()) { C.rumbo('Siéntate en un cojín libre.'); C.pistas([[24, () => C.radio([...dice('erase', 'Hay tres cojines sin nadie. Son los de quien llega.', { g: 'senala' }), () => callan('erase')])]]); await C.hasta(sentado); } C.rumbo(null); C.pistas(null); if (ocaso1) await C.vivo(ocaso1); cosas.T.libre = false; await C.espera(1.4);
       pon('dunas', { x: 0, y: 0.45, tam: 3.7, borroso: 0.35 }); pon('nave', { x: -1.5, y: 1.42, tam: 0.82, giro: 0.05, k: 0, borroso: 0.2 }); pon('capitan', { x: 0.72, y: 0.45, tam: 0.62, k: 0 }); pon('estrella', { x: 0.95, y: 1.82, tam: 0.34, k: 0 });
       await habla([
         ...dice('erase', 'Érase una nave que no tenía prisa.', { g: 'grande' }), ap(['dunas', { k: 0.85 }, 1.6], ['nave', { k: 1 }, 0.7, 0.4], ['nave', { x: -0.42 }, 3.6, 0.4]), 1.3, ...dice('haceMucho', 'Era lila. O lo parecía desde aquí.', { g: 'pecho' }), ap(['estrella', { k: 0.8 }, 1.4]),
         ap(['capitan', { k: 1, y: 0.80 }, 1.2, 0.2]), ...dice('resulta', 'Resulta que dentro iba una persona. Y un gato que mandaba más.', { g: 'chico' }), 0.5, ap(['capitan', { k: 0, y: 0.45 }, 1.0], ['nave', { x: 0.12, y: 1.5 }, 3]), ...dice('mientras', 'Y mientras iba, no llegaba. Que es lo bonito de ir.', { g: 'arco' }),
       ]); callan('haceMucho', 'resulta', 'mientras');
       est.cuento = await pregunta('erase', 'Y una noche…', CUENTOS.map(c => c.frase), { g: 'abre' }); C.guarda(); const c = cuento(); CORRO.forEach(id => gente[id].papada(1, 2.2)); hoguera.atiza(1.2); ESCENA[est.cuento](); son.campana({ hz: 523.3, dura: 3, fuerza: 0.08, en: C.puntos.teatro }); son.campana({ hz: 784, dura: 3, fuerza: 0.06, en: C.puntos.teatro, retraso: 0.3 }); await C.espera(2.6);
-      await habla([...dice('mientras', c.pide, { g: 'arco' }), ...dice('erase', c.dice, { g: 'calla' }), 0.5, ...dice('yEntonces', '¿Y entonces?', { g: 'abre' }), ...dice('erase', 'Entonces, ya está contado. Lo contado sale a que le dé el aire. Si te lo cruzas, saluda.', { g: 'grande' })]); seVan(2.2); callan(); await C.espera(1.3);
+      await habla([...dice('mientras', c.pide, { g: 'arco' }), ...dice('erase', c.dice, { g: 'calla' }), 0.5, ...dice('yEntonces', '¿Y entonces?', { g: 'abre' }), ...dice('erase', 'Entonces, ya está contado. Lo contado sale a que le dé el aire. Si te lo cruzas, saluda.', { g: 'grande' })]); seVan(2.2); callan(); C.aparte(async () => { await C.espera(3.4); cosas.T.libre = true; }); await C.espera(1.3);
       gato.ve([{ x: 1.9, y: 0, z: 3.6 }, { x: 4.4, y: 0, z: 4.5 }], { v: 1.3 }).then(() => { gato.encara({ x: 6.4, z: 3.0 }, 0.6); gato.sienta(); gato.mira({ x: 6.2, y: 0, z: 3.1 }); });
       await habla([['vega', 'Muy bonito. ¿Y Errante? ¿Hacia dónde se fue?'], () => { CORRO.forEach((id, i) => { const a = gente[id]; a.mira(null); C.aparte(async () => { await C.espera(0.1 + 0.17 * i); a.gesto('senala'); }); }); }, 1.7, ['vega', 'Eso son cinco rumbos.'], ...dice('mientras', 'Es que ha pasado por los cinco.', { g: 'abre' }), 0.4, ['sputnik', 'Mau. «Huellas. Dos. Redondas. No son mías.»']]); callan();
     }, { hecho: () => { est.cuento ??= 1; }, en: { x: 0.9, y: 0, z: 5.2, yaw: 0.17 } });
@@ -302,9 +302,6 @@ export const capitulo = {
     }, { hecho: ella, en: yo });
 
     // 10 · una brújula de repuesto
-    // una brújula se mira desde arriba: en la mano se inclina hacia quien la coge, y la aguja va con ella
-    { const g = recuerdo.grupo, mundo = g.updateWorldMatrix, da = new THREE.Quaternion(), eje = new THREE.Vector3(1, 0, 0), puesto = new THREE.Quaternion(0, 0, 0, 0); let k = 0; S.cada(dt => { k = lim(k + dt * (recuerdo.enMano && M.capitan.quieto ? 2.6 : -3.4), 0, 1); });
-      g.updateWorldMatrix = function (x, y) { if (k > 0 && recuerdo.enMano && !g.quaternion.equals(puesto)) puesto.copy(g.quaternion.multiply(da.setFromAxisAngle(eje, 0.82 * suave(0, 1, k)))); return mundo.call(this, x, y); }; }
     await C.paso('recuerdo', async () => {
       const o = recuerdo, g = o.grupo; await C.cerca(sonda, 4.5, 30); await C.charla([['sonda', '¿Te doy una brújula? Tengo dos. Fallan igual.'], () => { const y = marcha.ry, a = Math.atan2(cap.pos.x - marcha.x, cap.pos.z - marcha.z); let q = null; for (const e of [0.5, -0.5, 0.9, -0.9, 1.5]) { const x = marcha.x + Math.sin(a + e) * 0.85, z = marcha.z + Math.cos(a + e) * 0.85; if (llano(x, z)) { q = punto(x, z); break; } } q ||= punto(marcha.x + Math.sin(y) * 0.8, marcha.z + Math.cos(y) * 0.8); g.position.set(q.x, q.y + 0.03, q.z); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true); g.visible = true; if (o.aguja) o.aguja.hacia = Math.atan2(-ORIENTE.x, -ORIENTE.z); son.golpe({ tipo: 'metal', en: g.position, fuerza: 0.22, hz: 1.8 }); C.aparte(() => C.anima(0.5, k => { g.position.y = q.y + 0.03 + 0.45 * (1 - k) * (1 - k); })); }]);
       C.rumbo('Coge la brújula de repuesto.'); C.pistas([[25, 'sputnik', 'Mrrp. «En la arena. Es lo que da vueltas y no es ella.»']]); await C.coge(o); C.recuerdo(); C.rumbo(null); C.pistas(null);
@@ -345,7 +342,7 @@ export const capitulo = {
       const r = await C.elige('sonda', 'Yo hoy me he perdido tres veces. ¿Y tú?', ['Cuatro. Dos a propósito.', 'Ninguna.', 'He perdido la cuenta.']); await C.charla([['sonda', ['A propósito vale doble. Vas ganando.', 'Qué pena. Mañana, más.', '¡También! Entonces cuatro.'][r], { gesto: 'salto' }], () => { gente.haceMucho.rie(1); }, ...dice('haceMucho', 'Ese final es bueno. Me lo quedo.', { g: 'pecho' })], { mira: false }); callan(); await C.espera(1);
       await habla([...dice('erase', 'Y Colorín…', { g: 'abre' }), ...dice('colorin', '¡Aquí!', { medio: 'desde el paso del norte' }), ...dice('erase', '…Colorado…', { g: 'abre' }), ...dice('colorado', 'Aquí.', { medio: 'desde mucho más lejos' }), 1.5, ...dice('yEntonces', '¿Y entonces?', { g: 'abre' }), ...dice('haceMucho', 'Lo que sigue no se dice.', { g: 'calla' }), ['vega', '¿Por qué?'], ...dice('haceMucho', 'Porque se acabaría.', { g: 'pecho' })]); gente.haceMucho.rie(0); callan();
     }, { hecho: () => { sonda.visible = true; marcha.en({ x: JUNTO.x, z: JUNTO.z, ry: cara(JUNTO, { x: 0, z: 0.8 }) }); C.musica(NOCHE); }, en: { x: 1.2, y: 0, z: 9.4, yaw: 0.1 } });
-    [...CORRO, 'colorin'].forEach(id => { gente[id].callado = false; }); piezas.guion(false); paso(...ANDA); C.rumbo('Vuelve a la Libélula cuando quieras.');
+    [...CORRO, 'colorin'].forEach(id => { gente[id].callado = false; }); piezas.guion(false); cosas.T.libre = true; paso(...ANDA); C.rumbo('Vuelve a la Libélula cuando quieras.');
     if (!C.partida.fin('errante')) capitulo.visita(C);
   },
 

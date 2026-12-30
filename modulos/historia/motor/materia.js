@@ -209,9 +209,9 @@ export class Materia {
     if (transparente) { m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; }
     return m;
   }
-  /** Material para algo que se mueve: la luz le llega de `amb` (seis colores, uno por lado) y no de sus vértices, salvo que sea grande y la lleve horneada. */
-  movil(transparente = false, horneado = false) {
-    const suyos = { uMovil: { value: horneado ? 0.25 : 1 }, uGiro: { value: new THREE.Vector4(0, 0, 0, 1) }, uAmb: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0.2, 0.2, 0.2)) }, uAmbDir: { value: new THREE.Vector4(0, 1, 0, 0) }, uTono: { value: new THREE.Vector4(1, 1, 1, 1) }, uOpaco: { value: transparente ? 0 : 1 } };
+  /** Material para algo que se mueve: la luz le llega de `amb` (seis colores, uno por lado) y no de sus vértices, salvo que sea grande y la lleve horneada. `igual`: el material de lo macizo de la misma cosa, para que a su cristal le llegue la misma luz. */
+  movil(transparente = false, horneado = false, igual = null) {
+    const suyos = igual ? { ...igual.userData.suyos, uOpaco: { value: transparente ? 0 : 1 } } : { uMovil: { value: horneado ? 0.25 : 1 }, uGiro: { value: new THREE.Vector4(0, 0, 0, 1) }, uAmb: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0.2, 0.2, 0.2)) }, uAmbDir: { value: new THREE.Vector4(0, 1, 0, 0) }, uTono: { value: new THREE.Vector4(1, 1, 1, 1) }, uOpaco: { value: transparente ? 0 : 1 } };
     const m = this._material(suyos, transparente); m.userData.suyos = suyos; this.moviles.add(m); return m;
   }
   /** Material de un personaje entero: sus huesos van en una textura de tres casillas por hueso (giro · sitio y brillo · tamaño y tono). */

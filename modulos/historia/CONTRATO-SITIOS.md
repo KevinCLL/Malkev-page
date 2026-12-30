@@ -368,7 +368,9 @@ Nada de lo de antes cambia y **no hay que volver a hornear**. Para usarla basta 
 - **No compartas un `S.azar` entre lo que se pinta y lo que se construye.** En el horno no se pinta, así que el azar va por otro lado, salen otros vértices y la luz guardada no casa. Dos semillas: una para la geometría y otra para las láminas.
 - **`junta()` no conserva el `uv`**: lo que lleve dibujo se une a mano.
 - **`S.sonido.golpe({ …, retraso })`** ya hace caso del retraso, como los demás.
-- **`S.objeto({ …, inclina: 0 })`**: cuánto se tumba al cogerlo, en radianes (0,15 si no se dice). Con 0, una hoja se ve de frente.
+- **`S.objeto({ …, inclina: 0 })`**: cuánto se tumba al cogerlo, en radianes. Con 0, una hoja se ve de frente. Si no se dice, 0,15; y lo que se hizo tumbado (una moneda, un calcetín) o de lado (un libro de la balda) se vuelve solo para verse de cara.
+- **Lo que se coge** queda centrado en lo que deja libre su ficha, cabe entero también en un móvil, gira sobre su centro, se dibuja por delante de cualquier pared y le llega la luz de donde está quien lo mira. Si algo va suelto con él, como la aguja de la brújula, se le dice en `objeto.conmigo = [grupo]`. En la mano se ve a un palmo: una textura a tamaño de sala parece una mancha, y pide `grano` de 4 a 8.
+- **Un `S.movil` con partes de cristal** sale en dos mallas, lo macizo y el cristal: ya no se pinta lo de atrás por encima de lo de delante. No hay que hacer nada.
 - **Las láminas mate conservan el grano del papel; las que brillan (esferas, pantallas, chapas pintadas) son lisas**, para que con una luz fuerte no parezcan de piedra.
 - **Pruebas nuevas**: `pasos.mjs` (bordillos, bancos, escaleras y saltos en cuatro gravedades), `solapes.mjs` (que los letreros no se pisen en 290 ventanas) y `alcance.mjs` (recorre un sitio andando y dice a qué no se llega).
 - **`relieve` en un material** (1 si no se dice): cuánto bulto lleva el dibujo fino, sin cambiar el dibujo. Una madera con `grano` por debajo de 1, estirada para un mueble muy grande, ya lo baja sola: con el relieve entero, los poros parecían surcos y la pintura, derretida. No hay que hornear nada.

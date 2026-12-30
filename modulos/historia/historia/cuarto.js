@@ -104,7 +104,7 @@ export async function abreCuarto(H, { monta, cargaCapitulo, viene = null }) {
   }
   const rumbo = () => { if (d.actual) { H.adelanta(d.actual); C.rumbo(d.actual === 'casa' ? 'Hacia donde huele. Sal por la puerta.' : 'La Libélula espera. Sal por la puerta.'); } else if (quedan().length && !hechos()) C.rumbo('Siéntate a la radio.'); else C.rumbo(null); };
   /** A la Libélula. Sputnik ya está dentro. */
-  async function hangar(id) { M.enCharla = true; S.sonido.golpe({ tipo: 'metal', en: puntos.puerta, fuerza: 0.5 }); gato.gesto('saludo'); return H.capitulo(id); }
+  async function hangar(id) { M.enCharla = true; S.sonido.golpe({ tipo: 'metal', en: puntos.puerta, fuerza: 0.5 }); gato.gesto('saludo'); await H.va(id); if (H.C === C) M.enCharla = false; /* no se ha salido: su capítulo no ha llegado */ }
 
   // ——— lo demás del cuarto ———
   S.usar({ id: 'hangar', en: puntos.puerta, texto: 'Bajar al hangar', radio: 1.8, cuando: () => !!d.actual, hacer: () => hangar(d.actual) }); S.usar({ id: 'salida', en: puntos.puerta, texto: 'Salir al pasillo', radio: 1.8, cuando: () => !d.actual, hacer: () => H.sal() });
