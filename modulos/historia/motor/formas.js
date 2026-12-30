@@ -71,6 +71,12 @@ export function tubo(puntos, radio = 0.03, { trozos = 0, lados = 10, cierra = fa
   const A = g.attributes.position, P = [...A.array], N = [...g.attributes.normal.array], I = [...g.index.array], n = lados + 1, m = 3, v = new THREE.Vector3();
   for (const f of [0, 1]) { const o = c.getPointAt(f), t = c.getTangentAt(f).multiplyScalar(f ? 1 : -1), b = f ? A.count - n : 0, q = P.length / 3; for (let j = 0; j <= m; j++) { const u = j / m * Math.PI / 2; for (let i = 0; i < n; i++) { v.fromBufferAttribute(A, b + i).sub(o).multiplyScalar(Math.cos(u)).addScaledVector(t, radio * Math.sin(u)); P.push(o.x + v.x, o.y + v.y, o.z + v.z); v.normalize(); N.push(v.x, v.y, v.z); } } for (let j = 0; j < m; j++) for (let i = 0; i < lados; i++) { const a = q + j * n + i, d = a + 1, e = a + n, h = e + 1; f ? I.push(a, e, d) : I.push(a, d, e); if (j < m - 1) f ? I.push(e, h, d) : I.push(e, d, h); } }
   return deListas(P, N, I); }
+/** Una bombilla: la esfera de siempre, con sus mismos vértices, y un polo estirado en un cuello que llega hasta `cuello`, contado desde el centro; negativo, hacia abajo. Sin él, una bola encendida flota en mitad de su farol. */
+export function bombilla(r, cuello, nu = 10, nv = 8) {
+  const g = new THREE.SphereGeometry(r, nu, nv), p = g.attributes.position, L = Math.abs(cuello), s = Math.sign(cuello), m = nv / 2;
+  for (let i = 0; i < p.count; i++) { const f = Math.floor(i / (nu + 1)), k = s > 0 ? m - f : f - m; if (k <= 0) continue; const w = Math.min(1, k / (m - 1)), e = k >= m ? 0 : (1 - 0.7 * w * w * (3 - 2 * w)) / Math.sin(f / nv * Math.PI); p.setXYZ(i, p.getX(i) * e, s * (w < 2 / 3 ? 1.5 * w * r : r + (L - r) * (3 * w - 2)), p.getZ(i) * e); }
+  g.computeVertexNormals(); return g;
+}
 /** Caja con los cantos redondeados. */
 export function cajaRedonda(x, y, z, r = 0.03, s = 3) {
   r = Math.min(r, x / 2, y / 2, z / 2); const n = s * 2 + 2, P = [], N = [], I = [], hx = x / 2 - r, hy = y / 2 - r, hz = z / 2 - r, v = new THREE.Vector3(), q = new THREE.Vector3();
