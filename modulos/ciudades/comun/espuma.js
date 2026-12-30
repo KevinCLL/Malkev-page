@@ -1,8 +1,8 @@
 // Arquitectura de espuma del Coro: cúpulas de pompas en espiral, portales, balsas y cabos. Devuelve geometrías y choques, sin materiales.
 import * as THREE from 'three';
-import { TAU, V, mezcla, tope, suave, sm, sM, moldear, racimo, boveda, vano, torno, tubo, caja, mover, unir, casquete, hacia, aro, recorta, sinTapados, gota } from './formas.js';
+import { TAU, V, mezcla, tope, suave, sm, sM, moldear, racimo, boveda, vano, torno, tubo, bola, caja, mover, unir, casquete, hacia, aro, recorta, sinTapados, afina, alReves, gota } from './formas.js';
 
-const ORO = Math.PI * (3 - Math.sqrt(5));
+const ORO = Math.PI * (3 - Math.sqrt(5)), BULTO = bola(1, 1, 1, 9, 6);
 
 /**
  * Cúpula de pompas puestas en espiral, como quien sopla la red de burbujas desde abajo.
@@ -25,8 +25,10 @@ export function cupula({ R, alto, y0 = 1, grosor = 0.42, pompas = 90, ojo = 0, p
   // cada pared, de una pieza: la vuelta entera, con las puertas recortadas y sin los trozos que tapa entera una sola pompa. Sin costuras no hay rendijas
   function pared(r, h, t, cuerpos, dentro) {
     const f1 = ojo > 0 ? Math.asin(Math.min(0.95, ojo / r)) : 0, nb = Math.max(2, Math.round((y0 - fondo) / t)), na = Math.max(5, Math.round((Math.PI / 2 - f1) * (r + h) / 2 / t)), p = [], hondo = 0.05; for (let i = 0; i < nb; i++) p.push([r, fondo + (y0 - fondo) * i / nb]); for (let i = 0; i <= na; i++) { const f = Math.PI / 2 + (f1 - Math.PI / 2) * i / na; p.push([r * Math.sin(f), y0 + h * Math.cos(f)]); } if (!ojo) p[p.length - 1][0] = 0;
-    const g = torno(p, Math.round(TAU * r / t), { pliegue: 3 }); if (dentro) { const I = g.index.array, N = g.attributes.normal.array; for (let i = 0; i < I.length; i += 3) { const k = I[i]; I[i] = I[i + 1]; I[i + 1] = k; } for (let i = 0; i < N.length; i++) N[i] = -N[i]; }
-    return sinTapados(huecos.length ? recorta(g, (x, y, z) => enPuerta(x, y, z) - hondo, hondo, 9) : g, cuerpos);
+    // la de dentro acaba más abajo que la de fuera: en el ojo sube recta hasta el borde, o entre las dos se vería el cielo
+    else if (dentro) { const de = p[p.length - 1][1], a = y0 + H * Math.sqrt(1 - (ojo / R) ** 2), m = Math.max(1, Math.round((a - de) / t)); for (let i = 1; i <= m; i++) p.push([ojo, de + (a - de) * i / m]); }
+    const g = torno(p, Math.round(TAU * r / t), { pliegue: 3 }); if (dentro) alReves(g);
+    const corte = (x, y, z) => enPuerta(x, y, z) - hondo; return sinTapados(huecos.length ? recorta(afina(g, 0.3, (x, y, z) => corte(x, y, z) + hondo), corte, hondo, 9) : g, cuerpos);
   }
   const deDentro = () => [...hojas, ...vid.filter((v) => v.dentro).map((v) => ({ c: v.dentro, n: v.n, q: v.r * 0.72, k: v.r * 0.26 }))].map((o) => { const q = Math.max(o.q, o.k) ** 2; return (x, y, z) => (y < -0.2 || (x - o.c.x) ** 2 + (y - o.c.y) ** 2 + (z - o.c.z) ** 2 > q ? 1 : enHoja(o, x, y, z)); }), deFuera = () => gordas.map(({ yo }) => (x, y, z) => enBola(bolas[yo], x, y, z));
   // moldes de pompa: las gordas, con más caras, y las menudas con menos, para que las esquinas se noten lo mismo en todas
@@ -44,17 +46,19 @@ export function cupula({ R, alto, y0 = 1, grosor = 0.42, pompas = 90, ojo = 0, p
   // una guirnalda alrededor de cada puerta, donde el marco sale de la pared
   for (const p of puertas) { const yA = Math.max(y0, altP), W = Math.asin(Math.min(0.99, (p.ancho / 2 + 0.17) / R)) + 0.05 / R, pon = (a, y) => { const r = Math.min(0.24 + 0.16 * azar(), s * 0.34), q = radioEn(R, H, y) - r * 0.28, N = V(Math.cos(a), y > y0 ? (y - y0) * R / (H * H) : 0, Math.sin(a)).normalize(), c = V(Math.cos(a) * q, y, Math.sin(a) * q); if (bolas.some((b) => Math.hypot(b[0] - c.x, b[1] - c.y, b[2] - c.z) < b[3] - r * 0.45)) return; bolas.push([c.x, c.y, c.z, r]); gordas.push({ g: hacia(pompa(1.5, paso, r), c, N, r), yo: bolas.length - 1 }); }; for (const l of [-1, 1]) for (let y = 0.05; y < yA - 0.1; y += 0.34) pon(p.az + l * (W + 0.05 * azar() / R), y + 0.08 * azar()); for (let a = -W; a <= W + 1e-3; a += 0.40 / R) pon(p.az + a, yA + 0.04 + 0.08 * azar()); }
   // y por dentro, el zócalo: pompas del mismo tono que la pared
-  if (conDentro) { const nz = Math.round(TAU * Ri / (s * 0.62)); for (let i = 0; i < nz; i++) { const a = (i + azar() * 0.5) / nz * TAU, r = s * (0.36 + 0.20 * azar()), q = Ri + r * 0.38, x = Math.cos(a) * q, z = Math.sin(a) * q; if (cerca(x, 0.2, z, r + 0.12)) continue; const y = -0.12 + 0.1 * azar(), k = r * (0.8 + 0.25 * azar()); hojas.push({ g: mover(pompa(1.75, pasoZocalo, r), { x, y, z, e: [r, k, r], ry: i * 2.4 }), tono: i % 3, c: V(x, y, z), n: V(0, 1, 0), q: r, k }); } }
+  if (conDentro) { const nz = Math.round(TAU * Ri / (s * 0.62)); for (let i = 0; i < nz; i++) { const a = (i + azar() * 0.5) / nz * TAU, r = s * (0.36 + 0.20 * azar()), q = Ri + r * 0.38, x = Math.cos(a) * q, z = Math.sin(a) * q; if (cerca(x, 0.2, z, r + 0.12)) continue; const y = -0.12 + 0.1 * azar(), k = r * (0.8 + 0.25 * azar()); hojas.push({ g: mover(pompa(1.75, pasoZocalo, r), { x, y, z, e: [r, k, r], ry: i * 2.4 }), tono: i % 3, c: V(x, y, z), n: V(0, 1, 0), q: r, k, bajo: true }); } }
   recoge(); fuera.push(pared(R, H, tramo * 1.35, deFuera(), false)); if (conDentro) int.push(pared(Ri, Hi, tramo, deDentro(), true));
   const rac = racimo(bolas, 0.12, Math.max(1.4, s)); const vidrios = vid.map((v) => ({ ...v, geo: hacia(casquete(v.r * 1.0, Math.acos(hunde * 0.72), 26, 5), v.p, v.n), marco: hacia(aro(v.r * 0.885, 0.085, 28, 5), v.p.clone().addScaledVector(v.n, v.r * 0.47), v.n), ojo: v.dentro ? hacia(mover(casquete(1, 1.35, 28, 3), { e: [v.r * 0.72, v.r * 0.26, v.r * 0.72] }), v.dentro.clone(), v.n.clone().negate()) : null, aro: v.dentro ? hacia(aro(v.r * 0.72, 0.045 + v.r * 0.02, 28, 5), v.dentro.clone().addScaledVector(v.n, -0.06), v.n) : null }));
-  return { fuera: unir(fuera), dentro: conDentro ? unir(int) : null, panza: panza.map((l) => (l.length ? unir(l) : null)), vidrios, pompas: sinf, R, H, Hi, y0, alto, grosor, Ri, superficie: (x, y, z) => Math.min(bE(x, y, z), rac(x, y, z)) };
+  // los bultos de dentro que se echan encima de quien anda pegado a la pared: con ellos se choca, o la cámara acabaría metida en una pompa
+  const bultos = [...hojas.filter((h) => !h.bajo), ...vid.filter((v) => v.dentro).map((v) => ({ c: v.dentro, n: v.n, q: v.r * 0.72, k: v.r * 0.26 }))].map((h) => hacia(mover(BULTO, { e: [h.q, h.k, h.q] }), h.c, h.n)).filter((g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.4 && p.getY(i) < 2 && Math.hypot(p.getX(i), p.getZ(i)) < Ri - 0.17) return true; return false; });
+  return { bultos, fuera: unir(fuera), dentro: conDentro ? unir(int) : null, panza: panza.map((l) => (l.length ? unir(l) : null)), vidrios, pompas: sinf, R, H, Hi, y0, alto, grosor, Ri, superficie: (x, y, z) => Math.min(bE(x, y, z), rac(x, y, z)) };
 }
 
-/** Portal de espuma: túnel corto con arco de medio punto y el borde lleno de pompas. Mira hacia +X local; se coloca con el azimut de la puerta. */
-export function portal({ ancho, alto, largo = 1.6, grueso = 0.32, paso = 0.2, azar, pompas = 22, suelo = -0.3 }) {
+/** Portal de espuma: túnel corto con arco de medio punto y el borde lleno de pompas. Mira hacia +X local; se coloca con el azimut de la puerta. `adentro(y, z)`: hasta qué X llega por dentro, para que alcance una pared que se inclina. */
+export function portal({ ancho, alto, largo = 1.6, grueso = 0.32, paso = 0.2, azar, pompas = 22, suelo = -0.3, adentro = () => -largo / 2 }) {
   const f = vano(ancho, alto), b = [], r = ancho / 2, h = alto - r; for (let i = 0; i < pompas; i++) { const t = i / (pompas - 1), L = 2 * h + Math.PI * r, s = t * L, q = grueso * (0.75 + 0.7 * azar()); let w, y; if (s < h) { w = -r - grueso * 0.5; y = s; } else if (s > h + Math.PI * r) { w = r + grueso * 0.5; y = L - s; } else { const a = Math.PI - (s - h) / r; w = Math.cos(a) * (r + grueso * 0.5); y = h + Math.sin(a) * (r + grueso * 0.5); } b.push([largo / 2 - 0.1 + azar() * 0.1, y, w, q]); }
-  const rac = racimo(b, 0.14, 0.9), sdf = (x, y, z) => { const d = f(z, y), tun = sM(d - grueso, Math.abs(x) - largo / 2, 0.36); return Math.max(sM(sm(tun, rac(x, y, z), 0.16), -d, 0.26), suelo - y); };
-  return moldear(sdf, [-largo / 2 - paso * 2, suelo - paso, -r - grueso * 3.2], [largo / 2 + grueso * 3 + paso, alto + grueso * 3.2, r + grueso * 3.2], paso);
+  const rac = racimo(b, 0.14, 0.9), sdf = (x, y, z) => { const d = f(z, y), tun = sM(d - grueso, Math.max(x - largo / 2, Math.min(-largo / 2, adentro(y, z)) - x), 0.36); return Math.max(sM(sm(tun, rac(x, y, z), 0.16), -d, 0.26), suelo - y); };
+  return moldear(sdf, [Math.min(-largo / 2, adentro(alto + grueso, 0)) - paso * 2, suelo - paso, -r - grueso * 3.2], [largo / 2 + grueso * 3 + paso, alto + grueso * 3.2, r + grueso * 3.2], paso);
 }
 /** Choques de un portal, en su mismo sistema. */
 export const choquePortal = ({ ancho, alto, largo = 1.6, grueso = 0.32 }) => unir([-1, 1].map((s) => [caja(largo + 0.3, alto, grueso * 1.3), { x: 0, y: alto / 2, z: s * (ancho / 2 + grueso * 0.62) }]));

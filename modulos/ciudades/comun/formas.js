@@ -159,6 +159,7 @@ export function gota(alfa = 1.2, paso = 0.33) {
   for (let k = 0; k < an[0][1]; k++) b.t(0, 1 + k, 1 + (k + 1) % an[0][1]);
   // entre dos anillos con distinto número de puntos se avanza por el que vaya más atrás
   for (let q = 1; q < m; q++) { const [oa, na, ga] = an[q - 1], [ob, nb, gb] = an[q], j0 = Math.round((ga - gb) / TAU * nb), J = (j) => ob + (((j0 + j) % nb) + nb) % nb; for (let i = 0, j = 0; i < na || j < nb;) { const deA = i < na && (j >= nb || ga + (i + 0.5) / na * TAU <= gb + (j0 + j + 0.5) / nb * TAU); if (deA) { b.t(oa + i % na, oa + (i + 1) % na, J(j)); i++; } else { b.t(oa + i % na, J(j + 1), J(j)); j++; } } }
+  if (alfa > 3) { const [o, n] = an[m - 1], p = b.nv; b.v(0, -1, 0, 0, -1, 0); for (let k = 0; k < n; k++) b.t(p, o + k, o + (k + 1) % n); }   // la bola entera se cierra también por detrás
   return derecha(b.geo());
 }
 /** Cápsula vertical, con la base en y = 0. */
@@ -222,18 +223,21 @@ export function deformar(g, f) {
 }
 
 /**
- * Piel de revolución con agujeros redondos. `perfil` [[radio, y], …] de abajo arriba; `huecos` [{ az, y, r, alto, holgura }]: centro (a esa altura) y radios medidos sobre la piel; `holgura` (1,1) abre la malla un poco más de la cuenta, para que el aro tape sus esquinas.
+ * Piel de revolución con agujeros redondos. `perfil` [[radio, y], …] de abajo arriba; `huecos` [{ az, y, r, alto }]: centro (a esa altura) y radios medidos sobre la piel; `holgura` (1,1) abre la malla un poco más de la cuenta, para que el aro tape sus esquinas.
  * Devuelve { geo, punto(az, s), cercos }: cada cerco trae los puntos de su borde y `vidrio(bulto)`, la lente que lo tapa. `dentro`: la cara buena mira al eje.
  */
 export function cascara(perfil, { n = 64, paso = 0.35, huecos = [], dentro = false } = {}) {
   const L = [0]; for (let i = 1; i < perfil.length; i++) L.push(L[i - 1] + Math.hypot(perfil[i][0] - perfil[i - 1][0], perfil[i][1] - perfil[i - 1][1])); const tot = L[L.length - 1], m = Math.max(2, Math.round(tot / paso));
   const en = (s) => { s = tope(s, 0, tot); let k = 1; while (k < L.length - 1 && L[k] < s) k++; const t = (s - L[k - 1]) / (L[k] - L[k - 1] || 1); return [mezcla(perfil[k - 1][0], perfil[k][0], t), mezcla(perfil[k - 1][1], perfil[k][1], t)]; }, punto = (a, s) => { const [r, y] = en(s); return V(Math.cos(a) * r, y, Math.sin(a) * r); }, deY = (y) => { for (let k = 1; k < perfil.length; k++) { const a = perfil[k - 1][1], b = perfil[k][1]; if ((y - a) * (y - b) <= 0 && a !== b) return L[k - 1] + (L[k] - L[k - 1]) * (y - a) / (b - a); } return tot / 2; };
   const normal = (a, s) => { const e = 0.01, p = punto(a + 0.01, s).sub(punto(a - 0.01, s)), q = punto(a, Math.min(tot, s + e)).sub(punto(a, Math.max(0, s - e))), v = V().crossVectors(q, p).normalize(); if (!(v.lengthSq() > 0.5)) v.set(0, 1, 0); return dentro ? v.negate() : v; };
-  const H = huecos.map((h) => { const s0 = deY(h.y), r0 = Math.max(0.05, en(s0)[0]); return { ...h, s0, r0, ra: h.r, rb: h.alto ?? h.r }; }), dif = (a, b) => ((a - b) % TAU + TAU * 1.5) % TAU - Math.PI, b = new Bloque(), P = [];
-  for (let j = 0; j <= m; j++) for (let i = 0; i < n; i++) { let a = i / n * TAU, s = j / m * tot, h = -1; H.forEach((q, k) => { const u = dif(a, q.az) * q.r0 / q.ra, v = (s - q.s0) / q.rb, l = Math.hypot(u, v); const w = q.holgura || 1; if (l < w) { h = k; a = q.az + u / Math.max(l, 1e-3) * w * q.ra / q.r0; s = q.s0 + v / Math.max(l, 1e-3) * w * q.rb; } }); const p = punto(a, s), N = normal(a, s); b.v(p.x, p.y, p.z, N.x, N.y, N.z); P.push(h); }
-  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const i1 = (i + 1) % n, q = [j * n + i, (j + 1) * n + i, (j + 1) * n + i1, j * n + i1]; if (P[q[0]] >= 0 && q.every((k) => P[k] === P[q[0]])) continue; dentro ? b.q(q[0], q[3], q[2], q[1]) : b.q(...q); }
+  const H = huecos.map((h) => { const s0 = deY(h.y), r0 = Math.max(0.05, en(s0)[0]); return { ...h, s0, r0, ra: h.r, rb: h.alto ?? h.r }; }), dif = (a, b) => ((a - b) % TAU + TAU * 1.5) % TAU - Math.PI, b = new Bloque();
+  for (let j = 0; j <= m; j++) for (let i = 0; i < n; i++) { const a = i / n * TAU, s = j / m * tot, p = punto(a, s), N = normal(a, s); b.v(p.x, p.y, p.z, N.x, N.y, N.z); }
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const i1 = (i + 1) % n, q = [j * n + i, (j + 1) * n + i, (j + 1) * n + i1, j * n + i1]; dentro ? b.q(q[0], q[3], q[2], q[1]) : b.q(...q); }
+  // los huecos se cortan después, por su borde: antes se parten las caras que lo cruzan, para que ninguna tape medio ojo de buey
+  const corte = (x, y, z) => { const a = Math.atan2(z, x), s = deY(y); let d = 1e3; for (const h of H) { const u = dif(a, h.az) * h.r0 / h.ra, v = (s - h.s0) / h.rb; d = Math.min(d, (Math.hypot(u, v) - 1) * Math.min(h.ra, h.rb)); } return d; }, menor = Math.min(1e3, ...H.map((h) => Math.min(h.ra, h.rb)));
   const sobre = (h, t, ro, sube = 0) => { const a = h.az + Math.cos(t) * ro * h.ra / h.r0, s = h.s0 + Math.sin(t) * ro * h.rb; return punto(a, s).addScaledVector(normal(a, s), sube); };
-  return { geo: derecha(b.geo()), punto, normal, deY, cercos: H.map((h) => ({ ...h, centro: punto(h.az, h.s0), normal: normal(h.az, h.s0), borde: (k = 24, ro = 1, sube = 0) => Array.from({ length: k }, (_, i) => sobre(h, i / k * TAU, ro, sube)), vidrio: (bulto = 0.1, k = 20) => rejilla(k, 3, (u, v) => { const r = 0.02 + 0.98 * v; return sobre(h, u * TAU, r * 1.01, bulto * (1 - r * r)); }, { cierraU: true }) })) };
+  let geo = derecha(b.geo()); if (H.length) geo = recorta(afina(geo, Math.min(0.28, menor * 0.4), corte), corte, 0, 9);
+  return { geo, punto, normal, deY, cercos: H.map((h) => ({ ...h, centro: punto(h.az, h.s0), normal: normal(h.az, h.s0), borde: (k = 24, ro = 1, sube = 0) => Array.from({ length: k }, (_, i) => sobre(h, i / k * TAU, ro, sube)), vidrio: (bulto = 0.1, k = 20) => rejilla(k, 3, (u, v) => { const r = 0.02 + 0.98 * v; return sobre(h, u * TAU, r * 1.01, bulto * (1 - r * r)); }, { cierraU: true }) })) };
 }
 
 /**
@@ -251,6 +255,24 @@ export function recorta(g, sd, hondo = 0.05, pasos = 6) {
   ord.forEach((i, k) => { let t = 0; const w = cerca[i]; if (d[i] <= 0 && w >= 0) { let a = 0, b = 1; for (let j = 0; j < pasos; j++) { const m = (a + b) / 2; if (sd(P[w * 3] + (P[i * 3] - P[w * 3]) * m, P[w * 3 + 1] + (P[i * 3 + 1] - P[w * 3 + 1]) * m, P[w * 3 + 2] + (P[i * 3 + 2] - P[w * 3 + 2]) * m) + hondo > 0) a = m; else b = m; } t = 1 - b; } let l = 0; for (let e = 0; e < 3; e++) { p[k * 3 + e] = P[i * 3 + e] + (t ? (P[w * 3 + e] - P[i * 3 + e]) * t : 0); q[k * 3 + e] = N[i * 3 + e] + (t ? (N[w * 3 + e] - N[i * 3 + e]) * t : 0); l += q[k * 3 + e] ** 2; } l = Math.sqrt(l) || 1; for (let e = 0; e < 3; e++) q[k * 3 + e] /= l; });
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(p, 3)); o.setAttribute('normal', new THREE.BufferAttribute(q, 3)); o.setIndex(idx); return o;
 }
+
+/** Parte por la mitad las aristas más largas que `largo` que pasan cerca de la frontera de `sd` (menos de tres cuartos de su largo), hasta que ninguna lo sea. Dos triángulos vecinos parten la misma arista por el mismo punto, así que no abre rendijas. Se usa antes de `recorta`: sin ella, el corte de un arco sale a cuerdas largas que se meten en el hueco. */
+export function afina(g, largo, sd) {
+  const P = Array.from(g.attributes.position.array), N = Array.from(g.attributes.normal.array); let I = Array.from(g.index.array);
+  for (let vez = 0; vez < 6; vez++) {
+    const medio = new Map(), J = [], corta = (a, b) => { const k = a < b ? a * 4194304 + b : b * 4194304 + a; if (medio.has(k)) return medio.get(k); a *= 3; b *= 3; const x = (P[a] + P[b]) / 2, y = (P[a + 1] + P[b + 1]) / 2, z = (P[a + 2] + P[b + 2]) / 2, L = Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]); let r = -1; if (L > largo && Math.abs(sd(x, y, z)) < L * 0.75) { const nx = N[a] + N[b], ny = N[a + 1] + N[b + 1], nz = N[a + 2] + N[b + 2], l = Math.hypot(nx, ny, nz) || 1; r = P.length / 3; P.push(x, y, z); N.push(nx / l, ny / l, nz / l); } medio.set(k, r); return r; };
+    for (let t = 0; t < I.length; t += 3) {
+      let [a, b, c] = [I[t], I[t + 1], I[t + 2]], p = corta(a, b), q = corta(b, c), r = corta(c, a); const n = (p >= 0) + (q >= 0) + (r >= 0);
+      if (!n) J.push(a, b, c); else if (n === 3) J.push(a, p, r, p, b, q, r, q, c, p, q, r);
+      else { while (n === 1 ? p < 0 : r >= 0) [a, b, c, p, q, r] = [b, c, a, q, r, p]; if (n === 1) J.push(a, p, c, p, b, c); else J.push(p, b, q, a, p, q, a, q, c); }
+    }
+    const igual = J.length === I.length; I = J; if (igual) break;
+  }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); o.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); o.setIndex(I); return o;
+}
+
+/** Le da la vuelta a una pieza: la cara buena pasa a ser la de dentro. La cambia en el sitio. */
+export function alReves(g) { const I = g.index.array, N = g.attributes.normal.array; for (let i = 0; i < I.length; i += 3) { const k = I[i]; I[i] = I[i + 1]; I[i + 1] = k; } for (let i = 0; i < N.length; i++) N[i] = -N[i]; return g; }
 
 /** Quita los triángulos que quedan enteros dentro de un mismo bulto redondo, sin mover nada: nunca abre una rendija. `cuerpos`: [(x, y, z) => distancia, negativa dentro, …], todos convexos. */
 export function sinTapados(g, cuerpos, hondo = 0.03) {
