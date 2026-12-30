@@ -39,9 +39,11 @@ export function material(m) {
   return { ...b, t, tipo, color: b.color ?? '#ffffff', rugosidad: b.rugosidad ?? 0.7, metal: b.metal ?? 0, brillo: b.brillo ?? 0, translucido: b.translucido ?? 0, opacidad: b.opacidad ?? 1 };
 }
 
-/** Parte por la mitad toda arista más larga que `L`. Decide cada arista por su cuenta, así que dos caras vecinas nunca se abren. */
+/** Parte por la mitad toda arista más larga que `L`. Decide cada arista por su cuenta, así que dos caras vecinas nunca se abren.
+ *  `L` puede ser una función (x, y, z) → largo, que se pregunta en mitad de la arista: así la malla se hace menuda solo donde la luz cambia deprisa, como alrededor de una bombilla pegada a la pared. */
 function trocear(P, N, U, I, L) {
-  const L2 = L * L * 1.0004;   // un pelo de más: 0,5 justos no se parten en un navegador y en otro no
+  const tope = L => L * L * 1.0004, fijo = typeof L === 'function' ? null : tope(L);   // un pelo de más: 0,5 justos no se parten en un navegador y en otro no
+  const pasa = fijo !== null ? (a, b, l) => l > fijo : (a, b, l) => l > tope(L((P[a * 3] + P[b * 3]) / 2, (P[a * 3 + 1] + P[b * 3 + 1]) / 2, (P[a * 3 + 2] + P[b * 3 + 2]) / 2));
   for (let ronda = 0; ronda < 14; ronda++) {
     const sal = [], medios = new Map(); let parte = false;
     const largo = (a, b) => { const x = P[a * 3] - P[b * 3], y = P[a * 3 + 1] - P[b * 3 + 1], z = P[a * 3 + 2] - P[b * 3 + 2]; return x * x + y * y + z * z; };
@@ -52,7 +54,7 @@ function trocear(P, N, U, I, L) {
       U.push((U[a * 2] + U[b * 2]) / 2, (U[a * 2 + 1] + U[b * 2 + 1]) / 2); return m;
     };
     for (let i = 0; i < I.length; i += 3) {
-      const a = I[i], b = I[i + 1], c = I[i + 2], x = largo(a, b) > L2, y = largo(b, c) > L2, z = largo(c, a) > L2, n = x + y + z;
+      const a = I[i], b = I[i + 1], c = I[i + 2], x = pasa(a, b, largo(a, b)), y = pasa(b, c, largo(b, c)), z = pasa(c, a, largo(c, a)), n = x + y + z;
       if (n === 0) { sal.push(a, b, c); continue; } parte = true;
       if (n === 3) { const p = medio(a, b), q = medio(b, c), r = medio(c, a); sal.push(a, p, r, p, b, q, r, q, c, p, q, r); }
       else if (n === 1) { if (x) { const p = medio(a, b); sal.push(a, p, c, p, b, c); } else if (y) { const p = medio(b, c); sal.push(a, b, p, a, p, c); } else { const p = medio(c, a); sal.push(a, b, p, p, b, c); } }
@@ -80,7 +82,7 @@ export class Tejido {
       U[i * 2] = uvs ? g.uv.getX(i) : 0; U[i * 2 + 1] = uvs ? g.uv.getY(i) : 0;
     }
     let I = geo.index ? Array.from(geo.index.array) : Array.from({ length: n }, (_, i) => i); if (gira) for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; }
-    if (L > 0) I = trocear(P, N, U, I, L);
+    if (typeof L === 'function' || L > 0) I = trocear(P, N, U, I, L);
     const m = P.length / 3, v0 = this.vertices, i0 = this.idx.n, c = this.col, a = this.mat; for (const [t, k] of [[this.pos, 3], [this.nor, 3], [c, 4], [a, 4], [this.pie, 2], [this.uv, 2], [this.tras, 1]]) t.hazSitio(m * k);
     this.pos.a.set(P, this.pos.n); this.pos.n += m * 3; this.nor.a.set(N, this.nor.n); this.nor.n += m * 3;
     const fn = typeof mt.color === 'function', gc = g.color && P.length === n * 3 ? g.color : null; let lc = fn ? null : lineal(mt.color);

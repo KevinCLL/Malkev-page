@@ -108,7 +108,7 @@ export class Capitan {
     for (let i = 0; i < 5; i++) { const a = i * Math.PI / 2, r = i ? 0.17 : 0, g = ch.rayo(x + Math.cos(a) * r, y + 0.62, z + Math.sin(a) * r, 0, -1, 0, 0.62 + bajada + (this.enSuelo ? 0 : Math.max(0, -this.vel.y * 0.02))); if (g && g.ny > 0.62 && g.cara > 0) { const h = y + 0.62 - g.d; if (h > y + subida) { if (!i) { tapa = true; this.canto = h; } } else if (h > mejor) { mejor = h; su = g.suelo; mo = g.movil; } } }
     const entra = tapa && !this.tapado; this.tapado = tapa; if (entra) return true;
     if (mejor > -1e8 && (this.enSuelo || this.vel.y <= 0.01)) {
-      if (!this.enSuelo) { const f = -this.vel.y; this.vhund = -Math.min(2.2, f * 0.32); if (f > 1.2) this.pisa(su, Math.min(1.6, f / 3)); } this.enSuelo = true; this.pos.y = mejor; this.vel.y = 0; this.suelo = su; this.apoyo = mo ? { movil: mo } : null;
+      if (!this.enSuelo) { const f = -this.vel.y; this.vhund = -Math.min(2.2, f * 0.32); if (f > 1.2) this.pisa(su, Math.min(1.15, 0.35 + f * 0.2)); } this.enSuelo = true; this.pos.y = mejor; this.vel.y = 0; this.suelo = su; this.apoyo = mo ? { movil: mo } : null;
     } else { if (this.enSuelo) { this.enSuelo = false; this.vel.y = Math.min(0, this.vel.y); this.aire = 0; } this.apoyo = null; }
     return false;
   }

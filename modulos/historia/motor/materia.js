@@ -37,10 +37,9 @@ vec3 luzViva(vec3 pos, vec3 n){
   for (int i = uCero; i < ${VIVAS}; i++) { vec4 P = uVivasPos[i]; vec3 l = P.xyz - pos; float d2 = dot(l, l), a = P.w*P.w; if (d2 < a) { float v = 1. - d2/a; s += uVivasColor[i]*max(dot(n, l)/sqrt(d2 + 1e-5), 0.)*v*v/max(d2, .03); } }
   return s;
 }
-vec3 linterna(vec3 pos, vec3 n){
-  vec3 l = uLinternaPos - pos; float d2 = dot(l, l) + 1e-4; l /= sqrt(d2); float c = smoothstep(uLinternaCono.x, uLinternaCono.y, dot(-l, uLinternaDir));
-  return uLinternaColor*(c*c*max(dot(n, l), 0.)/(1.5 + d2*.2));
-}
+/** Cuánto alumbra la linterna en una dirección (c, el coseno con su eje) y a una distancia (al cuadrado): un centro que se va apagando hasta el borde y una pizca de luz suelta alrededor. De cerca no quema, y de lejos llega igual. */
+float haz(float c, float d2){ float k = clamp((c - uLinternaCono.x)/(1. - uLinternaCono.x), 0., 1.); return (k*k*(1.6 - .6*k) + .05*smoothstep(.1, .95, c))/(2.6 + d2*.16); }
+vec3 linterna(vec3 pos, vec3 n){ vec3 l = uLinternaPos - pos; float d2 = dot(l, l) + 1e-4; l /= sqrt(d2); return uLinternaColor*(haz(dot(-l, uLinternaDir), d2)*max(dot(n, l), 0.)); }
 #ifdef FARO
 // Un faro con todas las de la ley (ficha.faro): lo que tapan el balcón y la cúpula, las persianas de sus vanos, con sus agujeros, y la sombra de quien pasa volando por delante.
 uniform vec4 uFaroCorte, uFaroVano, uFaroVidrio, uFaroTapa, uBarrido; uniform vec2 uFaroAla; uniform float uPersiana[${PERSIANAS}];
@@ -88,12 +87,13 @@ vec3 rayos(vec3 pos, vec3 n){
 }
 `;
 
+// `centroid`: en el borde de una cara, el centro del píxel cae fuera de ella y su luz se calcularía alargando la cuesta; en una cara vista de canto eso daba puntitos blancos que chispeaban al andar.
 const VERT = /* glsl */`
 attribute vec4 aColor, aMat, aDir, aLuz0, aLuz1, aLuz2, aLuz3; attribute vec2 aPieza, aUv;
 uniform highp sampler2D uPiezas, uHuesos; uniform vec4 uGrupos, uGiro; uniform float uMovil, uPapelK; uniform vec3 uAmb[6]; uniform vec4 uAmbDir;
-varying vec3 vP, vW, vN, vLuz; varying vec4 vColor, vDir; varying vec2 vUvL; flat varying vec4 vQ, vMat;
+varying vec3 vP, vW; centroid varying vec3 vN, vLuz; centroid varying vec4 vColor, vDir; varying vec2 vUvL; flat varying vec4 vQ, vMat;
 #ifdef FARO
-uniform vec4 uFaroPos, uFaroCorte, uBarrido; varying float vFaro;
+uniform vec4 uFaroPos, uFaroCorte, uBarrido; centroid varying float vFaro;
 #else
 const vec4 uBarrido = vec4(0.);
 #endif
@@ -121,11 +121,11 @@ void main(){
 
 const FRAG = /* glsl */`
 uniform highp sampler2DArray uDetalle; uniform sampler2D uLaminas; uniform highp samplerCube uCubo; uniform vec4 uCuboEn, uTipo[17], uTono; uniform vec3 uCajaA, uCajaB; uniform float uOpaco;
-varying vec3 vP, vW, vN, vLuz; varying vec4 vColor, vDir; varying vec2 vUvL; flat varying vec4 vQ, vMat;
+varying vec3 vP, vW; centroid varying vec3 vN, vLuz; centroid varying vec4 vColor, vDir; varying vec2 vUvL; flat varying vec4 vQ, vMat;
 ${GLSL}
 //RAYOS
 #ifdef FARO
-varying float vFaro;
+centroid varying float vFaro;
 #endif
 vec3 gira(vec4 q, vec3 v){ return v + 2.*cross(q.xyz, cross(q.xyz, v) + q.w*v); }
 float luma(vec3 c){ return dot(c, vec3(.27, .67, .06)); }
@@ -173,7 +173,7 @@ void main(){
     vec4 P = uVivasPos[i]; vec3 l = P.xyz - vW; float d2 = dot(l, l), al = P.w*P.w;
     if (d2 < al) { l /= sqrt(d2 + 1e-5); float v = 1. - d2/al; vec3 e2 = uVivasColor[i]*(v*v/max(d2, .03)); viva += e2*max(dot(Np, l), 0.); vec3 h = normalize(l + V); float n2 = max(dot(Np, h), 0.), q2 = n2*n2*(a2 - 1.) + 1.; bri += e2*(min(a2/(3.1416*q2*q2 + 1e-5), 40.)*.25*max(dot(N, l), 0.)); }
   }
-  { vec3 l = uLinternaPos - vW; float d2 = dot(l, l) + 1e-4; l /= sqrt(d2); float co = smoothstep(uLinternaCono.x, uLinternaCono.y, dot(-l, uLinternaDir)); vec3 e2 = uLinternaColor*(co*co/(1.5 + d2*.2)); viva += e2*max(dot(Np, l), 0.); vec3 h = normalize(l + V); float n2 = max(dot(Np, h), 0.), q2 = n2*n2*(a2 - 1.) + 1.; bri += e2*(min(a2/(3.1416*q2*q2 + 1e-5), 20.)*.12*max(dot(N, l), 0.)); }
+  { vec3 l = uLinternaPos - vW; float d2 = dot(l, l) + 1e-4; l /= sqrt(d2); vec3 e2 = uLinternaColor*haz(dot(-l, uLinternaDir), d2); viva += e2*max(dot(Np, l), 0.); vec3 h = normalize(l + V); float n2 = max(dot(Np, h), 0.), q2 = n2*n2*(a2 - 1.) + 1.; bri += e2*(min(a2/(3.1416*q2*q2 + 1e-5), 20.)*.12*max(dot(N, l), 0.)); }
 #ifdef RAYOS
   for (int i = uCero; i < RAYOS; i++) {
     vec4 A = uRayoA[i], B = uRayoB[i], C = uRayoC[i]; vec3 v = vW - A.xyz; float t = dot(v, B.xyz);

@@ -13,6 +13,11 @@ const NODE = s => s;
 export function levantarFaro(S, op = {}) {
   const T = TORRE, alto = H / T.pasos, ang = angulosCaracol({ pasos: T.pasos, alto, huella: 0.27, a0: 0.62, r0: R0, r1: RI }), fin = ang[T.pasos], F = { ang, alto, fin }, P = T.puertas, Z = z => ({ zona: z });
   const metal = 'metal-farero', eter = { base: 'eter', grupo: 'eter', brillo: 1.5 };
+  // los peldaños que cruzan la puerta de nueve metros, y los que llevan una bombilla en la pared (donde hay barandilla, un peldaño más allá)
+  F.cruce = Array.from({ length: T.pasos }, (_, i) => i).filter(i => Math.abs(((ang[i] % TAU) + TAU) % TAU - P.alta) < 0.34 && i * alto < 9);
+  F.focos = Array.from({ length: 12 }, (_, i) => { const j = 3 + i * 6 + (F.cruce.includes(3 + i * 6) ? 1 : 0), y = (j + 1) * alto + 0.62; return { j, y, a: (ang[j] + ang[j + 1]) / 2, w: RI(y) }; });
+  // la malla se hace menuda alrededor de cada bombilla: con caras grandes, su luz en la pared salía a cuadros
+  const juntoAFoco = (lejos, cerca) => { const q = F.focos.map(f => pol(f.a, f.w, f.y)); return (x, y, z) => { let d = 9; for (const p of q) if (Math.abs(p.y - y) < d) d = Math.min(d, Math.hypot(p.x - x, p.y - y, p.z - z)); return d < 0.25 ? cerca : Math.min(lejos, cerca + (d - 0.25) * 0.4); }; };
 
   // ——— el muro ———  en dos planchas: la que tiene las puertas y la de arriba, lisa
   const seg = 1 / T.r0, PU = [[P.mia, 0.33, 2.8, arco(P.mia * T.r0, 0.0001, 1.2, 2.3)], [P.gato, 0.17, 0.95, arco(P.gato * T.r0, 0.0001, 0.46, 0.6)], [P.alta, 0.32, 9.6, arco(P.alta * T.r0, 0.0001, 1.5, 9)]], NIV = [0, 3.62, 7.22, 9.6, 10.82, H], blanco = [], color = [];
@@ -26,7 +31,7 @@ export function levantarFaro(S, op = {}) {
     }
     const deHueco = p => Math.abs(p.x - c * T.r0) < (alt < 9 ? w * T.r0 - 1e-3 : 0.7501) && p.y < alt - 1e-3 && p.y > (alt < 9 ? 1e-5 : 0); blanco.push([plancha(f, { fino: 0.42, lados: 10, cantos: (p, q) => deHueco(p) && deHueco(q), curva: (x, y, z, v) => { const r = RE(y) - z * T.muro, a = x * seg; return v.set(Math.sin(a) * r, y, Math.cos(a) * r); } }), null]); tramo(c - w, c + w, alt, Math.max(1, Math.ceil(2 * w * T.r0 / 0.42 - 1e-4)));
     const [d, e] = orden[i + 1] || [orden[0][0] + TAU, orden[0][1]]; tramo(c + w - 0.006, d - e + 0.006, 0, Math.ceil((d - e - c - w) / 0.115)); });
-  S.pieza(junta(blanco), 'piedra-farera', { fino: 0.6, ...Z('torre') }); if (color.length) S.pieza(junta(color), { base: 'piedra-farera', color: op.franjas }, { fino: 0.6, ...Z('fuera') });
+  S.pieza(junta(blanco), 'piedra-farera', { fino: juntoAFoco(0.45, 0.11), ...Z('torre') }); if (color.length) S.pieza(junta(color), { base: 'piedra-farera', color: op.franjas }, { fino: 0.6, ...Z('fuera') });
   // zócalo, tres anillos y siete costillas con su línea de éter
   const bandas = (y, h, s, a0, a1) => torno([[RE(y) - 0.02, y], [RE(y) + s, y + 0.03], [RE(y + h) + s, y + h - 0.03], [RE(y + h) - 0.02, y + h]], 56, { a0, a1, tapas: true }), hueco = 0.31;
   for (const [a0, a1] of [[P.mia + 0.27, P.alta - 0.33], [P.alta + 0.33, TAU + P.gato - 0.13], [TAU + P.gato + 0.13, TAU + P.mia - 0.27]]) S.pieza(bandas(-0.4, 0.75, 0.12, a0, a1), metal, Z('fuera'));
@@ -38,14 +43,20 @@ export function levantarFaro(S, op = {}) {
 
   // ——— por dentro ———  suelo, escalera, pasamanos y el tubo por el que sube el éter
   S.pieza(torno([[0, -0.3], [T.r0 + 0.02, -0.3], [T.r0 + 0.02, 0], [0, 0]], 56), 'piedra-farera', { fino: 0.5, ...Z('torre') });
-  S.pieza(caracol({ pasos: T.pasos, alto, angulos: ang, r0: R0, r1: y => RI(y) + 0.06, trozos: 3 }), 'piedra-farera', { fino: 0.5, ...Z('torre') });
-  const bajo = i => R0(i * alto) + 0.05, barra = []; for (let i = 0; i <= T.pasos; i += 1) barra.push(pol(ang[i], bajo(i), i * alto + 0.98)); const manos = barra.filter((_, i) => i % 3 === 0 || i === T.pasos); S.pieza(tubo(manos, 0.03, { trozos: 150, lados: 8, tapas: true }), 'latón', { fino: 1, choca: false, ...Z('torre') });
-  const palos = []; for (let i = 2; i <= T.pasos; i += 3) { const p = pol((ang[i - 1] + ang[i]) / 2, bajo(i), i * alto); palos.push([new THREE.CylinderGeometry(0.013, 0.013, 0.98, 6), new THREE.Matrix4().makeTranslation(p.x, p.y + 0.49, p.z)]); } S.pieza(junta(palos), metal, { choca: false, sombra: false, fino: 2, ...Z('torre') });
+  S.pieza(caracol({ pasos: T.pasos, alto, angulos: ang, r0: R0, r1: y => RI(y) + 0.06, trozos: 3 }), 'piedra-farera', { fino: juntoAFoco(0.5, 0.35), ...Z('torre') });
+  const bajo = i => R0(i * alto) + 0.05, barra = []; for (let i = 0; i <= T.pasos; i += 1) barra.push(pol(ang[i], bajo(i), i * alto + 0.98)); const manos = barra.filter((_, i) => i % 3 === 0 || i === T.pasos); S.pieza(tubo(manos, 0.03, { trozos: 288, lados: 12, tapas: true }), 'latón', { fino: 1, choca: false, ...Z('torre') });
+  // cada poste acaba dentro del pasamanos, que en mitad de un peldaño va medio peldaño más bajo que en su borde
+  const palos = [], palo = 0.98 - alto / 2; for (let i = 2; i <= T.pasos; i += 3) { const p = pol((ang[i - 1] + ang[i]) / 2, bajo(i - 0.5), i * alto); palos.push([new THREE.CylinderGeometry(0.013, 0.013, palo, 8), new THREE.Matrix4().makeTranslation(p.x, p.y + palo / 2, p.z)]); } S.pieza(junta(palos), metal, { choca: false, sombra: false, fino: 2, ...Z('torre') });
   // muro invisible por el lado del pozo, para no caerse
   { const p = [], I = []; for (let i = 0; i <= T.pasos; i++) { const a = pol(ang[i], bajo(i) - 0.02, i * alto - 0.1), b = pol(ang[i], bajo(i) - 0.02, i * alto + 1.7); p.push(a.x, a.y, a.z, b.x, b.y, b.z); if (i) { const o = i * 2; I.push(o - 2, o, o - 1, o - 1, o, o + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(I); S.choque(g); }
   // barandilla donde la escalera cruza la puerta de nueve metros
-  for (let i = 0; i < T.pasos; i++) { const a = ((ang[i] % TAU) + TAU) % TAU; if (Math.abs(a - P.alta) < 0.34 && i * alto < 9) (F.cruce ||= []).push(i); }
-  if (F.cruce) { const trozos = []; let t = []; for (const i of F.cruce) { if (t.length && i !== t[t.length - 1] + 1) { trozos.push(t); t = []; } t.push(i); } trozos.push(t); for (const t of trozos) { const a = t[0], b = t[t.length - 1] + 1, ps = [], q = []; for (let i = a - 1; i <= b + 1; i++) ps.push(pol(ang[i], RI(i * alto) - 0.03, i * alto + 1.0)); S.pieza(tubo(ps, 0.03, { trozos: 24, lados: 8, tapas: true }), 'latón', { fino: 1, ...Z('torre') }); for (let i = a; i <= b; i++) q.push([new THREE.CylinderGeometry(0.014, 0.014, 1, 6), new THREE.Matrix4().setPosition(pol(ang[i], RI(i * alto) - 0.03, i * alto + 0.5))]); S.pieza(junta(q), metal, { sombra: false, choca: false, fino: 2, ...Z('torre') }); const g = new THREE.BufferGeometry(), p = [], I = []; for (let i = a - 1, k = 0; i <= b + 1; i++, k++) { const m = pol(ang[i], RI(i * alto) - 0.02, i * alto - 0.2), n = pol(ang[i], RI(i * alto) - 0.02, i * alto + 1.9); p.push(m.x, m.y, m.z, n.x, n.y, n.z); if (k) I.push(k * 2 - 2, k * 2, k * 2 - 1, k * 2 - 1, k * 2, k * 2 + 1); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(I); S.choque(g); } }
+  const medio = i => (ang[i] + ang[i + 1]) / 2, pasa = 0.95, sep = 0.045; F.enBaranda = i => { const y = (i + 1) * alto + pasa; return pol(medio(i), RI(y) - sep, y); };
+  if (F.cruce.length) { const trozos = []; let t = []; for (const i of F.cruce) { if (t.length && i !== t[t.length - 1] + 1) { trozos.push(t); t = []; } t.push(i); } trozos.push(t); for (const t of trozos) {
+    // sigue la inclinación del muro, a cuatro dedos de él, y sus puntas se meten en la piedra a los lados del hueco
+    const a = t[0], b = t[t.length - 1], ps = [], q = []; for (let i = a - 2; i <= b + 2; i++) { const y = (i + 1) * alto + pasa; ps.push(pol(medio(i), RI(y) + (i === a - 2 || i === b + 2 ? 0.05 : -sep), y)); }
+    S.pieza(tubo(ps, 0.026, { trozos: ps.length * 5, lados: 12, tapas: true }), 'latón', { fino: 1, choca: false, ...Z('torre') });
+    for (let i = a; i <= b; i++) { const y = (i + 1) * alto; q.push([tubo([pol(medio(i), RI(y) - sep, y - 0.01), pol(medio(i), RI(y + pasa) - sep, y + pasa)], 0.012, { trozos: 1, lados: 8 }), null]); } S.pieza(junta(q), metal, { sombra: false, choca: false, fino: 2, ...Z('torre') });
+    const g = new THREE.BufferGeometry(), p = [], I = []; for (let i = a - 1, k = 0; i <= b + 2; i++, k++) { const y = i * alto, m = pol(ang[i], RI(y) - 0.02, y - 0.2), n = pol(ang[i], RI(y + 1.9) - 0.02, y + 1.9); p.push(m.x, m.y, m.z, n.x, n.y, n.z); if (k) I.push(k * 2 - 2, k * 2, k * 2 - 1, k * 2 - 1, k * 2, k * 2 + 1); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(I); S.choque(g); } }
   // y un tope al nivel del suelo, para que nadie se caiga por la puerta alta
   { const g = new THREE.CylinderGeometry(T.r0 + 0.05, T.r0 + 0.05, 2, 12, 1, true, P.alta - 0.36, 0.72); S.choque(g, { en: { y: 1 } }); }
 
@@ -75,7 +86,7 @@ export function levantarFaro(S, op = {}) {
   // tambor: anillos de cristal tallado, más cerrados hacia el centro
   const perfil = []; for (let i = 0; i <= 14; i++) { const t = i / 14 * 2 - 1, h = t * 0.56, r = 0.5 - 0.05 * t * t; perfil.push([r, h]); if (i < 14) perfil.push([r + 0.045 * (1 - Math.abs(t)), h + 0.012]); }
   L.tambor = S.movil([[torno(perfil, 48, { filo: 5 }), { tipo: 'vidrio', color: '#b9a9f2', rugosidad: 0.05, opacidad: 0.2, brillo: 0 }]], null, { en: { y: L.y }, zona: 'sala' });
-  L.nucleo = S.movil([[new THREE.IcosahedronGeometry(0.26, 1), { tipo: 'vidrio', color: '#4a3a78', rugosidad: 0.1, brillo: 0.12 }]], null, { en: { y: L.y }, zona: 'sala' });
+  L.nucleo = S.movil([[new THREE.SphereGeometry(0.26, 48, 32), { tipo: 'vidrio', color: '#4a3a78', rugosidad: 0.1, brillo: 0.12 }]], null, { en: { y: L.y }, zona: 'sala' });
   L.luz = S.movil([[new THREE.SphereGeometry(0.2, 24, 18), { tipo: 'liso', color: '#fff1c8', brillo: 4 }]], null, { en: { y: L.y }, zona: 'sala' });
   S.pieza(torno([[0, H + 1.9], [0.5, H + 1.9], [0.54, H + 1.93], [0.5, H + 2.0], [0.16, H + 2.06], [0, H + 2.08]], 40), metal, { fino: 1, ...Z('sala') }); for (let i = 0; i < 7; i++) { const a = i * TAU / 7; S.pieza(new THREE.CylinderGeometry(0.014, 0.014, 1.2, 6), 'latón', { en: { ...xyz(pol(a, 0.515, L.y)) }, choca: false, sombra: false, ...Z('sala') }); }
   F.cima = H + 2.08; F.en = (a, r, h) => pol(a, r, h); F.peldano = i => pol((ang[i] + ang[i + 1]) / 2, (R0((i + 1) * alto) + RI((i + 1) * alto)) / 2, (i + 1) * alto);

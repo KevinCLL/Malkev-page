@@ -97,7 +97,12 @@ export class Hud {
     R.classList.toggle('sin-rumbo', sinR); f?.classList.toggle('espera', espera); f?.classList.toggle('corta', corta); if (x) { x.style.bottom = ''; if (!d.hidden && y + alto > x.offsetTop - 8 && W - lado > x.offsetLeft - 8) x.style.bottom = `${H - y + 8}px`; }
     let bajoA = 0; if (tumbado) { a.style.top = ''; a.style.maxWidth = `${Math.min(340, a.offsetLeft + a.offsetWidth - (r.hidden || sinR ? 18 : r.offsetLeft + r.offsetWidth + 10))}px`; if (a.firstChild) bajoA = a.offsetTop + a.offsetHeight + 8; }
     if (this.tactil && radio && !d.hidden && !f) { const t = Math.max(bajoR, bajoA > (bajoR || 92) ? bajoA : 0); if (t) d.style.top = `${t}px`; }
-    if (tumbado) return; a.style.maxWidth = ''; const bajoD = !d.hidden && d.offsetTop < 160 ? d.offsetTop + d.offsetHeight + 8 : 0, bajo = Math.max(bajoD, r.offsetLeft + r.offsetWidth > (a.offsetParent?.clientWidth || 1e4) - 358 ? bajoR : 0); a.style.top = bajo ? `${bajo}px` : '';
+    if (tumbado) return this.apartaLugar(); a.style.maxWidth = ''; const bajoD = !d.hidden && d.offsetTop < 160 ? d.offsetTop + d.offsetHeight + 8 : 0, bajo = Math.max(bajoD, r.offsetLeft + r.offsetWidth > (a.offsetParent?.clientWidth || 1e4) - 358 ? bajoR : 0); a.style.top = bajo ? `${bajo}px` : ''; this.apartaLugar();
+  }
+  /** El nombre del sitio, por debajo de los avisos si se cruza con ellos. */
+  apartaLugar() {
+    const L = this.lugarE, a = this.avisos; L.style.top = ''; if (!a.firstChild || !L.classList.contains('on') || L.classList.contains('sigue')) return; const g = document.createRange(), c = a.getBoundingClientRect(), T = L.getBoundingClientRect().top;
+    for (const e of L.children) { g.selectNodeContents(e); const q = g.getBoundingClientRect(); if (q.width && q.right > c.left - 12 && q.top < c.bottom + 12 && q.bottom > c.top) { L.style.top = `${L.offsetTop + c.bottom + 14 - T}px`; return; } }
   }
   // ——— usar ———
   puedeUsar(texto, tecla = 'E') { if (texto === this.texto) return; this.texto = texto; this.accion.hidden = !texto; this.mira.classList.toggle('on', !!texto); if (texto) { this.accionT.textContent = texto; this.accion.firstChild.textContent = tecla; } }
@@ -110,7 +115,7 @@ export class Hud {
       const A = t.getBoundingClientRect(), B = b.getBoundingClientRect(), k = parseFloat(getComputedStyle(t).fontSize) / parseFloat(getComputedStyle(b).fontSize);
       if (t.textContent === nombre && Math.abs(A.height - B.height * k) < 4) { t.style.visibility = 'hidden'; L.classList.add('sigue', 'ya', 'on'); b.style.transform = `translateY(${A.top + A.height / 2 - B.top - B.height / 2}px) scale(${k})`; void L.offsetWidth; L.classList.remove('ya'); b.style.transform = ''; } else L.classList.add('tras');
     }
-    L.classList.add('on'); clearTimeout(this._l); this._l = setTimeout(() => L.classList.remove('on', 'tras'), ms);
+    L.classList.add('on'); this.apartaLugar(); clearTimeout(this._l); this._l = setTimeout(() => L.classList.remove('on', 'tras'), ms);
   }
   rumbo(titulo, texto, color) { if (!texto) { this.rumboE.hidden = true; this.coloca(); return; } const [b, s] = this.rumboE.children; if (s.textContent === texto && !this.rumboE.hidden) return; b.textContent = titulo; s.textContent = texto; if (color) this.rumboE.style.setProperty('--hs-c', color); this.rumboE.hidden = false; this.rumboE.classList.remove('nuevo'); void this.rumboE.offsetWidth; this.rumboE.classList.add('nuevo'); this.coloca(); }
   aviso(texto, titulo = '') { if (this.avisarFuera) return this.avisarFuera(titulo ? `${titulo}: ${texto}` : texto); const a = E('div', 'hs-aviso'); if (titulo) a.append(Object.assign(E('b'), { textContent: titulo })); a.append(texto); this.avisos.append(a); this.coloca(); requestAnimationFrame(() => a.classList.add('on')); while (this.avisos.children.length > (this.tactil && innerHeight < 460 ? 2 : 3)) this.avisos.firstChild.remove(); setTimeout(() => { a.classList.remove('on'); setTimeout(() => a.remove(), 400); }, 3200 + Math.max(0, texto.length - 48) * 66); }
