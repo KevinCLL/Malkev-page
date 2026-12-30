@@ -56,6 +56,8 @@ export async function ciudad(S, solo = null) {
   const LEJOS = { bajo: 24, medio: 36, alto: 48 }[S.calidad] ?? 110; K.postigo = () => { const p = K.piezas.postigo; return !!p && (p.k > 0.002 || p.a > 0); };
   /** Lo que se ve de la calle desde una pieza: lo grande, lo alto, y lo menudo de alrededor de su boca. */
   K.desde = (z, ...mas) => ['fuera', 'calle', 'calle-alta', ...tramos.cerca(z, 12), ...mas];
+  /** Desde una pieza, la de enfrente que se alcanza a ver por las dos bocas: sin ella, en su puerta se vería el espacio. */
+  K.enfrente = (b) => { const p = S.capitan.pos, L = []; for (const o of BOCAS) { if (o.lado === b.lado) continue; const X = o.lado * 12.9; let za = -1e9, zb = 1e9; for (const x of [b.lado * 12.2, b.lado * (Math.abs(b.x) - b.jamba)]) { const d = (x - p.x) * -b.lado; if (d < 0.05) continue; const k = (X - p.x) / (x - p.x), h = BOCA.ancho / 2; za = Math.max(za, p.z + (b.z - h - p.z) * k); zb = Math.min(zb, p.z + (b.z + h - p.z) * k); } if (za < zb && za < o.z + BOCA.ancho / 2 + 0.3 && zb > o.z - BOCA.ancho / 2 - 0.3) L.push(o.id); } return L; };
   const seVe = (b) => { const p = S.capitan.pos, dx = Math.max(0.4, 12.2 - b.lado * p.x), dz = Math.abs(p.z - b.z) - BOCA.ancho / 2; return dz < dx * 1.15 * BOCA.ancho / (Math.abs(b.x) - b.R - 12.2 + 0.6) + 1; };
   S.zona('calle', { nombre: 'La Corona de Vidrio', caja: [[-60, -20, -200], [60, 60, 60]], exterior: true, eco: 0.3, se_ve: () => { const z = S.capitan.pos.z, L = ['fuera', 'abajo', 'calle-alta', ...tramos.cerca(z, LEJOS)]; if (K.postigo?.()) L.push('muelle'); for (const b of BOCAS) if (seVe(b)) L.push(b.id); if (z < -60 && (K.piezas.asamblea?.abre ?? 1) > 0.01) L.push('asamblea'); return L; } });
   S.exposicion(0.7, 1.6);
