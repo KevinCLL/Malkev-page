@@ -378,10 +378,10 @@ export function tabique(sec, puertas = [], { nx = 14, ny = 5, base = 0, trozos =
   void trozos; return M.geo();
 }
 
-/** Losa o tabla de suelo: solo la cara de arriba y sus cantos biselados. En XZ, con la cara en y = h. */
-export function losa(x0, x1, z0, z1, h = 0.02, b = 0.006, j = 0.003) {
+/** Losa o tabla de suelo: solo la cara de arriba y sus cantos biselados. En XZ, con la cara en y = h. `corte(esquinas, bisel)` puede correr sus cuatro esquinas (x0z0, x1z0, x1z1, x0z1), para acabarla al sesgo contra una pared curva. */
+export function losa(x0, x1, z0, z1, h = 0.02, b = 0.006, j = 0.003, corte = null) {
   const M = new Malla(), a = x0 + j, c = x1 - j, d = z0 + j, e = z1 - j; if (c - a < 3 * b || e - d < 3 * b) return M.v(0, 0, 0), M.geo();
-  const r = [[a, d], [c, d], [c, e], [a, e]], q = [[a + b, d + b], [c - b, d + b], [c - b, e - b], [a + b, e - b]], base = q.map(([x, z]) => M.v(x, h, z, 0, 1, 0, (x - a) / (c - a), (z - d) / (e - d)));
+  const r = [[a, d], [c, d], [c, e], [a, e]], q = [[a + b, d + b], [c - b, d + b], [c - b, e - b], [a + b, e - b]]; if (corte) { corte(r, 0); corte(q, b); } const base = q.map(([x, z]) => M.v(x, h, z, 0, 1, 0, (x - a) / (c - a), (z - d) / (e - d)));
   M.quad(base[3], base[2], base[1], base[0]);
   [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([nx, nz], k) => { const m = (k + 1) % 4, n = [nx * .7, .7, nz * .7], v = [M.v(q[k][0], h, q[k][1], ...n), M.v(q[m][0], h, q[m][1], ...n), M.v(r[m][0], h - b, r[m][1], ...n), M.v(r[k][0], h - b, r[k][1], ...n)]; M.quad(...v); });
   return M.geo();

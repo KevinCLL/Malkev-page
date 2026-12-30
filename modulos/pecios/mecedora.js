@@ -30,7 +30,7 @@ function amueblar(S, P, F) {
     // un chubasquero que se ha quedado pequeño
     const cs = (u, v) => { const a = TAU * u, r = mezcla(.045, .125, K.suave(0, 1, v)) * (1 + .05 * sin(a * 5 + v * 3) * v); return [.02 + max(-.02, cos(a) * r * .55), -.01 - v * .36, sin(a) * r]; }; O.pon([[K.superficie(cs, 26, 10, { gira: true }), mat.liso('#e3bd77', { dosCaras: true, rugosidad: .35 })], ...[-1, 1].map(s => [K.tubo(K.curva([[.03, -.05, s * .05], [.045, -.13, s * .11], [.04, -.23, s * .135]], 8), t => .034 - .006 * t, { lados: 10 }), mat.liso('#e3bd77', { rugosidad: .35 })]), [K.une(...[.1, .18, .26].map(y => [K.esfera(.008, 8), lugar(.075 + y * .06, -y, 0)])), mat.liso('#8467c4')]], [-REC.W + .11, .985, -.42], en(z));
     // las marcas de crecer, en el marco
-    pega(hoja(.1, .86, P.marcas), [.665, .36 + .43, Z.recB + .0205], [0, 0, 1], z); O.pon(C.cajaCarton(.44, .32, .36, { abierta: false, lam: { m: P.cables, prop: .35 } }), [.84, 0, -1.62, 0, -PI / 2 + .12], en(z)); choque(.38, .33, .46, .84, 0, -1.62);
+    pega(hoja(.1, .86, P.marcas), [.71, .36 + .43, Z.recB + .0205], [0, 0, 1], z); O.pon(C.cajaCarton(.44, .32, .36, { abierta: false, lam: { m: P.cables, prop: .35 } }), [.84, 0, -1.62, 0, -PI / 2 + .12], en(z)); choque(.38, .33, .46, .84, 0, -1.62);
     O.pon(C.trenzada(.36, ['#8467c4', '#c9b3f2', '#6b5399', '#e3d5f5'], .06), [0, .002, -1.0, 0, 0, 0, [1, 1, 1.5]], en(z)); }
 
   /* cocina */
@@ -53,7 +53,7 @@ function amueblar(S, P, F) {
   /* la litera */
   { const z = 'litera'; O.pon(M.litera(retales(PALETA, az)), [-4.82, 0, -4.5], en(z)); choque(1.28, .56, 2.0, -4.82, 0, -4.5);
     // balda de cuentos con un hueco del tamaño de un cuaderno
-    O.pon([[K.une([K.caja(1.0, .028, .19, .007), lugar(0, 0, 0)], [K.caja(1.0, .028, .19, .007), lugar(0, .3, 0)], ...[-.49, .49].map(q => [K.caja(.024, .33, .19, .006), lugar(q, .15, 0)])), mat.madera(M.MIEL)]], [-3.72, 1.02, -2.94, 0, PI], en(z)); O.pon(C.hilera(az, .92, { paleta: PALETA.filter(c => c !== '#abc8ec' && c !== '#86a2d8'), alto: [.16, .25], fondo: .14, hueco: [.42, .5] }), [-3.26, 1.035, -2.95, 0, PI], en(z)); cosas.hueco = [-3.72, 1.16, -3.05]; pega(hoja(.11, .026, P.balda), [-3.72, 1.02, -3.0365], [0, 0, -1], z); pega(hoja(.12, .17, P.cinco), [-4.1, 1.62, -2.875], [0, 0, -1], z, .06);
+    O.pon([[K.une([K.caja(1.0, .028, .19, .007), lugar(0, 0, 0)], [K.caja(1.0, .028, .19, .007), lugar(0, .3, 0)], ...[-.49, .49].map(q => [K.caja(.024, .33, .19, .006), lugar(q, .15, 0)])), mat.madera(M.MIEL)]], [-3.72, 1.02, -2.94, 0, PI], en(z)); O.pon(C.hilera(az, .92, { paleta: PALETA.filter(c => c !== '#abc8ec' && c !== '#86a2d8'), alto: [.16, .25], fondo: .14, hueco: [.42, .5] }), [-3.26, 1.035, -2.95, 0, PI], en(z)); cosas.hueco = [-3.72, 1.16, -3.05]; pega(hoja(.11, .026, P.balda), [-3.72, 1.02, -3.0365], [0, 0, -1], z); pega(hoja(.12, .17, P.cinco), [-4.185, 1.515, -2.887], [.143, -.2, -1], z, .06);
     // el cajón donde durmió el primer mes
     O.pon([[K.une([K.caja(.72, .02, .44, .004), lugar(0, .06, 0)], ...[-1, 1].flatMap(s => [[K.caja(.72, .2, .02, .005), lugar(0, .15, s * .22)], [K.caja(.02, .2, .44, .005), lugar(s * .36, .15, 0)]])), mat.madera(NOGAL)], [K.une([K.bloque(.67, .08, .39, .035, 3), lugar(0, .12, 0)]), mat.tela('#f3e9dc')], [K.superficie((u, v) => { const x = mezcla(-.3, .33, u), q = mezcla(-.2, .2, v); return [x, .175 + .012 * sin(x * 16) * cos(q * 9) - .03 * abs(q / .2) ** 5, q]; }, 12, 10, { gira: true }), mat.tela('#b3dccd', { dosCaras: true })]], [-3.7, 0, -5.86, 0, .12], en(z)); choque(.74, .26, .46, -3.7, 0, -5.86); O.pon([[K.cojin(.2, .06, .15), mat.tela('#ecaabb')]], [-3.95, .2, -5.88, 0, PI / 2 + .1], en(z));
     // aplique y estrellas pegadas en el techo
@@ -68,7 +68,7 @@ function amueblar(S, P, F) {
     // taburete con la luna, que es la luz de noche
     O.pon(C.taburete(.42, .15, '#c9b3f2'), [4.52, 0, -5.66, 0, .3], en(z)); choque(.28, .5, .28, 4.52, 0, -5.66); cosas.luna = [4.52, .43, -5.66];
     // alfombra con forma de nube y la estrella de sol que deja pasar la contraventana
-    O.pon([[K.une([K.chapa(K.silueta('nube', .8, 60), .016, { b: .007 }), lugar(3.92, .003, -4.42, -PI / 2, 0, .2)]), mat.tela('#f3e9dc')]], null, en(z)); garabatos(O, z); }
+    O.pon([[K.une([K.chapa(K.silueta('nube', .8, 60), .016, { b: .007 }), lugar(3.92, .003, -4.42, -PI / 2, 0, .2 - PI / 2)]), mat.tela('#f3e9dc')]], null, en(z)); garabatos(O, z); }
 
   /* la cabina */
   { const z = 'cabina', con = M.consola(2.6, 2.5, Z.cabB); O.pon(con.partes, null, en(z)); cosas.con = con; mandos(O, con, P, az, z); O.pon(M.dinamo(), [.42, 0, -7.42], en(z)); choque(.42, .5, .5, .6, 0, -7.42);
@@ -93,7 +93,7 @@ function garabatos(O, zona) {
   q = dib(D2, 2.1, sube(.36), um, vm); q.g(Array.from({ length: 34 }, (_, i) => { const r = .012 + i * .0042, a = i * .52; return [r * cos(a), r * sin(a)]; }), '#4a78c8');
   q = dib(D2, 2.66, sube(.3), um, vm); q.g(aro(0, .1, .075), '#8258c0'); q.g(aro(0, .1, .035, 10), '#4a78c8', .008); q.g([[.03, .17], [.07, .27]], '#3f3a52', .008); for (const x of [-.16, -.12, .14]) q.g([[x, .08], [x + .012, .19], [x + .045, .17]], '#e08a3c', .008);
   // y una nave con patines junto a la puerta
-  q = dib(L, 3.5, 1 - sube(.3), -1, -vm); q.g(aro(0, .06, .11).map(([a, b]) => [a * 1.2, .06 + (b - .06) * .55]), '#8258c0'); q.g([[-.14, -.03], [-.06, -.06], [.06, -.06], [.14, -.03]], '#6b4a3a');
+  q = dib(L, 3.52, 1 - LAT.v(.32), -1, -1 / LAT.largo); q.g(aro(0, .06, .11).map(([a, b]) => [a * 1.2, .06 + (b - .06) * .55]), '#c8465f'); q.g(aro(.05, .07, .022, 8), '#4a78c8', .008); q.g([[-.13, .1], [-.19, .14], [-.2, .02], [-.13, .04]], '#c8465f', .009); q.g([[-.14, -.03], [-.06, -.06], [.06, -.06], [.14, -.03]], '#6b4a3a');
   // caminito de estrellas, a la altura de la rodilla, desde la cuna hasta la cabina
   const paso = (F, u, v, c) => { const f = F(u, v); O.pon(K.chapa(K.silueta('estrella', .026), .0022, { b: .0006, atras: false }), mat.mate(c), K.contra(f.p.map((x, k) => x + f.n[k] * .0235), f.n, u * 3), { zona: 'cocina' }); }; for (let i = 0; i < 4; i++) paso(cocF, -5.3 - i * .3, 1 - (.4 + .03 * sin(i * 2)) / 6.9, ['#d8566f', '#e2bf45', '#4f9f7c', '#4a78c8'][i]);
 }
@@ -148,7 +148,7 @@ function puerta(S, est) {
     const c = [[0, 0], [W, 0]]; for (let i = 0; i <= 8; i++) { const a = PI / 2 * i / 8; c.push([W * cos(a), H - C1 + C1 * sin(a)]); } const pts = s < 0 ? c.map(([x, y]) => [-x, y]).reverse() : c, ojo = [s * .27, 1.5], aro = K.torno([[.1, 0], [.135, 0], [.135, .012], [.125, .02], [.105, .02], [.1, .012], [.1, 0]], 26), col = ['#dc94ac', '#86b9aa'][k];
     const l = [[K.une([K.chapa(pts, .056, { b: .008, huecos: [K.silueta('circulo', .105, 22).map(([x, y]) => [x + ojo[0], y + ojo[1]])] }), lugar(0, 0, -.028)]), mat.chapa(col)], [K.une([K.disco(.108, 22), lugar(ojo[0], ojo[1], .004, PI / 2)], [K.disco(.108, 22), lugar(ojo[0], ojo[1], -.004, -PI / 2)]), { tipo: 'vidrio', color: '#251d44', rugosidad: .12 }]];
     for (const q of [-1, 1]) l.push([K.une([aro, lugar(ojo[0], ojo[1], q * .027, q * PI / 2)], [K.palo([s * .1, .92, q * .062], [s * .1, 1.2, q * .062], .011, 9), lugar()], ...[.94, 1.18].map(y => [K.palo([s * .1, y, q * .026], [s * .1, y, q * .062], .007, 7), lugar()])), mat.laton()], [K.une([K.bloque(.36, .5, .014, .006, 1), lugar(s * .28, .5, q * .032)]), mat.chapa(['#8467c4', '#e3bd77'][k])], [K.une([K.bloque(.36, .2, .014, .006, 1), lugar(s * .28, .13, q * .032)]), mat.goma('#5b5270')]);
-    l.push([K.une([K.caja(.016, H - .02, .064, .004, { apoyada: true }), lugar(s * .008, 0, 0)]), mat.goma('#3a3048')]); return S.movil(C.compacta(l), { en: { x: 0, y: .006, z: -.03 }, zona: '', choca: true });
+    l.push([K.une([K.caja(.016, H - .02, .064, .004, { apoyada: true }), lugar(s * .0045, 0, 0)]), mat.goma('#3a3048')]); return S.movil(C.compacta(l), { en: { x: 0, y: .006, z: -.03 }, zona: '', choca: true });
   });
   const p0 = [.82, 1.04, .165]; const giro = S.movil(C.compacta([[K.une([K.torno([[0, .03], [.02, .03], [.024, .02], [.024, 0]].reverse(), 16), lugar(0, 0, .01, PI / 2)], K.palo([0, 0, .03], [0, .14, .03], .0095, 8), [K.esfera(.013, 10), lugar(0, .14, .03)]), mat.laton()], [K.une([K.cilindro(.015, .075, 14, .004), lugar(0, .14, .035, PI / 2)]), mat.madera('#a87f5e')]]), { en: { x: p0[0], y: p0[1], z: p0[2] }, zona: 'fuera' });
   S.pieza(K.une([K.torno([[.062, 0], [.066, .006], [.056, .014], [.03, .018], [0, .018]], 26), lugar(p0[0], p0[1], p0[2] - .004, PI / 2)]), mat.metal('#8d84a4'), { zona: 'fuera', choca: false });
@@ -170,7 +170,7 @@ export async function construir(S) {
   S.progreso(.3, 'Ahuecando las paredes'); salas(S, S.azar('mecedora-salas')); await S.respiro();
   S.progreso(.55, 'Contando las tazas'); const P = papeles(S); await S.respiro(); const cosas = amueblar(S, P, F); await S.respiro();
   S.progreso(.8, 'Dejando flotar lo que sobra'); fuera(S, P, F); await S.respiro(); dentro(S, P, F); const E = puerta(S, est);
-  S.propio(crearCielo({ ventana: ficha.ventana, arriba: '#0a0720', horizonte: '#1d1238', abajo: '#120a26', caida: 1.6, estrellas: 2600, semilla: 41, nebulosa: { a: '#5a3fa8', b: '#d07ab0', eje: [.3, .82, .48], fuerza: .55 }, sol: { dir: SOL, color: '#fff0dc', fuerza: .5 }, planetas: [{ dir: [-.46, -.03, -1], radio: 13, a: '#a86f9c', b: '#f0c3a4', eje: [.32, 1, .22], anillo: 2.1, brillo: .75 }, { dir: [.5, .3, -1], radio: 1.5, a: '#8d84b8', b: '#d9d2f0' }] }, S.uniformes).grupo, { cubre: true });
+  S.propio(crearCielo({ ventana: ficha.ventana, arriba: '#0a0720', horizonte: '#1d1238', abajo: '#120a26', caida: 1.6, estrellas: 2600, semilla: 41, nebulosa: { a: '#5a3fa8', b: '#d07ab0', eje: [.3, .82, .48], fuerza: .55 }, sol: { dir: SOL, color: '#fff0dc', fuerza: .5 }, planetas: [{ dir: [-.46, -.03, -1], radio: 13, a: '#a86f9c', b: '#f0c3a4', eje: [.32, 1, .22], anillo: 2.1, brillo: .75 }, { dir: [-1.05, .38, -1], radio: 1.5, a: '#8d84b8', b: '#d9d2f0' }] }, S.uniformes).grupo, { cubre: true });
   luces(S); zonas(S, () => E.k > .01);
 
   // lo que se mueve porque alguien lo mueve
@@ -241,10 +241,10 @@ function dentro(S, P, F) {
   F.pon('calcetin', C.calcetin('#ecaabb'), [-3.55, .012, -4.05, 0, 1], [-3.7, 1.5, -4.3], { ...zl, suena: 'tela', r: .09 }); F.pon('cojin', [[K.cojin(.3, .11, .3), mat.tela('#e3bd77')]], [-3.7, .06, -5.2, .0, .5], [-3.9, 1.2, -5.2], { ...zl, suena: 'tela', r: .17 });
 
   // la nota de la puerta, con su cinta
-  S.pieza(new THREE.PlaneGeometry(.2, .27), P.nota, { en: { x: -.76, y: 1.5, z: .172, rz: .04 }, zona: 'fuera', choca: false }); S.pieza(K.caja(.06, .022, .002, 0), mat.papel('#e3d5f5'), { en: { x: -.76, y: 1.635, z: .174, rz: -.1 }, zona: 'fuera', choca: false });
+  S.pieza(new THREE.PlaneGeometry(.2, .27), P.nota, { en: { x: -.76, y: 1.5, z: .1635, rz: .04 }, zona: 'fuera', choca: false }); S.pieza(K.caja(.06, .022, .002, 0), mat.papel('#e3d5f5'), { en: { x: -.76, y: 1.635, z: .166, rz: -.1 }, zona: 'fuera', choca: false });
   S.nota({ id: 'nota-puerta', en: V3(-.76, 1.5, .2), titulo: 'En la puerta', texto: ['Me he cambiado de nave. Ahora somos tres y aquí cabíamos dos y medio. Coged lo que queráis.', 'La que canta es Nana: esa no es nuestra, estaba antes.'] }).margen = .06;   // pegada a la puerta: con el margen de siempre, su letrero salía también dentro
   S.nota({ id: 'buzon', en: V3(1.0, 1.2, .32), titulo: 'Un cuento en el buzón', texto_accion: 'Mirar en el buzón', texto: ['Era un faro que se quedaba dormido.', 'Las naves, por no despertarlo, aprendieron a llegar a oscuras.'], firma: 'Sin firma. En el sobre pone “Cuentos sí”.', boton: 'Dejarlo en el buzón' });
-  S.nota({ id: 'marcas', en: V3(.665, .92, Z.recB + .05), radio: 1.5, titulo: 'En el marco de la puerta', texto_accion: 'Mirar las marcas', texto: ['52. 61. 70. 77, de puntillas.', '82: ya no cabemos.'], boton: 'Seguir' });
+  S.nota({ id: 'marcas', en: V3(.71, .92, Z.recB + .05), radio: 1.5, titulo: 'En el marco de la puerta', texto_accion: 'Mirar las marcas', texto: ['52. 61. 70. 77, de puntillas.', '82: ya no cabemos.'], boton: 'Seguir' });
   S.nota({ id: 'lista', en: V3(-2.0, .9, -6.36), radio: 1.5, titulo: 'En la puerta de la nevera', texto_accion: 'Leer la lista', texto: ['Se viene: las tres tazas, la manta buena y el cuaderno azul.', 'Se queda: el sillón, que no pasa por la puerta (probado), y Nana, que estaba antes.'], boton: 'Dejarla en la nevera' });
   S.nota({ id: 'dinamo', en: V3(1.62, 1.42, Z.cabA - .05), radio: 1.6, titulo: 'Al lado de la dinamo', texto_accion: 'Leer el cartel', texto: 'El sillón mueve la biela. La biela mueve la rueda. Seis vaivenes: una noche.', boton: 'Seguir' });
   const mira = (id, p, radio, texto, aviso) => S.usar({ id, en: V3(...p), radio, texto, hacer() { S.sonido.golpe({ tipo: 'tela', fuerza: .4 }); S.aviso(aviso); } });

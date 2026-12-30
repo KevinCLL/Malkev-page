@@ -10,6 +10,14 @@ export const mueve = (partes, ...a) => { const M = a[0] instanceof THREE.Matrix4
 export const compacta = partes => { const r = new Map(); for (const [g, m] of partes) { const k = JSON.stringify([m.tipo, m.color, m.rugosidad, m.metal, m.brillo]) + (m.mapa || m.lamina || m.uvs ? Math.random() : ''); if (!r.has(k)) r.set(k, [[], m]); r.get(k)[0].push(g); } return [...r.values()].map(([l, m]) => [une(...l), m]); };
 
 /* ------------------------------------------------------------- la cocina */
+/** Encimera con el fregadero hundido de verdad: el agujero en la tabla, la cubeta con su reborde y el desagüe. La tabla mide w × d, con la cara de arriba en `y` y el centro en (cx, cz); la cubeta va en (x, z) de la tabla, con radios a y b. */
+export function encimeraPila({ w, d, e = .035, bisel = .009, y, cx = 0, cz = 0, x = 0, z = 0, a = .16, b = .14, hondo = .12, madera, metal = mat.metal('#c2ccd6', { rugosidad: .3 }) }) {
+  const M = lugar(cx + x, y, cz + z, 0, 0, 0, [1, 1, b / a]), hueco = Array.from({ length: 36 }, (_, i) => [x + a * cos(TAU * i / 36), -z + b * sin(TAU * i / 36)]);
+  return [[une([chapa([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], e, { b: bisel, huecos: [hueco] }), lugar(cx, y - e, cz, -PI / 2)]), madera],
+    [une([torno([[a + .013, .0004], [a + .018, .0025], [a + .014, .006], [a + .003, .0055], [a - .004, 0], [a - .008, -.02], [a - .013, -hondo * .7], [a - .026, -hondo * .93], [a - .056, -hondo], [.024, -hondo - .004]], 36), M], [torno([[.026, -hondo - .0035], [.027, -hondo + .0005], [.02, -hondo - .002], [.018, -hondo - .01]], 18), M]), metal], [une([torno([[.02, -hondo - .008], [0, -hondo - .008]], 14), M]), mat.goma('#2b2a33')]];
+}
+/** Cuerpo de un mueble bajo con sitio arriba para esa cubeta: macizo hasta `corte` y, de ahí a la tabla, solo el cerco. */
+export const cuerpoBajo = (w, d, y0, y1, corte, z = 0) => une([caja(w, corte - y0, d, .004, { apoyada: true }), lugar(0, y0, z)], [caja(w, y1 - corte + .004, .018, .002, { apoyada: true }), lugar(0, corte - .002, z + d / 2 - .009)], ...[-1, 1].map(s => [caja(.018, y1 - corte + .004, d - .018, .002, { apoyada: true }), lugar(s * (w / 2 - .009), corte - .002, z - .009)]));
 export function taza(c = '#ecaabb', r = .04, h = .078) {
   return [[une(torno([[0, .003], [r * .72, 0], [r * .86, .006], [r, h * .3], [r * 1.02, h], [r * .94, h + .002], [r * .9, h * .9], [r * .86, h * .25], [r * .6, .009], [0, .009]], 22), tubo(curva([[r * .96, h * .82, 0], [r * 1.5, h * .8, 0], [r * 1.62, h * .5, 0], [r * 1.35, h * .24, 0], [r * .92, h * .2, 0]], 12), .0052, { lados: 7 })), mat.liso(c, { rugosidad: .28 })]];
 }

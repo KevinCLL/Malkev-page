@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as K from './kit.js';
 import { mat, tono } from './obra.js';
-import { mueve, compacta } from './cosas.js';
+import { mueve, compacta, encimeraPila, cuerpoBajo } from './cosas.js';
 const { une, lugar, por, caja, torno, tubo, curva, palo, cilindro, cojin, bloque, barrido, rect, chapa, silueta, esfera, elipsoide, V3, mezcla } = K, { PI, sin, cos, abs, max, min, sqrt } = Math, TAU = PI * 2;
 export const ROBLE = '#94694e', NOGAL = '#6b4a3a', MIEL = '#bd946c';
 
@@ -77,10 +77,10 @@ export function volanteJuguete() { const r = []; for (let i = 0; i < 3; i++) { c
 /* ---------------------------------------------------------------- cocina */
 /** Encimera de 1,2 m con fregadero, fogón y puertas. De cara a +Z, la espalda en z = 0. */
 export function encimera(azar, largo = 1.22) {
-  const h = .88, f = .54, n = 3, w = largo / n, c = ['#c9b3f2', '#f2c4a8', '#86b9aa'], p = [[une([caja(largo, h - .1, f - .05, .004, { apoyada: true }), lugar(0, .06, f / 2 - .02)]), mat.mate('#4a3d66')], [une([caja(largo + .02, .035, f + .02, .008), lugar(0, h, f / 2)]), mat.madera(MIEL)], [une([caja(largo, .06, f - .12, .002, { apoyada: true }), lugar(0, 0, f / 2 - .05)]), mat.goma('#2e2838')]];
+  const h = .88, f = .54, n = 3, w = largo / n, c = ['#c9b3f2', '#f2c4a8', '#86b9aa'], p = [[cuerpoBajo(largo, f - .05, .06, h - .016, .75, f / 2 - .02), mat.madera('#a1785a')], ...encimeraPila({ w: largo + .02, d: f + .02, y: h + .0175, cz: f / 2, x: -largo * .28, z: 0, a: .165, b: .14, madera: mat.madera(MIEL), metal: mat.metal('#b9b2c6', { rugosidad: .28 }) }), [une([caja(largo, .06, f - .12, .002, { apoyada: true }), lugar(0, 0, f / 2 - .05)]), mat.goma('#2e2838')]];
   for (let i = 0; i < n; i++) { const x = -largo / 2 + w * (i + .5); p.push([une([bloque(w - .016, h - .16, .024, .009, 2), lugar(x, .06 + (h - .1) / 2, f - .035)]), mat.madera(c[i])], [une(tubo(curva([[x - .05, h - .16, f - .02], [x - .045, h - .165, f + .008], [x + .045, h - .165, f + .008], [x + .05, h - .16, f - .02]], 8), .005, { lados: 7 })), mat.laton()]); }
-  // fregadero hundido y grifo
-  p.push([une([torno([[.155, .003], [.162, .006], [.152, .008], [.142, -.002], [.13, -.012], [0, -.014]], 32), lugar(-largo * .28, h + .0175, f * .5, 0, 0, 0, [1.05, 1, 1])]), mat.metal('#b9b2c6', { rugosidad: .28 })], [une(tubo(curva([[-largo * .28, h + .015, .09], [-largo * .28, h + .2, .09], [-largo * .28, h + .25, .14], [-largo * .28, h + .235, .2], [-largo * .28, h + .2, .21]], 16), .0095, { lados: 9 }), [cilindro(.02, .02, 16), lugar(-largo * .28, h + .015, .09)], ...[-1, 1].map(s => [une(cilindro(.012, .03, 12), [caja(.045, .008, .012, .003), lugar(0, .034, 0)]), lugar(-largo * .28 + s * .075, h + .015, .09, 0, s * .5)])), mat.laton()]);
+  // el grifo
+  p.push([une(tubo(curva([[-largo * .28, h + .015, .09], [-largo * .28, h + .2, .09], [-largo * .28, h + .25, .14], [-largo * .28, h + .235, .2], [-largo * .28, h + .2, .21]], 16), .0095, { lados: 9 }), [cilindro(.02, .02, 16), lugar(-largo * .28, h + .015, .09)], ...[-1, 1].map(s => [une(cilindro(.012, .03, 12), [caja(.045, .008, .012, .003), lugar(0, .034, 0)]), lugar(-largo * .28 + s * .075, h + .015, .09, 0, s * .5)])), mat.laton()]);
   // fogón de dos fuegos
   p.push([une([bloque(.42, .016, .32, .007, 2), lugar(largo * .24, h + .025, f * .52)]), mat.metal('#3a3344', { rugosidad: .4 })], [une(...[-1, 1].map(s => [K.rosquilla(.062, .0055, 26, 6), lugar(largo * .24 + s * .1, h + .037, f * .5)]), ...[-1, 1].flatMap(s => [0, 1].map(k => [caja(.15, .006, .007, .002), lugar(largo * .24 + s * .1, h + .042, f * .5, 0, k * PI / 2 + PI / 4)]))), mat.metal('#6a5f85')]);
   void azar; return compacta(p);

@@ -29,7 +29,7 @@ float quien(vec2 p){
 void main(){
   vec3 V = normalize(cameraPosition - vP), N = normalize(vN); float cielo = vS.x; if (dot(N, V) < 0.) { N = -N; cielo = vS.y; } cielo = mix(1., cielo, uSuelo);
   vec3 c = vec3(.80, .76, .86); float raya = smoothstep(.0, .004, abs(vU.y - .055) - .012) * smoothstep(.0, .004, abs(vU.y - .095) - .005); c = mix(vec3(.33, .17, .72), c, raya);
-  vec2 d = vU * vec2(6., 4.) + .5, g = abs(fract(d) - .5); float pliegue = exp(-g.x * g.x * 900.) * .5 + exp(-g.y * g.y * 900.) * .5; vec2 h = vU * vec2(520., 340.); float trama = .5 + .25 * (sin(h.x) + sin(h.y)); trama = mix(trama, .5, smoothstep(.6, 2.2, length(cameraPosition - vP)));
+  vec2 d = vU * vec2(6., 4.) + .5, g = abs(fract(d) - .5); float pliegue = exp(-g.x * g.x * 900.) * .5 + exp(-g.y * g.y * 900.) * .5; vec2 h = vU * vec2(4200., 2700.), hw = fwidth(h); float trama = .5 + .25 * (sin(h.x) * (1. - smoothstep(.7, 2.6, hw.x)) + sin(h.y) * (1. - smoothstep(.7, 2.6, hw.y)));
   // la luz se mide en tres sitios a lo ancho, que de una punta a otra hay casi cinco metros
   vec3 n2 = N * N, luz = vec3(0.); for (int i = 0; i < 3; i++) { float a = (vP.x + .5) / 1.6 - float(i) + 1., w = clamp(1. - abs(i == 1 ? a : i == 0 ? max(a, 0.) : min(a, 0.)), 0., 1.), q = dot(N, uDir[i]); int j = i * 6; luz += w * (n2.x * (N.x > 0. ? uAmb[j] : uAmb[j + 1]) + n2.y * (N.y > 0. ? uAmb[j + 2] : uAmb[j + 3]) + n2.z * (N.z > 0. ? uAmb[j + 4] : uAmb[j + 5]) + uDirC[i] * (max(0., q) + .35 * max(0., -q))); }
   luz *= cielo; luz += (luzViva(vP, N) + luzViva(vP, -N) * .35) * mix(1., cielo, .6) + linterna(vP, N) * mix(1., cielo, .45);
@@ -38,7 +38,9 @@ void main(){
   float canto = .45 + .55 * abs(N.z); vec3 atras = (vec3(.62, .30, .95) * (.10 + .34 * ancho) + vec3(1.6, .72, .34) * foco * (1. - .55 * hueco)) * z * canto;
   float s = 1.; for (int i = 0; i < 3; i++) { float q = (vP.x - uMontantes[i]) / .14; s *= 1. - .22 * exp(-q * q); } { float q = (vP.y - .96) / .12; s *= 1. - .16 * exp(-q * q); }
   if (uSilueta.w > .001) { vec2 p = (vP.xy - uSilueta.xy) / uSilueta.z; float m = 1. - smoothstep(-.016, .022, quien(p)); s *= 1. - .86 * m * uSilueta.w; vec2 q = p - punta(); atras += vec3(2.2, .34, .22) * (exp(-dot(q, q) * 900.) + .22 * exp(-dot(q, q) * 60.)) * uGesto.z * uSilueta.w; }
-  vec3 o = c * luz * uFrente * (.93 + .14 * trama) + atras * s * uAtras * (.88 + .24 * trama) * mix(vec3(1.), c * 1.2, .6); o *= 1. - .16 * pliegue; gl_FragColor = vec4(o, 1.);
+  // y desde el ventanal se le ve la otra cara: a esa El Abismo la alumbra de lleno
+  vec3 llena = (vec3(.62, .30, .95) * .8 + vec3(1.6, .72, .34) * .42) * (.25 + .75 * abs(dot(N, uHacia))) * smoothstep(-.05, .3, dot(V, uHacia));
+  vec3 o = c * luz * uFrente * (.93 + .14 * trama) + (atras * s * mix(vec3(1.), c * 1.2, .6) + c * llena) * uAtras * (.88 + .24 * trama); o *= 1. - .16 * pliegue; gl_FragColor = vec4(o, 1.);
 }`;
 
 const lee = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), PESOS = [0, 1 / 3, 2 / 3, 1].map(t => [.5 * (-t + 2 * t * t - t ** 3), .5 * (2 - 5 * t * t + 3 * t ** 3), .5 * (t + 4 * t * t - 3 * t ** 3), .5 * (t ** 3 - t * t)]);
