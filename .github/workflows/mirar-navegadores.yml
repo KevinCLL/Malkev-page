@@ -1,0 +1,81 @@
+# Dos cosas que salieron en la partida seguida, miradas de cerca con la misma página: por qué el motor de Safari se cierra solo a mitad, y en qué se va el tiempo cuando el viaje tarda en abrirse en Chrome de Windows.
+# Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
+name: Dos cosas de cerca
+on:
+  push:
+    branches: [claude/project-thread-cgqpwa]
+    paths: ['.github/workflows/mirar-navegadores.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mirar-navegadores
+  cancel-in-progress: true
+jobs:
+  safari:
+    name: safari, ${{ matrix.en.que }}
+    strategy:
+      fail-fast: false
+      matrix:
+        en:
+          - { que: entera, lista: '', detras: 1 }
+          - { que: entera-otra-vez, lista: '', detras: 1 }
+          - { que: del-3-al-5, lista: 'marea,cometa,polilla' }
+          - { que: del-2-al-3, lista: 'paciencia,marea' }
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { name: junto, run-id: 52551950092, github-token: '${{ github.token }}' }
+      - uses: actions/checkout@v7
+        with: { path: mio, sparse-checkout: modulos/historia/pruebas }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: |
+          cp mio/modulos/historia/pruebas/partida-entera.cjs mio/modulos/historia/pruebas/parones.mjs modulos/historia/pruebas/
+          npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
+          cd modulos/historia/pruebas && npx playwright install --with-deps webkit
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - run: |
+          mkdir -p salida; free -m; (t=0; while true; do echo "$t s $(ps -eo rss,comm --sort=-rss | awk 'NR > 1 && NR < 7 {printf "%s %d MB · ", $2, $1 / 1024}')"; sleep 3; t=$((t + 3)); done > salida/memoria.txt) &
+          [ -n "${{ matrix.en.detras }}" ] && export DETRAS=$(cd modulos/historia/pruebas && echo cuarto-d*.js cuarto-b*.js c14-c*.js | sed 's/\.js//g; s/ /,/g')
+          node modulos/historia/pruebas/partida-entera.cjs pagina salida medio 960 540 0 2> salida/navegador.txt || true
+          sudo dmesg | tail -n 30 > salida/sistema.txt; grep -iE "segfault|killed process|oom" salida/sistema.txt || true; tail -n 3 salida/memoria.txt; sort -t' ' -k4 -n -r salida/memoria.txt | head -n 1
+        env: { NAVEGADOR: webkit, TOPE: 400, LISTA: '${{ matrix.en.lista }}', DEBUG: 'pw:browser' }
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'safari-${{ matrix.en.que }}', path: salida, retention-days: 2 }
+
+  windows:
+    name: windows, ${{ matrix.en.que }}
+    strategy:
+      fail-fast: false
+      matrix:
+        en:
+          - { que: uno, lista: 'marea errante sextante farolillo marea errante' }
+          - { que: otro, lista: 'farolillo errante marea farolillo errante marea' }
+          - { que: sin-hilos, lista: 'marea errante sextante farolillo marea errante', sin: 1 }
+    runs-on: windows-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    defaults:
+      run: { shell: bash }
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/download-artifact@v7
+        with: { name: junto, run-id: 52551950092, github-token: '${{ github.token }}' }
+      - uses: actions/checkout@v7
+        with: { path: mio, sparse-checkout: modulos/historia/pruebas }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: |
+          cp mio/modulos/historia/pruebas/partida-entera.cjs mio/modulos/historia/pruebas/parones.mjs modulos/historia/pruebas/
+          npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - run: |
+          n=0; for c in ${{ matrix.en.lista }}; do n=$((n + 1)); echo "== $c"; RAICES=. node modulos/historia/pruebas/parones.mjs salida/$n-$c bajo $c 960 540 || true; done
+        env: { NAVEGADOR: chrome, DETALLE: 1, SOLO_ABRIR: 1, SIN_HILOS: '${{ matrix.en.sin }}' }
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'windows-${{ matrix.en.que }}', path: salida, retention-days: 2 }
