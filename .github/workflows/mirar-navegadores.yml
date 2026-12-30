@@ -1,6 +1,6 @@
-# Cómo va cada sitio en un Mac, con el bucle de verdad y la calidad automática: los primeros segundos, la vista más cara y la resolución que deja. Y si aún hay tirones, qué hace el navegador en cada uno.
+# Cómo va cada sitio en un Mac, con el bucle de verdad y la calidad automática: los primeros segundos, la vista más cara y la resolución que deja. Y si la imagen sale igual en Firefox sin juntar la profundidad.
 # Con la página que construyó «La historia en una sola partida». Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
-name: Los tirones, por dentro
+name: La calidad automática en un Mac, y la imagen en Firefox
 on:
   push:
     branches: [claude/project-thread-cgqpwa]
@@ -13,15 +13,14 @@ concurrency:
   cancel-in-progress: true
 jobs:
   viva:
-    name: ${{ matrix.que }}, en ${{ matrix.en }}
+    name: como la pantalla de un Mac, ${{ matrix.calidad }}, en ${{ matrix.en }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { en: macos-15, que: 'un punto por píxel, y los tirones por dentro', orden: 'alto:1' }
-          - { en: macos-26, que: 'como la pantalla de un Mac', orden: 'ultra:2 alto:2' }
+        en: [macos-26, macos-15]
+        calidad: [alto, ultra]
     runs-on: ${{ matrix.en }}
-    timeout-minutes: 30
+    timeout-minutes: 20
     continue-on-error: true
     steps:
       - uses: actions/download-artifact@v7
@@ -36,12 +35,29 @@ jobs:
           H=mio/modulos/historia; cp $H/pruebas/fluidez.mjs modulos/historia/pruebas/; cp $H/motor/{motor,cuida,revelado,sonido}.js pagina/historia/motor/
           npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - run: |
-          for o in ${{ matrix.orden }}; do node modulos/historia/pruebas/fluidez.mjs viva pagina salida puntos/puntos.json calidad=${o%:*} px=${o#*:} || true; done
+      - run: node modulos/historia/pruebas/fluidez.mjs viva pagina salida puntos/puntos.json calidad=${{ matrix.calidad }} px=2
         env: { NAVEGADOR: chrome, CON_VENTANA: 1 }
-      - if: matrix.en == 'macos-15'
-        run: node modulos/historia/pruebas/fluidez.mjs viva pagina salida puntos/puntos.json calidad=alto px=1 || true; gzip -9 trazas/*.json || true
-        env: { NAVEGADOR: chrome, CON_VENTANA: 1, TRAZA: trazas, LUGARES: '3,6,9,12,13,último' }
-      - if: matrix.en == 'macos-15'
-        uses: actions/upload-artifact@v7
-        with: { name: 'trazas-${{ matrix.en }}', path: trazas, retention-days: 5 }
+  firefox:
+    name: la misma imagen en Firefox, en ${{ matrix.en }}
+    strategy:
+      fail-fast: false
+      matrix:
+        en: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.en }}
+    timeout-minutes: 15
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { name: junto, run-id: 52673346158, github-token: '${{ github.token }}' }
+      - uses: actions/checkout@v7
+        with: { path: mio, sparse-checkout: modulos/historia }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: |
+          H=mio/modulos/historia; cp $H/pruebas/revelado.mjs modulos/historia/pruebas/; cp $H/motor/{motor,cuida,revelado,sonido}.js pagina/historia/motor/
+          npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
+          cd modulos/historia/pruebas && npx playwright install ${{ matrix.en != 'windows-2025' && '--with-deps' || '' }} firefox
+      - run: |
+          E="${{ matrix.en != 'windows-2025' && 'xvfb-run -a' || '' }}"; F=0
+          for c in medio alto; do $E node modulos/historia/pruebas/revelado.mjs pagina $c 960 540 || F=1; done; exit $F
+        env: { NAVEGADOR: firefox, CON_VENTANA: 1, IGUAL: 1 }
