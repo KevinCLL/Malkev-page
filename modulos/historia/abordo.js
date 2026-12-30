@@ -13,6 +13,8 @@ export async function abordar({ M, canvas, contenedor, salir, calidad, carga = n
   const tactil = !!(M.TOUCH ?? matchMedia('(pointer:coarse)').matches), boton = document.getElementById('sound'), quitar = []; let H = null, cerrada = false, corre = 0;
 
   const fueraCarga = ms => carga?.hide({ duracion: ms });
+  /** Chrome a veces sigue sujetando un letrero ya quitado, y desde él se llega a la historia: sin su guion, el último sitio entero (28 MB) no se queda detrás. */
+  const suelta = () => { H.dispose(); H.C = null; };
 
   // ——— el sonido es el de la nave: un solo interruptor, y sale por su bus ———
   const audio = { crear: () => { const ctx = M.audio?.context?.(); return ctx ? { ctx, salida: M.audio.bus('efectos') } : null; } };
@@ -39,7 +41,7 @@ export async function abordar({ M, canvas, contenedor, salir, calidad, carga = n
   // Se carga todo con el reloj parado, y se abre cuando la nave ya está en negro
   const lista = new Promise(r => { const off = E.on('sitio', e => { if (e.evento === 'entrar') { off(); r(); } }); });
   try { await Promise.race([lista, H.abre().then(() => { throw H.fallo || new Error('la historia no ha llegado a abrirse'); })]); }
-  catch (e) { cerrada = true; fueraCarga(0); for (const q of quitar) q?.(); try { H.dispose(); } catch { /* a medio hacer */ } throw e; }
+  catch (e) { cerrada = true; fueraCarga(0); for (const q of quitar) q?.(); try { suelta(); } catch { /* a medio hacer */ } throw e; }
   E.hud.cortina = cortina;
 
   // Si la tarjeta gráfica se reinicia, a la nave: lo hecho está guardado
@@ -55,6 +57,6 @@ export async function abordar({ M, canvas, contenedor, salir, calidad, carga = n
     historia: H, rendimientoPropio: true, get scene() { return H.scene; }, get camera() { return H.camera; }, get renderer() { return H.renderer; },
     start() { addEventListener('malkevnia:cortina', arranca); tope = setTimeout(arranca, 1600); },
     stop() { H.P.guarda(true); H.stop(); },
-    async dispose() { if (cerrada) return; cerrada = true; clearTimeout(tope); if (!tactil) await sueltaRaton(); for (const q of quitar) q?.(); fueraCarga(300); H.dispose(); alSalir?.(); },
+    async dispose() { if (cerrada) return; cerrada = true; clearTimeout(tope); if (!tactil) await sueltaRaton(); for (const q of quitar) q?.(); fueraCarga(300); suelta(); alSalir?.(); },
   };
 }

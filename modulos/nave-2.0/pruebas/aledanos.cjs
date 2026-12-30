@@ -1,4 +1,4 @@
-// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|tropiezo|sonido|vuelve|juntos|pestana|aviso|callados|esc|arranque|roto|cortado|sinsitio|tarjeta|capitulo … --guion pruebas/aledanos.cjs
+// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|tropiezo|sonido|vuelve|juntos|pestana|aviso|callados|esc|arranque|roto|cortado|sinsitio|suelta|tarjeta|capitulo … --guion pruebas/aledanos.cjs
 const { trozos, pon } = require('./robots.cjs');
 module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   let mal = 0; const bien = (si, que, mas = '') => { if (!si) mal++; console.log(seg(), si ? '✓' : '✗ FALLA', que, mas); }, PRE = process.env.PRE || '';
@@ -166,6 +166,13 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
       await corre("await R.hasta(() => H.M.usables().some(u => u.id === 'hangar') || !!H.P.d.actual, 60, 1 / 20); H.va(H.P.d.actual); await R.hasta(() => H.donde === 'viaje', 150, 1 / 20); const t = performance.now(); while (!(H.donde === 'sitio' && H.C?.enPaso) && performance.now() - t < 100000 * LENTO) { await new Promise(r => setTimeout(r, 2)); await R.corre(1 / 5, 1 / 20).catch(() => {}); }"); const b = await page.evaluate(() => ({ donde: H.donde, sitio: H.M.sitio?.ficha.id, paso: H.C?.enPaso })); bien(b.sitio === 'gelida' && !!b.paso, 'a la segunda se llega', JSON.stringify(b));
       await rompe('cuarto'); await page.evaluate(() => { H.sal(true); }); const dice = new Set(); let s; for (const t = Date.now(); Date.now() - t < 60000 * (+process.env.LENTO || 1);) { await anda(200); for (const x of await avisos()) dice.add(x); s = await page.evaluate(() => ({ modo: Malkevnia.modos.actual, wraps: document.querySelectorAll('.mk-modo').length, negro: +getComputedStyle(document.getElementById('fade')).opacity, pausa: !document.getElementById('pause').hidden })); if (s.modo === 'nave' && !s.wraps && s.negro < 0.05 && dice.size) break; }
       await foto(PRE + 'sinsitio-nave'); bien(s.modo === 'nave' && !s.wraps && s.negro < 0.05 && !s.pausa && [...dice].some(x => /no se ha podido abrir/.test(x)), 'y si es el cuarto el que no se abre al volver, a la nave, y lo dice', JSON.stringify([s, [...dice]])); await page.evaluate(() => { window.H = window.R = null; }); await espera(900); await pasos(4); await abre(); bien(await page.evaluate(() => H.donde === 'cuarto' && !!H.C), 'y se puede volver a entrar'); await sale();
+    },
+    /** Al salir a la nave no queda nada del último sitio, ni aunque el navegador siga sujetando un trozo de los letreros de la historia: Chrome lo hace a veces, y eran 28 MB. Solo en Chrome, que deja pedirle la limpieza. */
+    async suelta() {
+      const cdp = await page.context().newCDPSession(page); await partida(['farolillo']); await abre(); await anda(3000);
+      await page.evaluate(() => { window.__trozos = [...document.querySelectorAll('.mk-modo *')]; const s = H.M.sitio; window.__quedan = { sitio: new WeakRef(s), guion: new WeakRef(H.C), malla: new WeakRef(s.raiz), materia: new WeakRef(s.materia) }; }); await sale(); await anda(1500);
+      for (let i = 0; i < 4; i++) { await cdp.send('HeapProfiler.collectGarbage'); await anda(300); } const r = await page.evaluate(() => { const n = window.__trozos.length, q = Object.entries(window.__quedan).filter(([, w]) => w.deref()).map(([k]) => k); window.__trozos = window.__quedan = null; return { n, q }; });
+      bien(r.n > 20 && !r.q.length, 'al salir no queda nada del sitio, aunque algo sujete los letreros', JSON.stringify(r));
     },
     /** Que la tarjeta gráfica se reinicie dentro: a la nave, y se puede volver a entrar. */
     async tarjeta() {
