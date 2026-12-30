@@ -1,6 +1,6 @@
-# Que Safari no cierre la página él solo con los sonidos que tiemblan: la prueba suelta, sin el cuidado de motor/sonido.js y con él, y la historia entera con él, varias veces, en el motor de Safari para Linux y en Mac.
+# Dos cosas de cerca, con la página que construye «La historia en una sola partida»: que el sonido vuelva cuando un iPhone lo corta, en los motores de Safari y de Firefox, y lo que cuesta cada pasada del revelado en un Mac, que tiene tarjeta gráfica.
 # Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
-name: Safari y los sonidos que tiemblan
+name: Dos cosas de cerca
 on:
   push:
     branches: [claude/project-thread-cgqpwa]
@@ -12,45 +12,54 @@ concurrency:
   group: mirar-navegadores
   cancel-in-progress: false
 jobs:
-  safari:
-    name: ${{ matrix.en.que }}
+  # Firefox necesita por dónde sonar, aunque no lo oiga nadie
+  sonido:
+    name: el sonido vuelve, en ${{ matrix.navegador }}
     strategy:
       fail-fast: false
       matrix:
-        en:
-          - { que: linux-1, en: ubuntu-latest }
-          - { que: linux-2, en: ubuntu-latest }
-          - { que: linux-3, en: ubuntu-latest }
-          - { que: mac-1, en: macos-26 }
-          - { que: mac-2, en: macos-15 }
-          - { que: mac-3, en: macos-26 }
-    runs-on: ${{ matrix.en.en }}
-    timeout-minutes: 40
+        navegador: [webkit, firefox]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     continue-on-error: true
     steps:
       - uses: actions/download-artifact@v7
-        with: { name: junto, run-id: 52551950092, github-token: '${{ github.token }}' }
-      - uses: actions/checkout@v7
-        with:
-          path: mio
-          sparse-checkout: |
-            modulos/historia/pruebas
-            modulos/historia/motor
+        with: { name: junto, run-id: 52673346158, github-token: '${{ github.token }}' }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: |
-          cp mio/modulos/historia/pruebas/partida-entera.cjs mio/modulos/historia/pruebas/sonido-safari.mjs modulos/historia/pruebas/
-          cp mio/modulos/historia/motor/sonido.js modulos/historia/motor/; cp mio/modulos/historia/motor/sonido.js pagina/historia/motor/
+          sudo apt-get update > /dev/null; sudo apt-get install -y pulseaudio pulseaudio-utils > /dev/null; pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink || true
           npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
-          cd modulos/historia/pruebas && npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} webkit
+          cd modulos/historia/pruebas && npx playwright install --with-deps ${{ matrix.navegador }}
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - run: (cd pagina && python3 -m http.server 8130 > /dev/null 2>&1 &); sleep 1; node modulos/historia/pruebas/sonido-vuelve.mjs http://127.0.0.1:8130/index.html
+        env: { NAVEGADOR: '${{ matrix.navegador }}' }
+
+  revelado:
+    name: el revelado, en ${{ matrix.en }}
+    strategy:
+      fail-fast: false
+      matrix:
+        en: [macos-26, macos-15, windows-latest]
+    runs-on: ${{ matrix.en }}
+    timeout-minutes: 30
+    continue-on-error: true
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { name: junto, run-id: 52673346158, github-token: '${{ github.token }}' }
+      - uses: actions/checkout@v7
+        with: { path: mio, sparse-checkout: modulos/historia/pruebas }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
       - run: |
-          mkdir -p salida; for i in 1 2; do node modulos/historia/pruebas/sonido-safari.mjs 45 sin; done | tee -a salida/sonidos.txt; node modulos/historia/pruebas/sonido-safari.mjs 120 | tee -a salida/sonidos.txt
-        env: { NAVEGADOR: webkit }
-      - run: |
-          export DETRAS=$(cd modulos/historia/pruebas && echo cuarto-d*.js cuarto-b*.js c14-c*.js | sed 's/\.js//g; s/ /,/g')
-          node modulos/historia/pruebas/partida-entera.cjs pagina salida medio 960 540 0 2> salida/navegador.txt || true
-        env: { NAVEGADOR: webkit, TOPE: 400, DEBUG: 'pw:browser' }
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with: { name: 'safari-${{ matrix.en.que }}', path: salida, retention-days: 2 }
+          cp mio/modulos/historia/pruebas/revelado.mjs modulos/historia/pruebas/; npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
+          if [ ${{ runner.os }} = macOS ]; then cd modulos/historia/pruebas && npx playwright install webkit; fi
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - if: runner.os == 'macOS'
+        run: |
+          P=modulos/historia/pruebas/revelado.mjs; for c in alto medio alto; do NAVEGADOR=chrome CON_VENTANA=1 node $P pagina $c 1600 900 20 || true; done
+          for c in alto medio; do NAVEGADOR=webkit node $P pagina $c 1600 900 20 || true; done
+      - if: runner.os == 'Windows'
+        run: NAVEGADOR=chrome node modulos/historia/pruebas/revelado.mjs pagina alto 960 540 3 || true
