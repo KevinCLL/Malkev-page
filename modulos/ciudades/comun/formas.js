@@ -244,10 +244,19 @@ export function recorta(g, sd, hondo = 0.05, pasos = 6) {
   const P = g.attributes.position.array, N = g.attributes.normal.array, I = g.index.array, n = P.length / 3, d = new Float32Array(n), cerca = new Int32Array(n).fill(-1), dist = new Float32Array(n).fill(1e9), sale = new Int32Array(n).fill(-1), idx = [], ord = [];
   let algo = false; for (let i = 0; i < n; i++) { d[i] = sd(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]) + hondo; if (d[i] <= 0) algo = true; } if (!algo) return g;
   const usa = (i) => { if (sale[i] < 0) { sale[i] = ord.length; ord.push(i); } return sale[i]; };
-  for (let t = 0; t < I.length; t += 3) { const T = [I[t], I[t + 1], I[t + 2]]; if (T.every((i) => d[i] <= 0)) continue; for (const h of T) if (d[h] <= 0) for (const w of T) if (d[w] > 0) { const L = Math.hypot(P[h * 3] - P[w * 3], P[h * 3 + 1] - P[w * 3 + 1], P[h * 3 + 2] - P[w * 3 + 2]); if (L < dist[h]) { dist[h] = L; cerca[h] = w; } } idx.push(...T.map(usa)); }
+  // un triángulo con las tres puntas metidas en bultos distintos puede asomar por el medio: ahí se mira antes de quitarlo
+  const asoma = (a, b, c) => { for (const [u, v, w] of [[1 / 3, 1 / 3, 1 / 3], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5]]) if (sd(P[a * 3] * u + P[b * 3] * v + P[c * 3] * w, P[a * 3 + 1] * u + P[b * 3 + 1] * v + P[c * 3 + 1] * w, P[a * 3 + 2] * u + P[b * 3 + 2] * v + P[c * 3 + 2] * w) + hondo > 0) return true; return false; };
+  for (let t = 0; t < I.length; t += 3) { const T = [I[t], I[t + 1], I[t + 2]]; if (T.every((i) => d[i] <= 0) && !asoma(...T)) continue; for (const h of T) if (d[h] <= 0) for (const w of T) if (d[w] > 0) { const L = Math.hypot(P[h * 3] - P[w * 3], P[h * 3 + 1] - P[w * 3 + 1], P[h * 3 + 2] - P[w * 3 + 2]); if (L < dist[h]) { dist[h] = L; cerca[h] = w; } } idx.push(...T.map(usa)); }
   if (!idx.length) return null; const p = new Float32Array(ord.length * 3), q = new Float32Array(ord.length * 3);
   ord.forEach((i, k) => { let t = 0; const w = cerca[i]; if (d[i] <= 0 && w >= 0) { let a = 0, b = 1; for (let j = 0; j < pasos; j++) { const m = (a + b) / 2; if (sd(P[w * 3] + (P[i * 3] - P[w * 3]) * m, P[w * 3 + 1] + (P[i * 3 + 1] - P[w * 3 + 1]) * m, P[w * 3 + 2] + (P[i * 3 + 2] - P[w * 3 + 2]) * m) + hondo > 0) a = m; else b = m; } t = 1 - b; } let l = 0; for (let e = 0; e < 3; e++) { p[k * 3 + e] = P[i * 3 + e] + (t ? (P[w * 3 + e] - P[i * 3 + e]) * t : 0); q[k * 3 + e] = N[i * 3 + e] + (t ? (N[w * 3 + e] - N[i * 3 + e]) * t : 0); l += q[k * 3 + e] ** 2; } l = Math.sqrt(l) || 1; for (let e = 0; e < 3; e++) q[k * 3 + e] /= l; });
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(p, 3)); o.setAttribute('normal', new THREE.BufferAttribute(q, 3)); o.setIndex(idx); return o;
+}
+
+/** Quita los triángulos que quedan enteros dentro de un mismo bulto redondo, sin mover nada: nunca abre una rendija. `cuerpos`: [(x, y, z) => distancia, negativa dentro, …], todos convexos. */
+export function sinTapados(g, cuerpos, hondo = 0.03) {
+  const P = g.attributes.position.array, N = g.attributes.normal.array, I = g.index.array, n = P.length / 3, en = Array.from({ length: n }, (_, i) => { const l = []; cuerpos.forEach((f, k) => { if (f(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]) < -hondo) l.push(k); }); return l; }), sale = new Int32Array(n).fill(-1), b = new Bloque();
+  const usa = (i) => { if (sale[i] < 0) sale[i] = b.v(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); return sale[i]; };
+  for (let t = 0; t < I.length; t += 3) { const [x, y, z] = [I[t], I[t + 1], I[t + 2]]; if (en[x].some((k) => en[y].includes(k) && en[z].includes(k))) continue; b.t(usa(x), usa(y), usa(z)); } return b.geo();
 }
 
 /** Pinta una pieza por vértices: `f(x, y, z)` devuelve '#rrggbb' con las medidas de la propia pieza. El material va en blanco y con `fino` alto, para que no se trocee. */
