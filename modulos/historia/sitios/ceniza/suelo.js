@@ -73,11 +73,17 @@ void main(){
       float ho = max(((H1.x - .5)*${HONDO.toFixed(3)} - h)/.028, ((H2.x - .5)*${HONDO.toFixed(3)} - h)/.085), f = max(H.y, clamp(abs(h)*90., 0., 1.)); sa *= 1. - H.y*.8; sa += g; dentro = max(dentro, H.y); tapa *= 1. - f*smoothstep(-.03, .05, ho - (uTan + R.y)); }
   }
   vec3 N = normalize(vec3(R.x - sa.x - sb.x - sc.x, 1., R.y - sa.y - sb.y - sc.y));
+  // en una pared empinada, el dibujo visto desde arriba sale estirado: el tono se toma de lado, con las mismas tres medidas
+  vec3 dx = dFdx(vW), dy = dFdy(vW); float deLado = 0.;
+  if (pared > .01) {
+    vec3 q = vec3(R.x, 1., R.y); q *= q; q *= q; q /= q.x + q.y + q.z; float f = uEsc.x, g = uEsc.z;
+    deLado = ((textureGrad(tGrano, vW.zy*f, dx.zy*f, dy.zy*f).w - .5)*q.x + (textureGrad(tGrano, vW.xy*f + .5, dx.xy*f, dy.xy*f).w - .5)*q.z + (a.w - .5)*q.y)*uFuerza.x + ((px.w - .5)*q.x + (pz.w - .5)*q.z + (b.w - .5)*q.y)*.9 + ((textureGrad(tGrano, vW.zy*g, dx.zy*g, dy.zy*g).w - .5)*q.x + (textureGrad(tGrano, vW.xy*g + .5, dx.xy*g, dy.xy*g).w - .5)*q.z + (c.w - .5)*q.y)*.8;
+  }
   if (pared > .01) { vec3 w = N*N; w /= w.x + w.y + w.z; vec2 g = (px.xy - .5)*2.6, h = (pz.xy - .5)*2.6; vec3 G = normalize(vec3(R.x, 1., R.y)); G = normalize(G - (vec3(0., g.y, g.x)*w.x + vec3(h.x, h.y, 0.)*w.z)); N = normalize(mix(N, G, pared)); }
   // el sol, a ras: lo que tapa el relieve, lo que tapa cada grano al de detrás y lo que tapa quien pasa
   vec3 L = uSolDir; vec2 fx = dFdx(vW.xz), fy = dFdy(vW.xz); float pix = min(length(fx) + length(fy), 30.), t0 = uTan + R.y, wa = .03 + min(pix*uAncho.x, .5), wb = .03 + min(pix*uAncho.y, .5), wc = .03 + min(pix*uAncho.z, .5), sol = smoothstep(R.z, R.w, .012);
   float mic = smoothstep(-wa, wa*.6, t0 - sb.y - sc.y - a.z*a.z*1.5*uFuerza.x)*smoothstep(-wb, wb*.6, t0 - sc.y - b.z*b.z*1.5*uFuerza.y)*smoothstep(-wc, wc*.6, t0 - c.z*c.z*1.5*uFuerza.z); mic = mix(mic, 1., pared)*tapa;
-  float tono = (a.w - .5)*uFuerza.x + (b.w - .5)*.9 + (c.w - .5)*.8, k = clamp(.42 + tono, 0., 1.); vec3 alb = mix(uGrisA, uGrisB, k*k*(3. - 2.*k)); alb *= 1. - dentro*.16;
+  float tono = mix((a.w - .5)*uFuerza.x + (b.w - .5)*.9 + (c.w - .5)*.8, deLado, pared), k = clamp(.42 + tono, 0., 1.); vec3 alb = mix(uGrisA, uGrisB, k*k*(3. - 2.*k)); alb *= 1. - dentro*.16;
   float hielo = smoothstep(.28, .62, M.r + tono*.45 - dentro*.5)*uMapa.w; alb = mix(alb, uHieloC, hielo*.8);
   vec3 col = vec3(0.); if (sol*mic > .001) col += SOL_C*(sol*mic*polvo(N, V, L)*(uMapa.w > .5 ? cuerpos(vW + vec3(0., .01, 0.)) : 1.));
   // lo que devuelve la pared iluminada de enfrente, y las montañas
