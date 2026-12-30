@@ -3,12 +3,25 @@
 //   Se sube por cualquiera de los dos `lados`: el primero, que es `punto`, es el de la escalerilla. Con uno solo, quien vuelve por el otro no ve el letrero, porque la nave entera queda en medio
 import * as THREE from 'three';
 import { torno, tubo, cajaRedonda, deListas, junta } from './formas.js';
-import { matriz } from './obra.js';
+import { matriz, trocear } from './obra.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, Tr = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 export const PIEL = { perla: { tipo: 'chapa', color: '#e4def0', rugosidad: 0.34, metal: 0.12, grano: 1.6 }, lavanda: { tipo: 'chapa', color: '#a593d8', rugosidad: 0.4, metal: 0.15 }, grafito: { tipo: 'chapa', color: '#2c2740', rugosidad: 0.5, metal: 0.4 }, violeta: { tipo: 'liso', color: '#7a4fd0', rugosidad: 0.3, metal: 0.2 }, burbuja: { tipo: 'vidrio', color: '#11133a', rugosidad: 0.06, metal: 0.12 }, luz: { tipo: 'liso', color: '#8a5cff', brillo: 2.2 } };
 /** De proa a popa sobre el eje X: perfil [[x, radio], …]. */
 export const huso = (perfil, n = 36, op) => torno(perfil.map(([x, r]) => [r, x]), n, op).rotateZ(-Math.PI / 2);
+const PANZA = [[-1.02, 0.02], [-1.0, 0.2], [-0.9, 0.36], [-0.5, 0.6], [0.05, 0.75], [0.62, 0.79], [1.2, 0.72], [1.66, 0.56], [1.9, 0.4]], VUELTA = [[0, 1.555], [1, 1.335], [2, 1.139], [2.5, 0.943], [3, 0.747], [3.5, 0.551], [4, 0.355], [5, 0]];
+/** El casco: un huso partido en trozos de `L`, como lo partiría el motor, con la popa llevada después a una curva. Así no se le ven esquinas y tiene los vértices de siempre: vale la luz que ya guardan los sitios. */
+function casco(L) {
+  const g = huso(PANZA), P = Array.from(g.attributes.position.array), N = Array.from(g.attributes.normal.array), I = trocear(P, N, new Array(P.length / 3 * 2).fill(0), Array.from(g.index.array), L), entre = (l, x, de, a) => { let k = 1; while (k < l.length - 1 && x > l[k][de]) k++; const p = l[k - 1], q = l[k]; return p[a] + (q[a] - p[a]) * Math.min(1, Math.max(0, (x - p[de]) / (q[de] - p[de]))); }, X = PANZA.map(([x, r], i) => [x, i, r]);
+  for (let i = 0; i < P.length; i += 3) {
+    const t = entre(X, P[i], 0, 1), l = Math.hypot(P[i + 1], P[i + 2]) || 1, y = P[i + 1] / l, z = P[i + 2] / l; let r = entre(X, P[i], 0, 2);
+    if (t < 5) { const a = entre(VUELTA, t, 0, 1), c = Math.cos(a), s = Math.sin(a); P[i] = 0.62 - 1.64 * s; r = 0.79 * Math.pow(c, 1 / 1.2); if (t >= 1) { const nx = -0.79 / 1.2 * Math.pow(c, 1 / 1.2 - 1) * s, nr = 1.64 * c, m = Math.hypot(nx, nr); N[i] = nx / m; N[i + 1] = y * nr / m; N[i + 2] = z * nr / m; } }
+    P[i + 1] = y * r; P[i + 2] = z * r;
+  }
+  return deListas(P, N, I);
+}
+/** Una tobera, hueca y oscura por dentro. */
+const tobera = () => { const g = huso([[-0.58, 0.0004], [-0.84, 0.15], [-0.5, 0.09]], 20), n = g.attributes.position.count, c = []; for (let i = 0; i < n; i++) { const k = i >= n / 2 ? 1 : i % 2 ? 0.42 : 0.03; c.push(k, k, k); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; };
 /** Un ala: nace en `raiz`, sale hacia `d` y se abre hacia `w`. uv: a lo largo y a lo ancho. */
 export function ala(raiz, d, w, largo = 3.15, ancho = 0.72) {
   d = d.clone().normalize(); w = w.clone().addScaledVector(d, -w.dot(d)).normalize(); const n = V().crossVectors(w, d).normalize(); if (n.y < 0) n.negate(); const P = [], U = [], I = [], nu = 20, nw = 5;
@@ -23,13 +36,13 @@ export function nervios(g, w, h) {
 }
 export function ponerLibelula(S, { en, zona = '', salida = true, alto = 1.32 } = {}) {
   const M0 = matriz(en).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)).multiply(Tr(0, alto, 0)), pon = (g, m, M = null, op = {}) => S.pieza(g, m, { en: M ? new THREE.Matrix4().multiplyMatrices(M0, M) : M0, zona, choca: false, ...op }), a = (x, y, z) => V(x, y, z).applyMatrix4(M0), { perla, lavanda, grafito, violeta, burbuja, luz } = PIEL;
-  pon(huso([[-1.02, 0.02], [-1.0, 0.2], [-0.9, 0.36], [-0.5, 0.6], [0.05, 0.75], [0.62, 0.79], [1.2, 0.72], [1.66, 0.56], [1.9, 0.4]]), perla, null, { fino: 0.3 }); pon(huso([[0.02, 0.76], [0.06, 0.785], [0.5, 0.815], [0.66, 0.815], [0.7, 0.79]]), lavanda, null, { fino: 0.3 });
+  pon(casco(0.3), perla, null, { fino: 9 }); pon(huso([[0.02, 0.76], [0.06, 0.785], [0.5, 0.815], [0.66, 0.815], [0.7, 0.79]]), lavanda, null, { fino: 0.3 });
   pon(cajaRedonda(1.9, 0.4, 0.72, 0.1), grafito, Tr(0.35, -0.62, 0)); pon(cajaRedonda(0.9, 0.28, 0.6, 0.08), grafito, Tr(1.45, -0.42, 0)); pon(huso([[1.3, 0.62], [1.4, 0.735], [1.56, 0.725], [1.585, 0.55]]), perla, Tr(0, 0.03, 0));   // el aro donde encaja la burbuja: el labio de delante se mete en ella, que si no queda una ranura
   const B = Tr(1.84, 0.05, 0).multiply(new THREE.Matrix4().makeScale(1.06, 0.93, 1.08)); pon(new THREE.SphereGeometry(0.7, 40, 28), burbuja, B, { fino: 0.3 }); pon(huso([[-0.05, 0.0], [-0.05, 0.716], [0.05, 0.716], [0.05, 0]], 48).rotateY(Math.PI / 2), perla, B); for (const s of [-1, 1]) pon(huso([[-0.012, 0], [-0.012, 0.708], [0.012, 0.708], [0.012, 0]], 44).rotateY(-s * 0.71), grafito, B, { sombra: false });
   pon(cajaRedonda(0.6, 0.24, 0.4, 0.07), perla, Tr(2.12, -0.52, 0)); for (const s of [-1, 1]) pon(tubo([[2.4, -0.38, s * 0.16], [2.62, -0.4, s * 0.24], [2.82, -0.52, s * 0.31]], 0.012, { lados: 6 }), 'acero', null, { sombra: false, fino: 2 });
-  for (let k = 0; k < 7; k++) { const x = -1.0 - k * 0.345, r0 = 0.27 - k * 0.022, r1 = r0 - 0.018; pon(huso([[x - 0.305, 0.01], [x - 0.304, r1 * 0.8], [x - 0.29, r1], [x - 0.02, r0], [x, r0 * 0.8], [x + 0.001, 0.01]], 22), violeta, Tr(0, 0.02 - k * k * 0.004, 0)); pon(huso([[x - 0.345, r1 * 0.74], [x - 0.3, r1 * 0.74]], 18), luz, Tr(0, 0.02 - k * k * 0.004, 0), { sombra: false }); } pon(huso([[-3.62, 0.03], [-3.62, 0.115], [-3.44, 0.07]], 16), grafito, Tr(0, -0.15, 0));
+  for (let k = 0; k < 7; k++) { const x = -1.0 - k * 0.345, r0 = 0.27 - k * 0.022, r1 = r0 - 0.018; pon(huso([[x - 0.305, 0.01], [x - 0.304, r1 * 0.8], [x - 0.29, r1], [x - 0.02, r0], [x, r0 * 0.8], [x + 0.001, 0.01]], 22), violeta, Tr(0, 0.02 - k * k * 0.004, 0)); pon(huso([k < 6 ? [x - 0.345, r1 * 0.74] : [x - 0.385, 0.062], [x - 0.3, r1 * 0.74]], 18), luz, Tr(0, 0.02 - k * k * 0.004, 0), { sombra: false }); } pon(huso([[-3.585, 0.0004], [-3.62, 0.115], [-3.45, 0.058]], 16), grafito, Tr(0, -0.124, 0));
   for (const s of [-1, 1]) {
-    pon(cajaRedonda(0.84, 0.34, 0.26, 0.06), grafito, Tr(-0.12, 0.12, s * 0.74)); pon(huso([[-0.84, 0.04], [-0.82, 0.15], [-0.5, 0.09]], 20), 'acero', Tr(0, 0.12, s * 0.76)); pon(tubo([[0.92, 0.3, s * 0.725], [1.13, 0.31, s * 0.7], [1.34, 0.28, s * 0.655]], 0.014, { lados: 5 }), { tipo: 'liso', color: '#b89cf0', brillo: 2.6 }, null, { sombra: false });
+    pon(cajaRedonda(0.84, 0.34, 0.26, 0.06), grafito, Tr(-0.12, 0.12, s * 0.74)); pon(tobera(), 'acero', Tr(0, 0.12, s * 0.76)); pon(tubo([[0.92, 0.3, s * 0.725], [1.13, 0.31, s * 0.7], [1.34, 0.28, s * 0.655]], 0.014, { lados: 5 }), { tipo: 'liso', color: '#b89cf0', brillo: 2.6 }, null, { sombra: false });
     for (const [x, d] of [[1.25, 0.35], [0.4, 0], [-0.45, -0.4]]) { pon(tubo([[x, -0.52, s * 0.36], [x + d * 0.4, -0.38, s * 0.82], [x + d * 0.8, -0.62, s * 1.12], [x + d, -alto + 0.05, s * 1.22]], 0.034, { lados: 7, trozos: 16 }), 'acero', null, { fino: 1 }); pon(torno([[0.12, 0], [0.11, 0.035], [0.04, 0.06], [0, 0.06]], 16), grafito, Tr(x + d, -alto, s * 1.22)); }
   }
   // alas abiertas; la trasera izquierda llega siempre tarde
@@ -38,7 +51,7 @@ export function ponerLibelula(S, { en, zona = '', salida = true, alto = 1.32 } =
   const x = 0.965, y = 0.05, baja = (0.79 - 0.72) / (1.2 - 0.62), r0 = 0.79 - (x - 0.62) * baja, placa = S.lamina(331, 76, (g, w, h) => { g.fillStyle = PIEL.perla.color; g.fillRect(-2, -2, w + 4, h + 4); g.beginPath(); g.moveTo(14, 1); for (const [a, b, c, d] of [[w - 1, 1, w - 1, h - 1], [w - 1, h - 1, 1, h - 1], [1, h - 1, 1, 1], [1, 1, w - 1, 1]]) g.arcTo(a, b, c, d, 13); g.closePath(); g.fillStyle = '#33265e'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#a593d8'; g.stroke(); g.fillStyle = '#efe8ff'; g.font = `600 ${h * 0.62}px "Exo 2", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; [...'LIBÉLULA'].forEach((l, i) => g.fillText(l, w / 2 + (i - 3.5) * w * 0.108, h * 0.54)); }, { opacidad: 0.999, rugosidad: 0.45, metal: 0.1 });
   for (const s of [-1, 1]) { const t = Math.asin(y / r0), n = V(baja, Math.sin(t), s * Math.cos(t)).normalize(), a = V(s, 0, 0).addScaledVector(n, -s * n.x).normalize(); S.cristal(new THREE.PlaneGeometry(0.46, 0.105), { ...placa, en: new THREE.Matrix4().multiplyMatrices(M0, new THREE.Matrix4().makeBasis(a, V().crossVectors(n, a), n).setPosition(V(x, y, s * r0 * Math.cos(t)).addScaledVector(n, 0.004))), zona, choca: false, fino: 9 }); }
   // la escalerilla
-  const esc = []; for (const s of [-1, 1]) esc.push([tubo([[1.0 + s * 0.17, -0.42, -0.86], [1.0 + s * 0.17, -0.9, -0.98], [1.0 + s * 0.17, -alto + 0.02, -1.04]], 0.016, { lados: 6 })]); for (const y of [-0.62, -0.88, -1.12]) esc.push([new THREE.CylinderGeometry(0.014, 0.014, 0.34, 6).rotateZ(Math.PI / 2), Tr(1.0, y, -0.9 - (-0.42 - y) * 0.2)]); pon(junta(esc), 'acero', null, { sombra: false, fino: 2 });
+  const esc = []; for (const s of [-1, 1]) esc.push([tubo([[-0.34, -0.62], [-0.385, -0.8], [-0.52, -0.92], [-0.88, -0.992], [-alto + 0.02, -1.076]].map(([y, z]) => [1.0 + s * 0.17, y, z]), 0.016, { lados: 6, trozos: 15 })]); for (const y of [-0.62, -0.88, -1.12]) esc.push([new THREE.CylinderGeometry(0.014, 0.014, 0.34, 6).rotateZ(Math.PI / 2), Tr(1.0, y, -0.9 - (-0.42 - y) * 0.2)]); pon(junta(esc), 'acero', null, { sombra: false, fino: 2 });
   S.choque(new THREE.CapsuleGeometry(0.86, 1.6, 6, 14).rotateZ(Math.PI / 2), { en: new THREE.Matrix4().multiplyMatrices(M0, Tr(0.9, -0.1, 0)) }); S.choque(new THREE.CylinderGeometry(0.34, 0.34, 2.7, 10).rotateZ(Math.PI / 2), { en: new THREE.Matrix4().multiplyMatrices(M0, Tr(-2.2, -0.05, 0)) }); S.choque(new THREE.BoxGeometry(2.2, 1, 1.9), { en: new THREE.Matrix4().multiplyMatrices(M0, Tr(0.4, -0.85, 0)) });
   const lados = [a(1.0, 0.05, -0.95), a(1.0, 0.05, 0.95)], r = { punto: lados[0], lados, suelo: a(1.0, -alto, -1.9), centro: a(0.6, 0, 0), salida: null }; if (salida) r.salida = lados.map(en => S.salida({ en, radio: 2.4, texto: 'Subir a la Libélula', ...(salida === true ? {} : salida) }))[0]; return r;
 }

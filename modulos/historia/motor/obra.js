@@ -41,7 +41,7 @@ export function material(m) {
 
 /** Parte por la mitad toda arista más larga que `L`. Decide cada arista por su cuenta, así que dos caras vecinas nunca se abren.
  *  `L` puede ser una función (x, y, z) → largo, que se pregunta en mitad de la arista: así la malla se hace menuda solo donde la luz cambia deprisa, como alrededor de una bombilla pegada a la pared. */
-function trocear(P, N, U, I, L) {
+export function trocear(P, N, U, I, L) {
   const tope = L => L * L * 1.0004, fijo = typeof L === 'function' ? null : tope(L);   // un pelo de más: 0,5 justos no se parten en un navegador y en otro no
   const pasa = fijo !== null ? (a, b, l) => l > fijo : (a, b, l) => l > tope(L((P[a * 3] + P[b * 3]) / 2, (P[a * 3 + 1] + P[b * 3 + 1]) / 2, (P[a * 3 + 2] + P[b * 3 + 2]) / 2));
   for (let ronda = 0; ronda < 14; ronda++) {
