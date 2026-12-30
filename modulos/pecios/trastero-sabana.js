@@ -11,6 +11,7 @@ const { lugar, V3, topa, mezcla, suave } = K, { PI, sin, cos, abs, max, min, rou
 const X0 = BAHIA.x0 - .16, X1 = BAHIA.x1 + .16, Y1 = 3.03, Z = -15.4, ALTO = 3.02, PINZAS = 9, VECES = 3, FX = POSTURA.NX, FY = POSTURA.NY, NX = FX / VECES, NY = FY / VECES; // los puntos que se pintan, y los que se mueven
 const CAE = [1.7, 4], SONDAS = [-2.1, -.5, 1.1], BOCA = -15.43; // más atrás está la moldura del mirador
 const ATRAS = .17, FRENTE = [.025, .22]; // colgada, tapa la luz: casi todo lo que enseña le llega de detrás
+const LARGO = (X1 - X0) * 1.05, RAYAS = .2;
 const V = `
 uniform float uTiempo, uQuieta; attribute vec2 aSombra; varying vec3 vP, vN; varying vec2 vU, vS;
 void main(){ vS = aSombra; vec3 p = position; float k = uQuieta * (1. - uv.y); p.z += k * (.012 * sin(uTiempo * .55 + p.x * 1.7) + .008 * sin(uTiempo * .83 + p.x * 3.1 + p.y * 1.3)); vP = p; vN = normal; vU = uv; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`;
@@ -26,9 +27,12 @@ float quien(vec2 p){
   d = min(d, min(palo(l, vec2(.1, .41), vec2(.2, .385), .015), min(palo(l, vec2(.2, .385), vec2(.275, .24), .015), palo(l, vec2(.275, .24), vec2(.28, .03), .015)))); d = min(d, min(palo(p, vec2(0., .4), vec2(0., .03), .016), min(bloque(l, vec2(.28, .012), vec2(.05, .014), .01), bloque(p, vec2(0., .012), vec2(.05, .014), .01))));
   d = min(d, min(bloque(h, vec2(0., .875), vec2(.163, .085), .03), min(bloque(h, vec2(0., .96), vec2(.176, .013), .008), bloque(k, vec2(.18, .878), vec2(.022, .034), .01)))); vec2 a = vec2(-.12, .965) + uGesto.xy, b = punta(); d = min(d, min(palo(p, a, b, .0085), length(p - b) - .024)); return d;
 }
+float tira(float d, float h, float f){ return clamp((min(d + f * .5, h) - max(d - f * .5, -h)) / f, 0., 1.); } // cuánto de una raya de medio ancho h cae en un punto de la pantalla
 void main(){
   vec3 V = normalize(cameraPosition - vP), N = normalize(vN); float cielo = vS.x; if (dot(N, V) < 0.) { N = -N; cielo = vS.y; } cielo = mix(1., cielo, uSuelo);
   vec3 c = vec3(.80, .76, .86); float raya = smoothstep(.0, .004, abs(vU.y - .055) - .012) * smoothstep(.0, .004, abs(vU.y - .095) - .005); c = mix(vec3(.33, .17, .72), c, raya);
+  // a rayas de arriba abajo, una ancha y dos finas cada palmo: en el suelo, son las que dicen que aquello es tela y por dónde se dobla
+  float u = (fract(vU.x * ${(LARGO / RAYAS).toFixed(4)}) - .5) * ${RAYAS.toFixed(3)}, fu = max(fwidth(vU.x) * ${LARGO.toFixed(3)}, 1e-5); c = mix(c, vec3(.40, .27, .74), .82 * min(1., tira(u, .0075, fu) + tira(abs(u) - .0195, .0019, fu)));
   vec2 d = vU * vec2(6., 4.) + .5, g = abs(fract(d) - .5); float pliegue = exp(-g.x * g.x * 900.) * .5 + exp(-g.y * g.y * 900.) * .5; vec2 h = vU * vec2(4200., 2700.), hw = fwidth(h); float trama = .5 + .25 * (sin(h.x) * (1. - smoothstep(.7, 2.6, hw.x)) + sin(h.y) * (1. - smoothstep(.7, 2.6, hw.y)));
   // la luz se mide en tres sitios a lo ancho, que de una punta a otra hay casi cinco metros
   vec3 n2 = N * N, luz = vec3(0.); for (int i = 0; i < 3; i++) { float a = (vP.x + .5) / 1.6 - float(i) + 1., w = clamp(1. - abs(i == 1 ? a : i == 0 ? max(a, 0.) : min(a, 0.)), 0., 1.), q = dot(N, uDir[i]); int j = i * 6; luz += w * (n2.x * (N.x > 0. ? uAmb[j] : uAmb[j + 1]) + n2.y * (N.y > 0. ? uAmb[j + 2] : uAmb[j + 3]) + n2.z * (N.z > 0. ? uAmb[j + 4] : uAmb[j + 5]) + uDirC[i] * (max(0., q) + .35 * max(0., -q))); }

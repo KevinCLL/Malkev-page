@@ -78,11 +78,12 @@ function vida(S, { est, az, T, H, F, puertas, D, agujero }) {
   const limita = p => {
     const s = aqui(), x0 = SALAS[s].x, [a, b, y1, z0, z1] = LIM[s];
     // pasada una puerta, dentro del forro, que es más estrecho que la sala
-    for (const [q] of suyos(s)) { ve.copy(p).applyMatrix4(q.I); if (ve.z > 0 || ve.z < -LARGO - 1 || abs(ve.x) > 1.4 || ve.y > 3) continue; ve.set(topa(ve.x, -.57, .57), topa(ve.y, .02, 2.2), max(ve.z, .06 - LARGO)); p.copy(ve).applyMatrix4(q.W); return; }
+    for (const [q] of suyos(s)) { ve.copy(p).applyMatrix4(q.I); if (ve.z > 0 || ve.z < -LARGO - 1 || abs(ve.x) > 1.4 || ve.y > 3) continue; ve.set(topa(ve.x, -.57, .57), topa(ve.y, .028, 2.2), max(ve.z, .06 - LARGO)); p.copy(ve).applyMatrix4(q.W); return; }
     if (bola(s)) { ve.set(x0 + BOLA.c[0], BOLA.c[1], BOLA.c[2]); de.subVectors(p, ve); const r = de.length(); if (r > 2.86) p.copy(ve).addScaledVector(de, 2.86 / r); return; }
-    p.x = topa(p.x, x0 + a, x0 + b); p.y = topa(p.y, .02, y1); p.z = topa(p.z, z0 + .03, z1 - .03);
+    p.x = topa(p.x, x0 + a, x0 + b); p.y = topa(p.y, .028, y1);   // a esa altura está el cable si lo que toca el suelo son sus bombillas
+    p.z = topa(p.z, z0 + .03, z1 - .03);
   }, bola = s => s === 'calcetines';
-  let enCurso = null; const cable = crearCable(S, { tramos: 3, nudos: 40, cada: 3, limita, largoMax: 15, zona: '' }), hilos = {}, inicio = V3(), g0 = () => bola(aqui()) ? 0 : .85; let desdeFondo = 0, cierre = null;
+  let enCurso = null; const cable = crearCable(S, { tramos: 3, nudos: 40, entre: .36, primera: .5, limita, largoMax: 15, zona: '' }), hilos = {}, inicio = V3(), g0 = () => bola(aqui()) ? 0 : .85; let desdeFondo = 0, cierre = null;
   const guardaHilo = s => { const l = []; for (let i = 0; i < min(cable.n, 2); i++) l.push(cable.copia(i)); if (l.length) hilos[s] = l; }, asienta = () => { for (let i = 0; i < 100; i++) cable.paso(1 / 60, g0()); };
   function ponHilo(s, d, M) {
     cable.corta(0); const h = est.hilos[s] || {}; if (hilos[s]) for (const c of hilos[s]) cable.pega(c); else { const a = s === 'rellano' ? gancho.rellano : h.entra && D[h.entra].clavo; if (a) { cable.empieza(a); if (s !== 'rellano') cable.pon(gancho[s], [], 1.05); if (h.sale) cable.pon(D[h.sale].clavo, [], 1.05); if (cable.n) { asienta(); for (let i = 0; i < cable.n; i++) cable.enciende(i, 1, 0); } } }
@@ -95,7 +96,8 @@ function vida(S, { est, az, T, H, F, puertas, D, agujero }) {
   S.usar({ id: 'carrete', en: mano, radio: 1.9, tol: .5, texto: 'Coger el carrete', cuando: () => !lleva, hacer: () => coge() });
   const cuelga = (s, callado) => {
     if (con(s)) return; est.luces.push(s); const e = R.d && R.d.sala === s ? R.d.id : entradaDe(s); est.hilos[s] = { entra: e }; if (entrada && entrada.sala !== s && con(entrada.sala)) (est.hilos[entrada.sala] ||= {}).sale ||= entrada.id; S.guardar(); if (aqui() !== s) return; ponBomb();
-    if (lleva) { cable.cuelga(gancho[s], [], 1.05); cable.enciende(0, 1, .5); cable.enciende(1, .55, .8); } luces(s, callado ? 0 : .7); suyos(s).forEach(([p, i], k) => { letreros.brilla(i, 1.05); letreros.pon(i, real(p), callado ? 0 : 1.1 + k * .22, 2); });
+    // si la historia la cuelga sin haber entrado por la puerta, el cable viene de la puerta igual
+    if (lleva) { if (cable.tramos[cable.n]?.fijos[0]?.p.distanceTo(gancho[s]) < .05 && D[e]) { cable.corta(cable.n); cable.empieza(D[e].clavo); } cable.cuelga(gancho[s], [], 1.05); cable.enciende(0, 1, .5); cable.enciende(1, .55, .8); } luces(s, callado ? 0 : .7); suyos(s).forEach(([p, i], k) => { letreros.brilla(i, 1.05); letreros.pon(i, real(p), callado ? 0 : 1.1 + k * .22, 2); });
     if (!callado) { S.sonido.golpe({ tipo: 'metal', en: gancho[s], fuerza: .5 }); S.sonido.campana({ hz: NOTAS[est.luces.length % NOTAS.length], fuerza: .13, dura: 3.2, en: gancho[s] }); suyos(s).forEach(([p], k) => S.espera(1.0 + k * .22).then(() => S.sonido.golpe({ tipo: 'madera', en: p.centro, fuerza: .3, hz: 1.8 }))); S.aviso(DICHO[s]); } S.emitir('bombilla', { sala: s, n: est.luces.length });
   }, entradaDe = s => LLEGA[s];
   for (const s of Object.keys(SALAS)) if (s !== 'rellano') S.usar({ id: 'gancho-' + s, en: gancho[s], radio: s === 'carton' ? .95 : s === 'armario' || s === 'hotel' || s === 'caja' ? 1.5 : 1.35, tol: .55, atraves: true, texto: 'Colgar una bombilla', cuando: () => lleva && !con(s) && aqui() === s && !R.dentro && piezas.bombillas.veda !== s, hacer: () => cuelga(s) });
