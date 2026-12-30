@@ -26,7 +26,7 @@ export async function construir(S) {
   S.zona('sala', { nombre: 'La sala de lectura', caja: [[-19.5, -1, -64.2], [19.5, 16, -35.8]], eco: 0.7, centro: [0, 2.4, CZ + 3.4], se_ve: ['galeria', 'hornacinas', 'boca', 'mirador', 'lejos'] });
   S.zona('umbral', { nombre: 'La sala de lectura', caja: [[-7, -1, -46], [7, 16, -37.6]], eco: 0.7, reflejo: 'sala', se_ve: ['sala', 'galeria', 'hornacinas', 'boca', 'mirador', 'lejos'] });
   S.zona('mirador', { nombre: 'El mirador', caja: [[-9, -2, -78], [9, 16, -64]], exterior: true, eco: 0.12, se_ve: ['sala', 'galeria', 'boca', 'fuera', 'lejos'] });
-  const solidos = [], solido = (g, M = null) => { if (!S.horno) solidos.push([g, M]); }; const { punta } = await glaciar(S, solido), PUNTA = V(...punta), { puntos, piezas } = amuebla(S, solido, punta);
+  const solidos = [], solido = (g, M = null) => { if (!S.horno) solidos.push([g, M]); }; const { punta, reflejos } = await glaciar(S, solido), PUNTA = V(...punta), { puntos, piezas } = amuebla(S, solido, punta);
   piezas.libelula = S.libelula({ en: { x: -6.4, y: nevada(-6.4, 12.5) + 0.02, z: 12.5, ry: 0.9 }, zona: 'fuera' });
 
   S.sol({ dir: ASTRO, color: '#dbe8ff', fuerza: 1.05, grosor: 0.4 });
@@ -37,7 +37,7 @@ export async function construir(S) {
   S.luces.poner('blanco', 0, 0); S.niebla({ color: '#14305c', desde: 40, hasta: 800 }); S.exposicion(0.75, 1.2);
   const HORIZONTE = '#14305c', ARRIBA = '#030818'; let auroras = null;
   if (!S.horno) {
-    const cielo = S.cielo({ arriba: ARRIBA, horizonte: HORIZONTE, abajo: '#0a1430', caida: 2.6, estrellas: 2600, brillo: 1.0, nebulosa: { a: '#28407a', b: '#6f62b8', eje: [0.6, 0.5, 0.4], fuerza: 0.15 }, sol: { dir: ASTRO, color: '#dbe8ff', fuerza: 1.0 }, planetas: [{ dir: [-0.5, 0.62, 0.7], radio: 0.85, a: '#cedde7', b: '#f1f6f9' }, { dir: [0.7, 0.5, 0.6], radio: 0.22, a: '#b3bccb', b: '#e1e7f1' }], luzPlanetas: ASTRO, ventana: ficha.ventana }); auroras = crearAuroras(S, cielo.ruido, { horizonte: HORIZONTE, arriba: ARRIBA, astro: ASTRO, colorAstro: '#dbe8ff' });
+    const cielo = S.cielo({ arriba: ARRIBA, horizonte: HORIZONTE, abajo: '#0a1430', caida: 2.6, estrellas: 2600, brillo: 1.0, nebulosa: { a: '#28407a', b: '#6f62b8', eje: [0.6, 0.5, 0.4], fuerza: 0.15 }, sol: { dir: ASTRO, color: '#dbe8ff', fuerza: 1.0 }, planetas: [{ dir: [-0.5, 0.62, 0.7], radio: 0.85, a: '#cedde7', b: '#f1f6f9' }, { dir: [0.7, 0.5, 0.6], radio: 0.22, a: '#b3bccb', b: '#e1e7f1' }], luzPlanetas: ASTRO, ventana: ficha.ventana }); auroras = crearAuroras(S, cielo.ruido, { horizonte: HORIZONTE, arriba: ARRIBA, astro: ASTRO, colorAstro: '#dbe8ff', reflejos });
   }
   const papelito = S.pantalla({ ancho: 0.44, alto: 0.24, en: new THREE.Matrix4().compose(V(0, 1.268, CZ + 0.322), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5 - Math.PI / 2, 0, 0)), V(1, 1, 1)), px: 520, brillo: 0.16, zona: 'sala', pintar: (g, w, h) => { g.fillStyle = '#efe7d6'; g.fillRect(-2, -2, w + 4, h + 4); } });
   let hojas = null, haces = null, blanco = null, catalejo = null; if (!S.horno) {
