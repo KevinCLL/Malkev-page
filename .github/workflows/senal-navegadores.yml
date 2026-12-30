@@ -1,0 +1,40 @@
+# Si la señal con la que la cortina espera a la tarjeta llega cuando debe, en cada navegador. Con la página que construyó «La historia en una sola partida».
+# Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
+name: La señal de la tarjeta, en cada navegador
+on:
+  push:
+    branches: [claude/project-thread-cgqpwa]
+    paths: ['.github/workflows/senal-navegadores.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: senal-navegadores
+  cancel-in-progress: true
+jobs:
+  senal:
+    name: ${{ matrix.nav }}, en ${{ matrix.en }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { en: ubuntu-24.04, nav: firefox }
+          - { en: windows-2025, nav: firefox }
+          - { en: ubuntu-24.04, nav: webkit }
+          - { en: windows-2025, nav: chrome }
+    runs-on: ${{ matrix.en }}
+    timeout-minutes: 12
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { name: junto, run-id: 52673346158, github-token: '${{ github.token }}' }
+      - uses: actions/checkout@v7
+        with: { path: mio, sparse-checkout: modulos/historia }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: |
+          H=mio/modulos/historia; cp $H/pruebas/senal.mjs modulos/historia/pruebas/; cp $H/motor/{motor,cuida,revelado,sonido}.js pagina/historia/motor/
+          npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
+          cd modulos/historia/pruebas; [ ${{ matrix.nav }} = chrome ] || npx playwright install ${{ matrix.en != 'windows-2025' && '--with-deps' || '' }} ${{ matrix.nav }}
+      - run: ${{ matrix.en != 'windows-2025' && 'xvfb-run -a' || '' }} node modulos/historia/pruebas/senal.mjs pagina
+        env: { NAVEGADOR: '${{ matrix.nav }}', CON_VENTANA: 1 }
