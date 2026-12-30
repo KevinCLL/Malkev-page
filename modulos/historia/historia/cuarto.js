@@ -59,7 +59,7 @@ export async function abreCuarto(H, { monta, cargaCapitulo, viene = null }) {
   // ——— el cuarto, como toque ———
   luz('lampara', primera ? 0 : 1, 0); luz('estante', primera ? 0 : 1, 0); luz('radio', primera ? 0.12 : 0.55, 0); pinta(); radio.viva(false); radio.aguja(yo.estado.d ?? 0.5); if (!primera) { vega.pon(true); ada.pon(true); ada.estado('actividad', 'leer'); }
   const nana = crearNana(S, { en: puntos.radio, voces: P.hechos, fuerza: primera ? 0.5 : 0.8, llamada: 1, acabadas: P.fin }), estatica = S.sonido.fondo({ tipo: 'radio', fuerza: 0, en: puntos.radio, alcance: 9 });
-  S.sonido.fondo({ tipo: 'maquina', fuerza: 0.1 }); C.musica(primera ? null : { raiz: 110, compas: 14.6, brillo: 460, fuerza: 0.2, densidad: 0.25, acordes: [[-12, 0, 7, 15], [-9, 3, 7, 12], [-16, -4, 3, 12], [-14, -2, 5, 10]] });
+  S.sonido.fondo({ tipo: 'maquina', fuerza: 0.2 }); C.musica(primera ? null : { raiz: 110, compas: 14.6, brillo: 460, fuerza: 0.3, densidad: 0.25, acordes: [[-12, 0, 7, 15], [-9, 3, 7, 12], [-16, -4, 3, 12], [-14, -2, 5, 10]] });
 
   // ——— las trece luces ———
   let X = null, luces = {}, juntas = primera ? 1 : 0, llama = null; for (const c of CAPITULOS) luces[c.id] = 0;
@@ -132,7 +132,7 @@ export async function abreCuarto(H, { monta, cargaCapitulo, viene = null }) {
     await C.charla([['tuerca', '¿Dónde estás? Según el plano, ahí hay pared.'], ['tuerca', 'Hmpf. Ese panel lo puse yo. El cuarto de detrás, no.'], ['pulcro', '¡Bip! ¡Polvo de mil ciclos! ¡Que nadie sople!']]);
     await C.vivo(vega.aparece()); C.mira({ x: puntos.vega.x, y: 1.4, z: puntos.vega.z }, 1.1); await C.charla([['vega', 'Trece luces. Laten a la vez, cada 7,3 segundos.'], ['vega', 'Es el compás de nuestro reactor. No creo que sea casualidad, pero me gusta que lo parezca.']]);
     await C.vivo(ada.aparece()); C.mira({ x: puntos.ada.x, y: 1.4, z: puntos.ada.z }, 1.1); await C.charla([['ada', 'Perdona, estaba en 2011.', { gesto: 'saludo' }], ['ada', 'Son las sondas de los Cartógrafos. Trece. Salieron hace ochocientos ciclos, y luego cada una se fue a su aire.'], ['ada', 'Estas son sus últimas señales. Y esta noche han llegado todas juntas.'], ['vega', 'Podríamos ir a verlas. De una en una. No tenemos otra cosa que hacer.'], ['ada', 'De momento solo se entiende una. Siéntate a la radio y búscala.']]); ada.estado('actividad', 'leer'); ada.mirar(null); juntas = 0;
-    C.musica({ raiz: 110, compas: 14.6, brillo: 460, fuerza: 0.2, densidad: 0.25, acordes: [[-12, 0, 7, 15], [-9, 3, 7, 12], [-16, -4, 3, 12], [-14, -2, 5, 10]] });
+    C.musica({ raiz: 110, compas: 14.6, brillo: 460, fuerza: 0.3, densidad: 0.25, acordes: [[-12, 0, 7, 15], [-9, 3, 7, 12], [-16, -4, 3, 12], [-14, -2, 5, 10]] });
   }
   /** De vuelta con lo de un capítulo: el papel a la mesa, el recuerdo al estante, y lo que se diga. */
   async function regreso(id) {

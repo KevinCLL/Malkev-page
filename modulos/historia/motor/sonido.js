@@ -4,20 +4,26 @@ const lim = (x, a, b) => Math.min(b, Math.max(a, x)), azar = (a, b) => a + Math.
 // por tipo de superficie (el orden de TIPOS, en detalle.js): qué suena al pisar
 const PISADAS = ['suela', 'piedra', 'metal', 'madera', 'tela', 'espuma', 'hielo', 'papel', 'arena', 'vidrio', 'hierba', 'metal', 'arena', 'piedra', 'nieve', 'papel', 'tela'];
 
-/** Safari (y todo lo del iPhone) cierra la página él solo si limpia de la memoria un parámetro de sonido, la frecuencia de un tono o un volumen, justo después de que se suelte lo que lo hacía temblar: el hilo del sonido aún lo tiene apuntado. Así que cada parámetro al que se conecta algo se guarda unos segundos más que ese algo, y para entonces ya no lo mira nadie. No cambia nada de lo que se oye. La prueba, en pruebas/sonido-safari.mjs. */
+/** Cuánto pesa cada cosa. Con esto, un sitio de la historia suena tan alto como una sala de la nave, y lo que dicen queda por encima del viento y de la música. Se mide, no se adivina: PARTES=1 node pruebas/oido.cjs … */
+const MEZCLA = { todo: 1.25, suelto: 1.6, golpe: 2.6, voz: 8, musica: 6, fondo: 1, garganta: 1.2, pasos: 5, pasosSinAire: 1.4, respira: 6, campana: 1.2, gato: 2.6 };
+
+/** Safari (y todo lo del iPhone) cierra la página él solo si limpia de la memoria un parámetro de sonido, la frecuencia de un tono o un volumen, justo después de que se suelte lo que lo hacía temblar: el hilo del sonido aún lo tiene apuntado. Así que cada parámetro al que se conecta algo se guarda unos segundos más que ese algo, y para entonces ya no lo mira nadie. No cambia nada de lo que se oye. La nave trae lo mismo (unificada/audio.js) y lo pone antes: con la marca `cuida`, la segunda en llegar no hace nada. La prueba, en pruebas/sonido-safari.mjs. */
 let cuidados = false;
 export function cuidaParametros() {
-  const P = globalThis.AudioNode?.prototype, ua = navigator.userAgent; if (cuidados || !P || !globalThis.AudioParam || !globalThis.FinalizationRegistry || !/AppleWebKit/.test(ua) || /Chrom(e|ium)\//.test(ua)) return cuidados; cuidados = true;
-  const conecta = P.connect, luego = new FinalizationRegistry(p => setTimeout(() => p, 20000)); P.connect = function (a, ...r) { if (a instanceof AudioParam) luego.register(this, a); return conecta.call(this, a, ...r); }; return true;
+  const P = globalThis.AudioNode?.prototype, ua = navigator.userAgent; if (cuidados || P?.connect.cuida || !P || !globalThis.AudioParam || !globalThis.FinalizationRegistry || !/AppleWebKit/.test(ua) || /Chrom(e|ium)\//.test(ua)) return cuidados || !!P?.connect.cuida; cuidados = true;
+  const conecta = P.connect, luego = new FinalizationRegistry(p => setTimeout(() => p, 20000)); P.connect = function (a, ...r) { if (a instanceof AudioParam) luego.register(this, a); return conecta.call(this, a, ...r); }; P.connect.cuida = true; return true;
 }
 
 export class Sonido {
-  constructor({ ctx = null, salida = null, crear = null } = {}) { this.crear = crear; this.fuera = salida; this.fuentes = new Set(); this.oido = { x: 0, y: 0, z: 0, yaw: 0 }; this.volumen = 1; this.mudo = false; this.t = 0; this._tarde = 0; if (ctx) this._monta(ctx, salida); }
+  constructor({ ctx = null, salida = null, crear = null } = {}) { this.crear = crear; this.fuera = salida; this.fuentes = new Set(); this.oido = { x: 0, y: 0, z: 0, yaw: 0 }; this.volumen = 1; this.mudo = false; this.t = 0; this._tarde = 0; this._k = MEZCLA.suelto; if (ctx) this._monta(ctx, salida); }
   /** En una página suelta el sonido solo puede nacer de un toque: llámalo en el primero. */
   despierta() { if (!this.ctx && this.crear) { try { const c = this.crear(); if (c) this._monta(c.ctx || c, c.salida); } catch { /* sin sonido */ } } if (this.ctx?.state === 'suspended') this.ctx.resume?.().catch(() => {}); }
   _monta(ctx, salida) {
     cuidaParametros(); this.ctx = ctx; const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
-    this.master = g(this.mudo ? 0 : this.volumen); this.master.connect(salida || ctx.destination); this.seco = g(1); this.seco.connect(this.master); this.eco = g(0.15); this.musicaBus = g(0.5); this.musicaBus.connect(this.master);
+    this.master = g(this.mudo ? 0 : this.volumen); const todo = this._todo = g(MEZCLA.todo * (salida ? 1 : 0.59)); this.master.connect(todo);
+    // en la nave sale por su bus, que ya trae el freno de los picos. En la página suelta hace falta el mismo, para que suene igual en los dos sitios
+    if (salida) todo.connect(salida); else { const f = ctx.createDynamicsCompressor(); f.threshold.value = -18; f.knee.value = 12; f.ratio.value = 3; f.attack.value = 0.02; f.release.value = 0.3; todo.connect(f); f.connect(ctx.destination); }
+    this.seco = g(1); this.seco.connect(this.master); this.eco = g(0.15); this.musicaBus = g(0.5 * MEZCLA.musica); this.musicaBus.connect(this.master);
     const n = Math.floor(ctx.sampleRate * 2.6), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let p = 0; for (let i = 0; i < n; i++) { const t = i / n, k = 0.18 + 0.6 * t; p += (Math.random() * 2 - 1 - p) * (1 - k); d[i] = p * Math.pow(1 - t, 3.2) * (i < 400 ? i / 400 : 1); } }
     this.sala = ctx.createConvolver(); this.sala.buffer = b; this.eco.connect(this.sala); const s = g(0.9); this.sala.connect(s); s.connect(this.master); this.ecoMusica = g(0.5); this.musicaBus.connect(this.ecoMusica); this.ecoMusica.connect(this.sala);
     const r = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = r.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.blanco = r; const m = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), e = m.getChannelData(0); let u = 0; for (let i = 0; i < e.length; i++) { u = (u + 0.02 * (Math.random() * 2 - 1)) / 1.02; e[i] = u * 3.2; } const L = e.length; for (let i = 0; i < 4000; i++) e[i] = e[i] * (i / 4000) + e[L - 4000 + i] * (1 - i / 4000); this.pardo = m; this.pardoFin = (L - 4000) / ctx.sampleRate;
@@ -26,13 +32,15 @@ export class Sonido {
   }
   /** Sin aire: los pasos y los golpes llegan sordos, por el suelo y las manos; lo que está a más de dos brazos no se oye; no hay eco, y se oye uno respirar. La radio, la música y los avisos, igual. */
   vacio(si) { this.sinAire = !!si; this.esfuerzo = 0; this.tResp = 1.2; }
-  _respira(d) { this.tResp -= d * (1 + this.esfuerzo * 0.9); if (this.tResp > 0 || !this.vivo) return; this.tResp = azar(4.1, 4.9); const f = 0.008 + this.esfuerzo * 0.015, k = azar(0.94, 1.06); this.ruido({ hz: 950 * k, a: 1500 * k, q: 0.7, dura: 1.35, fuerza: f, ataque: 0.7, eco: 0, tipo: 'bandpass' }); this.ruido({ hz: 640 * k, a: 360 * k, q: 0.8, dura: 1.9, fuerza: f * 1.25, ataque: 0.35, eco: 0, retraso: 1.55 / (1 + this.esfuerzo * 0.9) }); }
+  _respira(d) { this.tResp -= d * (1 + this.esfuerzo * 0.9); if (this.tResp > 0 || !this.vivo) return; this.tResp = azar(4.1, 4.9); const f = (0.008 + this.esfuerzo * 0.015) * MEZCLA.respira / this._k, k = azar(0.94, 1.06); this.ruido({ hz: 950 * k, a: 1500 * k, q: 0.7, dura: 1.35, fuerza: f, ataque: 0.7, eco: 0, tipo: 'bandpass' }); this.ruido({ hz: 640 * k, a: 360 * k, q: 0.8, dura: 1.9, fuerza: f * 1.25, ataque: 0.35, eco: 0, retraso: 1.55 / (1 + this.esfuerzo * 0.9) }); }
   calla(si) { this.mudo = si; if (this.ctx) this.master.gain.setTargetAtTime(si ? 0 : this.volumen, this.ctx.currentTime, 0.08); }
   nivel(v) { this.volumen = v; if (this.ctx && !this.mudo) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.08); }
   ambiente(eco) { if (this.ctx) this.eco.gain.setTargetAtTime(lim(eco, 0, 1), this.ctx.currentTime, 0.5); }
   /** Volumen y lado con que se oye algo desde donde está el capitán. */
   _donde(en, alcance = 14) { if (!en) return [1, 0]; const dx = en.x - this.oido.x, dy = en.y - this.oido.y, dz = en.z - this.oido.z, d = Math.hypot(dx, dy, dz), D = this.oido.der, x = D ? dx * D.x + dy * D.y + dz * D.z : dx * Math.cos(this.oido.yaw) - dz * Math.sin(this.oido.yaw); if (this.sinAire && d > 2.4) return [0, 0]; return [lim(1 - d / alcance, 0, 1) ** 1.7, lim(x / (d + 0.6), -1, 1) * 0.8]; }
-  _salida(en, fuerza, eco = 1, alcance) { const c = this.ctx, [v, p] = this._donde(en, alcance), g = c.createGain(), l = c.createStereoPanner(); g.gain.value = fuerza * v; l.pan.value = p; g.connect(l); if (this.sinAire && (en || this._sordo)) { l.connect(this.casco); return v > 0.002 ? g : null; } l.connect(this.seco); if (eco && !this.sinAire) { const e = c.createGain(); e.gain.value = eco; l.connect(e); e.connect(this.eco); } return v > 0.002 ? g : null; }
+  _salida(en, fuerza, eco = 1, alcance) { const c = this.ctx, [v, p] = this._donde(en, alcance), g = c.createGain(), l = c.createStereoPanner(); g.gain.value = fuerza * v * this._k; l.pan.value = p; g.connect(l); if (this.sinAire && (en || this._sordo)) { l.connect(this.casco); return v > 0.002 ? g : null; } l.connect(this.seco); if (eco && !this.sinAire) { const e = c.createGain(); e.gain.value = eco; l.connect(e); e.connect(this.eco); } return v > 0.002 ? g : null; }
+  /** Hace sonar algo con el peso que le toca. */
+  _pesa(k, f) { const a = this._k; this._k = k; try { return f(); } finally { this._k = a; } }
   get vivo() { return this.ctx && this.ctx.state === 'running' && !this.mudo; }
 
   tono({ hz = 440, a = null, dura = 0.4, forma = 'sine', fuerza = 0.2, en = null, ataque = 0.012, eco = 1, retraso = 0, alcance, vibra = 0 } = {}) {
@@ -41,12 +49,12 @@ export class Sonido {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + ataque); g.gain.exponentialRampToValueAtTime(0.0008, t + dura); o.connect(g); g.connect(s); o.start(t); o.stop(t + dura + 0.05);
   }
   /** Campana: un tono con sus parciales. Es la voz de los faros. */
-  campana({ hz = 880, dura = 2.2, fuerza = 0.16, en, retraso = 0, eco = 1, alcance = 40 } = {}) { for (const [m, f, d] of [[1, 1, 1], [2.01, 0.32, 0.7], [3.02, 0.12, 0.45], [4.2, 0.06, 0.25]]) this.tono({ hz: hz * m, dura: dura * d, fuerza: fuerza * f, en, retraso, eco, ataque: 0.02, alcance }); }
+  campana({ hz = 880, dura = 2.2, fuerza = 0.16, en, retraso = 0, eco = 1, alcance = 40 } = {}) { this._pesa(MEZCLA.campana, () => { for (const [m, f, d] of [[1, 1, 1], [2.01, 0.32, 0.7], [3.02, 0.12, 0.45], [4.2, 0.06, 0.25]]) this.tono({ hz: hz * m, dura: dura * d, fuerza: fuerza * f, en, retraso, eco, ataque: 0.02, alcance }); }); }
   ruido({ hz = 800, q = 1, dura = 0.2, fuerza = 0.2, en = null, tipo = 'bandpass', eco = 1, a = null, ataque = 0.004, retraso = 0, alcance } = {}) {
     if (!this.vivo) return; const s = this._salida(en, fuerza, eco, alcance); if (!s) return; const c = this.ctx, t = c.currentTime + retraso + this._tarde, b = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); b.buffer = this.blanco; f.type = tipo; f.frequency.setValueAtTime(hz, t); if (a) f.frequency.exponentialRampToValueAtTime(a, t + dura); f.Q.value = q;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + ataque); g.gain.exponentialRampToValueAtTime(0.0008, t + dura); b.connect(f); f.connect(g); g.connect(s); b.start(t, Math.random() * 1.6); b.stop(t + dura + 0.05);
   }
-  golpe(o) { this._sordo = true; this._tarde = o?.retraso || 0; this._golpe(o); this._sordo = false; this._tarde = 0; }
+  golpe(o) { this._sordo = true; this._tarde = o?.retraso || 0; this._pesa(MEZCLA.golpe, () => this._golpe(o)); this._sordo = false; this._tarde = 0; }
   _golpe({ tipo = 'metal', en = null, fuerza = 1, hz = 1 } = {}) {
     const f = fuerza, k = hz * azar(0.95, 1.06);
     if (tipo === 'metal') { this.ruido({ hz: 2600 * k, q: 2, dura: 0.05, fuerza: 0.16 * f, en }); for (const [m, d] of [[1, 0.5], [2.76, 0.32], [5.4, 0.18]]) this.tono({ hz: 210 * k * m, dura: d, fuerza: 0.07 * f / m ** 0.5, en }); }
@@ -56,7 +64,7 @@ export class Sonido {
     else if (tipo === 'vidrio') { for (const m of [1, 1.51, 2.32]) this.tono({ hz: 2100 * k * m, dura: 0.5 / m, fuerza: 0.05 * f, en }); }
     else { this.ruido({ hz: 520 * k, q: 0.9, dura: 0.09, fuerza: 0.26 * f, en }); this.tono({ hz: 95 * k, a: 60, dura: 0.12, fuerza: 0.18 * f, en }); }
   }
-  pisada(suelo, f = 0.6) { this._sordo = true; this._pisada(suelo, f); this._sordo = false; }
+  pisada(suelo, f = 0.6) { this._sordo = true; this._pesa(this.sinAire ? MEZCLA.pasosSinAire : MEZCLA.pasos, () => this._pisada(suelo, f)); this._sordo = false; }
   _pisada(suelo, f) {
     if (this.sinAire) this.tono({ hz: 78 * azar(0.92, 1.08), a: 46, dura: 0.11, fuerza: 0.2 * f });
     const q = PISADAS[suelo] || 'suela', k = azar(0.88, 1.12);
@@ -69,22 +77,23 @@ export class Sonido {
     else { this.ruido({ hz: 1100 * k, q: 0.8, dura: 0.05, fuerza: 0.07 * f }); this.ruido({ hz: 300 * k, q: 1, dura: 0.08, fuerza: 0.13 * f }); }
   }
   /** Una sílaba de quien habla. Cada voz es un timbre; el tono baila con la letra para que suene a frase. */
-  voz(v, letra) { if (!v || !this.vivo) return; const c = letra.codePointAt(0) % 12, hz = v.hz * Math.pow(2, (c - 5) / 12 * (v.baile ?? 0.6)); if (v.ruido) this.ruido({ hz: hz * 3, q: 3, dura: 0.05, fuerza: 0.05 * v.ruido, en: v.en, eco: 0.5 }); this.tono({ hz, a: hz * azar(0.94, 1.08), dura: v.dura ?? 0.07, forma: v.forma || 'triangle', fuerza: (v.fuerza ?? 1) * 0.05, en: v.en, eco: v.eco ?? 0.6, ataque: 0.006, alcance: 24 }); }
+  voz(v, letra) { if (v && this.vivo) this._pesa(MEZCLA.voz, () => this._silaba(v, letra)); }
+  _silaba(v, letra) { const c = letra.codePointAt(0) % 12, hz = v.hz * Math.pow(2, (c - 5) / 12 * (v.baile ?? 0.6)); if (v.ruido) this.ruido({ hz: hz * 3, q: 3, dura: 0.05, fuerza: 0.05 * v.ruido, en: v.en, eco: 0.5 }); this.tono({ hz, a: hz * azar(0.94, 1.08), dura: v.dura ?? 0.07, forma: v.forma || 'triangle', fuerza: (v.fuerza ?? 1) * 0.05, en: v.en, eco: v.eco ?? 0.6, ataque: 0.006, alcance: 24 }); }
 
   /** Un maullido: una voz con dos resonancias que se abren y se cierran, «m-i-a-u». */
   maullido({ hz = 600, sube = 1.3, baja = 0.8, dura = 0.5, fuerza = 0.16, en = null, trino = false } = {}) {
-    if (!this.vivo) return; const s = this._salida(en, fuerza, 0.8, 18); if (!s) return; const c = this.ctx, t = c.currentTime, k = azar(0.95, 1.06), o = c.createOscillator(), g = c.createGain(), fin = t + dura; o.type = 'sawtooth'; o.frequency.setValueAtTime(hz * 0.86 * k, t); o.frequency.exponentialRampToValueAtTime(hz * sube * k, t + dura * 0.34); o.frequency.exponentialRampToValueAtTime(hz * baja * k, fin);
+    if (!this.vivo) return; const s = this._pesa(MEZCLA.gato, () => this._salida(en, fuerza, 0.8, 18)); if (!s) return; const c = this.ctx, t = c.currentTime, k = azar(0.95, 1.06), o = c.createOscillator(), g = c.createGain(), fin = t + dura; o.type = 'sawtooth'; o.frequency.setValueAtTime(hz * 0.86 * k, t); o.frequency.exponentialRampToValueAtTime(hz * sube * k, t + dura * 0.34); o.frequency.exponentialRampToValueAtTime(hz * baja * k, fin);
     if (trino) { const l = c.createOscillator(), m = c.createGain(); l.frequency.value = 24; m.gain.value = hz * 0.13; l.connect(m); m.connect(o.frequency); l.start(t); l.stop(fin); }
     for (const [a, b, d, q, v] of [[420, 980, 560, 5, 1], [2300, 1750, 1050, 7, 0.55], [3400, 3100, 2700, 8, 0.12]]) { const f = c.createBiquadFilter(), w = c.createGain(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(a, t); f.frequency.linearRampToValueAtTime(b, t + dura * 0.42); f.frequency.linearRampToValueAtTime(d, fin); w.gain.value = v; o.connect(f); f.connect(w); w.connect(g); }
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.55, t + 0.05); g.gain.linearRampToValueAtTime(1, t + dura * 0.4); g.gain.exponentialRampToValueAtTime(0.001, fin); g.connect(s); o.start(t); o.stop(fin + 0.03);
   }
   ronroneo({ dura = 3, fuerza = 0.2, en = null } = {}) {
-    if (!this.vivo) return; const s = this._salida(en, fuerza, 0.2, 6); if (!s) return; const c = this.ctx, t = c.currentTime, b = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), am = c.createGain(), l = c.createOscillator(), lg = c.createGain(); b.buffer = this.pardo; b.loop = true; f.type = 'lowpass'; f.frequency.value = 260; am.gain.value = 0.5; l.type = 'triangle'; l.frequency.value = 25; lg.gain.value = 0.5; l.connect(lg); lg.connect(am.gain); g.gain.setValueAtTime(0, t); for (let i = 0; i * 0.75 < dura; i++) { g.gain.linearRampToValueAtTime(1, t + i * 0.75 + 0.2); g.gain.linearRampToValueAtTime(0.45, t + i * 0.75 + 0.7); } g.gain.linearRampToValueAtTime(0, t + dura + 0.3); b.connect(f); f.connect(am); am.connect(g); g.connect(s); b.start(t); l.start(t); b.stop(t + dura + 0.4); l.stop(t + dura + 0.4);
+    if (!this.vivo) return; const s = this._pesa(MEZCLA.gato, () => this._salida(en, fuerza, 0.2, 6)); if (!s) return; const c = this.ctx, t = c.currentTime, b = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), am = c.createGain(), l = c.createOscillator(), lg = c.createGain(); b.buffer = this.pardo; b.loop = true; f.type = 'lowpass'; f.frequency.value = 260; am.gain.value = 0.5; l.type = 'triangle'; l.frequency.value = 25; lg.gain.value = 0.5; l.connect(lg); lg.connect(am.gain); g.gain.setValueAtTime(0, t); for (let i = 0; i * 0.75 < dura; i++) { g.gain.linearRampToValueAtTime(1, t + i * 0.75 + 0.2); g.gain.linearRampToValueAtTime(0.45, t + i * 0.75 + 0.7); } g.gain.linearRampToValueAtTime(0, t + dura + 0.3); b.connect(f); f.connect(am); am.connect(g); g.connect(s); b.start(t); l.start(t); b.stop(t + dura + 0.4); l.stop(t + dura + 0.4);
   }
 
   /** Fondo que no para: mar, viento, máquina, fuego, hielo, voces, lluvia, radio o faro. Devuelve { fuerza(v, segundos), para(), en }. */
   fondo({ tipo = 'viento', fuerza = 0.5, en = null, alcance = 18 } = {}) {
-    const S = this, f = { en, alcance, k: fuerza, v: fuerza, nodos: null, fuerza(v, s = 1) { f.v = v; f.vel = s; }, para() { S.fuentes.delete(f); const n = f.nodos; if (n) { n.g.gain.setTargetAtTime(0, S.ctx.currentTime, 0.3); setTimeout(() => { for (const x of n.fin) try { x.stop?.(); x.disconnect(); } catch { /* ya parado */ } }, 1500); } },
+    const S = this, f = { tipo, en, alcance, k: fuerza, v: fuerza, nodos: null, fuerza(v, s = 1) { f.v = v; f.vel = s; }, para() { S.fuentes.delete(f); const n = f.nodos; if (n) { n.g.gain.setTargetAtTime(0, S.ctx.currentTime, 0.3); setTimeout(() => { for (const x of n.fin) try { x.stop?.(); x.disconnect(); } catch { /* ya parado */ } }, 1500); } },
       nace() {
         const c = S.ctx, g = c.createGain(), l = c.createStereoPanner(), fin = []; g.gain.value = 0; g.connect(l); l.connect(S.seco); const e = c.createGain(); e.gain.value = 0.35; l.connect(e); e.connect(S.eco);
         const bucle = (buf, hz, q, tp, v) => { const b = c.createBufferSource(), fl = c.createBiquadFilter(), gg = c.createGain(); b.buffer = buf; b.loop = true; if (buf === S.pardo) b.loopEnd = S.pardoFin; fl.type = tp; fl.frequency.value = hz; fl.Q.value = q; gg.gain.value = v; b.connect(fl); fl.connect(gg); gg.connect(g); b.start(0, Math.random()); fin.push(b); return [fl.frequency, gg.gain]; };
@@ -115,7 +124,7 @@ export class Sonido {
   /** Cada fotograma: coloca los fondos alrededor del capitán. */
   actualiza(dt, oido) {
     Object.assign(this.oido, oido); if (!this.ctx) return; this._compone(); this.t += dt; if (this.t < 0.05) return; const d = this.t; this.t = 0; if (this.sinAire) this._respira(d);
-    for (const f of this.fuentes) { if (!f.nodos) continue; f.k += (f.v - f.k) * (1 - Math.exp(-d * 2.4 / (f.vel || 1))); const [v, p] = this._donde(f.en, f.alcance), c = this.ctx.currentTime; f.nodos.g.gain.setTargetAtTime(f.k * v, c, 0.08); f.nodos.l.pan.setTargetAtTime(p, c, 0.08); if (f.chispa && Math.random() < 0.16 * f.k) this.ruido({ hz: azar(1800, 5200), q: 3, dura: 0.03, fuerza: azar(0.02, 0.09), en: f.en }); }
+    for (const f of this.fuentes) { if (!f.nodos) continue; f.k += (f.v - f.k) * (1 - Math.exp(-d * 2.4 / (f.vel || 1))); const [v, p] = this._donde(f.en, f.alcance), c = this.ctx.currentTime; f.nodos.g.gain.setTargetAtTime(f.k * v * (MEZCLA[f.tipo] ?? MEZCLA.fondo), c, 0.08); f.nodos.l.pan.setTargetAtTime(p, c, 0.08); if (f.chispa && Math.random() < 0.16 * f.k) this.ruido({ hz: azar(1800, 5200), q: 3, dura: 0.03, fuerza: azar(0.02, 0.09), en: f.en }); }
   }
-  dispose() { for (const f of [...this.fuentes]) f.para(); this._m?.g.disconnect(); this._m = null; if (this.ctx) { const m = this.master; m.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); setTimeout(() => m.disconnect(), 800); } }
+  dispose() { for (const f of [...this.fuentes]) f.para(); this._m?.g.disconnect(); this._m = null; if (this.ctx) { const m = this.master, t = this._todo; m.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); setTimeout(() => { m.disconnect(); t.disconnect(); }, 800); } }
 }

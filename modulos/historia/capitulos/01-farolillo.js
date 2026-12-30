@@ -44,7 +44,7 @@ export const capitulo = {
   // ——— en Telmo ———
   async jugar(C) {
     const { S, M, sonda, gato, puntos, piezas } = C, F = piezas.faro, T = TORRE, H = T.fuste, tactil = M.tactil, tir = Object.fromEntries(piezas.tiradores.map(t => [t.id, t]));
-    const viento = S.sonido.fondo({ tipo: 'viento', fuerza: 0.32 }), eter = S.sonido.fondo({ tipo: 'faro', fuerza: 0, en: { x: 0, y: 4, z: 0 }, alcance: 24 });
+    const viento = S.sonido.fondo({ tipo: 'viento', fuerza: 0.25 }), eter = S.sonido.fondo({ tipo: 'faro', fuerza: 0, en: { x: 0, y: 4, z: 0 }, alcance: 24 });
     const tubo = (i, k) => { F.tubo[i].visible = k > 0; F.tubo[i].brillo = k; }, tercio = { bajo: 0, medio: 1, alto: 2 };
     /** Un tirador ya bajado: su tercio del tubo, encendido. */
     const dado = id => { tir[id].pon(1); tubo(tercio[id], 1); C.estado.eter = Math.max(C.estado.eter || 0, tercio[id] + 1); S.luces.poner('eter', ['bajo', 'medio', 'alto'].filter(t => C.partida.hecho('farolillo', t)).length / 3, 0); };
