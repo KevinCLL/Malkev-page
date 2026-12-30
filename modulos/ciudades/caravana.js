@@ -18,6 +18,9 @@ import { lenaYpiedras, crearHoguera } from './caravana/hoguera.js';
 import { plaza, huellasViejas } from './caravana/plaza.js';
 import { gente } from './caravana/gente.js';
 import { faroles } from './caravana/faroles.js';
+import { crearTeatro } from './caravana/teatro.js';
+import { crearCometa } from './caravana/cometa.js';
+import { crearArenilla } from './caravana/arenilla.js';
 import { borde, vida } from './caravana/vida.js';
 import { usos } from './caravana/usos.js';
 
@@ -47,6 +50,6 @@ export async function construir(S) {
   K.piezas.arena = arena; K.piezas.cielo = cielo; K.piezas.ocaso = ocaso; crearSombras(S, { arena, suelos }); { const { uCuerA, uCuerB, uCuerCaja, uFuegoP } = arena.uniformes; K.lonas = L.junta({ uCuerA, uCuerB, uCuerCaja, uFuegoP }); K.lonas.uFlor.value.set(K.flor.x, K.flor.z, K.flor.r, 0); }
   luzDeFuera(S, arena, alto);
   const fuego = K.fuego = crearHoguera(S, K); huellasViejas(K); K.piezas.hoguera = fuego; K.piezas.casas = K.casas; K.piezas.alto = K.alto; K.piezas.teatro = K.teatro; borde(S, K);
-  S.progreso(0.45, 'Llamando a la gente'); await gente(S, K); K.piezas.gente = K.gente; S.progreso(0.6, 'Encendiendo faroles'); K.piezas.faroles = K.faroles = await faroles(S, K); vida(S, K); usos(S, K);
+  S.progreso(0.45, 'Llamando a la gente'); await gente(S, K); K.piezas.gente = K.gente; S.progreso(0.6, 'Encendiendo faroles'); K.piezas.faroles = K.faroles = await faroles(S, K); K.teatro.cuerpos = arena.uniformes; const teatro = crearTeatro(S, K.teatro); K.cada.push((dt) => teatro.pasa(dt)); await pausa(); const alta = K.alta = crearCometa(S, K); const arenilla = K.arenilla = crearArenilla(S, { arena, alto }); K.cada.push((dt) => { alta.actualizar(dt); arenilla.actualizar(dt); }); await pausa(); vida(S, K); usos(S, K);
   return { puntos: K.puntos, piezas: K.piezas, actualizar(dt, t) { cielo.actualizar(dt); ocaso.actualizar(dt); fuego.actualizar(dt); const c = S.capitan.pos; arena.sigue(c.x, c.z); for (const f of K.cada) f(dt, t); } };
 }
