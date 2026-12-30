@@ -1,4 +1,4 @@
-// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|tropiezo|sonido|vuelve|pestana|aviso|callados|esc|arranque|roto|tarjeta|capitulo … --guion pruebas/aledanos.cjs
+// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|tropiezo|sonido|vuelve|pestana|aviso|callados|esc|arranque|roto|cortado|sinsitio|tarjeta|capitulo … --guion pruebas/aledanos.cjs
 const { trozos, pon } = require('./robots.cjs');
 module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   let mal = 0; const bien = (si, que, mas = '') => { if (!si) mal++; console.log(seg(), si ? '✓' : '✗ FALLA', que, mas); }, PRE = process.env.PRE || '';
@@ -18,6 +18,13 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   /** La pausa de la historia. Soltar el ratón ya la abre, pero no siempre a la primera: un Esc de más la cerraría. */
   const pausa = async () => { const si = () => page.evaluate(() => H.M.enPausa), mira = async n => { for (let i = 0; i < n && !await si(); i++) { await espera(100); await pasos(1); } return si(); }; await page.evaluate(() => document.exitPointerLock?.()); if (!await mira(12)) { await tecla('Escape'); if (!await mira(30)) throw new Error('no se abre la pausa'); } await espera(300); };
   const avisos = () => page.evaluate(() => [...document.querySelectorAll('.lg-aviso, .toast, [class*=toast]')].filter(e => e.getClientRects().length && e.textContent.trim()).map(e => e.textContent.trim().replace(/\s+/g, ' ').slice(0, 110)));
+  /** Con los capítulos de antes hechos, del panel a la radio y de ahí al viaje de `id`. `enCuarto`: algo que hacer justo antes de tocar la radio. */
+  const alViaje = async (id, enCuarto) => {
+    const ids = 'farolillo paciencia marea cometa polilla lirio errante duermevela nana grulla linterna vigia sextante'.split(' ');
+    await page.evaluate(l => { localStorage.setItem('malkevnia.historia.v1', JSON.stringify({ v: 1, empezada: true, prologo: 2, caps: Object.fromEntries(l.map(i => [i, { fin: true, vuelta: 1 }])), pliegues: l, recuerdos: l, cuarto: { hechos: {}, sitio: {}, estado: {} }, vistos: {}, actual: null, titulo: null, final: false, t: 1 })); localStorage.setItem('malkevnia.historia.panel', JSON.stringify({ dentro: 1, oido: 1, diario: l })); }, ids.slice(0, ids.indexOf(id)));
+    await abre(); await pon(page); await page.evaluate(async () => { await R.hasta(() => H.donde === 'cuarto' && H.C?.cap?.id === 'cuarto' && H.M.usables().some(u => /^radio/.test(u.id)), 90, 1 / 20); }); await enCuarto?.();
+    await page.evaluate(async id => { const p = H.M.capitan.pos; if (p.z > 0.9) await R.anda([[0.1, 1.5], [0.62, 1.2]].slice(p.z > 1.7 ? 0 : 1), { cerca: 0.3 }); await R.anda([[0.75, 0.2], [0.35, -0.75]], { cerca: 0.3 }); await R.usa('radio'); await R.corre(3); await R.sintoniza(H.capitulos.find(c => c.id === id).dial); await R.hasta(() => H.donde === 'viaje', 150, 1 / 20); }, id);
+  };
   const parte = {
     /** Parado cerca del panel se traen los ficheros, sin ejecutar nada ni preparar un programa. */
     async adelanto() {
@@ -33,7 +40,6 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
       let cortes = 0; const corta = r => { cortes++; r.abort(); }; await page.route(/modulos\/historia\/(abordo|historia\/|motor\/|sitios\/)/, corta); await ver(21.6, 12.2); for (const t = Date.now(); cortes < 3 && Date.now() - t < 40000;) await anda(500); bien(cortes > 2, 'se ha intentado sin red', cortes + ' cortes'); await page.unroute(/modulos\/historia\/(abordo|historia\/|motor\/|sitios\/)/);
       await abre(); bien(await page.evaluate(() => H.donde === 'cuarto' && !H.fallo), 'y con la red de vuelta, se entra'); await sale();
     },
-    /** Un solo interruptor para las dos: lo que se cambia dentro vale fuera, y al revés. */
     /** Que el sonido de la nave vuelva después de una llamada o de irse a otra pestaña: se hace pasar el navegador por un iPhone, que lo deja «interrupted» o en marcha sin avanzar. */
     async vuelve() {
       await page.evaluate(() => {
@@ -68,6 +74,7 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
       const d = await page.evaluate(async () => { const M = Malkevnia, r = {}; __devuelve(); M.dormir(true); await __D(0.8); M.audio.context().resume(); await __D(0.6); r.dormida = await __suenan(); M.dormir(false); await __D(1.2); r.despierta = await __suenan(); return r; });
       bien(!d.dormida.length && d.despierta.join() === 'nave', 'dormida no suena, y al despertar sí', JSON.stringify(d));
     },
+    /** Un solo interruptor para las dos: lo que se cambia dentro vale fuera, y al revés. */
     async sonido() {
       const como = () => page.evaluate(() => ({ boton: document.getElementById('sound').textContent.trim(), nave: Malkevnia.audio.on, sala: window.AudioNave?.getState?.().room, historia: window.H ? { ajuste: H.M.ajustes?.sonido, calla: H.M.sonido?.callado ?? H.M.sonido?.mudo ?? null, vol: H.M.sonido?.maestro?.gain?.value ?? H.M.sonido?.salida?.gain?.value ?? null } : null }));
       await abre(); let s = await como(); bien(s.nave && s.historia.calla === false && s.sala === 'historia', 'con sonido en la nave, con sonido dentro, y el pasillo se calla', JSON.stringify(s));
@@ -121,6 +128,25 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
       }
       await page.unroute(/historia\/(abordo|historia\/cuarto)\.js/); if (process.env.NAVEGADOR !== 'firefox') { await abre(); bien(true, 'en cuanto vuelven, entra'); await sale(); }
       await recarga(); await abre(); bien(true, 'y recargando la página, también'); await sale();
+    },
+    /** La red se corta en cuanto empieza el viaje: el capítulo se abre igual, con lo que ya ha llegado. CAPS=id,id… */
+    async cortado() {
+      let cortos = [], corta = false; const todo = /modulos\/(historia|pecios|ciudades)\//; await page.route(todo, r => { if (!corta) return r.continue(); cortos.push(r.request().url().replace(/.*modulos\//, '')); return r.abort(); });
+      for (const id of (process.env.CAPS || 'paciencia,errante,duermevela').split(',')) {
+        await alViaje(id); cortos = []; corta = true; const t = Date.now(); let s; for (;;) { s = await page.evaluate(async () => { const t = performance.now(); while (performance.now() - t < 900) { await new Promise(r => setTimeout(r, 2)); await R.corre(1 / 5, 1 / 20).catch(() => {}); } return { donde: H.donde, sitio: H.M.sitio?.ficha.id, paso: H.C?.enPaso ?? null, carga: document.querySelector('.hs-carga')?.innerText.replace(/\s+/g, ' ') ?? null }; }); if ((s.donde === 'sitio' && s.paso) || Date.now() - t > 100000 * (+process.env.LENTO || 1)) break; }
+        await foto(`${PRE}cortado-${id}`); bien(s.donde === 'sitio' && !!s.paso, `${id}: sin red desde que sale la Libélula, se llega`, JSON.stringify([s, [...new Set(cortos)]])); corta = false; await page.evaluate(() => { H.P.d.actual = null; H.donde = 'cuarto'; }); await sale();
+      }
+      await page.unroute(todo);
+    },
+    /** Un sitio que falla a medio hacer: se vuelve al cuarto y se dice, el cuarto queda como siempre y a la segunda se llega. Y si es el cuarto el que no se abre al volver, a la nave. */
+    async sinsitio() {
+      const rompe = id => page.evaluate(id => { const M = H.M, ir = M.ir; M.ir = op => op.modulo.ficha.id !== id ? ir(op) : (M.ir = ir)({ ...op, modulo: { ...op.modulo, construir: async S => { await op.modulo.construir(S); throw new Error('de prueba: no se puede hacer'); } } }); }, id), corre = f => page.evaluate(`(async () => { const LENTO = ${+process.env.LENTO || 1}, CUARTO = () => H.donde === 'cuarto' && H.C?.cap?.id === 'cuarto' && H.M.sitio?.ficha.id === 'cuarto' && !document.querySelector('.hs-carga'); ${f}\n })()`);
+      const suena = () => corre('await R.corre(2); return [...H.M.sonido.fuentes].map(f => f.tipo).join();'); let suenan = ''; await alViaje('lirio', async () => { suenan = await suena(); await rompe('gelida'); });   // su viento empieza a sonar mientras se construye
+      const a = await corre("const t = performance.now(), dice = new Set(); while (!CUARTO() && performance.now() - t < 60000 * LENTO) { await new Promise(r => setTimeout(r, 2)); await R.corre(1 / 5, 1 / 20).catch(e => dice.add(String(e))); } for (let i = 0; i < 20; i++) { await R.corre(1 / 5, 1 / 20).catch(e => dice.add(String(e))); for (const e of document.querySelectorAll('.hs-aviso')) dice.add(e.textContent); } return { cuarto: CUARTO(), dice: [...dice], sitio: H.M.sitio?.ficha.id, donde: H.donde, hayC: !!H.C, fallo: String(H.fallo), carga: document.querySelector('.hs-carga')?.innerText.replace(/\\s+/g, ' ') ?? null, usa: CUARTO() ? H.M.usables().map(u => u.id) : null, va: H.P.d.actual };"); await pasos(1); await foto(PRE + 'sinsitio-cuarto');
+      bien(a.cuarto && a.dice.some(x => /No se ha podido llegar/.test(x)), 'el sitio no se abre: al cuarto, y lo dice', JSON.stringify(a)); if (!a.cuarto) return; const s2 = await suena(); bien(s2 === suenan, 'y en el cuarto suena lo de siempre, nada del otro sitio', JSON.stringify([suenan, s2]));
+      await corre("await R.hasta(() => H.M.usables().some(u => u.id === 'hangar') || !!H.P.d.actual, 60, 1 / 20); H.va(H.P.d.actual); await R.hasta(() => H.donde === 'viaje', 150, 1 / 20); const t = performance.now(); while (!(H.donde === 'sitio' && H.C?.enPaso) && performance.now() - t < 100000 * LENTO) { await new Promise(r => setTimeout(r, 2)); await R.corre(1 / 5, 1 / 20).catch(() => {}); }"); const b = await page.evaluate(() => ({ donde: H.donde, sitio: H.M.sitio?.ficha.id, paso: H.C?.enPaso })); bien(b.sitio === 'gelida' && !!b.paso, 'a la segunda se llega', JSON.stringify(b));
+      await rompe('cuarto'); await page.evaluate(() => { H.sal(true); }); const dice = new Set(); let s; for (const t = Date.now(); Date.now() - t < 60000 * (+process.env.LENTO || 1);) { await anda(200); for (const x of await avisos()) dice.add(x); s = await page.evaluate(() => ({ modo: Malkevnia.modos.actual, wraps: document.querySelectorAll('.mk-modo').length, negro: +getComputedStyle(document.getElementById('fade')).opacity, pausa: !document.getElementById('pause').hidden })); if (s.modo === 'nave' && !s.wraps && s.negro < 0.05 && dice.size) break; }
+      await foto(PRE + 'sinsitio-nave'); bien(s.modo === 'nave' && !s.wraps && s.negro < 0.05 && !s.pausa && [...dice].some(x => /no se ha podido abrir/.test(x)), 'y si es el cuarto el que no se abre al volver, a la nave, y lo dice', JSON.stringify([s, [...dice]])); await page.evaluate(() => { window.H = window.R = null; }); await espera(900); await pasos(4); await abre(); bien(await page.evaluate(() => H.donde === 'cuarto' && !!H.C), 'y se puede volver a entrar'); await sale();
     },
     /** Que la tarjeta gráfica se reinicie dentro: a la nave, y se puede volver a entrar. */
     async tarjeta() {

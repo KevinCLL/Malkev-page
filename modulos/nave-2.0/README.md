@@ -31,7 +31,7 @@ En `version.json` no puede haber nada en `omitidas`, y en `parches_perdidos` sol
 
 ### Los módulos, juntos
 
-Una versión de un artifact admite **512 ficheros**, y la nave con los trece capítulos sueltos son 720. Por eso, al final, `empaqueta.py` junta los módulos de `historia/`, `pecios/` y `ciudades/` en 27 ficheros: uno con el cuarto y el motor (`historia/abordo.js`), uno por capítulo, el del viaje y pocos más. Quedan 483. En las carpetas de origen no cambia nada: se sigue escribiendo cada módulo en su fichero.
+Una versión de un artifact admite **512 ficheros**, y la nave con los trece capítulos sueltos son 720. Por eso, al final, `empaqueta.py` junta los módulos de `historia/`, `pecios/` y `ciudades/` en 29 ficheros: uno con el cuarto y el motor (`historia/abordo.js`), uno por capítulo, el del viaje y pocos más. Quedan 485. En las carpetas de origen no cambia nada: se sigue escribiendo cada módulo en su fichero. Las cuentas que un sitio hace en otro hilo van dos veces, en su fichero y dentro del capítulo: si se corta la red de camino, la página las hace ella y se llega igual.
 
 - Cada módulo se hace la primera vez que alguien lo pide, una sola vez y después de los que necesita, igual que suelto.
 - No se junta lo que la nave pide antes de entrar (`montaje.js`, `cuaderno.js`) ni lo que abre un hilo aparte (`new URL('./x.js', import.meta.url)`), que se lleva dentro lo que importe.
@@ -76,7 +76,7 @@ Con `humo/visita.cjs` de la nave, desde la carpeta de `malkevnia-unificada/`, y 
     node humo/visita.cjs URL --preset bajo --antes $P/antes.js --guion $P/union.cjs          entra, juega el principio, sale a medias, vuelve y sigue
       … --movil --ancho 844 --alto 390            en un móvil        DIRECTO=1 … --hash historia     por el enlace
       HASTA=vueltas VUELTAS=10 …                  entra y sale diez veces, y dice la memoria
-    PARTE=capitulo … --guion $P/aledanos.cjs      un capítulo entero y lo que deja a bordo (también adelanto, sonido, tropiezo, callados, esc, roto y tarjeta; aviso y arranque con su `--antes`; pestana, que nada suene de fondo en otra pestaña, ni en los viajes; vuelve, que el sonido vuelva tras una llamada, y con `--antes $P/antes-iphone.js` como en un iPhone)
+    PARTE=capitulo … --guion $P/aledanos.cjs      un capítulo entero y lo que deja a bordo (también adelanto, sonido, tropiezo, callados, esc, roto y tarjeta; aviso y arranque con su `--antes`; pestana, que nada suene de fondo en otra pestaña, ni en los viajes; vuelve, que el sonido vuelva tras una llamada, y con `--antes $P/antes-iphone.js` como en un iPhone; cortado, que se llegue a un capítulo aunque se corte la red al salir, con `CAPS=id,id`; sinsitio, que un sitio que falla al abrirse devuelva al cuarto)
     … --guion $P/cuaderno.cjs                     el diario, la misión y los logros, con partidas puestas a mano
     … --movil --ancho 844 --alto 390 --antes $P/antes-partida.js --guion $P/pulgar.cjs      en un móvil, lo que se pulsa con un pulgar mientras el otro anda (QUE=viajes, los botones de los demás viajes)
     … --antes $P/antes-partida.js --guion $P/capitulos.cjs      abre cada capítulo desde a bordo (CAPS=vigia,sextante)

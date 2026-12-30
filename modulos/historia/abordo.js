@@ -20,7 +20,9 @@ export async function abordar({ M, canvas, contenedor, salir, calidad, carga = n
   const alSonar = () => { for (const ms of [0, 250, 900, 2500]) setTimeout(() => { if (cerrada || !M.audio?.on) return; H.M.sonido.despierta(); if (window.AudioNave?.getState?.().room !== 'historia') M.audio.ambiente?.('historia'); }, ms); };
   const alCambiarAjuste = o => { const { sonido, ...resto } = o; guarda(resto); if (M.audio && boton && sonido !== M.audio.on) { boton.click(); alSonar(); } };
 
-  try { H = crearHistoria({ lienzo: canvas, contenedor, calidad: nivel(calidad), tactil, audio, salir, alCambiarAjuste, textoSalir: 'Salir al pasillo' }); } catch (e) { fueraCarga(0); throw e; }
+  /** Se sale; y si es porque el cuarto no se ha podido volver a abrir, se dice. */
+  const fuera = q => { if (q?.fallo) M.hud?.toast?.('El cuarto de escucha no se ha podido abrir. Lo hecho está guardado.', { ms: 6000 }); salir(); };
+  try { H = crearHistoria({ lienzo: canvas, contenedor, calidad: nivel(calidad), tactil, audio, salir: fuera, alCambiarAjuste, textoSalir: 'Salir al pasillo' }); } catch (e) { fueraCarga(0); throw e; }
   const E = H.M; E.ponAjustes({ ...lee(), ...(M.audio ? { sonido: !!M.audio.on } : {}) }); E.sonido.despierta();
   // el motor ya baja la resolución por su cuenta. Si ni así llega, se dice una vez: la calidad es la de la nave, y se cambia en su pausa
   E.on('lento', () => { if (E.calidad === 'bajo' || lee().avisado) return; guarda({ avisado: true }); E.hud.aviso('Si va a tirones, al volver a la nave puedes bajar la calidad en la pausa.'); });
