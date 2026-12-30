@@ -10,7 +10,7 @@ permissions:
   actions: read
 concurrency:
   group: mirar-navegadores-sonido
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   # sin tarjeta de sonido: el motor de Safari en Linux suena igual, y Firefox solo en Windows
   sonido:

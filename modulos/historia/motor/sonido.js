@@ -18,7 +18,7 @@ export class Sonido {
   /** La página se esconde o vuelve a verse. El sonido propio calla mientras no se ve, como el de la nave: el juego también está parado. Y un iPhone corta el de quien se va a otra pestaña, bloquea la pantalla o coge una llamada, y al volver lo deja «interrupted», o en marcha pero sin avanzar: se pide otra vez y, si ni así, se para antes. Lo que se paró a propósito no se toca. `sigue()`: si aún hace falta. */
   pagina(seVe, sigue = () => true) {
     const c = this.ctx; clearTimeout(this._mira); if (!c || c.state === 'closed') return; if (!seVe) { if (this.crear && c.state === 'running') { this._oculto = true; c.suspend().catch(() => {}); } return; }
-    const mio = this._oculto; this._oculto = false; if (c.state === 'suspended' && !mio) return; const t = c.currentTime; if (c.state !== 'running') c.resume().catch(() => {});
+    const mio = this._oculto; this._oculto = false; if (c.state === 'suspended' && !mio) return; const t = c.currentTime; if (mio || c.state !== 'running') c.resume().catch(() => {});   // recién parado aún dice «running»
     // un «suspended» puede ser solo que el aparato tarda en abrir el sonido: a ese se le da más tiempo antes de insistir
     const mira = n => { this._mira = setTimeout(() => { if (c !== this.ctx || !sigue() || c.state === 'closed' || c.state === 'running' && c.currentTime > t) return; if (c.state === 'suspended' && n < 3) return mira(n + 1); c.suspend().then(() => c.resume()).catch(() => {}); }, 700); }; mira(0);
   }
