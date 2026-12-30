@@ -21,9 +21,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-        with: { ref: 18d464af47eba054088789b51ac99329f5e1484e, path: todo, sparse-checkout: modulos/historia }
+        with: { ref: 2d19f8c211b0b1c14a7a8994cc0869c53186616e, path: todo, sparse-checkout: modulos/historia }
       - uses: actions/checkout@v7
-        with: { ref: ec33b1cf2c9f8ab65a483dafc8fe5c96d77caaa5, path: ciudades, sparse-checkout: modulos/ciudades }
+        with: { ref: 29e7d6cc2077b47fad31f6bd357bb6a11bd70f35, path: ciudades, sparse-checkout: modulos/ciudades }
       - uses: actions/checkout@v7
         with: { ref: 28b1346245e46bb8aa90603708d5764640512b4e, path: nave, sparse-checkout: web/modulos/nave-unificada/three }
       - uses: actions/setup-node@v7
@@ -46,11 +46,11 @@ jobs:
             modulos/nave-2.0
             modulos/historia
       - uses: actions/checkout@v7
-        with: { ref: 18d464af47eba054088789b51ac99329f5e1484e, path: historia, sparse-checkout: modulos/historia }
+        with: { ref: 2d19f8c211b0b1c14a7a8994cc0869c53186616e, path: historia, sparse-checkout: modulos/historia }
       - uses: actions/checkout@v7
-        with: { ref: ec33b1cf2c9f8ab65a483dafc8fe5c96d77caaa5, path: ciudades, sparse-checkout: modulos/ciudades }
+        with: { ref: 29e7d6cc2077b47fad31f6bd357bb6a11bd70f35, path: ciudades, sparse-checkout: modulos/ciudades }
       - uses: actions/checkout@v7
-        with: { ref: 923975050e5567dac2df346b8a0ae4e2f02856d8, path: pecios, sparse-checkout: modulos/pecios }
+        with: { ref: a572769f17ba7919369a21b98c19f6660563ed32, path: pecios, sparse-checkout: modulos/pecios }
       # la nave 1.9.9 ya construida
       - uses: actions/checkout@v7
         with: { ref: 28b1346245e46bb8aa90603708d5764640512b4e, path: nave, sparse-checkout: web/modulos/nave-unificada }
@@ -92,7 +92,7 @@ jobs:
       - uses: actions/checkout@v7
         with: { sparse-checkout: modulos/nave-2.0 }
       - uses: actions/checkout@v7
-        with: { ref: 18d464af47eba054088789b51ac99329f5e1484e, path: historia, sparse-checkout: modulos/historia/pruebas }
+        with: { ref: 2d19f8c211b0b1c14a7a8994cc0869c53186616e, path: historia, sparse-checkout: modulos/historia/pruebas }
       # el robot que recorre la nave
       - uses: actions/checkout@v7
         with: { ref: 5e6d79aa8e77ad51a16d13f5385a7b6beca901ae, path: capa, sparse-checkout: malkevnia-unificada/humo }
@@ -102,9 +102,10 @@ jobs:
         with: { name: nave, path: montada }
       - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - run: |   # a veces el servidor de Ubuntu se queda callado: se le da poco plazo, y si aun así se para, se corta y se vuelve a pedir
+      - run: |   # el servidor de Ubuntu a veces se queda callado (se corta y se vuelve a pedir, y lo ya bajado se guarda) y a veces solo va muy lento: por eso cada intento tiene más plazo que el anterior
           if [ -d /etc/apt/apt.conf.d ]; then echo 'Acquire::http::Timeout "20"; Acquire::https::Timeout "20"; Acquire::Retries "6";' | sudo tee /etc/apt/apt.conf.d/99plazo; fi
-          T=$(command -v timeout || true); for i in 1 2 3; do ${T:+$T -k 10 240} npx playwright install --with-deps webkit && exit 0; sudo pkill -9 apt-get || true; sleep 3; done; npx playwright install webkit
+          T=$(command -v timeout || true); for t in 240 600 1200; do ${T:+$T -k 10 $t} npx playwright install --with-deps webkit && break; sudo pkill -9 apt-get || true; sleep 3; done
+          node -e "require('playwright').webkit.launch().then(b => b.close()).then(() => console.log('Safari se abre'))"
       - run: |
           mkdir -p modulos/historia salida; cp -r historia/modulos/historia/pruebas modulos/historia/; nohup node modulos/nave-2.0/pruebas/servidor.mjs montada 8850 > salida/servidor.txt 2>&1 &
           sleep 2; curl -sI http://127.0.0.1:8850/index.html | head -1
@@ -113,7 +114,7 @@ jobs:
         timeout-minutes: 25
         continue-on-error: true
         run: |
-          P=modulos/nave-2.0/pruebas; for q in vuelve pestana sonido callados; do PARTE=$q node -r ./$P/otro-navegador.cjs capa/malkevnia-unificada/humo/visita.cjs http://127.0.0.1:8850/index.html --preset bajo --gpu SwiftShader $TAM --out salida/$q --antes $P/antes.js --guion $P/aledanos.cjs 2> salida/$q-navegador.txt | tee salida/$q.txt || true; done
+          P=modulos/nave-2.0/pruebas; for q in vuelve pestana sonido callados juntos; do PARTE=$q node -r ./$P/otro-navegador.cjs capa/malkevnia-unificada/humo/visita.cjs http://127.0.0.1:8850/index.html --preset bajo --gpu SwiftShader $TAM --out salida/$q --antes $P/antes.js --guion $P/aledanos.cjs 2> salida/$q-navegador.txt | tee salida/$q.txt || true; done
       - name: que nadie se quede mirando la pantalla de carga si se corta la red o falla un sitio
         if: matrix.en.pasa == 'red'
         timeout-minutes: 40
