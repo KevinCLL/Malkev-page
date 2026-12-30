@@ -11,17 +11,18 @@ const r = await p.evaluate(async seguidas => {
   const D = ms => new Promise(r => setTimeout(r, ms)); while (!(window.H?.donde === 'cuarto' && H.C?.cap?.id === 'cuarto' && H.M.sitio)) { await D(20); if (window.H?.M.sitio) H.M.avanzar(1 / 30, false); } const M = H.M, V = M.revelado, R = M.renderer, gl = R.getContext(), px = new Uint8Array(4), ya = () => performance.now(); for (let i = 0; i < 90; i++) { M.avanzar(1 / 30, false); if (i % 10 === 0) await D(0); }
   const acaba = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), una = () => M.avanzar(1e-4), serie = k => { una(); una(); acaba(); const a = ya(); for (let i = 0; i < k; i++) una(); acaba(); return (ya() - a) / k; }, P = () => R.properties.get(V.rt);
   const muestras = n => { const m = V.muestras; V.muestras = n; V.w = 0; V.medida(M.medidas().w, M.medidas().h); return () => { V.muestras = m; V.w = 0; V.medida(M.medidas().w, M.medidas().h); }; }, pinta = Object.getPrototypeOf(V).pinta, olvida = () => { const f = P().__webglMultisampledFramebuffer; if (!f) return; R.state.bindFramebuffer(gl.READ_FRAMEBUFFER, f); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); R.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); };
-  const sinHondo = () => { P().__ignoreDepthValues = true; return () => { P().__ignoreDepthValues = false; }; };
+  // 1: no junta las muestras de la profundidad (lo que lleva puesto); false: las junta, como hace three; true: además pide descartarla, y eso dejaba en negro los Safari 18.0 y 18.1 (bugs.webkit.org, 280799)
+  const hondo = v => { const de = P().__ignoreDepthValues; P().__ignoreDepthValues = v; return () => { P().__ignoreDepthValues = de; }; };
   const QUITA = {
     'nada, dos veces': () => () => {},
-    'la profundidad, sin resolver': sinHondo,
-    'y el color, sin guardar': () => { const v = sinHondo(); V.pinta = d => { olvida(); pinta.call(V, d); }; return () => { v(); delete V.pinta; }; },
+    '… pero juntando la profundidad': () => hondo(false), 'la profundidad, descartada': () => hondo(true),
+    'y el color, sin guardar': () => { const v = hondo(true); V.pinta = d => { olvida(); pinta.call(V, d); }; return () => { v(); delete V.pinta; }; },
     'el halo': () => { V.halo = false; return () => { V.halo = true; }; },
     'los bordes': () => { const q = V._pinta; V._pinta = (m, a) => { if (m === V.mBordes) return; q.call(V, m, m === V.mTono ? null : a); }; return () => { delete V._pinta; }; },
     'el halo y los bordes': () => { V.halo = false; const q = V._pinta; V._pinta = (m, a) => { if (m === V.mBordes) return; q.call(V, m, m === V.mTono ? null : a); }; return () => { V.halo = true; delete V._pinta; }; },
     'la mitad de las muestras': () => muestras(V.muestras / 2), 'todas las muestras': () => muestras(0),
   };
-  const mide = n => { serie(20); const s = []; for (const [que, f] of Object.entries(QUITA)) { let a = 0, e = 0; for (let i = 0; i < 3; i++) { e += serie(n); const v = f(); serie(4); a += serie(n); v(); serie(4); e += serie(n); } s.push([que, +(e / 6).toFixed(2), +(a / 3).toFixed(2)]); } return s; };
+  const mide = n => { serie(20); const s = []; for (const [que, f] of Object.entries(QUITA)) { let a = 0, e = 0; for (let i = 0; i < 6; i++) { e += serie(n); const v = f(); serie(4); a += serie(n); v(); serie(4); e += serie(n); } s.push([que, +(e / 12).toFixed(2), +(a / 6).toFixed(2)]); } return s; };
   await D(500); const con = mide(seguidas); M.escena.visible = false; const sin = mide(seguidas); M.escena.visible = true; return { tarjeta: (d => d && gl.getParameter(d.UNMASKED_RENDERER_WEBGL))(gl.getExtension('WEBGL_debug_renderer_info')), lienzo: [M.medidas().w, M.medidas().h], muestras: V.muestras, con, sin };
 }, +SEGUIDAS);
 console.log(`${NAV} ${b.version()} ${process.platform} · ${r.tarjeta} · ${calidad} · ${r.lienzo.join('×')} · ${r.muestras} muestras\n${'sin'.padEnd(32)}${'cuarto entero'.padStart(16)}${'ahorra'.padStart(9)}${'nada a la vista'.padStart(18)}${'ahorra'.padStart(9)}   milisegundos por imagen`);

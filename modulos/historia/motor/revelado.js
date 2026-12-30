@@ -41,7 +41,7 @@ void main(){
 }`;
 
 export class Revelado {
-  /** nivel: 'bajo' (sin halo ni bordes) | 'medio' | 'alto' | 'ultra' */
+  /** nivel: 'bajo' (sin halo, pero con los bordes suavizados: es una pasada corta y sin ella un teléfono enseña los dientes) | 'medio' | 'alto' | 'ultra' */
   constructor(renderer, nivel = 'alto') {
     this.r = renderer; this.nivel = nivel; this.halo = nivel !== 'bajo'; this.muestras = { bajo: 0, medio: 2, alto: 4, ultra: 4 }[nivel]; this.exposicion = 1; this.velo = 1; this.veloColor = new THREE.Vector3(0.012, 0.008, 0.022); this.fuerza = 0.9; this.t = 0;
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.malla = new THREE.Mesh(g); this.malla.frustumCulled = false; this.escena = new THREE.Scene(); this.escena.add(this.malla);
@@ -50,10 +50,12 @@ export class Revelado {
     this.mTono = m(TONO, { tImagen: u(null), tHalo: u(null), uHalo: u(0), uExpo: u(1), uVelo: u(0), uVina: u(0.55), uGrano: u(0.012), uSat: u(1.06), uSemilla: u(0), uTinte: u(new THREE.Vector3(1, 1, 1)), uVeloColor: u(this.veloColor) }); this.mBordes = m(BORDES, { tDe: u(null), uTexel: v2() });
     this.niveles = []; this.w = this.h = 0;
   }
-  get materiales() { return this.halo ? [this.mBaja, this.mSube, this.mTono, this.mBordes] : [this.mTono]; }
+  get materiales() { return this.halo ? [this.mBaja, this.mSube, this.mTono, this.mBordes] : [this.mTono, this.mBordes]; }
   medida(w, h) {
     w = Math.max(4, w | 0); h = Math.max(4, h | 0); if (w === this.w && h === this.h) return; this.w = w; this.h = h; const H = THREE.HalfFloatType, fl = { type: H, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
-    this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { type: H, samples: this.muestras, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); this.ldr?.dispose(); this.ldr = this.halo ? new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }) : null;
+    this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { type: H, samples: this.muestras, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    // three junta las muestras de la imagen y también las de su profundidad, que aquí no lee nadie. Con esto, solo las de la imagen: en un Mac ahorra una décima parte de cada imagen, y en Safari la cuarta. No es `true` a propósito: así tampoco pide descartarla
+    this.r.properties.get(this.rt).__ignoreDepthValues = 1; this.ldr?.dispose(); this.ldr = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     for (const n of this.niveles) { n.a.dispose(); n.b?.dispose(); } this.niveles = []; if (this.halo) { let x = w, y = h; for (let i = 0; i < 6 && Math.min(x, y) > 8; i++) { x = Math.max(2, x >> 1); y = Math.max(2, y >> 1); this.niveles.push({ a: new THREE.WebGLRenderTarget(x, y, fl), b: null, x, y }); } this.niveles.forEach((n, i) => { if (i < this.niveles.length - 1) n.b = new THREE.WebGLRenderTarget(n.x, n.y, fl); }); }
   }
   _pinta(mat, a) { this.malla.material = mat; this.r.setRenderTarget(a); this.r.render(this.escena, this.cam); }
@@ -66,7 +68,7 @@ export class Revelado {
       let suma = N[N.length - 1].a; for (let i = N.length - 2; i >= 0; i--) { const n = N[i]; s.tDe.value = suma.texture; s.tMas.value = n.a.texture; s.uTexel.value.set(1 / N[i + 1].x, 1 / N[i + 1].y); s.uMezcla.value = 0.92; this._pinta(this.mSube, n.b); suma = n.b; } this.mTono.uniforms.tHalo.value = suma.texture; this.mTono.uniforms.uHalo.value = this.fuerza * 0.16;
     } else this.mTono.uniforms.uHalo.value = 0;
     const t = this.mTono.uniforms; t.tImagen.value = this.rt.texture; t.uExpo.value = this.exposicion; t.uVelo.value = this.velo; t.uSemilla.value = (this.t = (this.t + 1) % 64);
-    if (this.ldr) { this._pinta(this.mTono, this.ldr); this.mBordes.uniforms.tDe.value = this.ldr.texture; this.mBordes.uniforms.uTexel.value.set(1 / this.w, 1 / this.h); this._pinta(this.mBordes, destino); } else this._pinta(this.mTono, destino);
+    this._pinta(this.mTono, this.ldr); this.mBordes.uniforms.tDe.value = this.ldr.texture; this.mBordes.uniforms.uTexel.value.set(1 / this.w, 1 / this.h); this._pinta(this.mBordes, destino);
     r.setRenderTarget(null); r.autoClear = ac;
   }
   dispose() { this.rt?.dispose(); this.ldr?.dispose(); for (const n of this.niveles) { n.a.dispose(); n.b?.dispose(); } for (const m of [this.mBaja, this.mSube, this.mTono, this.mBordes]) m.dispose(); this.g.dispose(); }
