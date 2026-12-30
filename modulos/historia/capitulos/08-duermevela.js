@@ -118,7 +118,7 @@ export const capitulo = {
     };
     let reloj = 0; C.vigila(dt => {
       const s = sonando(); if (s !== dormido) (s ? entra : sale)(sueno.por); const t = cama.tumbado; if (t && !enCama && !dormido && casa !== 'nido' && gato.modo === 'sigue') sube(); else if (!t && enCama && !sueno.ocupado) baja();
-      { const p = sonda.raiz.position, dx = capi.pos.x - p.x, dz = capi.pos.z - p.z, d = Math.hypot(dx, dz) || 1; relleno.fuerza = s ? 0 : Math.max(0, brillo.k - 0.2) * 1.5 * Math.min(1, Math.max(0, (6 - d) / 2)); relleno.x = p.x + dx / d; relleno.z = p.z + dz / d; relleno.y = p.y + 1.15; if (uGato) uGato.activo = fase !== 'cae' && !sueno.tinta.activa; }
+      { const p = sonda.raiz.position, dx = capi.pos.x - p.x, dz = capi.pos.z - p.z, d = Math.hypot(dx, dz) || 1; relleno.fuerza = s ? 0 : Math.max(0.3, (brillo.k - 0.2) * 1.5) * Math.min(1, Math.max(0, (6 - d) / 2)); relleno.x = p.x + dx / d; relleno.z = p.z + dz / d; relleno.y = p.y + 1.15; if (uGato) uGato.activo = fase !== 'cae' && !sueno.tinta.activa; }
       guia(); if ((reloj -= dt) > 0) return; reloj = 0.5; const f = !dormido && C.enPaso === 'repaso' ? falta() : null; gato.interes = f ? { x: puntos[f].x, y: puntos[f].y + 0.8, z: puntos[f].z } : null;
     });
     C.usa({ id: 'aviso', en: fichas[0].en, texto: 'Leer el aviso', radio: 1.8, tol: 0.34, cuando: () => fuera() && ya('aviso'), hacer: () => C.lee({ dibujo: piezas.hojaDe(0), boton: 'Dejar la ficha' }) });

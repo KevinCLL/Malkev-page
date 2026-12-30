@@ -26,8 +26,10 @@ varying vec3 vW; varying vec4 vN; uniform vec3 uCostraA, uCostraB, uPolvoC, uHie
 ${COMUN(glsl)}
 vec4 lado(vec2 u, vec2 a, vec2 b, float w){ return w < .015 ? vec4(0.) : textureGrad(tCostra, u, a, b)*w; }
 void main(){
-  vec3 V = uCam - vW; float d = max(length(V), 1e-3); V /= d; vec3 pb = vW - uCentro, dir = normalize(pb); vec4 F = textureCube(tForma, dir), D = textureCube(tDia, dir); bool pieza = vN.w > .5; vec3 N0 = pieza ? normalize(vN.xyz) : normalize(F.xyz);
-  vec3 w = N0*N0; w *= w*w; w /= w.x + w.y + w.z; vec3 dx = dFdx(vW), dy = dFdy(vW);
+  vec3 V = uCam - vW; float d = max(length(V), 1e-3); V /= d; vec3 pb = vW - uCentro, dir = normalize(pb); vec4 F = textureCube(tForma, dir), D = textureCube(tDia, dir); bool pieza = vN.w > .5; vec3 N0 = pieza ? normalize(vN.xyz) : normalize(F.xyz), dx = dFdx(vW), dy = dFdy(vW);
+  // en el canto de un farallón, la normal guardada aún es la de lo llano y el dibujo se estira: ahí lo reparte la de la cara, y la luz sigue con la guardada
+  vec3 w = N0; if (!pieza) { vec3 g = cross(dx, dy); float l = length(g), c = l > 1e-12 ? dot(g, N0)/l : 1.; w = normalize(mix(N0, g*((c < 0. ? -1. : 1.)/max(l, 1e-12)), smoothstep(.86, .62, abs(c)))); }
+  w *= w; w *= w*w; w /= w.x + w.y + w.z;
   // el dibujo, a tres tamaños y por las tres caras
   vec3 rel = vec3(0.); float tono = 0., alto = 0., e = .052, f = pieza ? 1.4 : .75;
   for (int i = uCero; i < 3; i++) {

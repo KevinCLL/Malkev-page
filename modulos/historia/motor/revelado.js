@@ -40,6 +40,9 @@ void main(){
   gl_FragColor = vec4(lb < lo || lb > hi ? A : B, 1.);
 }`;
 
+/** three junta las muestras de la imagen y también las de su profundidad, que aquí no lee nadie. Con 1, solo las de la imagen. Con true, además le dice a la tarjeta que esa profundidad no hace falta ni guardarla: es lo que más ahorra en Safari, pero el 18.0 y el 18.1 se quedaban en negro (bugs.webkit.org, 280799), así que solo desde el 26. */
+const SIN_FONDO = /Version\/(2[6-9]|[3-9]\d)[\d.]* (Mobile\/\w+ )?Safari/.test(globalThis.navigator?.userAgent) || 1;
+
 export class Revelado {
   /** nivel: 'bajo' (sin halo, pero con los bordes suavizados: es una pasada corta y sin ella un teléfono enseña los dientes) | 'medio' | 'alto' | 'ultra' */
   constructor(renderer, nivel = 'alto') {
@@ -53,7 +56,8 @@ export class Revelado {
   get materiales() { return this.halo ? [this.mBaja, this.mSube, this.mTono, this.mBordes] : [this.mTono, this.mBordes]; }
   medida(w, h) {
     w = Math.max(4, w | 0); h = Math.max(4, h | 0); if (w === this.w && h === this.h) return; this.w = w; this.h = h; const H = THREE.HalfFloatType, fl = { type: H, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
-    this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { type: H, samples: this.muestras, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); this.ldr?.dispose(); this.ldr = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { type: H, samples: this.muestras, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    this.r.properties.get(this.rt).__ignoreDepthValues = SIN_FONDO; this.ldr?.dispose(); this.ldr = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     for (const n of this.niveles) { n.a.dispose(); n.b?.dispose(); } this.niveles = []; if (this.halo) { let x = w, y = h; for (let i = 0; i < 6 && Math.min(x, y) > 8; i++) { x = Math.max(2, x >> 1); y = Math.max(2, y >> 1); this.niveles.push({ a: new THREE.WebGLRenderTarget(x, y, fl), b: null, x, y }); } this.niveles.forEach((n, i) => { if (i < this.niveles.length - 1) n.b = new THREE.WebGLRenderTarget(n.x, n.y, fl); }); }
   }
   _pinta(mat, a) { this.malla.material = mat; this.r.setRenderTarget(a); this.r.render(this.escena, this.cam); }
