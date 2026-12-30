@@ -5,11 +5,13 @@ import { abrirPartida, ORDEN } from './historia/partida.js';
 import { CAPITULOS, de } from './capitulos/indice.js';
 import { NIVELES } from './motor/motor.js';
 import { adelantaTelar } from './motor/telar.js';
+import { acompasar } from './motor/compas.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), prueba = q.has('prueba'), CLAVE = 'malkevnia.historia.v1', AJ = 'malkevnia.historia.ajustes', NIV = ['bajo', 'medio', 'alto', 'ultra'], NOMBRE = { bajo: 'Baja', medio: 'Media', alto: 'Alta', ultra: 'Máxima' };
 const portada = $('portada'), caja = $('caja'), entra = $('entra'), nueva = $('nueva'), tactil = matchMedia('(pointer:coarse)').matches, listos = CAPITULOS.filter(c => c.listo).length;
 const lee = () => { try { return JSON.parse(localStorage.getItem(AJ)) || {}; } catch { return {}; } }, guarda = o => { ajustes = { ...ajustes, ...o }; try { localStorage.setItem(AJ, JSON.stringify(ajustes)); } catch { /* vale para esta visita */ } };
 let ajustes = lee(), H = null, dentro = false, audio = null, sello = 0;
+{ const c = acompasar(window.requestAnimationFrame.bind(window), window.cancelAnimationFrame.bind(window)); window.requestAnimationFrame = c.pedir; window.cancelAnimationFrame = c.cancelar; }   // en una pantalla de 240 Hz o más, unos 120 fotogramas por segundo y siempre al mismo paso, como en la nave (allí lo hace ella)
 
 /** Qué calidad le va a este aparato, por el nombre de su tarjeta. El motor baja luego la resolución si aun así no llega. */
 function mide() {
