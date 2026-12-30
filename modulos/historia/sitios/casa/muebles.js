@@ -23,7 +23,7 @@ export function tetera(c = '#5b8f8a', { metal = false } = {}) {
 }
 /** Taza con su platillo. */
 export const taza = (c = '#d8cfe6', n = 16) => [[torno([[0.022, 0.012], [0.036, 0.022], [0.044, 0.062], [0.047, 0.078], [0.044, 0.078], [0.036, 0.034], [0, 0.026]], n), { tipo: 'liso', color: c, rugosidad: 0.25 }, null], [new THREE.TorusGeometry(0.018, 0.0042, 5, 9), { tipo: 'liso', color: c, rugosidad: 0.25 }, Tr(0.057, 0.048, 0)]];
-export const plato = (r = 0.105, n = 22) => torno([[r * 0.55, 0], [r * 0.62, 0.004], [r, 0.014], [r, 0.018], [r * 0.6, 0.009], [0, 0.008]], n);
+export const plato = (r = 0.105, n = 22) => torno([[0, 0.002], [r * 0.5, 0.002], [r * 0.55, 0], [r * 0.62, 0.004], [r, 0.014], [r, 0.018], [r * 0.6, 0.009], [0, 0.008]], n);
 /** Un sillón de orejas. */
 export function sillon(c = '#6f4f96', c2 = '#8a6bb4') {
   const t = { base: 'tela', color: c, rugosidad: 1 }, u = { base: 'tela', color: c2, rugosidad: 1 }, m = { base: 'madera', color: '#4f3830' }, l = [[cojin(0.62, 0.17, 0.6, 0.06, 0.03), u, Tr(0, 0.39, 0.04)], [cajaRedonda(0.8, 0.2, 0.7, 0.05, 2), t, Tr(0, 0.21, 0)], [cojin(0.66, 0.16, 0.76, 0.06, 0.03), t, Tr(0, 0.79, -0.33, PI / 2 - 0.2)], [cojin(0.5, 0.11, 0.5, 0.05, 0.035), u, Tr(0, 0.72, -0.22, PI / 2 - 0.22)]];
@@ -42,7 +42,7 @@ export function fogon({ w = 1.3, h = 0.92, d = 0.72, c = '#54727a', horno = true
   if (horno) { l.push([cajaRedonda(w * 0.5, h * 0.46, 0.03, 0.02, 1), { ...e, color: c }, Tr(-w * 0.17, h * 0.5, d / 2 + 0.012)], [cil(0.01, 0.01, w * 0.34, 7).rotateZ(PI / 2), LATON, Tr(-w * 0.17, h * 0.67, d / 2 + 0.06)], [cajaRedonda(w * 0.25, h * 0.24, 0.026, 0.015, 1), HIERRO, Tr(w * 0.29, h * 0.34, d / 2 + 0.01)], [cajaRedonda(w * 0.25, h * 0.2, 0.026, 0.015, 1), e, Tr(w * 0.29, h * 0.62, d / 2 + 0.012)]); for (let i = 0; i < 4; i++) l.push([caja(w * 0.19, h * 0.018, 0.02), { tipo: 'liso', color: '#ff9a4a', brillo: fuego, grupo: 'horno' }, Tr(w * 0.29, h * (0.27 + i * 0.045), d / 2 + 0.02)]); } return l;
 }
 /** Un cazo colgado de su mango. */
-export const cazo = r => [[torno([[0, -0.0], [r * 0.9, 0], [r, r * 0.2], [r, r * 0.95], [r * 0.95, r * 0.95], [r * 0.95, r * 0.22], [0, r * 0.06]].slice(1), 20), { base: 'cobre', rugosidad: 0.3 }, null], [tubo([[r, r * 0.85, 0], [r * 1.8, r * 1.0, 0], [r * 2.7, r * 1.05, 0]], r * 0.075, { trozos: 5, lados: 6 }), HIERRO, null]];
+export const cazo = r => [[torno([[0, -0.0], [r * 0.9, 0], [r, r * 0.2], [r, r * 0.95], [r * 0.95, r * 0.95], [r * 0.95, r * 0.22], [0, r * 0.06]], 20), { base: 'cobre', rugosidad: 0.3 }, null], [tubo([[r, r * 0.85, 0], [r * 1.8, r * 1.0, 0], [r * 2.7, r * 1.05, 0]], r * 0.075, { trozos: 5, lados: 6 }), HIERRO, null]];
 /** Un tarro con su tapa. */
-export const tarro = (r, h, c, lleno = 0.75) => [[torno([[r * 0.92, 0], [r, r * 0.1], [r, h * lleno]], 16), { tipo: 'liso', color: c, rugosidad: 0.8 }, null], [torno([[r * 0.96, 0], [r * 1.04, r * 0.12], [r * 1.04, h * 0.86], [r * 0.8, h]], 16), { tipo: 'vidrio', color: '#dff2ff', rugosidad: 0.08, opacidad: 0.16 }, null], [cil(r * 0.86, r * 0.86, h * 0.12, 16), { base: 'madera-clara' }, Tr(0, h * 1.04, 0)]];
+export const tarro = (r, h, c, lleno = 0.75) => [[torno([[r * 0.92, 0], [r, r * 0.1], [r, h * lleno], [0, h * lleno]], 16), { tipo: 'liso', color: c, rugosidad: 0.8 }, null], [torno([[r * 0.96, 0], [r * 1.04, r * 0.12], [r * 1.04, h * 0.86], [r * 0.8, h]], 16), { tipo: 'vidrio', color: '#dff2ff', rugosidad: 0.08, opacidad: 0.16 }, null], [cil(r * 0.86, r * 0.86, h * 0.12, 16), { base: 'madera-clara' }, Tr(0, h * 1.04, 0)]];
 export const libro = (w, h, d, c) => [[cajaRedonda(w, h, d, 0.004, 1), { base: 'tela', color: c }, null], [caja(w * 0.94, h * 0.78, d * 0.97), 'papel', Tr(w * 0.04, 0, d * 0.03)]];

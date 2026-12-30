@@ -1,6 +1,7 @@
 // historia.js · Lleva la historia entera: el cuarto de escucha, el viaje, el sitio de cada capítulo y la vuelta. La usan igual la página suelta y la nave.
 //   const H = crearHistoria({ lienzo, contenedor, audio, calidad, salir });
 //   await H.abre()                       al cuarto de escucha      H.abre({ cap: 'farolillo' })   directo a su sitio, sin radio ni viaje
+//   H.adelanta('farolillo')              va trayendo ese capítulo y el viaje, sin abrirlos
 //   H.start() · H.stop() · H.dispose() · H.M (motor) · H.P (partida) · H.C (el guion de donde se está)
 import { crearMotor } from '../motor/motor.js';
 import { abrirPartida } from './partida.js';
@@ -26,6 +27,10 @@ export function crearHistoria({ salir = () => {}, almacen = null, clave, textoSa
   }
   /** Va trayendo un sitio mientras se hace otra cosa: su fichero, su luz y, si el módulo tiene `adelanta({ calidad })`, las cuentas largas que se pueden hacer ya. */
   const prepara = s => { pideLuz(s.luz); Promise.resolve(s.sitio()).then(m => m?.adelanta?.({ calidad: M.calidad })).catch(() => {}); };
+  /** El viaje es el mismo para todos los capítulos: su fichero y su luz se traen una vez. Si no llegan, se va sin viaje. */
+  let viaja = null; const traeViaje = () => viaja ||= import('../sitios/viaje.js').then(async v => { await pideLuz(v.luz); return v; }).catch(() => (viaja = null));
+  /** Va trayendo lo que hará falta para ir a un capítulo en cuanto se sabe que se va a ir: así la Libélula se abre sin esperar a nadie. */
+  H.adelanta = async id => { const cap = await cargaCapitulo(id); if (cap?.viaje) await traeViaje(); };
   const quita = c => { c.quita(); if (cortina === c) cortina = null; };
   /** Cambia de sitio: apaga, carga con su cortina y deja el guion preparado. El telón lo levanta el guion (`C.muestra`). */
   async function monta({ cap, nombre, sub = '', carga = nombre, presentes = [], medio = 'por la radio', rapido = false, donde = null, alCambiar = null, ...que }) {
@@ -44,7 +49,7 @@ export function crearHistoria({ salir = () => {}, almacen = null, clave, textoSa
     // un capítulo puede tener varios sitios: `sitios: { uno: { sitio, luz, preparar }, … }`; se empieza por el primero y se retoma en el último pisado, salvo si ya está acabado; `donde`, en cada uno, es lo que se lee bajo su nombre si se retoma ahí
     const yo = P.cap(id), todos = cap.sitios || { '': cap }, uno = Object.keys(todos)[0], donde = todos[yo.donde] && !P.fin(id) ? yo.donde : uno, ahi = todos[donde], trozo = (k, s) => ({ modulo: s.sitio, luz: s.luz, preparar: s.preparar || cap.preparar, estado: cap.sitios ? yo.sitio[k] ||= {} : yo.sitio });
     const alCambiar = async (k, { velo, seg, solo }) => { const s = todos[k]; if (!s) throw new Error(`«${id}» no tiene ningún sitio «${k}»`); if (solo) { prepara(s); return null; } const t = ++turno, c = cortina = hud.cortina('', { color: velo, entra: seg }); M.atado = true; await c.cubre; if (t !== turno) return null; const r = await trae(t, c, { cap, ...trozo(k, s) }); sueltaLuz(s.luz); if (!r) return null; M.atado = false; M.velo(0, 0); return { ...r, async alMostrar() { quita(c); if (s.nombre) hud.lugar(s.nombre, '', 4200); await M.espera(0.7); } }; };
-    if (viaje && cap.viaje) { const v = await import('../sitios/viaje.js').catch(() => null); prepara(ahi); if (v) { H.donde = 'viaje'; M.subtitulo = rotulo(cap); const C = await monta({ modulo: v.viajeA(cap), cap: v.capituloDe(cap), nombre: '', carga: 'La Libélula', luz: v.luz, rapido: true }); if (!C) return; try { await v.vuela(C, cap); } catch (e) { falla(e); } if (H.C !== C) return; } }
+    if (viaje && cap.viaje) { const v = await traeViaje(); prepara(ahi); if (v) { H.donde = 'viaje'; M.subtitulo = rotulo(cap); const C = await monta({ modulo: v.viajeA(cap), cap: v.capituloDe(cap), nombre: '', carga: 'La Libélula', luz: v.luz, rapido: true }); if (!C) return; try { await v.vuela(C, cap); } catch (e) { falla(e); } if (H.C !== C) return; } }
     H.donde = 'sitio'; const m = cap.mundo || {}, C = await monta({ cap, nombre: '', carga: m.nombre || cap.titulo, donde, alCambiar, ...trozo(donde, ahi) }); sueltaLuz(ahi.luz); if (!C) return; M.subtitulo = rotulo(cap); M.alSalir = () => H.sal();
     const entra = C.muestra; let dicho = false; C.muestra = async en => { const p = entra(en); if (!dicho) hud.lugar(C.sitio.ficha.nombre, (donde === uno ? m.donde : ahi.donde) || '', 4800); dicho = true; return p; };
     try { const antes = P.fin(id); await cap.jugar(C); if (!antes) { P.termina(id); M.emite('historia', { evento: 'capitulo', id }); } await C.muestra(); if (antes) { if (hud.rumboE.hidden && id !== 'casa') C.rumbo('Vuelve a la Libélula cuando quieras.'); await cap.visita?.(C); } } catch (e) { falla(e); C.muestra(); }

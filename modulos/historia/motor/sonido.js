@@ -4,12 +4,19 @@ const lim = (x, a, b) => Math.min(b, Math.max(a, x)), azar = (a, b) => a + Math.
 // por tipo de superficie (el orden de TIPOS, en detalle.js): qué suena al pisar
 const PISADAS = ['suela', 'piedra', 'metal', 'madera', 'tela', 'espuma', 'hielo', 'papel', 'arena', 'vidrio', 'hierba', 'metal', 'arena', 'piedra', 'nieve', 'papel', 'tela'];
 
+/** Safari (y todo lo del iPhone) cierra la página él solo si limpia de la memoria un parámetro de sonido, la frecuencia de un tono o un volumen, justo después de que se suelte lo que lo hacía temblar: el hilo del sonido aún lo tiene apuntado. Así que cada parámetro al que se conecta algo se guarda unos segundos más que ese algo, y para entonces ya no lo mira nadie. No cambia nada de lo que se oye. La prueba, en pruebas/sonido-safari.mjs. */
+let cuidados = false;
+export function cuidaParametros() {
+  const P = globalThis.AudioNode?.prototype, ua = navigator.userAgent; if (cuidados || !P || !globalThis.AudioParam || !globalThis.FinalizationRegistry || !/AppleWebKit/.test(ua) || /Chrom(e|ium)\//.test(ua)) return cuidados; cuidados = true;
+  const conecta = P.connect, luego = new FinalizationRegistry(p => setTimeout(() => p, 20000)); P.connect = function (a, ...r) { if (a instanceof AudioParam) luego.register(this, a); return conecta.call(this, a, ...r); }; return true;
+}
+
 export class Sonido {
   constructor({ ctx = null, salida = null, crear = null } = {}) { this.crear = crear; this.fuera = salida; this.fuentes = new Set(); this.oido = { x: 0, y: 0, z: 0, yaw: 0 }; this.volumen = 1; this.mudo = false; this.t = 0; this._tarde = 0; if (ctx) this._monta(ctx, salida); }
   /** En una página suelta el sonido solo puede nacer de un toque: llámalo en el primero. */
   despierta() { if (!this.ctx && this.crear) { try { const c = this.crear(); if (c) this._monta(c.ctx || c, c.salida); } catch { /* sin sonido */ } } if (this.ctx?.state === 'suspended') this.ctx.resume?.().catch(() => {}); }
   _monta(ctx, salida) {
-    this.ctx = ctx; const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
+    cuidaParametros(); this.ctx = ctx; const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
     this.master = g(this.mudo ? 0 : this.volumen); this.master.connect(salida || ctx.destination); this.seco = g(1); this.seco.connect(this.master); this.eco = g(0.15); this.musicaBus = g(0.5); this.musicaBus.connect(this.master);
     const n = Math.floor(ctx.sampleRate * 2.6), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let p = 0; for (let i = 0; i < n; i++) { const t = i / n, k = 0.18 + 0.6 * t; p += (Math.random() * 2 - 1 - p) * (1 - k); d[i] = p * Math.pow(1 - t, 3.2) * (i < 400 ? i / 400 : 1); } }
     this.sala = ctx.createConvolver(); this.sala.buffer = b; this.eco.connect(this.sala); const s = g(0.9); this.sala.connect(s); s.connect(this.master); this.ecoMusica = g(0.5); this.musicaBus.connect(this.ecoMusica); this.ecoMusica.connect(this.sala);

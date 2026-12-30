@@ -6,12 +6,13 @@
 //   await R.usa('id' | 'texto')           se vuelve hacia lo que se usa, espera a que salga su letrero y pulsa E (lo mantiene si hace falta)
 //   await R.sintoniza(0.42)               sentado a la radio, lleva la aguja a ese punto del dial y espera a que se oiga
 //   R.dicho → todo lo que se ha dicho     R.paso() → en qué paso del capítulo está
+//   window.DESPACIO = true             antes de cargarlo: deja que cada frase acabe de escribirse (y de sonar) antes de pasar a la siguiente
 //   window.RITMO = 10|144              antes de cargarlo: el juego va a esas imágenes por segundo y el robot hace una cosa por imagen, como una mano. Si no, a treinta
 const D = ms => new Promise(r => setTimeout(r, ms)), PASO = 1 / (globalThis.RITMO || 30);
 export function crearRobot(H, { elige = () => 0, prisa = true } = {}) {
   const M = H.M, W = window.sitio, R = { dicho: [], t: 0, elige, calla: false }, e = (t, c) => window.dispatchEvent(new KeyboardEvent(t, { code: c, key: c, bubbles: true })), pulsa = c => { e('keydown', c); e('keyup', c); };
   M.hud.alEmpezar = h => { R.dicho.push(`${R.t.toFixed(0)}s ${h.quien.nombre}${h.quien.medio ? ` (${h.quien.medio})` : ''}: ${h.texto}`); };
-  const uno = async dt => { M.avanzar(dt, false); R.t += dt; await null; const h = M.hud.habla; if (!R.calla) { if (h && prisa && (h.espera || h.opciones)) { if (!h.fin) M.hud._acaba(); if (h.opciones) { const i = R.elige(h.opciones, h.texto); R.dicho.push(`   → ${h.opciones[i]}`); M.hud.elige(i); } else M.hud.sigue(); } if (M.hud.abiertos.size && !M.enPausa) { R.dicho.push('   [papel]'); M.hud.cierraPanel(); } } };
+  const uno = async dt => { M.avanzar(dt, false); R.t += dt; await null; const h = M.hud.habla; if (!R.calla) { if (h && prisa && (h.espera || h.opciones) && (h.fin || !globalThis.DESPACIO)) { if (!h.fin) M.hud._acaba(); if (h.opciones) { const i = R.elige(h.opciones, h.texto); R.dicho.push(`   → ${h.opciones[i]}`); M.hud.elige(i); } else M.hud.sigue(); } if (M.hud.abiertos.size && !M.enPausa) { R.dicho.push('   [papel]'); M.hud.cierraPanel(); } } };
   let n = 0; R.corre = async (s, dt = PASO) => { for (let t = 0; t < s; t += dt) { await uno(dt); if (++n % 12 === 0) await D(0); } };
   const alMano = () => { try { return M.usables().slice(0, 6); } catch { return []; } };   // mientras cambia de sitio no hay ninguno
   const cuadro = () => ({ paso: H.C?.enPaso, donde: H.donde, rumbo: M.hud.rumboE.hidden ? null : M.hud.rumboE.lastChild.textContent, en: M.capitan.pos.toArray().map(v => +v.toFixed(2)), zona: M.zona?.id, habla: M.hud.habla?.texto, usables: alMano() }); R.paso = cuadro;

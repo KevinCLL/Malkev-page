@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+// sonido-safari.mjs · Que Safari no cierre la página él solo con los sonidos que tiemblan (motor/sonido.js, cuidaParametros): miles de voces, maullidos y ronroneos muy seguidos, llenando y vaciando la memoria.
+//   NAVEGADOR=webkit node modulos/historia/pruebas/sonido-safari.mjs [segundos=60] [sin]      con `sin`, sin ese cuidado: así se ve si la prueba caza el fallo. Sale con error si la página se cierra
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+const AQUI = path.dirname(fileURLToPath(import.meta.url)), [, , seg = '60', sin = ''] = process.argv, NAV = process.env.NAVEGADOR || 'webkit', { [NAV]: motor } = createRequire(import.meta.url)('playwright');
+const srv = http.createServer((q, r) => { if (q.url.startsWith('/sonido.js')) { r.writeHead(200, { 'content-type': 'text/javascript' }); return r.end(fs.readFileSync(path.join(AQUI, '../motor/sonido.js'))); } r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end('<!doctype html><button id="b">suena</button>'); });
+await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const b = await motor.launch(), p = await b.newPage(); let cerrada = 0, van = 0; const t0 = Date.now(), ya = () => (Date.now() - t0) / 1000; for (const o of [p, b]) for (const e of ['crash', 'close', 'disconnected']) o.on(e, () => { cerrada ||= ya(); });
+p.on('console', m => { const n = /^van (\d+)/.exec(m.text()); if (n) van = +n[1]; }); await p.goto(`http://127.0.0.1:${srv.address().port}/`);
+await p.evaluate(sin => { if (sin) globalThis.FinalizationRegistry = undefined; document.getElementById('b').onclick = async () => {
+  const { Sonido } = await import('/sonido.js'), ctx = new (window.AudioContext || window.webkitAudioContext)(), S = new Sonido({ ctx }); await ctx.resume(); let n = 0, k = 0;
+  setInterval(() => { for (let i = 0; i < 10; i++) { S.tono({ hz: 300 + i * 40, dura: 0.1, fuerza: 0.01, vibra: 0.01 }); n++; } S.maullido({ dura: 0.12, fuerza: 0.01, trino: true }); n++; if (++k % 9 === 0) { S.ronroneo({ dura: 0.1, fuerza: 0.01 }); n++; } window.basura = Array.from({ length: 2e4 }, (_, i) => ({ i, l: [i] })); if (k % 60 === 0) console.log('van', n, ctx.state); }, 8);
+}; }, !!sin); await p.click('#b');
+while (!cerrada && ya() < +seg) { await new Promise(r => setTimeout(r, 250)); if (Math.floor(ya()) % 5 === 0) await Promise.race([p.evaluate(() => 1).catch(() => { cerrada ||= ya(); }), new Promise(r => setTimeout(r, 4000))]); }
+console.log(`${NAV} ${b.version()} ${process.platform} · ${sin ? 'sin cuidado' : 'con cuidado'} · ${van} sonidos en ${(cerrada || ya()).toFixed(0)} s · ${cerrada ? 'LA PÁGINA SE HA CERRADO' : 'sigue abierta'}`); const mal = cerrada ? 1 : 0; setTimeout(() => process.exit(mal), 3000); await b.close().catch(() => {}); srv.close(); process.exit(mal);

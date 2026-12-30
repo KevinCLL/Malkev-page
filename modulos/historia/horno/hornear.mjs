@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // hornear.mjs · La luz de un sitio, con calma: sombras suaves, tres rebotes y muchas direcciones, repartida entre los procesadores.
-//   node modulos/historia/horno/hornear.mjs modulos/historia/sitios/telmo.js [otro.js …] [--rayos 160] [--rebotes 3] [--hilos 4] [--comprobar]
+//   node modulos/historia/horno/hornear.mjs modulos/historia/sitios/telmo.js [otro.js …] [--rayos 160] [--rebotes 3] [--hilos 4] [--comprobar] [--sella]
 // Deja <sitio>.luz.json al lado. Hay que volver a pasarlo cuando cambien las piezas o las lámparas; --comprobar solo dice si hace falta.
+// --sella no hornea: da por buena la luz que ya hay si el sitio tiene los mismos vértices. Es para cuando se ha movido algo pequeño que ni da sombra ni luz, como una placa.
 import './tres.mjs'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import os from 'node:os'; import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL, fileURLToPath } from 'node:url';
 const { preparar, Horno, empaquetar, aTexto, deTexto, cuantas } = await import('../motor/luz.js');
 const comun = (T, n) => new T(new SharedArrayBuffer(n * T.BYTES_PER_ELEMENT)), pasa = a => { const s = comun(a.constructor, a.length); s.set(a); return s; };
@@ -13,12 +14,13 @@ if (!isMainThread) {
   });
 } else {
   const arg = process.argv.slice(2), op = (n, v) => { const i = arg.indexOf('--' + n); if (i < 0) return v; return +arg.splice(i, 2)[1]; }, si = n => { const i = arg.indexOf('--' + n); if (i < 0) return false; arg.splice(i, 1); return true; };
-  const rayos = op('rayos', 160), rebotes = op('rebotes', 3), hilos = op('hilos', Math.max(1, os.cpus().length)), sondas = op('sondas', 4000), comprobar = si('comprobar'); let mal = 0; if (!arg.length) { console.log('uso: node hornear.mjs <sitio.js> … [--rayos 160] [--rebotes 3] [--hilos 4] [--comprobar]'); process.exit(2); }
+  const rayos = op('rayos', 160), rebotes = op('rebotes', 3), hilos = op('hilos', Math.max(1, os.cpus().length)), sondas = op('sondas', 4000), comprobar = si('comprobar'), sella = si('sella'); let mal = 0; if (!arg.length) { console.log('uso: node hornear.mjs <sitio.js> … [--rayos 160] [--rebotes 3] [--hilos 4] [--comprobar] [--sella]'); process.exit(2); }
   for (const f of arg) try { mal += await uno(path.resolve(f)); } catch (e) { console.error(f, e); mal++; } process.exit(mal ? 1 : 0);
 
   async function uno(fichero) {
     const t0 = performance.now(), { crearS } = await import('../motor/sitio.js'), m = await import(pathToFileURL(fichero).href), { S, R } = crearS({ ficha: m.ficha }); await m.construir(S); await R.obra.cierra(); for (const p of R.obra.piezas) if (!p.geo.attributes.position.count) throw new Error('una pieza sin vértices');
     const salida = fichero.replace(/\.js$/, '.luz.json'), V = R.obra.tejido.vertices, malos = R.obra.tejido.pos.findIndex(x => !Number.isFinite(x)); if (malos >= 0) { const v = malos / 3 | 0, p = R.obra.piezas.findIndex(p => v >= p.r.v0 && v < p.r.v1); throw new Error(`la pieza ${p} (${R.obra.piezas[p]?.geo.type}) tiene un vértice que no es un número`); }
+    if (sella) { const j = fs.existsSync(salida) ? JSON.parse(fs.readFileSync(salida)) : null, ok = j?.V === V, igual = j?.huella === R.obra.huella; if (ok && !igual) fs.writeFileSync(salida, JSON.stringify({ ...j, huella: R.obra.huella })); console.log(`${ok ? '✓' : '✗'} ${m.ficha.id}: ${!j ? 'sin hornear' : !ok ? `tiene ${V} vértices y su luz es de ${j.V}: hay que hornearla` : igual ? 'la luz está al día' : `sellada, la luz de antes le vale (${j.huella} → ${R.obra.huella})`}`); return ok ? 0 : 1; }
     if (comprobar) { const j = fs.existsSync(salida) ? JSON.parse(fs.readFileSync(salida)) : null, ok = j?.huella === R.obra.huella; console.log(`${ok ? '✓' : '✗'} ${m.ficha.id}: ${ok ? 'la luz está al día' : j ? 'ha cambiado desde que se horneó' : 'sin hornear'} (${V} vértices)`); return ok ? 0 : 1; }
     const d = preparar(R.obra), G = d.G, zonas = [...R.zonas.filter(z => z.sondas !== false), ...R.sondeos].map(({ caja, exterior }) => ({ caja, exterior })); for (const k of ['pos', 'nor', 'alb', 'mat', 'tras', 'idx', 'salta']) d[k] = pasa(d[k]);
     const h = new Horno(d), E0 = comun(Float32Array, V * G * 3), E = comun(Float32Array, V * G * 3), Rb = comun(Float32Array, V * G * 3), D = comun(Float32Array, V * 4), DR = comun(Float32Array, V * 4), dentro = comun(Uint8Array, V), turno = comun(Int32Array, 1);

@@ -95,14 +95,14 @@ export async function abreCuarto(H, { monta, cargaCapitulo, viene = null }) {
   }
   /** Ya está cogida: lo que dice, lo que cuentan de ella y a dónde hay que ir. */
   async function capta(id, mio) {
-    M.desvia = M.alGirar = M.alDejar = null; hud.quitaFicha(); radio.ojo(0.02); estatica.fuerza(0.03, 0.3); yo.estado.d = X.d; S.sonido.golpe({ tipo: 'metal', en: puntos.radio, fuerza: 0.2, hz: 3 }); const c = de(id), pide = cargaCapitulo(id); await C.espera(0.9); if (mio !== turno) return;
+    M.desvia = M.alGirar = M.alDejar = null; hud.quitaFicha(); radio.ojo(0.02); estatica.fuerza(0.03, 0.3); yo.estado.d = X.d; S.sonido.golpe({ tipo: 'metal', en: puntos.radio, fuerza: 0.2, hz: 3 }); const c = de(id), pide = cargaCapitulo(id); H.adelanta(id); await C.espera(0.9); if (mio !== turno) return;
     await C.decir(id, textoDe(c)); const cap = await C.vivo(pide); if (mio !== turno) return; if (!cap) { await C.charla([['ada', 'Se ha cortado. Vuelve a intentarlo dentro de un rato.', { gesto: 'duda' }]]); X.suelta(); return busca(); }
     let r = 0;
     if (P.fin(id)) r = await C.elige('vega', `${quienSonda(id).nombre} sigue donde siempre. ¿Le hacemos una visita?`, ['Vamos', 'Hoy no']);
     else { if (!P.empezado(id)) await C.con(cap, () => cap.pista?.(C)); else await C.charla([['vega', 'Allí se quedó todo como estaba. La Libélula, también.']]); d.actual = id; P.guarda(); if (d.prologo < 2) { d.prologo = 2; P.guarda(); } r = await C.elige('vega', '¿Bajamos al hangar?', ['Vamos', 'Un momento']); }
     if (r === 0) return hangar(id); if (mio === turno) M.capitan.levanta(); if (d.actual) rumbo();
   }
-  const rumbo = () => { if (d.actual) C.rumbo(d.actual === 'casa' ? 'Hacia donde huele. Sal por la puerta.' : 'La Libélula espera. Sal por la puerta.'); else if (quedan().length && !hechos()) C.rumbo('Siéntate a la radio.'); else C.rumbo(null); };
+  const rumbo = () => { if (d.actual) { H.adelanta(d.actual); C.rumbo(d.actual === 'casa' ? 'Hacia donde huele. Sal por la puerta.' : 'La Libélula espera. Sal por la puerta.'); } else if (quedan().length && !hechos()) C.rumbo('Siéntate a la radio.'); else C.rumbo(null); };
   /** A la Libélula. Sputnik ya está dentro. */
   async function hangar(id) { M.enCharla = true; S.sonido.golpe({ tipo: 'metal', en: puntos.puerta, fuerza: 0.5 }); gato.gesto('saludo'); return H.capitulo(id); }
 

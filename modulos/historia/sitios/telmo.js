@@ -56,8 +56,8 @@ export async function construir(S) {
 
   // ——— tres tiradores, a tres alturas ———  0,6 para quien mida eso; 2,3; y 9
   const tira = (id, a, y, tam) => {
-    const w = RE(y) - T.muro, c = F.en(a, w - 0.1, y), g = S.movil([[torno([[0.0, 0.1], [0.012, 0.1], [0.014, -0.02], [0.012, -0.02]], 10), 'latón'], [torno([[0, -0.1], [0.045, -0.09], [0.06, -0.05], [0.045, -0.015], [0.015, 0], [0, 0]], 20).scale(tam, tam, tam), 'latón']], null, { en: { x: c.x, y: c.y, z: c.z }, zona: 'torre', fino: 0 }), b = F.en(a, w - 0.05, y + 0.16);
-    S.pieza(cajaRedonda(0.16, 0.2, 0.12, 0.025), 'metal-farero', { en: { x: b.x, y: b.y, z: b.z, ry: a }, zona: 'torre', choca: false, fino: 0.2 }); S.pieza(torno([[0.055, 0], [0.066, 0.006], [0.055, 0.012]], 24).rotateX(Math.PI / 2), 'latón', { en: { ...pos(F.en(a, w - 0.112, y + 0.18)), ry: a + Math.PI }, zona: 'torre', choca: false, fino: 1 });
+    const w = RE(y) - T.muro, c = F.en(a, w - 0.1, y), g = S.movil([[torno([[0.012, -0.02], [0.014, -0.02], [0.012, 0.1], [0, 0.1]], 10), 'latón'], [torno([[0, -0.1], [0.045, -0.09], [0.06, -0.05], [0.045, -0.015], [0.015, 0], [0, 0]], 20).scale(tam, tam, tam), 'latón']], null, { en: { x: c.x, y: c.y, z: c.z }, zona: 'torre', fino: 0 }), b = F.en(a, w - 0.05, y + 0.16);
+    S.pieza(cajaRedonda(0.16, 0.2, 0.12, 0.025), 'metal-farero', { en: { x: b.x, y: b.y, z: b.z, ry: a }, zona: 'torre', choca: false, fino: 0.2 }); S.pieza(torno([[0.055, 0], [0.066, 0.006], [0.055, 0.012], [0.055, 0]], 24).rotateX(Math.PI / 2), 'latón', { en: { ...pos(F.en(a, w - 0.112, y + 0.18)), ry: a + Math.PI }, zona: 'torre', choca: false, fino: 1 });
     const luz = S.movil([[new THREE.SphereGeometry(0.034, 14, 10), { base: 'eter', brillo: 2.2 }]], null, { en: pos(F.en(a, w - 0.114, y + 0.18)), zona: 'torre' }); luz.brillo = 0; return { id, a, y, g, luz, punto: c.clone(), pon(k) { g.position.y = y - k * 0.16; luz.brillo = k; } };
   };
   const aP = i => (F.ang[i] + F.ang[i + 1]) / 2, alto = F.alto, i9 = Math.round(9 / alto) - 1, tiradores = [tira('bajo', 5.0, 0.6, 0.8), tira('medio', 5.35, 2.3 - 0.25, 1), tira('alto', aP(i9), 9 + 1.15, 1.25)]; tiradores[2].peldano = i9; tiradores[1].punto.y = 1.95;
