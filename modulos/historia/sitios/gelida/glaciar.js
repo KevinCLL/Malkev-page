@@ -7,7 +7,8 @@ export const CZ = -50, AP = 12.1, MAR = -9;
 /** Los seis rincones de la sala: [x, suelo, z]. Cada uno tiene un pozo por el que baja la luz de una aurora, menos «k», que es el mostrador. */
 export const NICHOS = { a: [-8.4, 0, -38.7], f: [7.95, 0, -39.5], b: [-14.7, 4.5, -50], c: [-8.5, 0, -61.1], k: [8.5, 0, -61.1], e: [16.3, 0, -50] };
 export const SUBIDA = [[-9.6, 0, -39.3], [-13.2, 0.9, -40.0], [-16.4, 2.4, -42.8], [-17.0, 3.8, -46.0], [-15.6, 4.5, -48.4]];
-/** Las hornacinas de los libros: [x de la pared, z del centro, ancho]. */
+/** Las hornacinas de los libros: [lado, z del centro, ancho]. El agujero del hielo es más grande que el mueble (`HOLGURA` a cada lado, y de `ABAJO` a `ARRIBA`), porque la malla redondea las esquinas y se lo comía; lo que sobra lo tapa el marco. */
+const HOLGURA = 0.27, ABAJO = 0.2, ARRIBA = 3.24;
 export const HORNACINAS = [[-1, -13.2, 2.5], [1, -13.2, 2.5], [-1, -18.6, 2.5], [1, -18.6, 2.5], [-1, -24.0, 2.5], [1, -24.0, 2.5], [-1, -29.4, 2.5], [1, -29.4, 2.5]];
 /** Las cuatro librerías de la sala, una por cada lado oblicuo. `fondo`: a cuántos metros del centro queda el tablero de atrás. */
 export const LIBRERIA = { ancho: 7, alto: 3.72, fondo: 12.5, hondo: 0.36 };
@@ -19,6 +20,8 @@ const abs = Math.abs, min = Math.min, max = Math.max;
 /** Media anchura de la galería a cada altura: se cierra hacia arriba, como una grieta. */
 export const anchoGaleria = y => mezcla(4.35, 3.1, suave(3.5, 9, y)) - 1.25 * suave(8.4, 11.4, y);
 export const ladoSala = y => AP - 1.5 * suave(4.5, 9, y) - 4.2 * suave(8.2, 12.6, y);
+/** A qué distancia del centro de la sala queda la pared lisa, en esa dirección y a esa altura. */
+export function radioSala(a, y) { const s = abs(Math.sin(a)) * COS + abs(Math.cos(a)) * 0.5, c = abs(Math.cos(a)), L = ladoSala(y); let p = L * 0.6, q = L * 1.4; for (let i = 0; i < 22; i++) { const m = (p + q) / 2; if (maxS(m * c, m * s, 1.2) < L) p = m; else q = m; } return (p + q) / 2; }
 /** Dónde está la pared del glaciar vista desde fuera. */
 export const frente = (x, y) => 0.013 * x * x - 0.16 * y + nubes(x * 0.09, y * 0.07, 3.3, 2) * 2.4 - 1.2 * suave(4, 0, abs(x));
 
@@ -31,14 +34,17 @@ export function hueco(x, y, z) {
   for (const k in NICHOS) { const n = NICHOS[k], dx = x - n[0], dz = z - n[2], r = Math.sqrt(dx * dx + dz * dz), alto = y - n[1], R = k === 'e' ? 2.7 : 2.55; let q = min(R - 1.1 * suave(1.8, 5.2, alto) - r, 5.4 - alto, k === 'b' ? alto + 0.3 : 9); if (k !== 'k') q = maxS(q, min(0.66 + 0.02 * alto - r, alto + 0.2), 0.7); f = maxS(f, q, k === 'e' ? 0.25 : 0.7); }
   f = max(f, min(0.95 - az, 2.75 - y, x - 11, 16 - x));
   let e = 9; for (let i = 0; i < SUBIDA.length - 1; i++) e = min(e, seg3(x, y - 1.25, z, SUBIDA[i], SUBIDA[i + 1], 0.86)); f = maxS(f, 1.22 - e, 0.35);
-  for (const [s, hz, w] of HORNACINAS) if (x * s > 0) f = max(f, min(5.02 - ax, w / 2 - abs(z - hz), y - 0.42, 2.92 - y, ax - 3.2));
+  for (const [s, hz, w] of HORNACINAS) if (x * s > 0) f = max(f, min(5.12 - ax, w / 2 + HOLGURA - abs(z - hz), y - ABAJO, ARRIBA - y, ax - 3.2));
   { const d = ax * COS + az * 0.5, t = abs(az * COS - ax * 0.5); if (d > 9.5) f = max(f, min(LIBRERIA.fondo - d, LIBRERIA.ancho / 2 + 0.12 - t, LIBRERIA.alto + 0.14 - y, d - 9.5)); }
   f = maxS(f, min(4.7 - ax, 6.4 - y + 0.12 * (4.7 - ax), -(z + 57)), 0.5); f = max(f, -64.4 - z - 0.10 * y);
   if (z > -8) f = maxS(f, max(z - frente(x, y), y - 20 - nubes(x * 0.09, 7.7, z * 0.1, 2) * 5 - 0.85 * (z - 2.5)), 0.8);
   return min(f, y + 0.55);
 }
-/** Cuánto se le deja mandar al adorno: nada dentro de las hornacinas, que son obra de mano. */
-const labrado = (x, y, z) => { let k = 1; if (y < 3.4 && z < -11 && z > -32) for (const [s, hz, w] of HORNACINAS) if (x * s > 3.9) { const d = max(abs(z - hz) - w / 2, 0.42 - y, y - 2.92); k = min(k, suave(0, 0.35, d)); } if (y < 4.5 && z < -38) { const ax = abs(x), az = abs(z - CZ), d = ax * COS + az * 0.5; if (d > 10.4) k = min(k, suave(0, 0.5, max(abs(az * COS - ax * 0.5) - LIBRERIA.ancho / 2 - 0.12, y - LIBRERIA.alto - 0.14))); } return k; };
+/** Cuánto se le deja mandar al adorno: nada en lo que es obra de mano, que son las hornacinas, las costillas y los aros de la bóveda y el suelo de la escalera. */
+const labrado = (x, y, z) => { let k = 1; if (y < 4.3 && z < -10.5 && z > -32.2) for (const [s, hz, w] of HORNACINAS) if (x * s > 2.4) k = min(k, suave(0.26, 0.95, max(abs(z - hz) - w / 2 - HOLGURA, ABAJO - y, y - ARRIBA)));
+  if (y > 5.2 && z < -37 && z > -63) { const ax = abs(x), az = abs(z - CZ); k = min(k, mezcla(1, suave(0.24, 1, min(az, abs(ax * COS - az * 0.5))), suave(5.2, 6.4, y)), suave(0.3, 1.1, abs(y - 12.55)), suave(0.2, 0.9, abs(y - 9))); }
+  if (x < -8 && y < 7 && z > -50.5 && z < -37) { let d = 9, h = 0; for (let i = 0; i < SUBIDA.length - 1; i++) { const a = SUBIDA[i], b = SUBIDA[i + 1], ux = b[0] - a[0], uz = b[2] - a[2]; let t = ((x - a[0]) * ux + (z - a[2]) * uz) / (ux * ux + uz * uz); t = t < 0 ? 0 : t > 1 ? 1 : t; const q = Math.sqrt((x - a[0] - ux * t) ** 2 + (z - a[2] - uz * t) ** 2); if (q < d) { d = q; h = a[1] + (b[1] - a[1]) * t; } } k = min(k, max(suave(1.5, 2.1, d), suave(0.5, 1.3, y - h))); }
+  if (y < 4.5 && z < -38) { const ax = abs(x), az = abs(z - CZ), d = ax * COS + az * 0.5; if (d > 10.4) k = min(k, suave(0, 0.5, max(abs(az * COS - ax * 0.5) - LIBRERIA.ancho / 2 - 0.12, y - LIBRERIA.alto - 0.14))); } return k; };
 /** El hueco con la piel del glaciar: panzas, conchas y las capas de cada invierno. */
 export function campo(x, y, z) {
   const f = hueco(x, y, z); if (f > 1.7 || f < -1.7) return f; const l = labrado(x, y, z); if (l <= 0) return f;
@@ -68,15 +74,19 @@ export async function glaciar(S, solido) {
   const FUERA = { ...HIELO, translucido: 0 };   // por fuera no deja pasar la luz del otro lado: hay cincuenta metros de hielo detrás
   S.progreso(0.05, 'Cavando el glaciar');
   const paso = 0.46, base = [-19.8, -0.72, -67.2], corte = base[2] + paso * 143, dentro = await piel({ campo, basto: hueco, margen: 1.0, min: base, max: [19.5, 16.5, corte + paso], paso, respiro: S.respiro, trozo: (x, y, z) => z > corte ? null : z > -7.6 ? 'boca' : z > -37.6 ? (z > -22 ? 'galeria1' : 'galeria2') : `sala${x < 0 ? 0 : 1}${z > CZ ? 0 : 1}${y > 8 ? 'a' : ''}` });
-  for (const n in dentro) { S.pieza(dentro[n], n === 'boca' ? FUERA : HIELO, { fino: 0, zona: n.startsWith('sala') ? 'sala' : n.startsWith('gal') ? 'galeria' : 'boca' }); if (n !== 'boca') solido(dentro[n]); }
+  // la estrella entra baja por el ventanal, cruza la sala y da en la esquina de la galería: ahí la malla va menuda, que si no la luz sale en un cuadrado
+  const esquina = (x, y, z) => y < 1.9 && x > -6.6 && x < -3.9 && z > -38.7 && z < -36.4 ? 0.13 : 9;
+  for (const n in dentro) { S.pieza(dentro[n], n === 'boca' ? FUERA : HIELO, { fino: n === 'galeria2' || n === 'sala00' ? esquina : 0, zona: n.startsWith('sala') ? 'sala' : n.startsWith('gal') ? 'galeria' : 'boca' }); if (n !== 'boca') solido(dentro[n]); }
   S.progreso(0.3, 'Puliendo el suelo');   // por fuera, con la misma rejilla: así las dos mitades casan vértice con vértice
   const fuera = await piel({ campo, basto: hueco, margen: 1.0, min: [base[0] - paso * 12, base[1] - paso * 2, corte - paso], max: [24.6, 25.4, 9.4], paso, respiro: S.respiro, trozo: (x, y, z) => z <= corte ? null : `f${x < -8 ? 0 : x < 8 ? 1 : 2}` });
   for (const n in fuera) S.pieza(fuera[n], FUERA, { fino: 0, zona: 'fachada' });
   // el suelo, pulido de tanto pasar
-  const L = 0.52, P = [], I = [], I2 = [], pon = new Map(), nudo = (i, j) => { const k = i * 4096 + j; let n = pon.get(k); if (n === undefined) { n = P.length / 3; pon.set(k, n); P.push(i * L, ruido(i * L * 0.7, 0, j * L * 0.7) * 0.012, j * L); } return n; };
+  const L = 0.52, P = [], I = [], I2 = [], pon = new Map(), nudo = (i, j) => { const k = i * 4096 + j; let n = pon.get(k); if (n === undefined) { n = P.length / 3; pon.set(k, n); P.push(i * L, ruido(i * L * 0.7, 0, j * L * 0.7) * 0.012 - (j * L < -64.7 ? 0.06 : 0), j * L); } return n; };   // pasado el ventanal se mete debajo de la nieve del mirador
   for (let j = Math.ceil(-65.6 / L); j < 3.2 / L; j++) for (let i = Math.ceil(-19 / L); i < 19.4 / L; i++) { const x = (i + 0.5) * L, z = (j + 0.5) * L; if (hueco(x, 0.05, z) < -0.75 || z > 1.7 || (z > -1.5 && abs(x) > 3.2)) continue; const a = nudo(i, j), b = nudo(i + 1, j), c = nudo(i, j + 1), d = nudo(i + 1, j + 1); const s = z > -38 ? I : I2; (i + j) & 1 ? s.push(a, c, b, b, c, d) : s.push(a, c, d, a, d, b); }
   const todo = malla(P, [...I, ...I2]), parte = l => { const m = new Map(), p = [], n = [], x = [], q = todo.attributes.normal.array; for (const v of l) { let k = m.get(v); if (k === undefined) { k = p.length / 3; m.set(v, k); for (let e = 0; e < 3; e++) { p.push(P[v * 3 + e]); n.push(q[v * 3 + e]); } } x.push(k); } const g = malla(p, x); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return g; }; solido(todo);
-  for (const [g, zona] of [[parte(I), 'galeria'], [parte(I2), 'sala']]) S.pieza(g, { base: 'hielo', rugosidad: 0.1, grano: 0.7, color: (x, y, z) => { const f = hueco(x, 0.05, z), n = nubes(x * 0.5, 3, z * 0.5, 3) * 0.5 + 0.5, k = suave(1.25, -0.1, f + (n - 0.5) * 1.6) * 0.85 + suave(-1, 1.5, z) * 0.5; return { r: mezcla(0.03 + n * 0.05, 0.78, min(1, k)), g: mezcla(0.12 + n * 0.10, 0.87, min(1, k)), b: mezcla(0.24 + n * 0.13, 0.95, min(1, k)) }; } }, { fino: 0, zona });
+  // por el ventanal entra la estrella y pinta en el suelo la sombra de los montantes: sin malla menuda salían borrones sueltos. A la derecha no llega: la tapa la aguja grande
+  const raya = (x, y, z) => { const s = z + 64.4, u = x + 0.11 * s; return s < 19 && u > -5.1 && u < 1.1 ? 0.2 : 9; };
+  for (const [g, zona] of [[parte(I), 'galeria'], [parte(I2), 'sala']]) S.pieza(g, { base: 'hielo', rugosidad: 0.1, grano: 0.7, color: (x, y, z) => { const f = hueco(x, 0.05, z), n = nubes(x * 0.5, 3, z * 0.5, 3) * 0.5 + 0.5, k = suave(1.25, -0.1, f + (n - 0.5) * 1.6) * 0.85 + suave(-1, 1.5, z) * 0.5; return { r: mezcla(0.03 + n * 0.05, 0.78, min(1, k)), g: mezcla(0.12 + n * 0.10, 0.87, min(1, k)), b: mezcla(0.24 + n * 0.13, 0.95, min(1, k)) }; } }, { fino: zona === 'sala' ? raya : 0, zona });
   await S.respiro();
 
   // ——— fuera, por delante: la nieve donde se posa la nave ———
@@ -86,8 +96,8 @@ export async function glaciar(S, solido) {
 
   // ——— por detrás: el mirador, su pretil y el acantilado ———
   const RM = 8.6, borde = (a, r) => [Math.round(Math.cos(a) * r * 1.02 * 256) / 256, Math.round((-64.6 - Math.sin(a) * r) * 256) / 256];
-  const plaza = sabana(40, 14, (u, v) => { const [x, z] = borde(u * Math.PI, 0.05 + v * (RM + 0.3)); return [x, ruido(x * 0.6, 2, z * 0.6) * 0.03 - 0.005, z]; }, { vuelta: true }); S.pieza(plaza, { base: 'nieve', color: (x, y, z) => { const k = nubes(x * 0.6, 1, z * 0.6, 2) * 0.5 + 0.5; return { r: mezcla(0.42, 0.88, k), g: mezcla(0.62, 0.93, k), b: mezcla(0.80, 1, k) }; }, rugosidad: 0.6 }, { fino: 0, zona: 'mirador' }); solido(plaza);
-  const pretil = sabana(56, 9, (u, v) => { const a = u * Math.PI, w = nubes(u * 9, 5, v * 2, 2) * 0.12, perfil = [[0, -0.3], [0.02, 0.35], [0.0, 0.72], [0.06, 0.93], [0.2, 1.0], [0.36, 0.96], [0.5, 0.8], [0.6, 0.2], [1.2, -3.5], [2.6, MAR - 0.6]], q = perfil[Math.round(v * 9)], [x, z] = borde(a, RM + q[0] + w * (q[1] < -1 ? 6 : 1)); return [x, q[1] + (q[1] > 0.3 ? w * 0.7 : 0), z]; }); S.pieza(pretil, { ...HIELO, color: (x, y, z, nx, ny) => { const n = suave(0.2, 0.75, ny); return { r: mezcla(0.28, 0.9, n), g: mezcla(0.58, 0.95, n), b: mezcla(0.78, 1, n) }; } }, { fino: 0, zona: 'mirador' }); solido(pretil);
+  const plaza = sabana(40, 14, (u, v) => { const [x, z] = borde(u * Math.PI, 0.05 + v * (RM + 0.3)), k = suave(-64.6, -65.3, z); return [x, (ruido(x * 0.6, 2, z * 0.6) * 0.03 - 0.005) * k + 0.004 * (1 - k), z + 0.7 * suave(4.8, 5.6, abs(x)) * (1 - k)]; }, { vuelta: true }); S.pieza(plaza, { base: 'nieve', color: (x, y, z) => { const k = nubes(x * 0.6, 1, z * 0.6, 2) * 0.5 + 0.5; return { r: mezcla(0.42, 0.88, k), g: mezcla(0.62, 0.93, k), b: mezcla(0.80, 1, k) }; }, rugosidad: 0.6 }, { fino: 0, zona: 'mirador' }); solido(plaza);
+  const pretil = sabana(56, 9, (u, v) => { const a = u * Math.PI, w = nubes(u * 9, 5, v * 2, 2) * 0.12, perfil = [[0, -0.3], [0.02, 0.35], [0.0, 0.72], [0.06, 0.93], [0.2, 1.0], [0.36, 0.96], [0.5, 0.8], [0.6, 0.2], [1.2, -3.5], [2.6, MAR - 0.6]], q = perfil[Math.round(v * 9)], [x, z] = borde(a, RM + q[0] + w * (q[1] < -1 ? 6 : 1)); return [x, q[1] + (q[1] > 0.3 ? w * 0.7 : 0), z]; }, { vuelta: true }); S.pieza(pretil, { ...HIELO, color: (x, y, z, nx, ny) => { const n = suave(0.2, 0.75, ny); return { r: mezcla(0.28, 0.9, n), g: mezcla(0.58, 0.95, n), b: mezcla(0.78, 1, n) }; } }, { fino: 0, zona: 'mirador' }); solido(pretil);
   await S.respiro();
 
   // ——— lejos: agujas de hielo en el mar helado y las montañas ———
