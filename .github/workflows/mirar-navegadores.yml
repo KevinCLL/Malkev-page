@@ -18,11 +18,75 @@ jobs:
       fail-fast: false
       matrix:
         en:
-          - { que: entera, lista: '', detras: 1 }
-          - { que: entera-otra-vez, lista: '', detras: 1 }
-          - { que: del-3-al-5, lista: 'marea,cometa,polilla' }
-          - { que: del-2-al-3, lista: 'paciencia,marea' }
+          - { que: chivato, lista: marea }
+          - { que: nucleo, lista: marea }
+          - { que: sin-hilos, lista: 'marea,errante', antes: 'window.Worker = undefined' }
+          - { que: sin-sonido, lista: 'marea,errante', antes: 'window.AudioContext = window.webkitAudioContext = undefined' }
+          - { que: sin-eco, lista: 'marea,errante', antes: 'BaseAudioContext.prototype.createConvolver = function () { return this.createGain(); }' }
+          - { que: motor-de-antes, lista: 'marea,errante', version: 1.55.0 }
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { name: junto, run-id: 52551950092, github-token: '${{ github.token }}' }
+      - uses: actions/checkout@v7
+        with: { path: mio, sparse-checkout: modulos/historia/pruebas }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: |
+          cp mio/modulos/historia/pruebas/partida-entera.cjs mio/modulos/historia/pruebas/parones.mjs modulos/historia/pruebas/
+          npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@${{ matrix.en.version || '1.63.0' }}
+          cd modulos/historia/pruebas && npx playwright install --with-deps webkit
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - if: ${{ matrix.en.que == 'chivato' || matrix.en.que == 'nucleo' }}
+        run: |
+          sudo apt-get install -y gdb > /dev/null
+          cat > /tmp/chivato.c <<'C'
+          #define _GNU_SOURCE
+          #include <execinfo.h>
+          #include <sys/prctl.h>
+          #include <unistd.h>
+          #include <stdio.h>
+          #include <dlfcn.h>
+          #include <string.h>
+          #include <signal.h>
+          /* cuando el navegador llama a una función que ya no está, dice en qué hilo y por dónde iba */
+          void __cxa_pure_virtual(void) {
+            char n[32] = { 0 }; prctl(PR_GET_NAME, n); void *b[80]; int k = backtrace(b, 80); dprintf(2, "[chivato] hilo %s, proceso %d, %d pasos\n", n, getpid(), k);
+            for (int i = 0; i < k; i++) { Dl_info d; if (dladdr(b[i], &d) && d.dli_fname) { const char *f = strrchr(d.dli_fname, '/'); dprintf(2, "[chivato] %d %s 0x%lx %s\n", i, f ? f + 1 : d.dli_fname, (unsigned long)((char *)b[i] - (char *)d.dli_fbase), d.dli_sname ? d.dli_sname : "-"); } else dprintf(2, "[chivato] %d ? %p\n", i, b[i]); }
+            _exit(134);
+          }
+          C
+          gcc -shared -fPIC -O1 -o /tmp/chivato.so /tmp/chivato.c -ldl; file /tmp/chivato.so
+      - run: |
+          mkdir -p salida; (while true; do for p in $(pgrep WPEWebProcess); do echo "$(date +%T) $p $(cat /proc/$p/task/*/comm 2>/dev/null | sort | uniq -c | awk '{printf "%s×%s ", $2, $1}')"; done; sleep 2; done > salida/hilos.txt) &
+          if [ ${{ matrix.en.que }} = chivato ]; then export LD_PRELOAD=/tmp/chivato.so; fi
+          if [ ${{ matrix.en.que }} = nucleo ]; then ulimit -c unlimited; sudo sysctl -w kernel.core_pattern=/tmp/nucleo.%e.%p fs.suid_dumpable=1; (while true; do for p in $(pgrep WPEWebProcess); do for t in /proc/$p/task/*; do echo "${t##*/} $(cat $t/comm 2>/dev/null)"; done > /tmp/h.txt && [ -s /tmp/h.txt ] && cp /tmp/h.txt salida/nombres.txt; done; sleep 1; done) & fi
+          node modulos/historia/pruebas/partida-entera.cjs pagina salida medio 960 540 0 2> salida/navegador.txt || true
+          unset LD_PRELOAD; grep -c "pure virtual\|chivato" salida/navegador.txt || true
+        env: { NAVEGADOR: webkit, TOPE: 400, LISTA: '${{ matrix.en.lista }}', ANTES: '${{ matrix.en.antes }}', DEBUG: 'pw:browser' }
+      - if: ${{ matrix.en.que == 'chivato' || matrix.en.que == 'nucleo' }}
+        run: |
+          D=$(ls -d ~/.cache/ms-playwright/webkit-*); find $D -name "*WebKit*.so*" -o -name "*WebProcess*" | head; L=$(find $D -name "libWPEWebKit*.so*" -type f | head -n 1); E=$(find $D -name "WPEWebProcess" -type f | head -n 1); file $L $E; nm -C --defined-only $L 2> /dev/null | wc -l; nm -DC --defined-only $L | wc -l
+          if [ ${{ matrix.en.que }} = chivato ]; then
+            grep -o "\[chivato\].*" salida/navegador.txt | tee salida/pila.txt | head -n 90
+            grep WebKit salida/pila.txt | awk '{print $4}' | head -n 40 > /tmp/d.txt; for a in $(cat /tmp/d.txt); do echo "$a $(gdb -batch -ex "info symbol $a" $L 2> /dev/null | tail -n 1)"; done | tee salida/simbolos.txt
+            for a in $(head -n 6 /tmp/d.txt); do echo "== $a"; gdb -batch -ex "x/28i $a - 90" $L 2> /dev/null | tail -n 28; done > salida/codigo.txt
+          else
+            ls -la /tmp/nucleo* || true; N=$(ls /tmp/nucleo.* | head -n 1); [ -n "$N" ] && gdb -batch -ex "set pagination off" -ex "bt 60" -ex "info registers" -ex "info threads" -ex "thread apply all bt 16" $E $N > salida/pila.txt 2> salida/gdb.txt; head -c 6000 salida/pila.txt
+          fi
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'safari-${{ matrix.en.que }}', path: salida, retention-days: 2 }
+
+  mac:
+    name: mac, ${{ matrix.en }}
+    strategy:
+      fail-fast: false
+      matrix:
+        en: [macos-15, macos-14, macos-26]
+    runs-on: ${{ matrix.en }}
     timeout-minutes: 40
     continue-on-error: true
     steps:
@@ -35,17 +99,15 @@ jobs:
       - run: |
           cp mio/modulos/historia/pruebas/partida-entera.cjs mio/modulos/historia/pruebas/parones.mjs modulos/historia/pruebas/
           npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
-          cd modulos/historia/pruebas && npx playwright install --with-deps webkit
+          cd modulos/historia/pruebas && npx playwright install webkit
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
       - run: |
-          mkdir -p salida; free -m; (t=0; while true; do echo "$t s $(ps -eo rss,comm --sort=-rss | awk 'NR > 1 && NR < 7 {printf "%s %d MB · ", $2, $1 / 1024}')"; sleep 3; t=$((t + 3)); done > salida/memoria.txt) &
-          [ -n "${{ matrix.en.detras }}" ] && export DETRAS=$(cd modulos/historia/pruebas && echo cuarto-d*.js cuarto-b*.js c14-c*.js | sed 's/\.js//g; s/ /,/g')
+          mkdir -p salida; export DETRAS=$(cd modulos/historia/pruebas && echo cuarto-d*.js cuarto-b*.js c14-c*.js | sed 's/\.js//g; s/ /,/g')
           node modulos/historia/pruebas/partida-entera.cjs pagina salida medio 960 540 0 2> salida/navegador.txt || true
-          sudo dmesg | tail -n 30 > salida/sistema.txt; grep -iE "segfault|killed process|oom" salida/sistema.txt || true; tail -n 3 salida/memoria.txt; sort -t' ' -k4 -n -r salida/memoria.txt | head -n 1
-        env: { NAVEGADOR: webkit, TOPE: 400, LISTA: '${{ matrix.en.lista }}', DEBUG: 'pw:browser' }
+        env: { NAVEGADOR: webkit, TOPE: 400, DEBUG: 'pw:browser' }
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
-        with: { name: 'safari-${{ matrix.en.que }}', path: salida, retention-days: 2 }
+        with: { name: 'mac-${{ matrix.en }}', path: salida, retention-days: 2 }
 
   windows:
     name: windows, ${{ matrix.en.que }}
@@ -53,9 +115,8 @@ jobs:
       fail-fast: false
       matrix:
         en:
-          - { que: uno, lista: 'marea errante sextante farolillo marea errante' }
-          - { que: otro, lista: 'farolillo errante marea farolillo errante marea' }
-          - { que: sin-hilos, lista: 'marea errante sextante farolillo marea errante', sin: 1 }
+          - { que: como-estaba, lista: 'marea errante sextante farolillo marea errante' }
+          - { que: con-el-viaje-delante, lista: 'marea errante sextante farolillo marea errante', mio: 1, charla: 8 }
     runs-on: windows-latest
     timeout-minutes: 30
     continue-on-error: true
@@ -66,16 +127,21 @@ jobs:
       - uses: actions/download-artifact@v7
         with: { name: junto, run-id: 52551950092, github-token: '${{ github.token }}' }
       - uses: actions/checkout@v7
-        with: { path: mio, sparse-checkout: modulos/historia/pruebas }
+        with:
+          path: mio
+          sparse-checkout: |
+            modulos/historia/pruebas
+            entregas/repaso
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: |
           cp mio/modulos/historia/pruebas/partida-entera.cjs mio/modulos/historia/pruebas/parones.mjs modulos/historia/pruebas/
+          if [ -n "${{ matrix.en.mio }}" ]; then (cd modulos/historia && patch -p1 < ../../mio/entregas/repaso/viaje-delante.patch); fi
           npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
       - run: |
           n=0; for c in ${{ matrix.en.lista }}; do n=$((n + 1)); echo "== $c"; RAICES=. node modulos/historia/pruebas/parones.mjs salida/$n-$c bajo $c 960 540 || true; done
-        env: { NAVEGADOR: chrome, DETALLE: 1, SOLO_ABRIR: 1, SIN_HILOS: '${{ matrix.en.sin }}' }
+        env: { NAVEGADOR: chrome, DETALLE: 1, SOLO_ABRIR: 1, CHARLA: '${{ matrix.en.charla }}' }
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: 'windows-${{ matrix.en.que }}', path: salida, retention-days: 2 }
