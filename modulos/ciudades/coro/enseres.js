@@ -49,3 +49,17 @@ export function flotador(S, sitio, r, { color = '#7a5cff', zona = 'calle' } = {}
 export function esterilla(S, sitio, r, { zona, mats = [M.estera, M.estera2, M.estera3], anillos = 4, y = 0.012, n = Math.max(28, Math.round(r * 22)), dentro = 0 }) { for (let k = 0; k < anillos; k++) { const a = dentro + (r - dentro) * k / anillos, b = dentro + (r - dentro) * (k + 1) / anillos - 0.03; S.pieza(torno([[b + 0.012, 0], [b, y], [Math.max(a, 0.001), y]], n), mats[k % mats.length], { en: sitio, zona, ...NO }); } }
 /** Mesa baja de media vieira sobre un pie de coral. */
 export function mesa(S, sitio, { r = 0.6, h = 0.46, zona, mat = M.nacar }) { S.pieza(torno([[0.10, 0], [0.20, 0.03], [0.09, h * 0.4], [0.13, h - 0.06], [r * 0.7, h - 0.035], [r, h - 0.02], [r, h], [0, h]], 30, { pliegue: 0.7 }), mat, { en: sitio, zona, ...NO }); S.choque(torno([[0, 0], [r * 0.95, 0], [r * 0.95, h], [0, h]], 10), { en: sitio }); }
+
+/** Una placa en su palo, escrita como escriben aquí: un dibujo arriba y, debajo, renglones de cabo con un nudo por palabra. `dibuja(g, w, h)` pinta el dibujo en un hueco de w × h. Mira hacia +Z de `sitio`. */
+export function placa(S, sitio, dibuja, { zona, y = 1.4, renglones = 4, semilla = 1 } = {}) {
+  const W = 0.36, H = 0.45, px = 480, e = { x: sitio.x, z: sitio.z, y: (sitio.y || 0) + y, ry: sitio.ry || 0, rx: -0.16 };
+  const papel = S.lamina(Math.round(W * px), Math.round(H * px), (g, w, h) => {
+    g.fillStyle = '#ece3f1'; g.fillRect(-2, -2, w + 4, h + 4); g.fillStyle = 'rgba(169,216,210,.20)'; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(w * (0.2 + 0.17 * i), h * (0.15 + 0.7 * ((i * 0.618) % 1)), w * 0.3, h * 0.10, i, 0, TAU); g.fill(); }
+    g.lineCap = g.lineJoin = 'round'; g.strokeStyle = g.fillStyle = '#3a2c5e'; g.lineWidth = w * 0.013; g.save(); g.translate(w * 0.1, h * 0.07); dibuja(g, w * 0.8, h * 0.44); g.restore();
+    for (let r = 0; r < renglones; r++) { const Y = h * (0.60 + 0.30 * r / Math.max(1, renglones - 1)), x1 = w * (r === renglones - 1 ? 0.56 : 0.9), ola = (x) => Y + Math.sin(x / w * 9 + r * 2.1 + semilla) * h * 0.006; g.strokeStyle = '#6a5a86'; g.lineWidth = w * 0.011; g.beginPath(); for (let i = 0; i <= 24; i++) { const x = w * 0.1 + (x1 - w * 0.1) * i / 24; if (i) g.lineTo(x, ola(x)); else g.moveTo(x, ola(x)); } g.stroke(); for (let i = 0, x = w * 0.135; x < x1 - w * 0.02; i++) { const t = Math.abs(Math.sin(i * 2.3 + r * 1.7 + semilla)); g.fillStyle = i % 7 === 3 ? '#c2566f' : '#3a2c5e'; g.beginPath(); g.ellipse(x, ola(x), w * (0.013 + 0.010 * t), w * (0.017 + 0.007 * t), 0, 0, TAU); g.fill(); x += w * (0.045 + 0.050 * t + (i % 4 === 2 ? 0.05 : 0)); } }
+    g.strokeStyle = '#3a2c5e'; g.lineWidth = w * 0.012; g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i * 0.32, r = w * 0.0042 * i ** 0.72; g.lineTo(w * 0.80 + Math.cos(a) * r, h * 0.895 + Math.sin(a) * r); } g.stroke();
+  }, { rugosidad: 0.55 });
+  const pieza = (g, m, q, fino = 2) => S.pieza(g, m, { en: q, zona, choca: false, fino });
+  pieza(caja(W + 0.05, H + 0.05, 0.035, 0.012), M.deriva, e); pieza(mover(new THREE.PlaneGeometry(W, H), { z: 0.021 }), papel, e, 9);
+  pieza(unir(tubo([V(0, 0, -0.058), V(0.006, y * 0.5, -0.062), V(0, y + 0.1, -0.056)], (t) => 0.034 - 0.008 * t, 8), mover(torno([[0.10, 0], [0.085, 0.03], [0.045, 0.045]], 14, { tapas: false }), { z: -0.058 })), M.deriva, { x: sitio.x, y: sitio.y || 0, z: sitio.z, ry: sitio.ry || 0 });
+}

@@ -222,8 +222,14 @@ export function deformar(g, f) {
   c.boundingBox = c.boundingSphere = null; return c;
 }
 
+/** Una lente sobre cualquier superficie: `f(x, y)` da el punto, con x e y dentro del círculo de radio 1. Los puntos van repartidos, sin una aguja en el centro que brille como un cristal rajado. */
+export function lente(f, paso = 0.27) {
+  const g = gota(1.35, paso), p = g.attributes.position.array, q = g.attributes.normal.array, E = 1.01 / Math.sin(1.35), e = 0.02, A = V(), B = V(); for (let i = 0; i < p.length; i += 3) { const x = p[i] * E, y = p[i + 2] * E, c = f(x, y); A.copy(f(x, y + e)).sub(f(x, y - e)).cross(B.copy(f(x + e, y)).sub(f(x - e, y))).normalize(); p[i] = c.x; p[i + 1] = c.y; p[i + 2] = c.z; q[i] = A.x; q[i + 1] = A.y; q[i + 2] = A.z; }
+  return derecha(g);
+}
+
 /**
- * Piel de revolución con agujeros redondos. `perfil` [[radio, y], …] de abajo arriba; `huecos` [{ az, y, r, alto }]: centro (a esa altura) y radios medidos sobre la piel; `holgura` (1,1) abre la malla un poco más de la cuenta, para que el aro tape sus esquinas.
+ * Piel de revolución con agujeros redondos. `perfil` [[radio, y], …] de abajo arriba; `huecos` [{ az, y, r, alto }]: centro (a esa altura) y radios medidos sobre la piel.
  * Devuelve { geo, punto(az, s), cercos }: cada cerco trae los puntos de su borde y `vidrio(bulto)`, la lente que lo tapa. `dentro`: la cara buena mira al eje.
  */
 export function cascara(perfil, { n = 64, paso = 0.35, huecos = [], dentro = false } = {}) {
@@ -237,7 +243,7 @@ export function cascara(perfil, { n = 64, paso = 0.35, huecos = [], dentro = fal
   const corte = (x, y, z) => { const a = Math.atan2(z, x), s = deY(y); let d = 1e3; for (const h of H) { const u = dif(a, h.az) * h.r0 / h.ra, v = (s - h.s0) / h.rb; d = Math.min(d, (Math.hypot(u, v) - 1) * Math.min(h.ra, h.rb)); } return d; }, menor = Math.min(1e3, ...H.map((h) => Math.min(h.ra, h.rb)));
   const sobre = (h, t, ro, sube = 0) => { const a = h.az + Math.cos(t) * ro * h.ra / h.r0, s = h.s0 + Math.sin(t) * ro * h.rb; return punto(a, s).addScaledVector(normal(a, s), sube); };
   let geo = derecha(b.geo()); if (H.length) geo = recorta(afina(geo, Math.min(0.28, menor * 0.4), corte), corte, 0, 9);
-  return { geo, punto, normal, deY, cercos: H.map((h) => ({ ...h, centro: punto(h.az, h.s0), normal: normal(h.az, h.s0), borde: (k = 24, ro = 1, sube = 0) => Array.from({ length: k }, (_, i) => sobre(h, i / k * TAU, ro, sube)), vidrio: (bulto = 0.1, k = 20) => rejilla(k, 3, (u, v) => { const r = 0.02 + 0.98 * v; return sobre(h, u * TAU, r * 1.01, bulto * (1 - r * r)); }, { cierraU: true }) })) };
+  return { geo, punto, normal, deY, cercos: H.map((h) => ({ ...h, centro: punto(h.az, h.s0), normal: normal(h.az, h.s0), borde: (k = 24, ro = 1, sube = 0) => Array.from({ length: k }, (_, i) => sobre(h, i / k * TAU, ro, sube)), vidrio: (bulto = 0.1) => lente((x, y) => { const a = h.az + x * h.ra / h.r0, s = h.s0 + y * h.rb; return punto(a, s).addScaledVector(normal(a, s), bulto * (1 - Math.min(1, x * x + y * y))); }) })) };
 }
 
 /**

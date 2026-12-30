@@ -35,7 +35,7 @@ function macizo(J, az, x, a, b, ancho, s) { const MEZCLA = [['helecho', 'farol',
 
 /** Farolas: un tallo de latón que se dobla sobre el camino, con tres frutas que lucen. */
 function farolas(S, K, pon, az) {
-  const fruta = bola(0.15, 0.18, 0.15, 10, 6), caliz = torno([[0.02, 0.24], [0.05, 0.21], [0.14, 0.13], [0.165, 0.05], [0.13, 0.10], [0, 0.17]], 8, { pliegue: 1.4 }); let i = 0;
+  const fruta = bola(0.15, 0.18, 0.15, 10, 6), caliz = torno([[0, 0.17], [0.13, 0.10], [0.165, 0.05], [0.14, 0.13], [0.05, 0.21], [0.02, 0.24]], 8, { pliegue: 1.4 }); let i = 0;
   for (let z = -13; z > TUBO.z1 + 3; z -= 9.5, i++) { const s = i % 2 ? 1 : -1, x = s * (BORDE + 0.62), pie = V(x, 0.3, z), c = curva([pie, V(x + s * 0.10, 1.5, z), V(x - s * 0.15, 2.9, z), V(x - s * 0.85, 3.45, z), V(x - s * 1.35, 3.18, z)], 18); pon(tubo(c, (t) => 0.062 - 0.034 * t + 0.006 * Math.sin(t * 60), 7), M.laton, null, { fino: 1.5 }); pon(torno([[0.20, 0], [0.18, 0.06], [0.09, 0.14], [0.07, 0.34], [0.10, 0.37], [0.065, 0.42]], 10), M.latonViejo, pie, { fino: 2 });
     for (const [k, dz, dy] of [[0.99, 0, -0.30], [0.86, 0.30, -0.42], [0.84, -0.32, -0.26]]) { const p = c[Math.round(k * 18)], q = V(p.x, p.y + dy, p.z + dz); pon(tubo([p, V((p.x + q.x) / 2, p.y + 0.02, (p.z + q.z) / 2), V(q.x, q.y + 0.2, q.z)], 0.014, 5), M.laton, null, { fino: 2 }); pon(fruta, M.lampara, q, { sombra: false, fino: 2 }); pon(caliz, M.cardenillo, q, { fino: 2 }); K.brillos.push({ tipo: 'halo', x: q.x, y: q.y, z: q.z, tam: 0.75, color: '#ffc877', fuerza: 0.16 }); } S.luz({ x: x - s * 1.2, y: 2.62, z, color: CAL, fuerza: 5.2 * LUZ, alcance: 12, radio: 0.25 }); S.choque(torno([[0.14, 0], [0.14, 2.6]], 6), { en: pie }); }
 }
