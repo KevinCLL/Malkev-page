@@ -1,8 +1,9 @@
 // Piezas construidas del revés: con las caras mirando hacia dentro. Lo de fuera no se dibuja y se ve el fondo por dentro, con la luz cambiada; a primera vista parece una pieza rara, no un fallo.
 // Uso: node dev/del-reves.mjs mecedora.js rodeo.js … Parte cada pieza en trozos sueltos y mira el signo de su volumen. Los agujeros se tapan con un abanico antes de medir; un trozo solo se cuenta si esas tapas son una parte pequeña de él, así que una lámina suelta o el forro de una sala no salen.
+// Con ABIERTAS=1 salen además las cáscaras pequeñas muy abiertas (una pantalla de lámpara, un cuenco): ahí sí hay avisos falsos, y se miran con la foto delante.
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-const T = process.env.TALLER || '/tmp/taller'; process.env.MALKEVNIA_THREE ||= T + '/malkevnia-unificada/three';
+const ABIERTAS = !!process.env.ABIERTAS, T = process.env.TALLER || '/tmp/taller'; process.env.MALKEVNIA_THREE ||= T + '/malkevnia-unificada/three';
 await import(T + '/modulos/historia/horno/tres.mjs'); const { crearS } = await import(T + '/modulos/historia/motor/sitio.js');
 for (const f of process.argv.slice(2)) {
   const m = await import(pathToFileURL(resolve(f)).href), { S, R } = crearS({ ficha: m.ficha }), sueltas = [], movil = S.movil; S.movil = (g, mt, op = {}) => { const r = movil(g, mt, op), l = Array.isArray(g) ? g : [[g, mt]]; r.updateMatrixWorld(true); for (const [geo, q] of l) sueltas.push({ geo, mt: q || {}, M: r.matrixWorld, zona: 'móvil ' + (op.id || (Array.isArray(g) && mt?.id) || r.nombre || '') }); return r; };
@@ -15,6 +16,6 @@ for (const f of process.argv.slice(2)) {
       let vol = 0, area = 0, tapa = 0; const suma = (A, B, C) => { const n = cruz(resta(B, A), resta(C, A)); vol += punto(resta(A, c), n) / 6; return Math.hypot(...n) / 2; }; for (const t of o.t) area += suma(...t.map(X));
       const sig = new Map(); for (const [k, v] of o.lados) if (v) { const [x, y] = k.split('_').map(Number), [a, b] = v > 0 ? [x, y] : [y, x]; if (!sig.has(a)) sig.set(a, []); sig.get(a).push(b); }
       for (const a0 of [...sig.keys()]) while (sig.get(a0)?.length) { const vuelta = [a0]; let a = a0; for (let k = 0; k < 9999; k++) { const l = sig.get(a); if (!l?.length) break; a = l.pop(); if (a === a0) break; vuelta.push(a); } const q = vuelta.map(i => de2.get(i)), m = [0, 1, 2].map(k => q.reduce((s, v) => s + v[k], 0) / q.length); for (let i = 0; i < q.length; i++) tapa += suma(m, q[(i + 1) % q.length], q[i]); }
-      if (vol < -1e-10 && tapa < area * .25) { mal++; const w = [0, 1, 2].map(k => p.M.elements[k] * c[0] + p.M.elements[4 + k] * c[1] + p.M.elements[8 + k] * c[2] + p.M.elements[12 + k]); sale.push([area, `${todas.indexOf(p)} ${p.zona} ${p.mt.tipo} ${p.mt.color} ${o.n}t ${(area * 1e4).toFixed(0)} cm² tapas ${(tapa / area * 100).toFixed(0)}% en ${w.map(v => v.toFixed(2)).join(' ')}`]); } } }
+      if (vol < -1e-10 && (tapa < area * .25 || ABIERTAS && tapa < area * .92 && area < 1)) { mal++; const w = [0, 1, 2].map(k => p.M.elements[k] * c[0] + p.M.elements[4 + k] * c[1] + p.M.elements[8 + k] * c[2] + p.M.elements[12 + k]); sale.push([area, `${todas.indexOf(p)} ${p.zona} ${p.mt.tipo} ${p.mt.color} ${o.n}t ${(area * 1e4).toFixed(0)} cm² tapas ${(tapa / area * 100).toFixed(0)}% en ${w.map(v => v.toFixed(2)).join(' ')}`]); } } }
   sale.sort((a, b) => b[0] - a[0]); console.log(`${m.ficha.id}: ${R.obra.piezas.length} piezas y ${sueltas.length} de móviles, ${trozos} trozos, ${mal} del revés`); for (const [, t] of sale.slice(0, +process.env.LISTA || 40)) console.log('  ' + t);
 }
