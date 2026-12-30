@@ -302,9 +302,6 @@ export const capitulo = {
     }, { hecho: ella, en: yo });
 
     // 10 · una brújula de repuesto
-    // una brújula se mira desde arriba: en la mano se inclina hacia quien la coge, y la aguja va con ella
-    { const g = recuerdo.grupo, mundo = g.updateWorldMatrix, da = new THREE.Quaternion(), eje = new THREE.Vector3(1, 0, 0), puesto = new THREE.Quaternion(0, 0, 0, 0); let k = 0; S.cada(dt => { k = lim(k + dt * (recuerdo.enMano && M.capitan.quieto ? 2.6 : -3.4), 0, 1); });
-      g.updateWorldMatrix = function (x, y) { if (k > 0 && recuerdo.enMano && !g.quaternion.equals(puesto)) puesto.copy(g.quaternion.multiply(da.setFromAxisAngle(eje, 0.82 * suave(0, 1, k)))); return mundo.call(this, x, y); }; }
     await C.paso('recuerdo', async () => {
       const o = recuerdo, g = o.grupo; await C.cerca(sonda, 4.5, 30); await C.charla([['sonda', '¿Te doy una brújula? Tengo dos. Fallan igual.'], () => { const y = marcha.ry, a = Math.atan2(cap.pos.x - marcha.x, cap.pos.z - marcha.z); let q = null; for (const e of [0.5, -0.5, 0.9, -0.9, 1.5]) { const x = marcha.x + Math.sin(a + e) * 0.85, z = marcha.z + Math.cos(a + e) * 0.85; if (llano(x, z)) { q = punto(x, z); break; } } q ||= punto(marcha.x + Math.sin(y) * 0.8, marcha.z + Math.cos(y) * 0.8); g.position.set(q.x, q.y + 0.03, q.z); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true); g.visible = true; if (o.aguja) o.aguja.hacia = Math.atan2(-ORIENTE.x, -ORIENTE.z); son.golpe({ tipo: 'metal', en: g.position, fuerza: 0.22, hz: 1.8 }); C.aparte(() => C.anima(0.5, k => { g.position.y = q.y + 0.03 + 0.45 * (1 - k) * (1 - k); })); }]);
       C.rumbo('Coge la brújula de repuesto.'); C.pistas([[25, 'sputnik', 'Mrrp. «En la arena. Es lo que da vueltas y no es ella.»']]); await C.coge(o); C.recuerdo(); C.rumbo(null); C.pistas(null);
