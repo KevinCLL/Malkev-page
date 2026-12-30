@@ -21,6 +21,9 @@ export function crearGuion({ M, sitio, cap, partida, cosas = {}, medio = 'por la
   const ata = si => { charlas = Math.max(0, charlas + (si ? 1 : -1)); M.enCharla = charlas > 0; }, ocupado = () => hud.conversando || hud.abiertos.size > 0 || !!M.enMano || charlas > 0;
   const limpia = () => { vigias.clear(); for (const f of suelta.splice(0)) try { f(); } catch { /* ya no estaba */ } charlas = 0; M.enCharla = false; M.desvia = null; M.alDejar = null; plan = caminos = frente = miraAhora = null; onda = Promise.resolve(); hud.callar(); };
 
+  // la linterna, como se dejó: quien vuelve a un sitio de noche no tiene por qué buscarla a tientas. No cuenta la que apaga el motor al cambiar de sitio
+  const deLinterna = cap.n ? M.on('linterna', ({ si }) => { if (vive && mostrado && !!yo.linterna !== si) { yo.linterna = si; partida.guarda(); } }) : null;
+
   const C = {
     M, partida, hud, THREE, get cap() { return cap; }, estado: yo.estado, capitan: S.capitan, pos, vigila,
     get S() { return S; }, get sitio() { return sitio; }, get cosas() { return cosas; }, get puntos() { return sitio.puntos; }, get piezas() { return sitio.piezas; }, get sonda() { return cosas.sonda; }, get gato() { return cosas.gato; },
@@ -56,8 +59,9 @@ export function crearGuion({ M, sitio, cap, partida, cosas = {}, medio = 'por la
     /** Dentro de un paso, algo que se puede hacer en cualquier orden con otras cosas y que también se recuerda: `await C.todo([C.parte('norte', …), C.parte('sur', …)])`. Si ya estaba, `hecho(C)` lo deja puesto. */
     async parte(id, f, { hecho = null } = {}) { if (partida.hecho(cap.id, id)) { hecho?.(C); return false; } await firme(f(C)); partida.marca(cap.id, id); return true; },
     /** Levanta el telón. Lo hace el primer paso que no esté dado; solo hace falta llamarla si no hay pasos. */
-    async muestra(en = null) { if (mostrado) return; mostrado = true; if (en) C.coloca(en); await vivo(alMostrar?.(C)); },
-    coloca(p) { p = lugar(p); M.capitan.coloca(p.x, p.y ?? 0, p.z, p.yaw ?? M.capitan.yaw, p.pitch ?? 0); M.capitan.enSuelo = true; if (cosas.gato && cosas.gato.modo === 'sigue') { const y = p.yaw ?? M.capitan.yaw, g = { x: p.x + Math.sin(y + 0.5) * 0.9, y: p.y ?? 0, z: p.z + Math.cos(y + 0.5) * 0.9 }, s = S.sueloEn(g.x, g.y + 0.6, g.z, 1.6); if (s?.d !== undefined) g.y = g.y + 0.6 - s.d; else Object.assign(g, { x: p.x, z: p.z }); cosas.gato.en(g).sigue(true); } },
+    async muestra(en = null) { if (mostrado) return; mostrado = true; if (en) C.coloca(en); if (saltado && yo.linterna && !partida.fin(cap.id)) M.linterna(true, true); await vivo(alMostrar?.(C)); },
+    /** Pone al capitán en `p`: { x, y, z, yaw, pitch }, o con `mira` (una sonda, un punto, una función) en vez de los ángulos, para que lo que toca hacer quede delante. */
+    coloca(p) { p = lugar(p); let { yaw = M.capitan.yaw, pitch = 0 } = p; if (p.mira) { const q = lugar(p.mira), a = q.cara || pos(q), x = a.x - p.x, z = a.z - p.z; yaw = Math.atan2(-x, -z); pitch = Math.atan2(a.y - (p.y ?? 0) - 1.65, Math.hypot(x, z)) * 0.8; } M.capitan.coloca(p.x, p.y ?? 0, p.z, yaw, pitch); M.capitan.enSuelo = true; if (cosas.gato && cosas.gato.modo === 'sigue') { const y = yaw, g = { x: p.x + Math.sin(y + 0.5) * 0.9, y: p.y ?? 0, z: p.z + Math.cos(y + 0.5) * 0.9 }, s = S.sueloEn(g.x, g.y + 0.6, g.z, 1.6); if (s?.d !== undefined) g.y = g.y + 0.6 - s.d; else Object.assign(g, { x: p.x, z: p.z }); cosas.gato.en(g).sigue(true); } },
     /** Cuenta un trozo con la sonda, el título y el color de otro capítulo: así cuenta el cuarto de escucha las pistas y las vueltas. */
     async con(otro, f) { const antes = cap; cap = otro; try { return await vivo(f(C)); } finally { cap = antes; } },
     /** Algo que va por su cuenta mientras el capítulo sigue. */
@@ -99,7 +103,7 @@ export function crearGuion({ M, sitio, cap, partida, cosas = {}, medio = 'por la
     // ——— el ambiente ———
     musica: o => S.sonido.musica(o),
     /** Deja de existir: se va el sitio. */
-    muere() { if (!vive) return; vive = false; limpia(); if (M.guion === paso) M.guion = null; hud.rumbo('', null); },
+    muere() { if (!vive) return; vive = false; deLinterna?.(); limpia(); if (M.guion === paso) M.guion = null; hud.rumbo('', null); },
   };
   const ojos = V(), junto = V();
   function paso(dt, t) {

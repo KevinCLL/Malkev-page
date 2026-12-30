@@ -19,7 +19,7 @@ function crearVuelo(S, sonda, piezas) {
   const v = { manda: null, modo: 'ronda', agit: 0, llega: 0, sombra: -99, rebota: 0, quinta: 4, mira: 'mar', callada: false }; let th = psi - w * S.tiempo(), r = 9, y = L.y - 0.35, om = -w, dir = -1, fi = 0, q0 = 0, tAla = 0, susto = 0, parada = 0, anda = 0, lado = 0;
   v.susto = () => { susto = 2.8; sonda.gesto('susto'); };
   v.enSombra = () => { const c = S.capitan.pos, d = Math.hypot(c.x, c.z); if (c.y < H - 0.5 || d < 1.9) return false; const i = ((Math.atan2(c.x, c.z) - a0) % TAU + TAU) % TAU / PASO; return i < 5 && persianas[i | 0].k > 1.2; };
-  v.coloca = m => { v.manda = v.modo = m; const b = m === 'posada' ? centro(2) + 0.2 : centro(v.quinta) + 0.12; if (m === 'posada' || m === 'quinta') { th = b; r = TORRE.galeria - 0.08; y = H + 1.055; } };
+  v.coloca = m => { v.manda = v.modo = m; const b = m === 'posada' ? centro(2) + 0.2 : centro(v.quinta) + 0.12; if (m === 'posada' || m === 'quinta') { th = b; r = TORRE.galeria - 0.08; y = H + 1.055; p.set(Math.sin(th) * r, y, Math.cos(th) * r); } };
   const oscuro = () => { let i = 9, j = -1; for (const x of persianas) if (x.k > 1) { i = Math.min(i, x.i); j = Math.max(j, x.i); } return j - i < 2 ? null : [a0 + i * PASO, a0 + (j + 1) * PASO]; };
   const cruza = t => {
     if (piezas.deja(th) < 0.5) return; const i = ((Math.round((th - RUMBO) / (TAU / 4)) % 4) + 4) % 4, c = S.capitan.pos, dc = Math.hypot(c.x, c.z);
@@ -91,8 +91,17 @@ export const capitulo = {
     /** Una persiana que baja de golpe, lama a lama, o que sube a tirones de cinta. */
     const baja = async (i, seg = 1.15) => { const p = persianas[i], en = p.centro; p.meta = 2; let n = 0; S.sonido.golpe({ tipo: 'madera', en, fuerza: 0.35, hz: 1.6 }); await C.anima(seg, k => { const q = k < 0.72 ? Math.pow(k / 0.72, 1.7) : 1 + (k - 0.72) / 0.28; p.pon(q); const m = q * 15 | 0; if (m > n) { n = m; S.sonido.golpe({ tipo: 'madera', en, fuerza: 0.13 + 0.05 * Math.min(1, q), hz: 2.1 + (m % 3) * 0.17 }); } }, k => k); S.sonido.golpe({ tipo: 'metal', en, fuerza: 0.3, hz: 0.8 }); };
     const sube = async (i, seg = 1.5) => { const p = persianas[i], en = p.centro; p.meta = 0; let n = 0; await C.anima(seg, k => { const e = k * 4, t = (Math.floor(e) + Math.min(1, (e % 1) * 1.6)) / 4; p.pon(2 * (1 - (k >= 1 ? 1 : t))); const m = k * 13 | 0; if (m > n) { n = m; S.sonido.golpe({ tipo: 'madera', en, fuerza: 0.14, hz: 1.8 + (m % 2) * 0.2 }); } }, k => k); S.sonido.golpe({ tipo: 'metal', en, fuerza: 0.25, hz: 1.4 }); };
-    const dejo = i => { persianas[i].meta = 2; persianas[i].pon(2); }, balcon = (a, r = 2.45) => () => { const p = F.en(a, r, H + 0.05); return { x: p.x, y: p.y, z: p.z, yaw: a + Math.PI, pitch: -0.05 }; };
+    const dejo = i => { persianas[i].meta = 2; persianas[i].pon(2); }, /** En el balcón, mirando hacia fuera o a lo que se diga. */ balcon = (a, r = 2.45, mira = null) => () => { const p = F.en(a, r, H + 0.05); return { x: p.x, y: p.y, z: p.z, yaw: a + Math.PI, pitch: -0.05, mira }; }, /** Ante la primera cinta de la que aún hay que tirar. */ anteCinta = queda => { const p = persianas.find(queda) || persianas[4]; return balcon(centro(p.i) + 0.5, 2.5, p.punto)(); };
     C.usa({ id: 'vaso', en: puntos.vaso, texto: 'Mirar el vasito', radio: 2.4, tol: 0.6, async hacer(_, n) { if (luces.tope < 1) return C.aviso(n ? 'Sigue encendida. Tiene toda la paciencia del mundo.' : 'Un vasito con una luz dentro. Con tanta luz alrededor, apenas se nota.'); await C.radio(n ? [['vega', 'Dieciséis años encendida. Y los que le quedan.']] : [() => C.aviso('Lleva una etiqueta: 2010.059.'), 1.2, ['ada', 'Veintiocho de febrero de 2010. Es la primera anotación. Sigue encendida.']]); } });
+
+    /** Lo que se puede tocar por el camino, y que sigue ahí para quien vuelve otro día. */
+    const dedos = () => {
+      const D = [['Ni una mota.', ['pulcro', '¡Bip! ¿Ni una? ¡Imposible! ¡Pruebe más arriba!']], ['Ni una mota. Otra vez.', ['pulcro', '¡Dos sitios! ¡Cero motas! ¡Eso no lo hace el viento!']], ['El dedo sale más limpio de lo que entró.', ['pulcro', '…¡Bip! ¡Quiero conocer a quien sea!']]], van = C.estado.dedos ||= [];
+      puntos.dedo.forEach((p, i) => { if (van.includes(i)) return; const u = C.usa({ id: 'dedo' + i, en: p, texto: 'Pasar el dedo', radio: 1.7, tol: 0.34, hacer() { u.activo = false; const [a, b] = D[van.length]; van.push(i); C.guarda(); S.sonido.ruido({ hz: 2600, a: 3800, q: 5, dura: 0.22, fuerza: 0.06, en: p }); C.aviso(a); C.aparte(() => C.radio([0.5, b])); } }); });
+    }, enLaSala = () => {
+      C.cosas.humedo = C.usa({ id: 'pano', en: puntos.pano, texto: 'Mirar el paño', radio: 1.7, tol: 0.4, cuando: () => !C.estado.pano, hacer(_, n) { C.aviso(n ? 'Sigue húmedo.' : 'Un paño doblado en cuatro. Está húmedo.'); if (!n) C.aparte(() => C.radio([1, ['pulcro', '¡Bip! ¿De qué marca es ese paño?']])); } });
+      C.usa({ id: 'apagar', en: { x: 0, y: H + 0.62, z: 0 }, texto: 'Buscar cómo apagarlo', radio: 1.95, tol: 0.42, atraves: true, cuando: () => Math.hypot(S.capitan.pos.x, S.capitan.pos.z) < 1.98, async hacer(_, n) { S.sonido.golpe({ tipo: 'metal', fuerza: 0.4, en: { x: 0, y: H + 0.6, z: 0 } }); await C.radio([n ? ['vega', 'No tiene interruptor. Nunca le ha hecho falta.'] : ['tuerca', 'Ni se te ocurra. Hay gente por ahí que todavía no sabe que se ha perdido.']]); } });
+    };
 
     // 1 · el sendero, con dos haces dando vueltas por encima
     await C.paso('sendero', async () => {
@@ -108,20 +117,17 @@ export const capitulo = {
 
     // 2 · la escalera, encendida y limpia
     await C.paso('subida', async () => {
-      C.rumbo('Sube hasta la lámpara.'); const D = [['Ni una mota.', ['pulcro', '¡Bip! ¿Ni una? ¡Imposible! ¡Pruebe más arriba!']], ['Ni una mota. Otra vez.', ['pulcro', '¡Dos sitios! ¡Cero motas! ¡Eso no lo hace el viento!']], ['El dedo sale más limpio de lo que entró.', ['pulcro', '…¡Bip! ¡Quiero conocer a quien sea!']]]; let van = 0;
-      puntos.dedo.forEach((p, i) => { const u = C.usa({ id: 'dedo' + i, en: p, texto: 'Pasar el dedo', radio: 1.7, tol: 0.34, hacer() { u.activo = false; const [a, b] = D[van++]; S.sonido.ruido({ hz: 2600, a: 3800, q: 5, dura: 0.22, fuerza: 0.06, en: p }); C.aviso(a); C.aparte(() => C.radio([0.5, b])); } }); });
+      C.rumbo('Sube hasta la lámpara.'); dedos();
       C.deCamino([{ cerca: { x: 0, y: 0.5, z: 0 }, radio: 2.2, alto: 2, tras: 0.8, di: [['pulcro', '¡Bip! ¡Está dentro! ¡Pase el dedo por algo! ¡Por donde sea! ¡Y dígame!']] }, { cuando: () => S.capitan.pos.y > 7.4, di: [['ada', 'En este faro no falta ni una bombilla. En el otro no quedaba más que una.']] }]);
       await C.zona('sala');
-    }, { en: { x: 0.2, y: 0, z: 1.5, yaw: 0 } });
+    }, { hecho: dedos, en: { x: 0.2, y: 0, z: 1.5, yaw: 0 } });
 
     // 3 · a nueve metros, y no oye
     await C.paso('llamar', async () => {
       C.rumbo('Sal al balcón y llama a Polilla.'); C.deCamino([{ tras: 1, di: [['ada', 'Ahí va. A nueve metros, una vuelta por compás. Y al revés que la luz.']] }]); C.pistas([[35, 'vega', 'Falta un cristal. Por ahí se sale al balcón.']]);
-      C.cosas.humedo = C.usa({ id: 'pano', en: puntos.pano, texto: 'Mirar el paño', radio: 1.7, tol: 0.4, cuando: () => !C.estado.pano, hacer(_, n) { C.aviso(n ? 'Sigue húmedo.' : 'Un paño doblado en cuatro. Está húmedo.'); if (!n) C.aparte(() => C.radio([1, ['pulcro', '¡Bip! ¿De qué marca es ese paño?']])); } });
-      C.usa({ id: 'apagar', en: { x: 0, y: H + 0.62, z: 0 }, texto: 'Buscar cómo apagarlo', radio: 1.95, tol: 0.42, atraves: true, cuando: () => Math.hypot(S.capitan.pos.x, S.capitan.pos.z) < 1.98, async hacer(_, n) { S.sonido.golpe({ tipo: 'metal', fuerza: 0.4, en: { x: 0, y: H + 0.6, z: 0 } }); await C.radio([n ? ['vega', 'No tiene interruptor. Nunca le ha hecho falta.'] : ['tuerca', 'Ni se te ocurra. Hay gente por ahí que todavía no sabe que se ha perdido.']]); } });
-      const s = F.en(F.sale, TORRE.galeria - 0.08, H + 1.25); await C.toque({ id: 'llamar', en: s, texto: 'Llamar a Polilla', radio: 1.9, tol: 0.85, atraves: true, cuando: () => Math.hypot(S.capitan.pos.x, S.capitan.pos.z) > 1.75 }); C.rumbo(null);
+      enLaSala(); const s = F.en(F.sale, TORRE.galeria - 0.08, H + 1.25); await C.toque({ id: 'llamar', en: s, texto: 'Llamar a Polilla', radio: 1.9, tol: 0.85, atraves: true, cuando: () => Math.hypot(S.capitan.pos.x, S.capitan.pos.z) > 1.75 }); C.rumbo(null);
       await C.radio([['sonda', 'Luz.', alto], 0.8, ['tuerca', 'Con esa bombilla al lado, a ti ni te oye.'], ['vega', 'La grande no se apaga. Pero puede haber un sitio adonde no llegue.']]);
-    }, { en: () => { const p = F.en(F.sale + 0.5, 1.62, H + 0.05); return { x: p.x, y: p.y, z: p.z, yaw: F.sale + Math.PI }; } });
+    }, { hecho: enLaSala, en: () => { const p = F.en(F.sale - 0.35, 1.2, H + 0.05); return { x: p.x, y: p.y, z: p.z, mira: F.en(F.sale, 3.4, H + 1.3) }; } });
 
     // 4 · cinco persianas de cinta
     await C.paso('persianas', async () => {
@@ -133,7 +139,7 @@ export const capitulo = {
         if (n === 4) C.aparte(async () => { const v = vuelo.rebota; await C.hasta(() => vuelo.rebota > v); await C.radio([['sonda', '¿Luz?', alto], ['ada', 'Se da la vuelta al llegar a lo oscuro. Ochocientos ciclos y no sabía que hubiera.']], { siempre: false }); }); await baja(p.i);
       }, { hecho: () => dejo(p.i) }).then(di)));
       const g = F.en(centro(3), 2.52, H + 0.02); C.aparte(async () => { await gato.ve({ x: g.x, y: g.y, z: g.z }); gato.tumba(); await C.radio([['sputnik', 'Prrr. «Por fin alguien apaga el día.»']]); }); await C.espera(1.2);
-    }, { hecho: () => { persianas.forEach(p => dejo(p.i)); const g = F.en(centro(3), 2.52, H + 0.02); gato.en({ x: g.x, y: g.y, z: g.z, ry: centro(3) + 1.2 }); gato.sigue(false); gato.tumba(); }, en: balcon(centro(4), 2.5) });
+    }, { hecho: () => { persianas.forEach(p => dejo(p.i)); const g = F.en(centro(3), 2.52, H + 0.02); gato.en({ x: g.x, y: g.y, z: g.z, ry: centro(3) + 1.2 }); gato.sigue(false); gato.tumba(); }, en: () => anteCinta(p => !C.partida.hecho('polilla', 'cinta' + p.i)) });
 
     // 5 · en la sombra, la única luz es la que se lleve
     await C.paso('linterna', async () => {
@@ -159,7 +165,7 @@ export const capitulo = {
       });
       await C.hasta(() => farol.luz <= 0.101); u.activo = false; quita(); M._bajado = false; vuelo.agit = 0; await C.radio([['sonda', 'Casi. Nada. Luz.', cerca]]); C.rumbo('Apaga la mecha.');
       await C.toque({ id: 'mecha', en: farol.punto, texto: 'Apagar la mecha', radio: 1.9, tol: 0.5, atraves: true }); vuelo.manda = 'posada'; S.sonido.ruido({ hz: 700, a: 260, q: 0.7, dura: 0.5, fuerza: 0.1, en: farol.foco }); await C.anima(0.8, k => farol.pon(0.1 * (1 - k)));
-    }, { hecho: () => { farol.pon(0); vuelo.coloca('posada'); }, en: balcon(centro(2) + 0.55) });
+    }, { hecho: () => { farol.pon(0); vuelo.coloca('posada'); }, en: balcon(centro(2) + 0.55, 2.45, farol.punto) });
 
     // 7 · lo que la grande no dejaba ver
     await C.paso('cien', async () => {
@@ -167,7 +173,7 @@ export const capitulo = {
       await C.espera(1.1); { const c = S.capitan.pos, p = sonda.raiz.position, b = Math.atan2(p.x - c.x, p.z - c.z), f = Math.hypot(p.x - c.x, p.z - c.z) < 1.6 ? b + lim(giro(centro(2) - b), -0.52, 0.52) : centro(2); C.aparte(() => C.mira({ x: c.x + Math.sin(f) * 90, y: H - 6, z: c.z + Math.cos(f) * 90 }, 2.8)); } C.aparte(() => C.anima(4, k => { luces.tope = 0.1 + 0.9 * k; })); let n = 0; const E = [523.3, 587.3, 698.5, 784, 880, 1046.5, 1174.7, 1318.5, 1568];
       C.aparte(() => C.radio([4.6, ['sonda', 'Ah.', cerca]])); await C.anima(13, k => { luces.salen = Math.max(1 / B, k); const m = k * B | 0; if (m > n) { if (m % 3 === 0) { const p = luces.lista[luces.orden[Math.min(B, m) - 1]], d = Math.hypot(p.x, p.z), q = 6 / Math.max(d, 6); S.sonido.campana({ hz: E[(m * 5) % 9], dura: 2.2, fuerza: 0.02 + 0.05 * q, en: { x: p.x * Math.min(1, 14 / d), y: 9, z: p.z * Math.min(1, 14 / d) }, alcance: 60 }); } n = m; } }, k => 0.5 * k * k + 0.5 * k);
       quita(); C.musica(noche); await C.radio([0.6, ['sonda', 'También hay esto.', cerca], 1.2, ['ada', ultimas], ['vega', `${Cien} luces pequeñas. Con la grande dada no se ven.`], 0.8, ['ada', `La bitácora tiene ${cien} anotaciones, capitán.`], 1.7, ['tuerca', 'Hmpf. Alguien te lee.'], 2.2]);
-    }, { hecho: () => { luces.tope = 1; luces.salen = 1; }, en: balcon(centro(2) + 0.55) });
+    }, { hecho: () => { luces.tope = 1; luces.salen = 1; viento.fuerza(0.12, 0.1); zumba.fuerza(0.12, 0.1); rueda.fuerza(0.04, 0.1); }, en: balcon(centro(2) + 0.55) });
 
     // 8 · lo que lleva dentro
     await C.paso('tapa', async () => {
@@ -177,7 +183,7 @@ export const capitulo = {
       await C.charla([['sonda', ['¿Dormir? ¿Gratis? ¿Cualquiera?', 'Nada. Nada. Nada.', '¿Y se aprende? ¿Así? Ah.'][r], { gesto: r === 1 ? 'si' : 'duda' }], ['sputnik', ['Mrrp. «Se me da bien. Pregunta por ahí.»', 'Mrrp. «Lleva su tiempo hacerlo así de bien.»', 'Mrrp. «Mil horas al año. Y no doy clases.»'][r]], ['sonda', 'Quiero. Un poco. De eso.'], ['sonda', 'Espalda. Tapa. Mira.', { gesto: 'si' }]]);
       vuelo.mira = 'mar'; await C.espera(1.1); const p = sonda.raiz.position; await C.toque({ id: 'tapa', en: { x: p.x * 0.96, y: p.y + 0.34, z: p.z * 0.96 }, texto: 'Abrir la tapa', radio: 2.2, tol: 0.7, atraves: true }); S.sonido.golpe({ tipo: 'metal', en: p, fuerza: 0.3, hz: 2 }); await C.anima(0.8, k => { sonda.tapa = k; }); await C.espera(0.7); await C.pliegue(); C.aparte(() => C.anima(0.6, k => { sonda.tapa = 1 - k; })); vuelo.mira = 'capitan';
       await C.charla([['tuerca', 'Mil años apagando la del pasillo y resulta que no era un descuido.'], 0.8, ['sonda', 'Dada. A propósito. Para alguien.'], ['vega', 'Para el que venga. No hace falta saber quién.'], ['sonda', 'Pues entonces. Que vuelva. La grande.', { gesto: 'si' }]]);
-    }, { en: balcon(centro(2) + 0.55) });
+    }, { en: balcon(centro(2) + 0.85, 2.45, sonda) });
 
     // 9 · cuatro para los demás y una para ella
     await C.paso('subir', async () => {
@@ -185,14 +191,14 @@ export const capitulo = {
       persianas.forEach(p => { if (!sub.includes(p.i)) { const u = C.usa({ id: 'cinta' + p.i, en: cinta(p.i), texto: 'Subir la persiana', radio: 1.7, tol: 0.42, atraves: true, mantener: 0.9, cuando: () => sub.length < 4 && p.meta === 2, async hacer() { u.activo = false; sub.push(p.i); C.guarda(); di(); if (sub.length === 1) C.aparte(() => C.radio([1.6, ['ada', 'Las pequeñas siguen ahí. Solo hay que saber que están.']])); await sube(p.i); } }); } });
       await C.hasta(() => sub.length >= 4 && persianas.filter(p => p.k < 0.01).length >= 4); C.rumbo(null); vuelo.quinta = e.quinta = [0, 1, 2, 3, 4].find(i => !sub.includes(i)); vuelo.manda = 'quinta'; C.guarda(); await C.hasta(() => vuelo.llega > 0.6); vuelo.mira = 'capitan';
       await C.radio([['sonda', 'Esa. Déjala. Esa.', cerca], 0.5, ['vega', 'Un trozo de noche, a la medida.'], ['vega', 'Desde hoy el faro de Lumen guiña. Lo pondré en la carta.']]);
-    }, { hecho: () => { const q = C.estado.quinta ?? 4; persianas.forEach(p => { p.meta = p.i === q ? 2 : 0; p.pon(p.meta); }); vuelo.quinta = q; vuelo.coloca('quinta'); }, en: balcon(centro(2)) });
+    }, { hecho: () => { const q = C.estado.quinta ?? 4; persianas.forEach(p => { p.meta = p.i === q ? 2 : 0; p.pon(p.meta); }); vuelo.quinta = q; vuelo.coloca('quinta'); }, en: () => anteCinta(p => !C.estado.subidas?.includes(p.i)) });
 
     // 10 · un ojo de papel
     await C.paso('ojo', async () => {
       vuelo.manda = 'quinta'; vuelo.mira = 'capitan'; const a = centro(vuelo.quinta) + 0.12, s = F.en(a, 2.72, 0), d = F.en(a - 0.17, 2.87, H + 1.058), o = C.cosas.recuerdo; await C.cerca(sonda, 2.4, 2.4); await C.charla([['sonda', 'Ojo. De papel. Toma.', { gesto: 'si' }]]); o.grupo.position.set(s.x, H + 1.62, s.z); o.grupo.visible = true; S.sonido.golpe({ tipo: 'tela', en: s, fuerza: 0.25, hz: 2.2 });
       await C.anima(2.2, k => { const e = k * k * (3 - 2 * k), v = 1 - k; o.grupo.position.set(s.x + (d.x - s.x) * e + Math.sin(k * 11) * 0.07 * v, H + 1.62 + (d.y - H - 1.62) * e, s.z + (d.z - s.z) * e + Math.cos(k * 8) * 0.07 * v); o.grupo.rotation.z = Math.sin(k * 11) * 0.5 * v; }, k => k); C.rumbo('Coge el ojo de papel.'); C.pistas([[30, 'sputnik', 'Mrrp. «En la barandilla. Te está mirando. A mí también, y no me importa.»']]); await C.coge(o); C.recuerdo(); C.rumbo(null);
       await C.charla([['sonda', 'Tengo más. Pinto rápido.'], ['ada', 'Le quedan tres. Dice que ve de sobra.'], ['sonda', 'Luz. Luz. Nada.', { gesto: 'saludo' }]]); vuelo.mira = 'mar'; vuelo.manda = 'alterna'; gato.enPie(); gato.sigue(true);
-    }, { hecho: () => { vuelo.quinta = C.estado.quinta ?? 4; vuelo.manda = 'alterna'; gato.enPie(); gato.sigue(true); }, en: balcon(centro(2)) });
+    }, { hecho: () => { vuelo.quinta = C.estado.quinta ?? 4; vuelo.manda = 'alterna'; gato.enPie(); gato.sigue(true); }, en: () => balcon(centro(C.estado.quinta ?? 4) - 0.55, 2.45, sonda)() });
     if (C.cosas.humedo) C.cosas.humedo.activo = false; if (C.estado.pano) piezas.suyo.visible = true; else C.usa({ id: 'dejar', en: puntos.pano, texto: 'Dejar el paño de Pulcro', radio: 1.8, tol: 0.42, cuando: () => !C.estado.pano, hacer() { C.estado.pano = true; C.guarda(); piezas.suyo.visible = true; S.sonido.golpe({ tipo: 'tela', en: puntos.pano, fuerza: 0.4 }); C.aviso('Encima del otro. Doblado en cuatro.'); C.aparte(() => C.radio([1, ['pulcro', '¡Bip! ¿En cuatro exactos?']])); } });
     C.rumbo('Vuelve a la Libélula cuando quieras.');
   },

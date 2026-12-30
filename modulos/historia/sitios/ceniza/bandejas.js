@@ -80,7 +80,8 @@ export function crearBandejas(S, { suelo, alto, solEn, marcha, alumbra, diana = 
     b.hor.position.copy(b.C); b.hor.quaternion.setFromAxisAngle(ARRIBA, b.yaw); b.pie.position.set(b.C.x, suelo0, b.C.z); b.pie.scale.set(0.55 + 0.45 * H, H, 0.55 + 0.45 * H); b.manilla.position.set(b.C.x, suelo0 + H * 0.45, b.C.z); b.manilla.updateMatrixWorld();
     const u = b.mat.uniforms; u.uEjeX.value.set(1, 0, 0).applyQuaternion(q); u.uEjeY.value.copy(b.y); u.uEjeZ.value.copy(b.n);
   }
-  const guarda = () => { E.quedan = B.quedan; E.bandejas = lista.map(b => b.puesta ? [...b.C.toArray(), ...b.n.toArray()].map(v => +v.toFixed(4)) : 0); S.guardar(); };
+  let reloj = 0; const dicha = V3();   // la que se está girando se guarda cada segundo, si se ha movido: quien lo deja con ella en la mano la encuentra como estaba
+  const guarda = () => { reloj = 0; if (B.sujeta) dicha.copy(B.sujeta.n); E.quedan = B.quedan; E.bandejas = lista.map(b => b.puesta ? [...b.C.toArray(), ...b.n.toArray()].map(v => +v.toFixed(4)) : 0); S.guardar(); };
 
   // ——— plantar y recoger ———
   const cuesta = (x, z, p = 0.4) => Math.hypot(alto(x + p, z) - alto(x - p, z), alto(x, z + p) - alto(x, z - p)) / (2 * p); let madre = null;
@@ -139,7 +140,7 @@ export function crearBandejas(S, { suelo, alto, solEn, marcha, alumbra, diana = 
 
   // ——— cada fotograma ———
   B.actualizar = dt => {
-    if (B.sujeta) apunta(B.sujeta, dt); if ((vez -= dt) <= 0) { vez = 0.06; cand = hueco(); } if (cand) { tmp.copy(S.camara.position).addScaledVector(S.capitan.mira, 1.6); sitio.position.copy(tmp); sitio.updateMatrixWorld(); } else sitio.position.set(0, -60, 0); B.cand = cand;
+    if (B.sujeta) { apunta(B.sujeta, dt); if ((reloj += dt) > 1 && dicha.distanceTo(B.sujeta.n) > 1e-3) guarda(); } if ((vez -= dt) <= 0) { vez = 0.06; cand = hueco(); } if (cand) { tmp.copy(S.camara.position).addScaledVector(S.capitan.mira, 1.6); sitio.position.copy(tmp); sitio.updateMatrixWorld(); } else sitio.position.set(0, -60, 0); B.cand = cand;
     for (const b of lista) { if (!b.puesta) continue; if (B.sujeta === b || b.k < 1) { b.k = 1; pon(b); } if (--b.vez <= 0) { b.vez = 9; alumbra(b.C, b.mat.uniforms.uCubo.value, b.dirAmb); }
       if (!S.capitan.sentado) { const p = S.capitan.pos, x = p.x - b.C.x, z = p.z - b.C.z, l = Math.hypot(x, z); if (l < 0.55 && l > 1e-3 && Math.abs(p.y - b.C.y + 1) < 1.8) { const k = (0.55 - l) * (1 - Math.exp(-dt * 14)) / l; p.x += x * k; p.z += z * k; } } }
     reparte();

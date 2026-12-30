@@ -14,6 +14,8 @@ export function crearVistas(S, { andares, giro, puntos, suelo, cielo, espejo, ma
   const lista = SITIOS.map(([id, de, d, mira, fase]) => ({ id, en: puntos[de].clone().add(V3(...d)), mira: V3(...mira), fase })).map(v => { andares.posa(v.en); const up = andares.verticalEn(v.en); return { ...v, up, dir: v.mira.clone().sub(v.en).addScaledVector(up, -v.mira.clone().sub(v.en).dot(up)).normalize(), k: 0, visto: 0, hecha: false, on: false, pintada: false, brillo: 0 }; });
   const V = { lista, actual: null, libre: false, de: id => lista.find(v => v.id === id), pon(id, si = true) { const v = V.de(id); v.on = si; return v; }, apaga() { for (const v of lista) v.on = false; }, prisa: 1, pase: 0 };
   let t = 0, pase = -1, giros = 0; const seg = 46;
+  /** La charca, ya sin escarcha: como se queda cuando se ha mirado. */
+  V.aclara = () => { const p = V.de('charca').en; m.uClaro.value.set(p.x, p.y, p.z, 26); };
   /** La Malkevnia cruza por delante de la cresta, de izquierda a derecha: viene por dentro de la sombra, con las luces puestas, y sale al sol. */
   V.pasa = () => { pase = 0; const v = V.de('cresta'), lado = b.crossVectors(v.dir, v.up).normalize(), c = v.en.clone().addScaledVector(v.dir, 122).addScaledVector(v.up, 20); p0.copy(c).addScaledVector(lado, -165).addScaledVector(v.up, -9); p1.copy(c).addScaledVector(lado, 165).addScaledVector(v.up, 38); };
   V.paso = dt => {

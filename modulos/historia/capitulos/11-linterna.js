@@ -159,7 +159,7 @@ async function fuera(C, pasa) {
       const taller = () => { const g = grados(cap.pos); return dentroDe(cap.pos) && g > TALLER[0] && g < TALLER[1]; };
       // qué falta, y la ayuda que toca: los segundos cuentan desde que cambia lo que falta, no desde que se entró
       const QUE = {
-        punta: ['Coge la punta del cable.', [[40, 'tuerca', 'A la izquierda, entrando. Es un enchufe rojo con ganas.']]],
+        punta: ['Coge la punta del cable.', [[40, () => C.radio([['tuerca', carrete.tramo ? 'Cuelga del último arco. Es un enchufe rojo con ganas.' : 'A la izquierda, entrando. Es un enchufe rojo con ganas.']])]]],
         arco: ['Cuelga el cable en el siguiente arco.', [[50, 'tuerca', 'Cada arco tiene su gancho, arriba.'], [110, 'vega', 'La vuelta es siempre hacia el mismo lado. Sigue a Sputnik.']]],
         proa: ['Enchufa el cable en la proa.', [[45, 'tuerca', 'El enchufe de la proa está en la pared, pasada la escotilla.']]],
         mira: ['Mira en el segundo cajón.', [[30, 'ada', 'El segundo empezando por arriba. O por el medio. Son tres.']]],

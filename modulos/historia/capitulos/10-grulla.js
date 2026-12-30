@@ -7,7 +7,7 @@ import { crearCompania, partesDelLapiz } from '../sitios/reves/compania.js';
 import { HUECO } from '../sitios/reves/dibujos.js';
 
 const HZ = [1318.5, 1046.5, 880], { margen, bosque, mesa, pie, oreja, pico } = PANEL, V = (THREE, ...a) => new THREE.Vector3(...a);
-const NOCHE = { raiz: 110, compas: 14.6, brillo: 560, fuerza: 0.34, densidad: 0.75, acordes: [[-12, 0, 7, 15], [-16, -4, 3, 12], [-9, 3, 7, 10], [-14, -2, 5, 10]] }, DIA = { ...NOCHE, brillo: 900, fuerza: 0.42, densidad: 1.25, acordes: [[-12, 0, 7, 16], [-7, 5, 9, 12], [-3, 4, 12, 16], [-5, 7, 11, 14]] };
+const NOCHE = { raiz: 110, compas: 14.6, brillo: 560, fuerza: 0.34, densidad: 0.75, acordes: [[-12, 0, 7, 15], [-16, -4, 3, 12], [-9, 3, 7, 10], [-14, -2, 5, 10]] }, DIA = { ...NOCHE, brillo: 900, fuerza: 0.42, densidad: 1.25, acordes: [[-12, 0, 7, 16], [-7, 5, 9, 12], [-3, 4, 12, 16], [-5, 7, 11, 14]] }, TARDE = { ...DIA, brillo: 700, densidad: 0.8 }, PLIEGA = { ...DIA, densidad: 1.5, fuerza: 0.5 };
 
 export const capitulo = {
   id: 'grulla', n: 10, titulo: 'La otra cara', sonda: 'grulla', recuerdo: 'grulla',
@@ -134,7 +134,7 @@ export const capitulo = {
       await C.charla([['sonda', ['Los dos. Entonces ya eres medio papel.', 'Es la forma correcta. La otra es caerse.', 'El gato ha venido por el canto. Los gatos saben mucho de cantos.'][r]], ['sonda', 'Asómate. Desde abajo no se entendía.', { gesto: 'duda' }]]);
       sonda.raiz.userData.choca = false; C.rumbo('Asómate al borde y mira hacia abajo.'); C.pistas([[14, 'sonda', 'Hacia abajo. Por donde has venido.']]); let t = 0, haz = false; const borde = en(pico, 1, 247.4, 0);
       await C.hasta(dt => { hueco(centro); if (asoma()) { t += dt; if (t > 26) { t = 0; haz = true; } } return haz || (asoma() && mira(centro, 0.74)); }); C.rumbo(null); C.pistas(null); if (haz) await C.mira(hueco(centro), 1.4); void borde;
-      C.musica({ ...DIA, brillo: 700, densidad: 0.8 }); const todos = lapiz.acaba(6.5); sonda.mirar(hueco(centro)); await C.vivo(todos); await C.espera(1.3);
+      C.musica(TARDE); const todos = lapiz.acaba(6.5); sonda.mirar(hueco(centro)); await C.vivo(todos); await C.espera(1.3);
       await C.charla([
         ['vega', 'Veinte metros cada una. Por eso desde abajo eran rayas.'], ['sonda', 'De memoria. A Errante la he borrado seis veces. No se está quieta.'], 0.5, ['ada', 'Cuento doce.'], 1.3, ['sonda', 'Alguien tenía que sujetar el lápiz.'],
         ['sonda', 'Se dibuja desde aquí. Guiñas un ojo y la hoja entera cabe en la punta.', { gesto: 'si' }],
@@ -162,7 +162,7 @@ export const capitulo = {
       await C.charla([1.8, ['sonda', 'Estoy ahí.', { mira: hueco(V(THREE)) }], 1.5, ['sonda', 'Por un lado, era un hueco.', { mira: hueco(V(THREE)) }], ['sonda', 'Por el otro, era mi sitio.'], 1, ['ada', 'Trece.'], ['sonda', 'Entonces sobra una palabra. ¿Me dejas el lápiz?', { gesto: 'si' }]], { mira: false });
       co.lapiz.en = 'pico'; sonda.mirar(rotulo(centro)); await C.espera(0.9); if (!mira(rotulo(centro), 0.96)) await C.mira(rotulo(centro), 1.6); co.lupa = 0.7; await C.espera(0.8); await co.escribe(D.trece[0], 1.7); await C.espera(0.5); await co.escribe(D.trece[1], 2.4); suena(HZ, 0.07, 0.42); await C.espera(1.5); co.lupa = 0; await C.espera(0.6);
       await C.charla([['ada', 'Esta sí la archivo. Por los dos lados.'], ['sputnik', 'Mau. «Catorce.»']]); sonda.raiz.userData.choca = undefined;
-    }, { hecho: () => { deja({ loma: 0.5 }); lapiz.hecho(); cumple(estado.pose); co.posa(pico, 4.7, 249.4); }, en: llega(pico, 5.2, 256, -0.42, -0.9) });
+    }, { hecho: () => { deja({ loma: 0.5 }); lapiz.hecho(); cumple(estado.pose); co.posa(pico, 4.7, 249.4); C.musica(TARDE); }, en: llega(pico, 5.2, 256, -0.42, -0.9) });
 
     // 6 · entre dos, como las sábanas
     const cede = () => Object.assign(J.puede, { cierra: false, baja: false, vuelta: false });
@@ -171,9 +171,9 @@ export const capitulo = {
       await C.charla([['sonda', 'Y ahora, abajo. Una hoja tan grande se dobla entre dos. Como las sábanas.'], ['ada', 'Por el doblez, supongo.'], ['sonda', 'Por el doblez. Pero hay que tirar de una esquina.', { gesto: 'si' }], ['ada', 'No miro. Avisadme cuando acabe.'], ['sonda', 'Tú, esa de ahí detrás. Yo bajo a por la de tu nave.']]);
       C.rumbo('Ve a la esquina de arriba. Grulla coge la de abajo.'); const P = { x: -2.2, s: 5.6 }; await co.vuela(z => J.punto(margen, P.x, P.s, GRUESO, z), { v: 25, alto: 9 }); co.descansa(); co.posa(margen, P.x, P.s);
       C.aparte(() => C.radio([['sonda', 'Ya la tengo. A la de tres. O a la de una.', medio('desde la otra punta')]])); J.puede.cierra = true; C.rumbo('Tira de la esquina.'); C.pistas([[25, 'tuerca', 'La punta de la hoja, detrás de ti. Se levanta sola.'], [60, 'vega', 'La esquina está en lo más alto de la hoja. Tira de ella.']]);
-      await C.hasta(() => J.cierre > 0.004 || J.cerrada); C.rumbo(null); C.pistas(null); C.musica({ ...DIA, densidad: 1.5, fuerza: 0.5 }); if (J.calma) C.aviso('Puedes andar por aquí arriba mientras baja.');
+      await C.hasta(() => J.cierre > 0.004 || J.cerrada); C.rumbo(null); C.pistas(null); C.musica(PLIEGA); if (J.calma) C.aviso('Puedes andar por aquí arriba mientras baja.');
       C.aparte(() => C.radio([1.6, ['tuerca', 'Un momento. ¿Eso baja encima de mi nave?'], ['sonda', 'Al lado. Lo he doblado muchas veces.', medio('desde la otra punta')], 0.8, ['vega', 'Saltar es doblar el mapa. Nunca lo había visto desde dentro.'], ['vega', 'Lo difícil es volver a plegarlo como estaba.']])); await C.hasta(() => J.cerrada); await C.espera(0.8);
-    }, { hecho: () => { deja({ cerrada: true }); co.posa(margen, -2.2, 5.6); }, en: llega(pico, 4.2, 253, -0.1, -1) });
+    }, { hecho: () => { deja({ cerrada: true }); co.posa(margen, -2.2, 5.6); C.musica(PLIEGA); }, en: llega(pico, 4.2, 253, -0.1, -1) });
 
     // 7 · lo que lleva doblado
     Object.assign(J.puede, { cierra: ya, abre: ya, baja: true, vuelta: true }); const p = sonda.raiz.position, junto = llega(margen, -4.4, 7.4, 0.78, -0.62);

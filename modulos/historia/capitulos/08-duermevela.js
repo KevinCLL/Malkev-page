@@ -179,7 +179,7 @@ export const capitulo = {
       await C.hasta(() => fuera() && dosel.visto > 3.4 && dosel.ve > 0.7); ya2 = true; est.dosel = 1; C.guarda(); plan(null); C.musica(CORTINAS); TRES.forEach((hz, i) => S.sonido.campana({ hz: hz / 2, dura: 3.4, fuerza: 0.05, retraso: i * 0.5, eco: 1 })); await C.espera(1.6);
       const r = await C.elige('ada', '¿Y bien? ¿Qué se ve?', ['Cortinas. De lluvia.', 'Una cama para un planeta.', 'Si lo miro, se va.'], { mira: false }); est.dosel = r + 1; C.aparte(() => C.vivo(sonda.encara(capi.pos, 1.2)));
       await C.charla([['ada', ['Cortinas de lluvia. Eso no estaba en la ficha.', 'Eso no sé cómo se pone en una ficha.', 'Pues no lo mires. Cuéntamelo.'][r]], ['sonda', 'No los borréis. El soñado me quedó… mejor.'], 0.5, ['ada', 'No los borro. Les pongo una nota. A lápiz: «Vistos con los ojos cerrados.»'], ['sonda', 'Precioso. Eso lo quiero en mi… almohada.', { gesto: 'salto' }]]);
-    }, { hecho: () => { dosel.k = 1; }, en: DELANTE });
+    }, { hecho: () => { dosel.k = 1; C.musica(CORTINAS); }, en: DELANTE });
 
     // 6 · lo que lleva detrás
     await C.paso('tapa', async () => {

@@ -115,7 +115,7 @@ export const capitulo = {
       C.rumbo('Espera a que la piedra se entere.'); C.musica({ ...menor, brillo: 640, fuerza: 0.4 }); let fuera = 0, dicho = false; C.vigila(dt => { if (C.enPaso !== 'espera' || tibia.k >= 1) return; fuera = tibia.con ? 0 : fuera + dt; const f = fuera > 3; if (f !== dicho) { dicho = f; C.rumbo(f ? 'La luz se ha ido de la piedra. Vuelve a apuntar.' : 'Espera a que la piedra se entere.'); } });
       C.aparte(() => C.radio([1.6, ['sonda', 'Eso es nuevo.'], 1.5, ...(E.usadas && E.usadas < 4 ? [['tuerca', `Con ${['', 'una', 'dos', 'tres'][E.usadas]}. Yo había metido ${['', 'tres', 'dos', 'una'][E.usadas]} de más. Por si acaso.`], ['sonda', 'Por si acaso. Qué bien dicho.']] : []), ['sonda', 'No la mires tan fijo. Se lo está pensando.'], 2.4, ['tuerca', 'Dieciséis años haciendo que las cosas vayan más deprisa. Es la primera vez que me piden lo contrario.'], ['sonda', 'Yo lo habría pedido antes. No sabía a quién.'], 1.2, ['tuerca', 'Hmpf.'], 2, () => S.capitan.sentado && C.radio([['sonda', 'Sentarse ayuda. A la piedra le da igual. A mí me ayuda.']])], { siempre: false }));
       await C.hasta(() => tibia.k >= 1); C.rumbo(null); await C.espera(1.2);
-    }, { hecho: () => tibia.pon(1), en: junto });
+    }, { hecho: () => { tibia.pon(1); if (!cambio) C.musica({ ...menor, brillo: 640, fuerza: 0.4 }); }, en: junto });
 
     // 7 · distinta
     const cima = puntos.tibia, gatoArriba = () => { gato.sigue(false); gato.en({ x: cima.x, y: cima.y, z: cima.z, ry: 1.9 }); gato.tumba(); };

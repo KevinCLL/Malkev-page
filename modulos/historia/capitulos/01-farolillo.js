@@ -47,7 +47,9 @@ export const capitulo = {
     const viento = S.sonido.fondo({ tipo: 'viento', fuerza: 0.25 }), eter = S.sonido.fondo({ tipo: 'faro', fuerza: 0, en: { x: 0, y: 4, z: 0 }, alcance: 24 });
     const tubo = (i, k) => { F.tubo[i].visible = k > 0; F.tubo[i].brillo = k; }, tercio = { bajo: 0, medio: 1, alto: 2 };
     /** Un tirador ya bajado: su tercio del tubo, encendido. */
-    const dado = id => { tir[id].pon(1); tubo(tercio[id], 1); C.estado.eter = Math.max(C.estado.eter || 0, tercio[id] + 1); S.luces.poner('eter', ['bajo', 'medio', 'alto'].filter(t => C.partida.hecho('farolillo', t)).length / 3, 0); };
+    const dado = id => { tir[id].pon(1); tubo(tercio[id], 1); C.estado.eter = Math.max(C.estado.eter || 0, tercio[id] + 1); const van = ['bajo', 'medio', 'alto'].filter(t => C.partida.hecho('farolillo', t)).length; S.luces.poner('eter', van / 3, 0); eter.fuerza(0.14 * van, 0.1); };
+    /** Desde que se tocan bien las campanas, la sala de la lámpara zumba. */
+    const zumba = () => S.sonido.fondo({ tipo: 'faro', fuerza: 0.5, en: { x: 0, y: F.lampara.y, z: 0 }, alcance: 16 });
     const escalon = (i, ya) => { const e = piezas.escalones[i]; e.g.brillo = 1; if (!ya) S.sonido.campana({ hz: HZ[(11 - i) % 3] / 2, dura: 1.1, fuerza: 0.05, en: e.p }); };
     const menor = { raiz: 110, compas: 14.6, brillo: 520, fuerza: 0.34, densidad: 0.7, acordes: [[-12, 0, 7, 15], [-16, -4, 3, 12], [-9, 3, 7, 10], [-14, -2, 5, 10]] }, mayor = { ...menor, brillo: 860, fuerza: 0.42, densidad: 1.2, acordes: [[-12, 0, 7, 16], [-7, 5, 9, 12], [-3, 4, 12, 16], [-5, 7, 11, 14]] };
     C.musica(C.partida.hecho('farolillo', 'luz') ? mayor : menor); sonda.mirar(null); gato.sigue(true);
@@ -113,7 +115,7 @@ export const capitulo = {
         () => { S.sonido.campana({ hz: HZ[0], dura: 2, fuerza: 0.1, en: piezas.campanas[0].punto }); }, 0.9, () => { S.sonido.campana({ hz: HZ[1], dura: 2, fuerza: 0.1, en: piezas.campanas[1].punto }); }, 0.9, () => { S.sonido.campana({ hz: HZ[2], dura: 2.4, fuerza: 0.1, en: piezas.campanas[2].punto }); }, 1.2,
         ['ada', 'Es la llamada de los faros: de la campana pequeña a la grande.'], ['sonda', 'Están ahí dentro. Toca tú. Yo te alumbro.', { gesto: 'si' }],
       ]);
-    }, { en: () => { const p = F.en(F.fin + 0.5, 1.2, H + 0.05); return { x: p.x, y: p.y, z: p.z, yaw: F.sale + Math.PI }; } });
+    }, { hecho: () => eter.fuerza(0.4, 0.1), en: () => { const p = F.en(F.fin + 0.5, 1.2, H + 0.05); return { x: p.x, y: p.y, z: p.z, mira: sonda }; } });
 
     // 5 · tres notas y un silencio
     await C.paso('luz', async () => {
@@ -124,7 +126,7 @@ export const capitulo = {
       } }));
       // en el silencio, la chispa va creciendo; si se toca algo, vuelve a empezar
       const crece = S.luzViva({ x: 0, y: L.y, z: 0, color: '#ffe2b0', fuerza: 0, alcance: 9 }); let zum = null;
-      await C.hasta(dt => { if (callado >= 0) { callado += dt; if (!zum) zum = S.sonido.fondo({ tipo: 'faro', fuerza: 0.5, en: { x: 0, y: L.y, z: 0 }, alcance: 16 }); } else if (zum) { zum.para(); zum = null; } const k = Math.max(0, callado) / 4.6; crece.fuerza += (k * k * 1.7 - crece.fuerza) * (1 - Math.exp(-dt * 5)); return callado >= 4.6; });
+      await C.hasta(dt => { if (callado >= 0) { callado += dt; zum ||= zumba(); } else if (zum) { zum.para(); zum = null; } const k = Math.max(0, callado) / 4.6; crece.fuerza += (k * k * 1.7 - crece.fuerza) * (1 - Math.exp(-dt * 5)); return callado >= 4.6; });
       usos.forEach(u => { u.activo = false; }); C.rumbo(null); C.pistas(null); const lejos = piezas.LEJOS;
       // la lámpara grande
       S.sonido.tono({ hz: 87.3, dura: 9, fuerza: 0.2, ataque: 1.4 }); for (let i = 0; i < 3; i++) S.sonido.campana({ hz: HZ[i], dura: 5, fuerza: 0.15, en: { x: 0, y: L.y, z: 0 }, retraso: i * 0.9 }); S.luces.poner('lampara', 1, 4.5); C.aparte(() => C.anima(4.5, k => { piezas.lampara.pon(k); crece.fuerza = 1.7 * (1 - k); })); C.musica(mayor); sonda.gesto('susto'); await C.espera(2.4);
@@ -132,7 +134,7 @@ export const capitulo = {
       C.aparte(async () => { for (let i = 0; i < lejos.length; i++) { S.sonido.campana({ hz: HZ[i % 3], dura: 4, fuerza: 0.05, alcance: 900 }); C.aparte(async () => { await C.anima(0.7, k => piezas.lejanas.pon(i, { k: 2.1 * k })); await C.anima(1.8, k => piezas.lejanas.pon(i, { k: 2.1 - 1.1 * k })); }); await C.espera(0.55 + (i % 3) * 0.3); } });
       await C.mira({ x: lejos[1].x, y: 26, z: lejos[1].z }, 2.6); await C.espera(2.6);
       await C.radio([['vega', 'Nueve faros. Contestan todos.']]);
-    }, { hecho: () => { S.luces.poner('lampara', 1, 0); piezas.lampara.pon(1); piezas.LEJOS.forEach((_, i) => piezas.lejanas.pon(i, { k: 1 })); }, en: () => { const p = F.en(F.fin + 1.0, 1.35, H + 0.05); return { x: p.x, y: p.y, z: p.z, yaw: F.sale + Math.PI }; } });
+    }, { hecho: () => { S.luces.poner('lampara', 1, 0); piezas.lampara.pon(1); piezas.LEJOS.forEach((_, i) => piezas.lejanas.pon(i, { k: 1 })); zumba(); }, en: () => { const p = F.en(F.fin + 1.0, 1.35, H + 0.05); return { x: p.x, y: p.y, z: p.z, mira: piezas.campanas[1].punto }; } });
 
     // 6 · una luz grande es para quien está lejos
     await C.paso('escalera', async () => {
@@ -144,7 +146,7 @@ export const capitulo = {
       const dice = { 71: 'Voy. Uno.', 57: 'Por dentro es redondo. Nadie me lo había dicho.', 39: 'Si te acercas, lo oscuro se aparta solo. Qué educado.', 21: 'Este escalón cruje. No. Soy yo.', 3: 'Setenta. Setenta y uno.' };
       await C.vivo(sonda.recorre(ruta, { v: 0.82, alPasar(i) { const j = 71 - (i - n0); if (i < n0 || j < 0) return; if (dice[j]) C.aparte(() => C.radio([['sonda', dice[j]]])); const e = piezas.escalones.findIndex(x => x.peldano === j); if (e >= 0) { escalon(e); S.luces.poner('escalera', ++van / 12, 0.7); } } }));
       sonda.raiz.userData.choca = true; await C.radio([['sonda', 'Y setenta y dos. Los conocía de oídas.', { gesto: 'salto' }]]);
-    }, { hecho: () => { piezas.escalones.forEach((_, i) => escalon(i, true)); S.luces.poner('escalera', 1, 0); const p = F.en(0.62, 1.3, 0); sonda.en({ x: p.x, y: 0, z: p.z, ry: 0.4 }); }, en: () => { const p = F.en(F.fin + 0.8, 1.3, H + 0.05); return { x: p.x, y: p.y, z: p.z, yaw: F.sale + Math.PI }; } });
+    }, { hecho: () => { piezas.escalones.forEach((_, i) => escalon(i, true)); S.luces.poner('escalera', 1, 0); const p = F.en(0.62, 1.3, 0); sonda.en({ x: p.x, y: 0, z: p.z, ry: 0.4 }); }, en: () => { const p = F.en(F.fin + 0.8, 1.3, H + 0.05); return { x: p.x, y: p.y, z: p.z, mira: sonda }; } });
 
     // 7 · lo que lleva dentro
     await C.paso('tapa', async () => {
@@ -152,7 +154,7 @@ export const capitulo = {
       await C.charla([['sonda', 'Mira cuántos escalones. Y todos con su sombra, tan recogida.'], ['sonda', 'Llevo un papel en la espalda desde que salí. No lo he leído. Ahí detrás está oscuro.'], ['sonda', '¿Me lo miras?']]); const c = S.capitan.pos, p = sonda.raiz.position; await C.vivo(sonda.encara({ x: 2 * p.x - c.x, y: 0, z: 2 * p.z - c.z }, 1.2));
       await C.toque({ id: 'tapa', en: { x: p.x, y: 0.42, z: p.z }, texto: 'Abrir la tapa', radio: 2, tol: 0.7 }); S.sonido.golpe({ tipo: 'metal', en: p, fuerza: 0.3, hz: 1.8 }); await C.anima(0.8, k => { sonda.tapa = k; }); await C.espera(0.7); await C.pliegue(); await C.vivo(sonda.encara(S.capitan.pos, 1)); C.aparte(() => C.anima(0.6, k => { sonda.tapa = 1 - k; }));
       await C.charla([['sonda', '¿Y se ha movido alguno?'], 0.6, ['vega', 'En el reactor llevamos una lámpara de faro. Y zarpamos el uno de enero.'], 1.2, ['sonda', '¿Eres tú el faro?', { gesto: 'susto' }], ['tuerca', 'Hmpf. A mí no me mires. Yo solo aprieto los tornillos.'], ['sonda', 'Pues avisé. Avisamos todas. Se ve que el aviso iba despacio.']]);
-    }, { en: { x: -0.3, y: 0, z: 1.55, yaw: -1.2 } });
+    }, { en: { x: -0.3, y: 0, z: 1.55, mira: sonda } });
 
     // 8 · la bombilla
     await C.paso('bombilla', async () => {
@@ -160,7 +162,7 @@ export const capitulo = {
       C.rumbo('Coge la bombilla. Está en el primer escalón.'); C.pistas([[40, 'sputnik', 'Mrrp. «En el escalón. La que brilla. Hay que decírtelo todo.»']]); await C.coge(C.cosas.recuerdo); C.recuerdo(); C.rumbo(null);
       for (let i = 0; i < 3; i++) S.sonido.campana({ hz: HZ[i], dura: 3, fuerza: 0.05, retraso: i * 0.9, alcance: 900 }); await C.espera(2.9);
       await C.charla([['sonda', 'A esta hora me llaman.'], ['sputnik', 'Mrrp. «¿Quién?»'], ['sonda', 'No sé. Yo contesto.', { gesto: 'saludo' }], ['sonda', 'Ya enciendo yo hasta que vuelvan.'], ['sonda', 'Y tú, cuidado con el segundo escalón. Es muy suyo.']]);
-    }, { hecho: () => { sonda.nueva = 1; }, en: { x: -0.3, y: 0, z: 1.55, yaw: -1.2 } });
+    }, { hecho: () => { sonda.nueva = 1; }, en: { x: -0.3, y: 0, z: 1.55, mira: sonda } });
     C.rumbo('Vuelve a la Libélula cuando quieras.'); void viento; void RE; void VENTANA;
   },
   /** Cuando se vuelve de visita. */

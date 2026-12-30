@@ -84,7 +84,7 @@ export const capitulo = {
   // ——— en el cometa ———
   async jugar(C) {
     const { S, M, sonda, gato, puntos, piezas, estado: E, cosas } = C, { andares: A, vistas: W, giro, geiseres: G } = piezas, { azul, cg, cs, vaga, brillo, clava, clavado } = cosas, [halo, charca, cresta, cola, alba] = W.lista, tactil = M.tactil, so = S.sonido, pos = S.capitan.pos, cap = M.capitan;
-    const contra = () => V3(0, -Math.sin(giro.fase), Math.cos(giro.fase)), aqui = (p, r) => p.distanceTo(pos) < r, hora = g => { giro.fase = g * RAD; giro.v = 0; }, tope = g => { giro.tope = g === null ? null : g * RAD; }, mirando = v => v.en.clone().addScaledVector(v.up, 1.65).addScaledVector(v.dir, 14), enCorro = v => () => A.pon(cap, v.en, mirando(v)), vuela = () => !cap.enSuelo && A.vuelo === 'chorro';
+    const contra = () => V3(0, -Math.sin(giro.fase), Math.cos(giro.fase)), aqui = (p, r) => p.distanceTo(pos) < r, hora = g => { giro.fase = g * RAD; giro.v = 0; }, tope = g => { giro.tope = g === null ? null : g * RAD; }, mirando = v => v.en.clone().addScaledVector(v.up, 1.65).addScaledVector(v.dir, 14), enCorro = v => () => A.pon(cap, v.en, mirando(v)), /** En el corro de `v`, y con Cometa Azul delante. */ conElla = v => () => A.pon(cap, v.en, sonda.cara), vuela = () => !cap.enSuelo && A.vuelo === 'chorro';
     /** Por la radio. `vale` se mira cuando a cada frase le toca: lo que ya no viene a cuento no se dice, y lo siguiente no espera. */
     const radio = (l, vale = null) => C.radio(l.map(x => !vale || typeof x === 'function' ? x : () => !vale() ? null : typeof x === 'number' ? C.espera(x) : C.decir(x[0], x[1], { espera: false, ...x[2] })));
     const M0 = { raiz: 110, compas: 14.6, brillo: 560, fuerza: 0.38, densidad: 0.5, acordes: [[-12, 0, 7, 15], [-16, 0, 8, 15], [-9, 7, 10, 15], [-14, 2, 5, 10]] }, M1 = { ...M0, brillo: 1050, fuerza: 0.5, densidad: 1.1 };
@@ -122,7 +122,7 @@ export const capitulo = {
       C.deCamino([de(llega(halo, 9), 0.4, [['vega', 'Un corro rayado en el hielo, con una flecha. Cabe alguien de pie.']], fuera), de(() => W.actual === halo, 0.8, [['vega', 'Así. Cuando no te mueves, el cielo corre.']], () => W.actual === halo && no())]);
       C.aparte(async () => { await C.hasta(() => W.actual === halo && giro.fase > -3 * RAD || halo.hecha); for (const g of pozos) { G.pon[g.id] = 1; await C.espera(0.6); } G.apagados = false; G.pon = {}; });   // sale el sol y los pozos se van encendiendo, uno detrás de otro
       await C.hasta(() => halo.hecha); nota(MI); await radio([1.8, ['sonda', '¿Lo ves? Corre, que se va. No. Espera. No se va.', RADIO], 2, ['ada', 'Hielo en el aire y el sol detrás. Veintidós grados, ni uno más.'], 1.2]);
-    }, { hecho: () => { hora(24); G.apagados = false; meta = charca.en; azul.pon(charca.en, { alto: 5 }); } }); cierra(halo);
+    }, { hecho: () => { hora(24); G.apagados = false; meta = charca.en; azul.pon(charca.en, { alto: 5 }); }, en: () => A.pon(cap, halo.en.clone().addScaledVector(halo.dir, -11), halo.en.clone().addScaledVector(halo.up, 5)) }); cierra(halo);
 
     // 3 · la charca
     await C.paso('charca', async () => {
@@ -130,7 +130,7 @@ export const capitulo = {
       tope(104); G.apagados = false; G.pon = {}; charca.on = true; guia(charca, () => vuela() ? null : lejos() ? 'Móntate en un géiser.' : 'Sigue la luz azul.'); busca(() => lejos() ? 'El géiser más cercano' : 'El corro está en el hielo liso', () => lejos() ? pozo().base : charca.en, no); seVa(cresta.en, { alto: 6, seg: 4.4, cerca: 24, vale: no });
       C.deCamino([de(null, 0.5, [['vega', 'El sol calienta los pozos y el hielo sale a chorro. Con lo que pesas, te lleva.'], () => { if (!vuela() && lejos()) { aviso = true; return C.decir('tuerca', 'No te subas a eso.', { espera: false }); } }], () => !vuela() && lejos()), { cuando: vuela, tras: 1.6, di: () => radio([['tuerca', aviso ? 'Hmpf. Ya veo que te subes.' : 'Hmpf. Eso no lo he firmado yo.'], 5, ['sputnik', '¡Mrrau! «Aquí detrás se va muy bien. Que nadie frene.»']], () => !cap.enSuelo && no()) }, de(llega(charca, 9), 0.8, [['ada', 'Ese hielo es más viejo que cualquier planeta. Y sirve de espejo.']], no)]);
       await C.hasta(() => charca.hecha); nota(DO); await radio([1.6, ['sputnik', 'Mau. «Ahí abajo hay un gato. Guapísimo.»'], 1.8, ['sonda', 'Arriba y abajo, lo mismo. Corre, mira. No. Mira sin correr.', RADIO], 1.2]);
-    }, { en: enCorro(halo), hecho: () => { hora(127); meta = cresta.en; azul.pon(cresta.en, { alto: 6 }); } }); cierra(charca);
+    }, { en: enCorro(halo), hecho: () => { hora(127); W.aclara(); meta = cresta.en; azul.pon(cresta.en, { alto: 6 }); } }); cierra(charca);
 
     // 4 · una luz que pasa
     await C.paso('cresta', async () => {
@@ -153,7 +153,7 @@ export const capitulo = {
       await C.charla([1, ['sonda', 'Voy, voy. No. Espera.'], 0.8, () => { C.mira(sombra, 2.6); }, 1.8, ['sonda', 'Ahí. La manchita del centro. Somos tú y yo.', { mira: sombra }], 3.2, () => C.mira(sonda.cara, 1.6)]);
       const r = await C.elige('sonda', 'Te he visto parar en todos. ¿Con cuál te quedas?', ['El aro del sol.', 'La charca.', 'Cuando pasamos nosotros.']);
       await C.charla([['sonda', ['Ese sale casi todos los días. No me he perdido ninguno.', 'Al principio creía que había otra sonda debajo. Nos saludábamos.', 'Yo también. Era la primera vez que pasaba alguien.'][r], { gesto: 'si' }], ['sonda', 'Antes llegaba corriendo, decía «precioso» y ya estaba en otro sitio. No vi nada.'], ['sonda', 'Me enganché para descansar un rato. Un rato. Veintidós ciclos.'], ['sputnik', 'Prrr. «A eso yo lo llamo siesta.»']]);
-    }, { en: enCorro(cresta), hecho: () => { hora(187.5); azul.chispa = 0; azul.pon(junto()); } }); cierra(cola);
+    }, { en: enCorro(cresta), hecho: () => { hora(187.5); azul.chispa = 0; azul.pon(junto()); C.musica(M1); } }); cierra(cola);
 
     // 6 · la cuerda
     const proa = G.de('proa'), orilla = G.de('orilla');
@@ -163,7 +163,7 @@ export const capitulo = {
       C.rumbo('Ata la cuerda al gancho.'); C.pistas([[40, 'tuerca', 'El gancho lo lleva delante, a la altura de tus rodillas.']]); await C.toque({ id: 'atar2', en: azul.percha, texto: 'Atar la cuerda al gancho', radio: 2.8, tol: 0.7, atraves: true }); nudo(); so.golpe({ tipo: 'metal', fuerza: 0.2 }); cs.pegado = true; remolca();
       tope(287); W.prisa = 1.6; C.rumbo('Espera a que amanezca.'); C.aparte(() => radio([['sonda', 'Aprieta. No. Espera. Así.'], ['sonda', 'El géiser de ahí abajo se enciende al amanecer. Hay que esperar un rato.'], 1.6, () => { [MI, DO, LA].forEach((hz, i) => so.campana({ hz, dura: 2.4, fuerza: 0.022, retraso: i * 0.9, eco: 2 })); }, 3, ['sonda', 'A esta hora me llaman.'], ['ada', '¿Quién?'], ['sonda', 'No sé. Antes salía corriendo a ver. Ahora digo «voy, voy» y me quedo otro poco.'], 0.8, ['sputnik', 'Mrrp. «Yo tampoco voy cuando me llaman.»']]));
       await C.hasta(() => giro.fase > 271 * RAD); W.prisa = 1;
-    }, { en: enCorro(cola), hecho: () => { hora(284); G.pon.cima = 1; remolca(); } });
+    }, { en: conElla(cola), hecho: () => { hora(284); G.pon.cima = 1; cs.pegado = true; remolca(); } });
 
     // 7 · con ella detrás
     const suyo = azul.lado(alba.en, alba.dir, 2.7, 0);
@@ -172,7 +172,7 @@ export const capitulo = {
       C.vigila(() => { if (C.enPaso !== 'remolque') return; const r = vuela() ? null : cerca() ? 'Lleva a Cometa Azul hasta los corros.' : medio() ? 'Ahora, el géiser de la orilla.' : 'Lleva a Cometa Azul al géiser.'; if (r !== antes) { antes = r; C.rumbo(r); } }); busca(() => cerca() ? 'Los corros' : 'El géiser', () => cerca() ? alba.en : medio() ? orilla.base : proa.base, () => true, [35, 80, 140, 210]);
       C.deCamino([{ tras: 0.8, di: () => radio([['vega', `Ya le da el sol al géiser. ${donde(proa.base)}.`], ['tuerca', 'Con calma. Lo que llevas atado frena más tarde que tú.']], () => !vuela() && !medio()) }, de(() => lleva(proa), 1.6, [['sonda', 'Mira abajo, de espaldas al sol. Tres sombras. La pequeña es el gato.']], () => lleva(proa) && piezas.solEn(pos) > 0.5), de(() => lleva(proa) && !aqui(proa.base, 36), 0, [['sonda', 'Qué despacio. Este trozo antes lo hacía en nada.']], () => !cap.enSuelo), de(() => lleva(orilla), 5, [['sonda', 'Todo eso de ahí abajo es azul por dentro. No lo sabía nadie. Ahora lo sabemos dos.'], 1.2, ['sputnik', 'Prrr. «Tres. Que os lo tenga que decir un gato.»']])]);
       await C.hasta(() => cap.enSuelo && aqui(alba.en, 9));
-    }, { en: enCorro(cola), hecho: () => { hora(300); alba.pintada = true; alba.doble = 2.7; } });
+    }, { en: conElla(cola), hecho: () => { hora(300); cs.pegado = false; alba.pintada = true; alba.doble = 2.7; } });
 
     // 8 · una vuelta entera
     const clavo = azul.lado(alba.en, alba.dir, 2.7 + 1.5, -0.6), clavada = () => { cs.quieta = true; azul.suya = true; azul.chispa = 0; azul.pon(suyo, { mira: null }); clava(clavo); sonda.gancho = 1; };
@@ -193,13 +193,13 @@ export const capitulo = {
       await C.charla([['sonda', 'Llevo un papel en la espalda. Lo leí a la carrera y no me enteré.'], ['sonda', 'Léelo tú. Despacio.']]); azul.mira = suP.clone().addScaledVector(V3().subVectors(suP, pos), 4); C.rumbo('Abre la tapa.'); await C.espera(1.6);
       await C.toque({ id: 'tapa', en: suP.clone().addScaledVector(alba.up, 0.1), texto: 'Abrir la tapa', radio: 2.6, tol: 0.7, atraves: true }); C.rumbo(null); so.golpe({ tipo: 'metal', fuerza: 0.3, hz: 1.6 }); await C.anima(0.8, k => { sonda.tapa = k; }); await C.espera(0.7); await C.pliegue(); azul.mira = null; await C.espera(1.2); C.aparte(() => C.anima(0.6, k => { sonda.tapa = 1 - k; }));
       await C.charla([['sonda', '«El corto es ese.» Fui por ese. No. Espera. Fui por los dos.', { gesto: 'duda' }], ['ada', 'Un consejo de camino. Y sin decir de qué camino.']]);
-    }, { en: enCorro(alba) });
+    }, { en: conElla(alba) });
 
     // 10 · la esquirla
     const r = cosas.recuerdo; await C.paso('esquirla', async () => {
       tope(giro.fase / RAD + 2); await C.hasta(() => suP.distanceTo(pos) < 6); await C.charla([['sonda', 'Toma. Es de lo azul de dentro. Lleva su colita y todo.', { mira: r.grupo }], ['pulcro', '¡Bip! ¡Hielo sucio! ¡En un tarro! ¡Y con la tapa puesta!']]); r.grupo.visible = true; brillo.late(r.grupo.position.clone().addScaledVector(alba.up, 0.06), 0.2); so.campana({ hz: 2093, dura: 1.2, fuerza: 0.05 }); C.rumbo('Coge la esquirla.'); C.pistas([[40, 'sputnik', 'Mrrp. «Está en el suelo, entre los dos corros. Brilla.»']]); await C.coge(r); brillo.late(null, 0); C.recuerdo(); C.rumbo(null);
       for (const [i, hz] of [MI, DO, LA, MI_].entries()) so.campana({ hz, dura: 3.4, fuerza: 0.05, retraso: i * 0.85, eco: 2 }); await C.espera(3.4); await C.charla([['sonda', 'Vuelve cuando quieras. No hace falta que corras.', { gesto: 'saludo' }]]);
-    }, { en: enCorro(alba) });
+    }, { en: conElla(alba) });
     if (!(E.libro >= 5)) E.libro = 5; W.libre = true; for (const v of W.lista) v.on = v !== alba; tope(giro.fase / RAD + 3); C.aparte(async () => { await C.hasta(() => !aqui(alba.en, 26) || vuela()); tope(null); alba.on = true; });
     // hasta que se va, el sol se queda detrás del géiser: así se ve
     G.pon.regreso = 2; C.musica(M1); { let antes = 0; C.vigila(() => { const r = vuela() ? null : aqui(puntos.entrada, 45) || E.vuelto ? 'Vuelve a la Libélula cuando quieras.' : 'Vuelve a la Libélula. Un géiser va hacia allí.'; if (r !== antes) { antes = r; C.rumbo(r); } }); } if (aqui(alba.en, 30)) C.aparte(() => radio([1.2, ['vega', `Hay un géiser que lleva hasta la Libélula. ${donde(G.de('regreso').base)}.`]], () => cap.enSuelo));

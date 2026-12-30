@@ -231,7 +231,7 @@ export const capitulo = {
       await C.charla([['vega', 'En el Atlas no hay nada.'], ['sonda', 'Casi. Donde no hay nada, el Atlas pone «nada». Aquí no pone nada.'], ['vega', 'Es lo mismo.'], ['sonda', 'Es lo mismo que decir que lo hay.', { gesto: 'si' }], 0.9, ['sonda', 'Entonces le falta la equis. ¿La pones tú?', { mira: H }]]);
       C.rumbo('Marca la equis.'); await C.toque({ id: 'equis', en: { x: H.x, y: 0.02, z: H.z }, texto: 'Marcar la equis', radio: 2.4, tol: 0.55, atraves: true }); C.rumbo(null); for (const n of [0, 1]) { for (let q = 0; q < 5; q++) S.sonido.ruido({ hz: 2400 + 300 * q, q: 2.4, dura: 0.1, fuerza: 0.06, en: H, retraso: q * 0.09 }); await C.anima(0.55, k => lapiz.pon({ equis: n + k })); await C.espera(0.25); }
       await C.charla([0.5, ['ada', 'Cuatrocientas doce.'], ['sonda', 'Ahora sí.', { gesto: 'si' }]]);
-    }, { hecho: () => { O.forEach((_, i) => T.luz(i, 0.05)); sube(); sonda.en({ ...sentada, ry: -PI / 2 }); lapiz.pon({ error: 1, mio: 1, equis: 2 }); }, en: { x: 25.2, y: 0, z: -80.3, yaw: -1.9 } });
+    }, { hecho: () => { O.forEach((_, i) => T.luz(i, 0.05)); sube(); sonda.en({ ...sentada, ry: -PI / 2 }); lapiz.pon({ error: 1, mio: 1, equis: 2 }); }, en: { x: 25.2, y: 0, z: -80.3, mira: sonda } });
 
     // 8 · mirar, sin medir
     const mirando = () => { sonda.raiz.rotation.y = Math.atan2(VEN.x, VEN.z); sonda.visor = 1; sonda.mirar(null); }, ve = O.verdanza;
@@ -241,14 +241,14 @@ export const capitulo = {
       const r = await C.elige('sonda', '¿Qué ves?', ['Una luz pequeña.', 'Nada.', 'Casi nada.'], { mira: false });
       await C.charla([['sonda', ['Yo también. Coincidimos.', 'Eso puse yo. Espera un poco más.', 'Casi nada no es nada. De eso entiendo.'][r]], 1.6, ['vega', 'No parpadea. Las estrellas parpadean.'], ['ada', '¿Sale en algún catálogo?'], ['vega', 'En ninguno.'], 1.6, ['sonda', 'Guau.'], 0.6, ['sonda', '¿Lleva hache?'], ['ada', 'Tampoco.']], { mira: false }); C.musica(CLARA); await C.espera(1.2); await C.vivo(O.suelta());
       C.aparte(() => C.anima(1, k => { sonda.visor = 1 - k; })); await C.cerca(sonda, 7, 3); await C.vivo(sonda.encara(cap.pos, 1)); await C.charla([['sonda', 'Lo de «error» lo retiro.', { mira: H }], async () => { for (let q = 0; q < 6; q++) S.sonido.ruido({ hz: 900 + 120 * (q % 2), q: 1.2, dura: 0.12, fuerza: 0.06, en: H, retraso: q * 0.16 }); await C.anima(1.1, k => lapiz.pon({ borra: k })); }, 0.4, ['sonda', 'Lo de «mío» lo dejo.', { mira: H }]]);
-    }, { hecho: () => { lapiz.pon({ error: 1, mio: 1, equis: 2, borra: 1 }); C.musica(CLARA); }, en: { x: 26.0, y: 0, z: -79.8, yaw: -2.2 } });
+    }, { hecho: () => { lapiz.pon({ error: 1, mio: 1, equis: 2, borra: 1 }); C.musica(CLARA); }, en: { x: 26.0, y: 0, z: -79.8, mira: sonda } });
 
     // 9 · lo que lleva dentro
     await C.paso('tapa', async () => {
       await C.cerca(sonda, 2.8, 1.8); await C.charla([['sonda', 'Me falta revisar una cosa: mi espalda. Llevo una tapa y no me llega el arco.']]); const c = cap.pos, p = sonda.raiz.position; C.rumbo('Abre la tapa de Sextante.'); await C.vivo(sonda.encara({ x: 2 * p.x - c.x, y: 0, z: 2 * p.z - c.z }, 1.3));
       await C.toque({ id: 'tapa', en: { x: p.x, y: p.y + 0.55, z: p.z }, texto: 'Abrir la tapa', radio: 2.2, tol: 0.7, atraves: true }); C.rumbo(null); S.sonido.golpe({ tipo: 'metal', en: p, fuerza: 0.3, hz: 1.9 }); await C.anima(0.8, k => { sonda.tapa = k; }); await C.espera(0.7); await C.pliegue(); await C.vivo(sonda.encara(cap.pos, 1.1)); C.aparte(() => C.anima(0.6, k => { sonda.tapa = 1 - k; }));
       await C.charla([['sonda', '«Se saca otra.» Entonces lo del taburete estaba en regla.', { gesto: 'si' }], ['sonda', 'Treinta y siete ciclos de pie, y lo ponía en mi espalda.'], ['tuerca', 'Hmpf. Las instrucciones siempre van detrás.']]);
-    }, { en: { x: 26.9, y: 0, z: -80.2, yaw: -2.0 } });
+    }, { en: { x: 26.9, y: 0, z: -80.2, mira: sonda } });
 
     // 10 · un pisapapeles
     await C.paso('recuerdo', async () => {
@@ -257,7 +257,7 @@ export const capitulo = {
       C.rumbo('Coge la equis de latón.'); C.pistas([[30, 'sputnik', 'Mrrp. «En el suelo. Encima de la otra equis.»']]); await C.coge(o); C.recuerdo(); C.rumbo(null); C.pistas(null);
       await C.charla([['sonda', 'Los dos brazos miden lo mismo. Lo he comprobado dos veces.'], ['tuerca', 'Hmpf. Mide dos veces. Esa puede mirar cómo aparco.'], ['sonda', 'Yo me quedo un rato aquí sentada. Mirando. Sin medir.'], 0.6, ['sonda', 'Casi sin medir.', { gesto: 'saludo' }]]);
       C.aparte(async () => { await C.vivo(sonda.encara({ x: sentada.x + VEN.x * 9, z: sentada.z + VEN.z * 9 }, 1.4)); await C.anima(1.2, k => { sonda.visor = k; }); }); piezas.calla(0);
-    }, { hecho: () => { piezas.pausa(0, 0); aquieta(false); mirando(); piezas.calla(0); }, en: { x: 26.2, y: 0, z: -80.0, yaw: -2.1 } });
+    }, { hecho: () => { piezas.pausa(0, 0); aquieta(false); mirando(); piezas.calla(0); }, en: { x: 26.2, y: 0, z: -80.0, mira: sonda } });
     O.forEach(v => { v.libre = true; }); piezas.sinPausa = false; E.abierta = true; E.responde = null; E.gente.forEach(a => { a.callado = false; }); C.rumbo('Vuelve a la Libélula cuando quieras.');
   },
   /** Cuando se vuelve de visita: ha vuelto a la mesa, con el taburete. */
