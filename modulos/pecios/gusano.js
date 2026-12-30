@@ -18,7 +18,7 @@ export const ficha = { id: 'gusano', nombre: 'Dentro del agujero', clase: 'pecio
 export const ORDEN = ['rellano', 'armario', 'hotel', 'carton', 'fichero', 'nevera', 'caja'];
 const LLEGA = { rellano: 'rellano:0', armario: 'armario:0', hotel: 'hotel:2', carton: 'carton:0', fichero: 'fichero:0', nevera: 'nevera:0', calcetines: 'calcetines:1', caja: 'caja:1' };
 const LETRERO = [.8, .23], LIM = { rellano: [-3.3, 3.3, 5.1, -6.4, 0], armario: [-1.5, 1.5, 2.66, -7, 0], hotel: [-1.1, 1.1, 2.64, -11, 0], carton: [-3.5, 3.5, 5.1, -7.2, 0], fichero: [-2.15, 2.15, 5.3, -6.4, 0], nevera: [-2.3, 2.3, 4.5, -5.8, 0], calcetines: [-2.9, 2.9, 4.2, -6, 0], caja: [-9, 9, 6, -14, 0] };
-const AIRE = { rellano: { viento: .1 }, armario: { viento: .015 }, hotel: { voces: .045, maquina: .03 }, carton: { viento: .06 }, fichero: { viento: .035 }, nevera: { maquina: .17 }, calcetines: { maquina: .07 }, caja: { viento: .13 } };
+const AIRE = { rellano: { viento: .3 }, armario: { viento: .05 }, hotel: { voces: .15, maquina: .1 }, carton: { viento: .19 }, fichero: { viento: .13 }, nevera: { maquina: .48 }, calcetines: { maquina: .21 }, caja: { viento: .36 } };
 
 /** Un texto de acción que cambia: S.usar copia las opciones, y un «get» se quedaría congelado. */
 const vivo = (u, f) => { u && Object.defineProperty(u, 'texto', { get: f, set() {}, configurable: true }); return u; };
