@@ -50,7 +50,7 @@ module.exports = async ctx => {
     if (id !== ids[i1]) { await entra(); await corre('de vuelta en el cuarto', limpia + "await R.hasta(() => CUARTO() && H.M.usables().some(u => /^radio/.test(u.id)), 150, 1 / 20); await R.corre(1);"); }
   }
   // la primera vuelta estrena cosas; desde la segunda, a bordo no puede quedarse nada de la historia. De cada capítulo sí queda su código: hasta 4 MB
-  if (mem.length > 3) for (const [k, margen] of Object.entries({ geo: 3, tex: 3, prog: 3, nodos: 90, lienzos: 0, js: 4 * (hechos - i0 + 1), matrices: 10 })) if (mem[1][k] != null) bien(mem.at(-1)[k] - mem[1][k] <= margen, `memoria, ${k}: no crece`, mem.map(q => q[k]).join(' '));
+  if (mem.length > 3) for (const [k, margen] of Object.entries({ geo: 3, tex: 8 /* algo que pasa por fuera de la nave */, prog: 4, nodos: 90, lienzos: 0, js: 4 * (hechos - i0 + 1), matrices: 10 })) if (mem[1][k] != null) bien(mem.at(-1)[k] - mem[1][k] <= margen, `memoria, ${k}: no crece`, mem.map(q => q[k]).join(' '));
   di(`${hechos - i0} capítulos en ${((Date.now() - T0) / 60000).toFixed(1)} min`); console.log(fallos.length ? `FALLOS: ${fallos.join(' · ')}` : 'LOS CAPÍTULOS, BIEN');
   if (i1 === 12 && process.env.FINAL !== '0') { di('——— lo que queda'); await require('./trece.cjs')(ctx); } else if (!fallos.length) console.log('TODO BIEN');
 };

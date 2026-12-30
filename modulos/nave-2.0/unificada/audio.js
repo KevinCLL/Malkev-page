@@ -9,6 +9,7 @@
 // Los módulos nuevos no deben crear contexto propio: M.audio.context() y M.audio.bus(capa).
 
 const Nativo = window.AudioContext || window.webkitAudioContext;
+const SAFARI = /AppleWebKit/.test(navigator.userAgent) && !/Chrom(e|ium)\//.test(navigator.userAgent);   // y todo lo del iPhone
 const contextos = new Set();
 let principal = null;              // el contexto de audio-nave
 let sonidoOn = false;              // lo que dice el botón «Sonido» de la nave
@@ -24,15 +25,30 @@ const oyentes = new Set();
  * sonido y vale para todos los módulos. La historia trae lo mismo en motor/sonido.js; con la marca `cuida`, la segunda en llegar no hace nada.
  */
 function cuidarParametros() {
-  const P = window.AudioNode?.prototype, ua = navigator.userAgent;
-  if (!P || P.connect.cuida || !window.AudioParam || !window.FinalizationRegistry || !/AppleWebKit/.test(ua) || /Chrom(e|ium)\//.test(ua)) return;
+  const P = window.AudioNode?.prototype;
+  if (!SAFARI || !P || P.connect.cuida || !window.AudioParam || !window.FinalizationRegistry) return;
   const conecta = P.connect, luego = new FinalizationRegistry(p => setTimeout(() => p, 20000));
   P.connect = function (a, ...r) { if (a instanceof AudioParam) luego.register(this, a); return conecta.call(this, a, ...r); };
   P.connect.cuida = true;
 }
 
+/**
+ * Un iPhone corta el sonido de quien se va a otra pestaña, bloquea la pantalla o coge una llamada, y al volver lo deja a veces «interrupted», o en
+ * marcha pero sin avanzar: la nave se quedaba muda. Al verse otra vez la página, o con el primer toque, se pide de nuevo; si ni así, se para antes.
+ * Lo que se calló a propósito está «suspended», y eso no se toca.
+ */
+let mira = 0;
+function recuperar(e) {
+  if (document.hidden || (e.type !== 'visibilitychange' && ![...contextos].some(c => c.state === 'interrupted'))) return;
+  const antes = [...contextos].map(c => [c, c.currentTime]); for (const c of contextos) if (c.state === 'interrupted') c.resume();
+  clearTimeout(mira); mira = setTimeout(() => {
+    if (!document.hidden) for (const [c, t] of antes) if (c.state === 'interrupted' || (SAFARI && c.state === 'running' && c.currentTime <= t)) c.suspend()?.then(() => c.resume()).catch(() => {});
+  }, 900);
+}
+
 export function instalarRegistro() {
   cuidarParametros();
+  for (const q of ['visibilitychange', 'pointerup']) document.addEventListener(q, recuperar, true);
   if (!Nativo || Nativo.__malkevnia) return;
   class AudioContextMalkevnia extends Nativo {
     constructor(...args) {

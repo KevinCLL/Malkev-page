@@ -1,4 +1,4 @@
-// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|tropiezo|sonido|aviso|callados|esc|arranque|roto|tarjeta|capitulo … --guion pruebas/aledanos.cjs
+// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|tropiezo|sonido|vuelve|aviso|callados|esc|arranque|roto|tarjeta|capitulo … --guion pruebas/aledanos.cjs
 const { trozos, pon } = require('./robots.cjs');
 module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   let mal = 0; const bien = (si, que, mas = '') => { if (!si) mal++; console.log(seg(), si ? '✓' : '✗ FALLA', que, mas); }, PRE = process.env.PRE || '';
@@ -32,6 +32,24 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
       await abre(); bien(await page.evaluate(() => H.donde === 'cuarto' && !H.fallo), 'y con la red de vuelta, se entra'); await sale();
     },
     /** Un solo interruptor para las dos: lo que se cambia dentro vale fuera, y al revés. */
+    /** Que el sonido de la nave vuelva después de una llamada o de irse a otra pestaña: se hace pasar el navegador por un iPhone, que lo deja «interrupted» o en marcha sin avanzar. */
+    async vuelve() {
+      await page.evaluate(() => {
+        const de = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state').get, D = s => new Promise(r => setTimeout(r, s * 1000)), P = BaseAudioContext.prototype, N = Object.getPrototypeOf(AudioContext.prototype); window.__D = D; void P;
+        window.__corta = async (c, { terco = false, finge = false } = {}) => { let roto = true, parado = false; await N.suspend.call(c); Object.defineProperty(c, 'state', { configurable: true, get: () => roto ? finge ? 'running' : 'interrupted' : de.call(c) }); c.suspend = () => { parado = true; return N.suspend.call(c); }; c.resume = () => { if (terco && !parado) return Promise.resolve(); roto = false; return N.resume.call(c); }; };
+        window.__avanza = async c => { const t = c.currentTime; await D(0.4); return de.call(c) === 'running' && c.currentTime > t + 0.1; }; window.__limpia = c => { for (const k of ['state', 'suspend', 'resume']) delete c[k]; };
+        let oculta = false; Object.defineProperty(document, 'hidden', { configurable: true, get: () => oculta }); window.__esconde = si => { oculta = si; document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); };
+      });
+      const caso = async (que, f) => bien(await page.evaluate(`(async () => { const c = Malkevnia.audio.context(), D = __D; try { ${f} } finally { __limpia(c); await c.resume(); await D(0.3); } })()`), que);
+      await caso('la nave suena', 'return await __avanza(c);');
+      await caso('calla al esconderse y suena al volver', '__esconde(true); await D(0.6); const calla = !(await __avanza(c)); __esconde(false); await D(0.8); return calla && await __avanza(c);');
+      await caso('cortada mientras no se veía: vuelve al verse', 'await __corta(c); __esconde(true); await D(0.3); __esconde(false); await D(0.4); return await __avanza(c);');
+      await caso('cortada y terca: vuelve al verse', 'await __corta(c, { terco: true }); __esconde(true); await D(0.3); __esconde(false); await D(1.6); return await __avanza(c);');
+      if (await page.evaluate(() => !/Chrom(e|ium)\//.test(navigator.userAgent) && /AppleWebKit/.test(navigator.userAgent))) await caso('dice que suena y no avanza: vuelve al verse', 'await __corta(c, { terco: true, finge: true }); __esconde(false); await D(1.6); return await __avanza(c);');
+      await caso('cortada sin irse de la página: vuelve con un toque', "await __corta(c, { terco: true }); document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); await D(1.6); return await __avanza(c);");
+      await caso('lo parado a propósito sigue parado', 'await c.suspend(); __esconde(true); await D(0.3); __esconde(false); await D(1.4); return !(await __avanza(c));');
+      await page.evaluate(() => { delete document.hidden; });
+    },
     async sonido() {
       const como = () => page.evaluate(() => ({ boton: document.getElementById('sound').textContent.trim(), nave: Malkevnia.audio.on, sala: window.AudioNave?.getState?.().room, historia: window.H ? { ajuste: H.M.ajustes?.sonido, calla: H.M.sonido?.callado ?? H.M.sonido?.mudo ?? null, vol: H.M.sonido?.maestro?.gain?.value ?? H.M.sonido?.salida?.gain?.value ?? null } : null }));
       await abre(); let s = await como(); bien(s.nave && s.historia.calla === false && s.sala === 'historia', 'con sonido en la nave, con sonido dentro, y el pasillo se calla', JSON.stringify(s));
