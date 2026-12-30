@@ -1,4 +1,4 @@
-# Los tirones al llegar a una vista nueva: qué está haciendo el navegador en cada uno, hilo por hilo, en un Mac con su tarjeta gráfica.
+# Cómo va cada sitio en un Mac, con el bucle de verdad y la calidad automática: los primeros segundos, la vista más cara y la resolución que deja. Y si aún hay tirones, qué hace el navegador en cada uno.
 # Con la página que construyó «La historia en una sola partida». Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
 name: Los tirones, por dentro
 on:
@@ -12,13 +12,16 @@ concurrency:
   group: mirar-navegadores-traza
   cancel-in-progress: true
 jobs:
-  traza:
-    name: en ${{ matrix.en }}
+  viva:
+    name: ${{ matrix.que }}, en ${{ matrix.en }}
     strategy:
       fail-fast: false
-      matrix: { en: [macos-15, macos-26] }
+      matrix:
+        include:
+          - { en: macos-15, que: 'un punto por píxel, y los tirones por dentro', orden: 'alto:1' }
+          - { en: macos-26, que: 'como la pantalla de un Mac', orden: 'ultra:2 alto:2' }
     runs-on: ${{ matrix.en }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     continue-on-error: true
     steps:
       - uses: actions/download-artifact@v7
@@ -33,10 +36,12 @@ jobs:
           H=mio/modulos/historia; cp $H/pruebas/fluidez.mjs modulos/historia/pruebas/; cp $H/motor/{motor,cuida,revelado,sonido}.js pagina/historia/motor/
           npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - run: node modulos/historia/pruebas/fluidez.mjs viva pagina salida puntos/puntos.json calidad=alto px=1
-        env: { NAVEGADOR: chrome, CON_VENTANA: 1, TRAZA: trazas, LUGARES: '3,6,9,12,último' }
-      - if: always()
-        run: gzip -9 trazas/*.json || true
-      - if: always()
+      - run: |
+          for o in ${{ matrix.orden }}; do node modulos/historia/pruebas/fluidez.mjs viva pagina salida puntos/puntos.json calidad=${o%:*} px=${o#*:} || true; done
+        env: { NAVEGADOR: chrome, CON_VENTANA: 1 }
+      - if: matrix.en == 'macos-15'
+        run: node modulos/historia/pruebas/fluidez.mjs viva pagina salida puntos/puntos.json calidad=alto px=1 || true; gzip -9 trazas/*.json || true
+        env: { NAVEGADOR: chrome, CON_VENTANA: 1, TRAZA: trazas, LUGARES: '3,6,9,12,13,último' }
+      - if: matrix.en == 'macos-15'
         uses: actions/upload-artifact@v7
         with: { name: 'trazas-${{ matrix.en }}', path: trazas, retention-days: 5 }

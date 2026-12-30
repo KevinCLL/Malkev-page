@@ -28,6 +28,11 @@ x = juega({ coste: e => 22 * (0.3 + 0.7 * e * e), hz: 50, seg: 180 }); di(x.fps 
 x = juega({ coste: (e, t) => t < 1 ? 170 : 9 }); di(x.escala === 1 && !x.pasos.length, 'un segundo malo al abrir un sitio: ni se toca', JSON.stringify(x));
 x = juega({ coste: (e, t) => t < 2.6 ? 170 : 9 }); di(x.escala === 1 && x.ult < 6 && x.lento === null, 'casi tres segundos malos al abrir: baja y vuelve enseguida', JSON.stringify(x));
 x = juega({ coste: (e, t) => t > 20 && t < 21.6 ? 120 : 9 }); di(x.escala === 1 && x.ult < 26, 'segundo y medio malo a mitad: igual', JSON.stringify(x));
+// los tirones de verdad, como los de un Mac: el resto de las imágenes va bien, y con menos píxeles seguirían ahí
+const tiron = (t, a, z, cada, ms) => t > a && t < z && ((t - a) * 1000 | 0) % cada < 17 ? ms : 0;
+x = juega({ coste: (e, t) => 9 + tiron(t, 20, 21, 150, 60) }); di(x.escala === 1 && !x.pasos.length, 'seis tirones en un segundo: ni se toca', JSON.stringify(x));
+x = juega({ coste: (e, t) => 9 + tiron(t % 9, 3, 3.9, 200, 330), seg: 120 }); di(x.escala === 1 && x.pasos.length <= 4, 'al llegar a cada vista, cuatro tirones de los largos: como mucho baja un par de veces, y vuelve', JSON.stringify(x));
+x = juega({ coste: (e, t) => 9 + tiron(t, 20, 22.4, 80, 50) }); di(x.escala === 1 && x.ult < 27, 'dos segundos y medio a tirones seguidos: baja y vuelve en tres segundos', JSON.stringify(x));
 const solo = juega({ coste: e => 2 + 34 * e * e }).escala; x = juega({ coste: (e, t) => 2 + 34 * e * e + (t < 2.6 ? 130 : 0) }); di(Math.abs(x.escala - solo) < 0.12 && x.fps >= 47, 'lento de verdad, y además con un mal arranque: acaba donde debe', JSON.stringify(x));
 x = juega({ coste: (e, t) => t % 20 < 14 ? 15 + 60 * e * e : 12, seg: 300 }); di(x.pasos.filter(p => p[1] < 0.6).length < 6, 'muy lento, y a ratos mira al cielo: no se pone a subir y bajar', JSON.stringify(x));
 x = juega({ coste: (e, t) => t < 40 ? 2 + 34 * e * e : 9, otro: 40, seg: 75 }); di(x.escala === 1, 'de un sitio pesado a uno ligero: la imagen buena, en medio minuto', JSON.stringify(x));
