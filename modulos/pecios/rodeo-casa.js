@@ -58,8 +58,8 @@ export function casco(S, azar) {
   SALAS.forEach((s, k) => { const q = SALAS[(k + 1) % 5], y0 = min(s.y, q.y) - .91, y1 = max(s.y + s.H, q.y + q.H) + .36, w = W + .28, c = []; for (let i = 0; i < 40; i++) { const a = TAU * i / 40, cc = Math.sign(cos(a)) * abs(cos(a)) ** (2 / 3.2), ss = Math.sign(sin(a)) * abs(sin(a)) ** (2 / 3.2); c.push([w * cc, (y0 + y1) / 2 + (y1 - y0) / 2 * ss]); }
     const yb = k === 4 ? [q.y, s.y] : [s.y, q.y], hueco = k === 4 ? K.arco(1.0, 2.02, .3, 12).map(([x, y]) => [x, y + 1.28]) : K.arco(1.16, yb[1] - yb[0] + 2.2, .34, 12).map(([x, y]) => [x, y + yb[0] - .02]); const aro = K.chapa(c, .11, { huecos: [hueco], b: .022 }), M = por(en(s.b, RM, 0, -PI / 2), lugar(0, 0, -.055)); O.pon(aro, k % 2 ? mat.metal('#c9a067', { metal: .7 }) : mat.chapa('#24395e'), M, { fino: 1.4 }); aros.push([aro, M]); });
   piel.cierra(...aros);
-  // el zaguán de la calle, que atraviesa la pared curva: se ve desde los dos lados, así que no es de ninguna zona
-  const z = { zona: '', fino: .6 }, placa = [[.86, -.24], [.86, 2.2], [.8, 2.42], [.62, 2.56], [-.62, 2.56], [-.8, 2.42], [-.86, 2.2], [-.86, -.24]]; O.pon(K.chapa(placa, .34, { huecos: [K.arco(1.12, 2.22, .35, 16, -.02)], b: .025 }), mat.chapa('#24566b'), [0, 0, -.2], { ...z, choca: true }); O.pon(K.barrido(K.arco(1.24, 2.3, .4, 16, -.12).map(([x, y]) => [x, y, .15]), K.rect(.13, .09, .03), { arriba: [0, 0, 1] }), mat.chapa('#f0b93a'), null, z); O.pon(K.barrido(K.arco(1.09, 2.2, .335, 16).map(([x, y]) => [x, y, .2]), K.rect(.05, .04, .012), { arriba: [0, 0, 1] }), mat.laton(), null, z);
+  // el zaguán de la calle, que atraviesa la pared curva: se ve desde los dos lados, así que no es de ninguna zona. Su cara va casi 2 cm por delante de la chapa que más sale; a ras, asomaban dos picos del casco por los cantos
+  const z = { zona: '', fino: .6 }, placa = [[.86, -.24], [.86, 2.2], [.8, 2.42], [.62, 2.56], [-.62, 2.56], [-.8, 2.42], [-.86, 2.2], [-.86, -.24]]; O.pon(K.chapa(placa, .378, { huecos: [K.arco(1.12, 2.22, .35, 16, -.02)], b: .025 }), mat.chapa('#24566b'), [0, 0, -.2], { ...z, choca: true }); O.pon(K.barrido(K.arco(1.24, 2.3, .4, 16, -.12).map(([x, y]) => [x, y, .186]), K.rect(.13, .09, .03), { arriba: [0, 0, 1] }), mat.chapa('#f0b93a'), null, z); O.pon(K.barrido(K.arco(1.09, 2.2, .335, 16).map(([x, y]) => [x, y, .236]), K.rect(.05, .04, .012), { arriba: [0, 0, 1] }), mat.laton(), null, z);
   boca(S, O); mirador(S, O);
 }
 /** Los ojos de buey: al patio, para ver la nave entera sin moverse de una sala, y dos hacia fuera. */
@@ -153,13 +153,15 @@ function suelo(O, s, azar) {
   O.choque(K.superficie((p, q) => A(mezcla(s.u0 - DEL, s.u1 + DEL, p), mezcla(RM - W - .1, RM + W + .1, q), s.y), Math.round((s.b - s.a) / .1), 1));
 }
 export const PASO = { ancho: 1.06, alto: 2.12, curva: .33 };
+/** El marco de un arco, abierto en abanico como los dos tabiques que une: recto, por el lado de fuera quedaba detrás de las tablas. x, hacia fuera; z, a lo largo del pasillo. */
+const abanico = g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) / .3 * ((RM + p.getX(i)) * Math.tan(DEL) + .05)); return g; };
 function tabiques(S, O, azar) {
   const pared = (s, M, puerta, tintes, zona, arco = K.holgado(puerta)) => { for (const g of K.tablas(s.sec, arco ? [arco] : [], { paso: .22 })) { g.computeBoundingBox(); const h = g.boundingBox.max.y - g.boundingBox.min.y; O.pon(g, mat.madera(tono(tintes[azar() * tintes.length | 0], (azar() - .5) * .08), { grano: 2.2 }), M, { zona, fino: h < .7 ? .13 : .4 }); } O.pon(K.tabique(s.sec, arco ? [arco] : [], { nx: 10, ny: 3 }), mat.mate('#3b4a63'), M, { zona, choca: true }); };
   const tinte = { recibidor: TONOS.papel, mapas: ['#8b6a4f', '#7d5d45', '#97755a'], cambusa: ['#e8d8bd', '#dfcba9', '#efe3cd'], taller: ['#b7b09f', '#a9a292', '#c4bdac'], proa: ['#3a4f86', '#324673', '#435a95'] };
   for (let k = 0; k < 4; k++) {
     const s = SALAS[k], q = SALAS[k + 1], sube = q.y - s.y, a0 = { x: 0, ...PASO, alto: PASO.alto + sube }, a1 = { x: 0, ...PASO };
     pared(s, en(s.u1, RM, s.y, PI / 2), a0, tinte[s.id], s.id); pared(q, en(q.u0, RM, q.y, -PI / 2), a1, tinte[q.id], q.id);
-    O.pon(K.barrido(K.arco(PASO.ancho + .1, PASO.alto + sube + .05, PASO.curva + .05, 16).map(([x, y]) => [x, y, 0]), K.rect(.1, .6, .022, 2), { arriba: [0, 0, 1], tapas: false }), mat.madera(['#c9743a', '#24566b', '#c49a4a', '#4a5668'][k], { grano: 1.6 }), en(s.b, RM, s.y, -PI / 2), { zona: s.id, choca: true });
+    O.pon(abanico(K.barrido(K.arco(PASO.ancho + .1, PASO.alto + sube + .05, PASO.curva + .05, 16).map(([x, y]) => [x, y, 0]), K.rect(.1, .6, .022, 2), { arriba: [0, 0, 1], tapas: false })), mat.madera(['#c9743a', '#24566b', '#c49a4a', '#4a5668'][k], { grano: 1.6 }), en(s.b, RM, s.y, -PI / 2), { zona: s.id, choca: true });
     // el arco sube más que el techo de la sala de abajo: una tabla con la forma de ese techo cierra lo que quedaba por encima, por donde se veía el casco
     { const l = []; for (let i = 0; i <= 12; i++) { const x = mezcla(-.6, .6, i / 12); l.push([x, s.sec.alto(x) - .006]); } if (PASO.alto + sube > s.sec.alto(.3)) O.pon(K.chapa([...l, [.6, PASO.alto + sube + .12], [-.6, PASO.alto + sube + .12]], .016, { b: .002 }), mat.madera(['#c9743a', '#24566b', '#c49a4a', '#4a5668'][k], { grano: 1.6 }), por(en(s.u1, RM, s.y, PI / 2), lugar(0, 0, -.03)), { zona: s.id }); }
     // dos peldaños: el segundo ya es el suelo de la sala siguiente
@@ -168,7 +170,7 @@ function tabiques(S, O, azar) {
   }
   // el último tabique: a un lado la proa y al otro, 1,28 m más abajo, la puerta de la calle
   const r = S5.recibidor, p = S5.proa; pared(r, en(r.u0, RM, 0, -PI / 2), { x: 0, ancho: 1.0, alto: 1.28 + 1.96, curva: .3 }, tinte.recibidor, 'recibidor'); tapon(O); pared(p, en(p.u1, RM, p.y, PI / 2), { x: 0, ancho: 1.0, alto: 1.96, curva: .3 }, tinte.proa, 'proa');
-  O.pon(K.barrido(K.arco(1.1, 2.01, .35, 16).map(([x, y]) => [x, y, 0]), K.rect(.1, .6, .022, 2), { arriba: [0, 0, 1], tapas: false }), mat.madera('#8d6fd6', { grano: 1.6 }), en(p.b, RM, p.y, -PI / 2), { zona: 'recibidor', choca: true }); O.pon(K.caja(1.12, .06, .62, .012), mat.madera('#6b4a3a'), en(p.b, RM, p.y - .032, -PI / 2), { zona: 'recibidor', choca: true });
+  O.pon(abanico(K.barrido(K.arco(1.1, 2.01, .35, 16).map(([x, y]) => [x, y, 0]), K.rect(.1, .6, .022, 2), { arriba: [0, 0, 1], tapas: false })), mat.madera('#8d6fd6', { grano: 1.6 }), en(p.b, RM, p.y, -PI / 2), { zona: 'recibidor', choca: true }); O.pon(K.caja(1.12, .06, .62, .012), mat.madera('#6b4a3a'), en(p.b, RM, p.y - .032, -PI / 2), { zona: 'recibidor', choca: true });
 }
 /** Lo que hay debajo de la puerta alta del recibidor: tablas hasta el suelo, para que se vea que ahí no hay escalera. */
 function tapon(O) { const n = 5; for (let i = 0; i < n; i++) { const w = 1.0 / n; O.pon(K.caja(w - .004, 1.24, .02, .005, { apoyada: true }), mat.madera(TONOS.papel[i % 4], { grano: 2.4 }), por(en(S5.recibidor.u0, RM, 0, -PI / 2), lugar(-.5 + w * (i + .5), 0, -.004)), { zona: 'recibidor', choca: true, fino: .3 }); } }
