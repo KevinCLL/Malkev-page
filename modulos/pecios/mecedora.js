@@ -217,7 +217,7 @@ export async function construir(S) {
   };
 }
 // el techo es curvo: volando a ras del casco se está fuera, aunque la caja de la sala llegue hasta ahí
-const bajo = (sec, r, k = 1.15) => r > k ? -9 : sec.alto(sec.W * r), lado = (p, k) => bajo(LAT, Math.hypot((p.z - Z.lado) / LAT.W, max(0, abs(p.x) - X.recto) / LL), k), TECHO = { recibidor: p => REC.alto(p.x), cocina: p => COC.alto(p.x), cabina: (p, k) => bajo(CAB, Math.hypot(p.x / CAB.W, max(0, Z.cabB - p.z) / LP), k), litera: lado, cuna: lado };
+const bajo = (sec, r, k = 1.15) => r > k ? -9 : sec.alto(sec.W * r), lado = (p, k) => bajo(LAT, Math.hypot((p.z - Z.lado) / LAT.W, max(0, abs(p.x) - X.recto) / LL), k), TECHO = { recibidor: p => REC.alto(p.x), cocina: p => abs(p.x) > 2.4 && abs(p.z - Z.lado) < .72 ? 2.1 : COC.alto(p.x) /* los arcos de los camarotes */, cabina: (p, k) => bajo(CAB, Math.hypot(p.x / CAB.W, max(0, Z.cabB - p.z) / LP), k), litera: lado, cuna: lado };
 /** ¿Está el capitán en una de las cinco salas (x0, x1, z0, z1), con `m` metros de margen? Lo que cuenta son los ojos: flotando, los pies no chocan con nada, y por encima del tejado asoman dentro. */
 const SALAS = { recibidor: [-1.3, 1.3, -2.28, .1], cocina: [-2.95, 2.95, -6.73, -2.28], cabina: [-2.8, 2.8, -11.3, -6.73], litera: [-6, -2.95, -6.4, -2.6], cuna: [2.95, 6, -6.4, -2.6] }, enCasa = (p, m) => p.y > -1.3 && Object.entries(SALAS).some(([id, [a, b, c, d]]) => p.x > a - m && p.x < b + m && p.z > c - m && p.z < d + m && p.y + 1.65 < TECHO[id](p, 1));
 function zonas(S, abierta) {
