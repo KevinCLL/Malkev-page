@@ -9,7 +9,7 @@ import { ponerTope, crearForro, crearLetreros, cajetin, ponerHoja, crearCruces, 
 import { SALAS, PUERTAS, base, rellano, armario, hotel, carton } from './gusano-salas.js';
 import { fichero, nevera, calcetines, honda, remolino, cajaCerrada, CAJA, GALERIA, BOLA } from './gusano-hondo.js';
 import { papeles, FILAS, CASI, cortinilla } from './gusano-papeles.js';
-import { crearCable, aUnLado } from './cable.js';
+import { crearCable, vidrio, aUnLado } from './cable.js';
 import { crearAgujero } from './agujero.js';
 const { lugar, por, mezcla, topa, suave } = K, { PI, sin, cos, abs, max, min, round, hypot, exp } = Math, TAU = PI * 2, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -63,7 +63,7 @@ function vida(S, { est, az, T, H, F, puertas, D, agujero }) {
 
   /* ---- la luz */
   const luces = (s, seg) => { const on = s && con(s); S.luces.poner('luz', on ? 1 : 0, seg); S.luces.poner('sala', s ? on ? .4 : 1 : 0, seg); S.luces.poner('caja', s === 'caja' ? caja.k : 0, seg); };
-  const bomb = S.movil(P.bombilla(), { en: { x: 0, y: -50, z: 0 }, id: 'bombilla' }), ponBomb = () => { const s = aqui(), g = H[s].gancho; bomb.visible = con(s); bomb.position.set(g.x + SALAS[s].x, g.y, g.z); bomb.rotation.set(0, s === 'hotel' ? PI / 2 : .4, 0); };
+  const bomb = S.movil(P.bombilla(), { en: { x: 0, y: -50, z: 0 }, id: 'bombilla' }), foco = vidrio(S, K.esfera(.058, 28, 18), { luz: '#ffd59a', fuerza: 5 }), ponBomb = () => { const s = aqui(), g = H[s].gancho; bomb.visible = con(s); bomb.position.set(g.x + SALAS[s].x, g.y, g.z); bomb.rotation.set(0, s === 'hotel' ? PI / 2 : .4, 0); };
   const gancho = Object.fromEntries(Object.keys(SALAS).map(s => [s, V3(H[s].gancho.x + SALAS[s].x, H[s].gancho.y, H[s].gancho.z)]));
 
   /* ---- cruzar */
@@ -133,7 +133,7 @@ function vida(S, { est, az, T, H, F, puertas, D, agujero }) {
           const L = cable.tramos[cable.n]; if (L?.fijos[0]) { L.fijos[0].p.lerpVectors(cierre, de.set(.4, 2.0, -.14).applyMatrix4(R.p.W), suave(0, 1, 1 - R.p.hoja.k)); L.quieto = 0; }
         } else cierre = null;
         cable.mano(posado ? de.copy(mano.position).setY(mano.position.y + .09) : de.copy(mano.position).addScaledVector(c.mira, .06)); if (cable.tira > .97 && t - avisado > 90) { avisado = t; S.aviso('El carrete no se acaba. La paciencia del cable, sí.'); } vela.fuerza += ((luz ? .08 : .42) - vela.fuerza) * min(1, dt * 4); de.crossVectors(c.mira, arriba).normalize(); vela.x = cam.position.x + c.mira.x * .45 - de.x * .38; vela.y = cam.position.y + .1 + c.mira.y * .45; vela.z = cam.position.z + c.mira.z * .45 - de.z * .38;
-      } else mano.brillo = 1; cable.paso(dt, g0()); bomb.rotation.z = .05 * sin(t * 1.1) * exp(-topa(t - tarde, 0, 4)); if (s === 'calcetines') { giro.rotation.y += dt * (luz ? .03 : .09); giro.position.y = H.calcetines.giro.y + .05 * sin(t * .4); }
+      } else mano.brillo = 1; cable.paso(dt, g0()); bomb.rotation.z = .05 * sin(t * 1.1) * exp(-topa(t - tarde, 0, 4)); foco.visible = bomb.visible; foco.position.set(0, -P.FOCO, 0).applyQuaternion(bomb.quaternion).add(bomb.position); if (s === 'calcetines') { giro.rotation.y += dt * (luz ? .03 : .09); giro.position.y = H.calcetines.giro.y + .05 * sin(t * .4); }
     },
     puntos: { sonda: H.caja.sonda, caja: V3(SALAS.caja.x + CAJA.x, .3, CAJA.z), fondo: D['caja:2'].centro, carrete: mano.position.clone(), ganchos: gancho, gatos: GATOS() }, piezas,
   };

@@ -2,11 +2,15 @@
 import * as THREE from 'three';
 import * as K from './kit.js';
 const { min, max, abs, exp, hypot, floor, round } = Math;
-const VERT = 'attribute vec4 aC; varying vec3 vN, vC, vP; varying float vE; void main(){ vN = normal; vC = aC.rgb; vE = aC.a; vP = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }';
+const VERT = 'attribute vec4 aC; varying vec3 vN, vC, vP; varying float vE; void main(){ vN = mat3(modelMatrix)*normal; vC = aC.rgb; vE = aC.a; vec4 p = modelMatrix*vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix*viewMatrix*p; }';
+// el vidrio encendido va del blanco del medio al naranja del canto: con un solo tono, de cerca era un disco de papel
 const FRAG = glsl => `${glsl}
 varying vec3 vN, vC, vP; varying float vE; uniform float uFuerza;
-void main(){ vec3 n = normalize(vN); float h = n.y*.5 + .5; vec3 l = mix(uAmbSuelo, uAmbCielo, h)*.7 + luzViva(vP, n) + linterna(vP, n); gl_FragColor = vec4(min(vC*l + vC*(vE*uFuerza), vec3(40.)), 1.); }`;
+void main(){ vec3 n = normalize(vN); float h = n.y*.5 + .5; vec3 l = mix(uAmbSuelo, uAmbCielo, h)*.7 + luzViva(vP, n) + linterna(vP, n); float b = max(dot(n, normalize(cameraPosition - vP)), 0.); gl_FragColor = vec4(min(vC*l + vC*mix(vec3(.3, .2, .1), vec3(1.7, 2., 2.9), b*sqrt(b))*(vE*uFuerza), vec3(40.)), 1.); }`;
 const lineal = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; };
+const pasta = (S, fuerza) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG(S.glsl || ''), uniforms: { ...S.uniformes, uFuerza: { value: fuerza } }, toneMapped: false });
+/** Una bombilla suelta, con el mismo vidrio que las del cable. */
+export function vidrio(S, geo, { luz = '#ffc98a', fuerza = 3.4, zona = '' } = {}) { const n = geo.attributes.position.count, c = lineal(luz), a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set([...c, 1], i * 4); geo.setAttribute('aC', new THREE.BufferAttribute(a, 4)); return S.propio(new THREE.Mesh(geo, pasta(S, fuerza)), { zona }); }
 
 /**
  * crearCable(S, { tramos, nudos, cada, radio, color, luz, limita(p, i), zona }) →
@@ -19,17 +23,17 @@ const lineal = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; };
  */
 /** Cuánto a un lado va lo que se lleva en la mano: `x` metros, o menos si la pantalla es estrecha y se saldría. */
 export const aUnLado = (cam, lejos, x) => min(x, lejos * Math.tan(cam.fov * Math.PI / 360) * cam.aspect * .74);
-export function crearCable(S, { tramos = 5, nudos = 37, cada = 3, finos = 4, radio = .0085, lados = 7, ojos = .42, color = '#4a3f63', casquillo = '#c9a067', luz = '#ffc98a', bombilla = .027, largoMax = 9, fuerza = 3.4, limita = null, zona = '' } = {}) {
-  const N = nudos, NF = (N - 1) * finos + 1, nb = floor((N - 2) / cada), molde = K.une([K.esfera(bombilla, 13, 8), K.lugar(0, -bombilla * 1.55, 0, 0, 0, 0, [1, 1.2, 1])]), pie = K.cilindro(bombilla * .55, bombilla * 1.3, 7), mV = molde.attributes.position.count, pV = pie.attributes.position.count, VB = mV + pV, VT = NF * lados + nb * VB;
-  // pesos de la curva (y de su derivada) entre dos nudos: con tramos rectos, de cerca el cable hacía esquinas
-  const PESOS = Array.from({ length: finos + 1 }, (_, k) => { const t = k / finos, u = t * t, w = u * t; return [-.5 * w + u - .5 * t, 1.5 * w - 2.5 * u + 1, -1.5 * w + 2 * u + .5 * t, .5 * w - .5 * u, -1.5 * u + 2 * t - .5, 4.5 * u - 5 * t, -4.5 * u + 4 * t + .5, 1.5 * u - t]; });
+export function crearCable(S, { tramos = 5, nudos = 37, cada = 3, finos = 4, radio = .0085, lados = 7, ojos = .42, color = '#4a3f63', casquillo = '#6e5236', luz = '#ffc98a', bombilla = .027, largoMax = 9, fuerza = 3.4, limita = null, zona = '' } = {}) {
+  const N = nudos, NF = (N - 1) * finos + 1, nb = floor((N - 2) / cada), aB = l => l.map(q => q.map(v => v * bombilla)), molde = K.torno(aB([[0, -2.72], [.42, -2.62], [.76, -2.36], [.96, -1.98], [1, -1.62], [.92, -1.27], [.72, -.95], [.52, -.68], [.42, -.42]]), 18, { arista: 180 }), pie = K.torno(aB([[.36, -.8], [.54, -.76], [.58, .22], [.44, .42], [0, .46]]), 9), mV = molde.attributes.position.count, pV = pie.attributes.position.count, VB = mV + pV, VT = NF * lados + nb * VB;
+  // pesos de la curva (y de su derivada) entre dos nudos. Pasa rozándolos: con tramos rectos, o clavada en cada uno, de cerca el cable hacía codos
+  const PESOS = Array.from({ length: finos + 1 }, (_, k) => { const t = k / finos, u = t * t, w = u * t; return [(1 - t) ** 3 / 6, (3 * w - 6 * u + 4) / 6, (-3 * w + 3 * u + 3 * t + 1) / 6, w / 6, -((1 - t) ** 2) / 2, (3 * u - 4 * t) / 2, (-3 * u + 2 * t + 1) / 2, u / 2]; }), guia = new Float32Array(N * 3);
   const total = tramos * VT, pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 4), idx = [], cCable = lineal(color), cLuz = lineal(luz), cPie = lineal(casquillo);
   for (let t = 0; t < tramos; t++) {
     const b = t * VT; for (let i = 0; i < NF; i++) for (let k = 0; k < lados; k++) { col.set([...cCable, 0], (b + i * lados + k) * 4); if (i < NF - 1) { const a = b + i * lados + k, c = b + i * lados + (k + 1) % lados; idx.push(a, c, a + lados, c, c + lados, a + lados); } }
     for (let j = 0; j < nb; j++) { const q = b + NF * lados + j * VB; for (let v = 0; v < mV; v++) col.set([...cLuz, 0], (q + v) * 4); for (let v = 0; v < pV; v++) col.set([...cPie, 0], (q + mV + v) * 4); for (const i of molde.index.array) idx.push(q + i); for (const i of pie.index.array) idx.push(q + mV + i); }
   }
   const geo = new THREE.BufferGeometry(), aP = new THREE.BufferAttribute(pos, 3), aN = new THREE.BufferAttribute(nor, 3), aC = new THREE.BufferAttribute(col, 4); for (const a of [aP, aN, aC]) a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', aP); geo.setAttribute('normal', aN); geo.setAttribute('aC', aC); geo.setIndex(idx); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
-  const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG(S.glsl || ''), uniforms: { ...S.uniformes, uFuerza: { value: fuerza } }, toneMapped: false }), malla = new THREE.Mesh(geo, mat); malla.frustumCulled = false; S.propio(malla, { zona });
+  const malla = new THREE.Mesh(geo, pasta(S, fuerza)); malla.frustumCulled = false; S.propio(malla, { zona });
   const L = Array.from({ length: tramos }, () => ({ p: new Float32Array(N * 3), q: new Float32Array(N * 3), fijos: [], largo: .3, vivo: false, puesto: false, quieto: 0, v: 0, a: 0, s: .5, pinta: 2 })), m1 = molde.attributes, m2 = pie.attributes;
   const A = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), EJE = new THREE.Vector3(); let n = 0, mano = null, recto = false, tira = 0;
   const pone = (t, i, p) => { t.p[i * 3] = t.q[i * 3] = p.x; t.p[i * 3 + 1] = t.q[i * 3 + 1] = p.y; t.p[i * 3 + 2] = t.q[i * 3 + 2] = p.z; };
@@ -52,8 +56,12 @@ export function crearCable(S, { tramos = 5, nudos = 37, cada = 3, finos = 4, rad
     if (limita) for (let i = 1; i < N - 1; i++) { A.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); limita(A, i); p[i * 3] = A.x; p[i * 3 + 1] = A.y; p[i * 3 + 2] = A.z; }
     t.quieto = mueve < 2e-4 ? t.quieto + dt : 0;
   }
+  /** Solo se sube el tramo que se mueve. */
+  const sube = i => { for (const a of [aP, aN]) { if (!a.updateRanges.some(r => r.start === i * VT * 3)) a.addUpdateRange(i * VT * 3, VT * 3); a.needsUpdate = true; } };
   function teje(t, base, g) {
-    const { p } = t; X.set(1, 0, 0);
+    const p = guia; p.set(t.p); X.set(1, 0, 0);
+    // por los ganchos sí pasa: se tira de su punto lo justo
+    for (const f of t.fijos) if (f.i && f.i < N - 1) for (let k = f.i * 3, e = k + 3; k < e; k++) p[k] += (2 * t.p[k] - t.p[k - 3] - t.p[k + 3]) / 4 * f.k;
     for (let r = 0; r < NF; r++) {
       const i = min(N - 2, floor(r / finos)), w = PESOS[r - i * finos], b = i * 3, c0 = b + 3; let cx = 0, cy = 0, cz = 0, tx = 0, ty = 0, tz = 0;
       for (let c = 0; c < 3; c++) { const v1 = p[b + c], v2 = p[c0 + c], v0 = i ? p[b - 3 + c] : 2 * v1 - v2, v3 = i < N - 2 ? p[c0 + 3 + c] : 2 * v2 - v1, v = w[0] * v0 + w[1] * v1 + w[2] * v2 + w[3] * v3, dv = w[4] * v0 + w[5] * v1 + w[6] * v2 + w[7] * v3; if (c === 0) { cx = v; tx = dv; } else if (c === 1) { cy = v; ty = dv; } else { cz = v; tz = dv; } }
@@ -76,7 +84,7 @@ export function crearCable(S, { tramos = 5, nudos = 37, cada = 3, finos = 4, rad
     pon(p, medios, holgura, eje) { const i = cable.cuelga(p, medios, holgura, eje), t = L[i]; if (!t) return -1; const f = t.fijos; for (let k = 0; k < f.length; k++) { f[k].k = 1; if (k) for (let j = f[k - 1].i; j <= f[k].i; j++) pone(t, j, A.lerpVectors(f[k - 1].p, f[k].p, (j - f[k - 1].i) / max(1, f[k].i - f[k - 1].i))); } t.largo = t.meta; return i; },
     suelta() { mano = null; const t = L[n]; if (t) { t.meta = .3; } },
     /** Recoge del tramo k en adelante: desaparecen, y el siguiente que se tienda será el k. */
-    corta(k = 0) { mano = null; for (let i = k; i < tramos; i++) { const t = L[i]; t.vivo = t.puesto = false; t.fijos = []; t.meta = null; t.v = t.a = 0; t.quieto = 0; pos.fill(0, i * VT * 3, (i + 1) * VT * 3); } n = min(n, k); aP.needsUpdate = true; },
+    corta(k = 0) { mano = null; for (let i = k; i < tramos; i++) { const t = L[i]; t.vivo = t.puesto = false; t.fijos = []; t.meta = null; t.v = t.a = 0; t.quieto = 0; pos.fill(0, i * VT * 3, (i + 1) * VT * 3); sube(i); } n = min(n, k); },
     /** Cómo está ahora el tramo i, y volver a dejarlo así como el siguiente: para cambiar de sala sin que el cable caiga otra vez. */
     copia(i) { const t = L[i]; return { p: t.p.slice(), q: t.q.slice(), fijos: t.fijos, largo: t.largo, meta: t.meta }; },
     /** Sigue tirando de un tramo copiado, movido por la matriz T: el que se lleva en la mano, al cruzar de una sala a otra. */
@@ -86,13 +94,13 @@ export function crearCable(S, { tramos = 5, nudos = 37, cada = 3, finos = 4, rad
     /** Dónde está ahora la bombilla j del tramo i. */
     donde(i, j, sal) { const t = L[i], k = min(N - 1, 1 + j * cada) * 3; return sal.set(t.p[k], t.p[k + 1], t.p[k + 2]); }, bombillas: nb,
     paso(dt, g) {
-      if (dt <= 0) return; dt = min(dt, 1 / 24); let sucio = false, tinte = false; tira = 0;
+      if (dt <= 0) return; dt = min(dt, 1 / 24); let tinte = false; tira = 0;
       L.forEach((t, i) => {
         if (!t.vivo) return; if (i === n && mano) { const d = A.copy(t.fijos[0].p).distanceTo(mano); tira = d / largoMax; t.meta = min(largoMax * 1.02, d * 1.1 + .35); t.quieto = 0; } if (t.meta != null) { const v = (t.meta - t.largo) * (1 - exp(-dt * 5)); t.largo += v; if (abs(v) > 1e-4) t.quieto = 0; } if (abs((t.g ?? 0) - g) > .01) { t.g = g; t.quieto = 0; }
-        if (t.quieto >= 2.5 && ojos && S.camara && cerca(t, ojos - .02)) t.quieto = 0; if (t.quieto < 2.5) { simula(t, dt, g); teje(t, i * VT, g); sucio = true; }
+        if (t.quieto >= 2.5 && ojos && S.camara && cerca(t, ojos - .02)) t.quieto = 0; if (t.quieto < 2.5) { simula(t, dt, g); teje(t, i * VT, g); sube(i); }
         if (t.v !== t.a || t.pinta > 0) { t.v = t.s <= 0 ? t.a : t.a > t.v ? min(t.a, t.v + dt / t.s) : max(t.a, t.v - dt / t.s); t.pinta--; const b = i * VT + NF * lados; for (let j = 0; j < nb; j++) { const v = K.topa(t.v * (1 + nb * .12) - j * .12); for (let q = 0; q < mV; q++) col[(b + j * VB + q) * 4 + 3] = v; } tinte = true; }
       });
-      if (sucio) { aP.needsUpdate = true; aN.needsUpdate = true; } if (tinte) aC.needsUpdate = true;
+      if (tinte) aC.needsUpdate = true;
     },
   };
   return cable;
