@@ -50,9 +50,24 @@ export const pieCuna = () => compacta([[une(...[-1, 1].flatMap(s => [tubo(curva(
 /** El móvil: aro y cinco hilos. Las figuras van aparte para que cada una suene. */
 export const FIGURAS = [{ id: 'luna', c: '#e3bd77', r: .062 }, { id: 'pez', c: '#86a2d8', r: .075 }, { id: 'estrella', c: '#f3e9dc', r: .062 }, { id: 'nave', c: '#c98fbf', r: .07 }, { id: 'nube', c: '#c9b3f2', r: .072 }];
 export function aroMovil(cae) { const h = []; FIGURAS.forEach((_, i) => { const a = TAU * i / 5; h.push(palo([.2 * sin(a), 0, .2 * cos(a)], [.2 * sin(a), -cae[i], .2 * cos(a)], .0016, 4), palo([.2 * sin(a), 0, .2 * cos(a)], [0, .15, 0], .0016, 4)); }); return [[une([K.rosquilla(.2, .0085, 40, 8), lugar()], [esfera(.016, 10), lugar(0, .155, 0)]), mat.madera('#c79f78')], [une(...h, palo([0, .16, 0], [0, .79, 0], .0018, 4)), mat.tela('#f3e9dc')]]; }
-export function figura(id, c, r) {
+/** La nube va rellena, con su costura: se coge y se mira de cerca. `hilo`: con el trozo del que colgaba, roído por la punta. */
+function nube(c, r, hilo) {
+  const bultos = [[0, 0, .5], [-.56, -.1, .4], [.58, -.13, .37], [-.2, .34, .44], [.3, .26, .38]], sale = a => { let l = 0; for (const [x, y, q] of bultos) { const b = x * cos(a) + y * sin(a), d = b * b - x * x - y * y + q * q; if (d > 0) l = max(l, b + sqrt(d)); } return l; };
+  const N = 72, borde = Array.from({ length: N }, (_, i) => sale(TAU * i / N)), R = u => { const q = ((u % 1) + 1) % 1 * N, i = q | 0; return mezcla(borde[i % N], borde[(i + 1) % N], q - i); }, media = .62, G = .3;
+  const p = (u, v, s) => { const q = 1 - v, l = q * mezcla(media, R(u), K.suave(.15, .8, q)) * r, a = TAU * u; return [l * cos(a), l * sin(a), s * G * r * (max(0, 1 - q ** 2.6)) ** .55]; };
+  const lado = s => K.superficie((u, v) => p(u, v, s), N, 9, { gira: s < 0 }), canto = Array.from({ length: N }, (_, i) => V3(...p(i / N, 0, 1))), fibra = o => ({ grano: 4, relieve: .5, ...o });
+  // los ojos, bordados y cerrados, por los dos lados
+  const z = G * r * .985, ojos = [-1, 1].flatMap(s => [-1, 1].map(k => tubo(curva([[-.085, .02, 0], [-.045, -.03, 0], [0, -.045, 0], [.045, -.03, 0], [.085, .02, 0]].map(([x, y]) => [(k * .2 + x) * r, (.02 + y) * r, s * z]), 10), .001, { lados: 6 })));
+  // el hilo sale de lo alto del bulto grande
+  const [hx, hy] = p(.292, .02, 1), h = (x, y, q) => [hx + x, hy + y, q];
+  const cabos = hilo ? [tubo(curva([h(0, -.003, 0), h(-.001, .009, .002), h(-.009, .021, .006), h(.004, .032, .003), h(0, .044, -.002)], 26), .0009, { lados: 6 }), [esfera(.0024, 10), lugar(...h(0, .0006, 0))], ...[[-.004, .006, .002], [.002, .0075, -.001], [.006, .0045, .003], [-.001, .005, -.004]].map(q => palo(h(0, .0435, -.002), h(q[0], .0435 + q[1], -.002 + q[2]), .0004, 5))] : [];
+  const P = [[une(lado(1), lado(-1)), mat.tela(c, fibra())], [une(tubo(canto, .0012, { lados: 6, cerrado: true }), ...cabos), mat.tela(tono(c, .3), fibra())], [une(...ojos), mat.tela('#4a3d66', fibra())]];
+  return compacta(P);
+}
+export function figura(id, c, r, hilo = false) {
+  if (id === 'nube') return nube(c, r, hilo);
   if (id === 'nave') return compacta([[une([elipsoide(r * .5, r * .3, r * .72, 14), lugar()], [elipsoide(r * .8, r * .26, r * .3, 14), lugar(0, 0, r * .05)]), mat.tela(c)], [une(...[-1, 1].map(s => tubo(curva([[s * r * .3, -r * .3, -r * .8], [s * r * .3, -r * .5, 0], [s * r * .3, -r * .3, r * .8]], 10), .004, { lados: 6 }))), mat.madera(NOGAL)], [une([elipsoide(r * .3, r * .14, r * .12, 10), lugar(0, r * .1, -r * .62)]), mat.tela('#cfd8ff')]]);
-  const g = .034; return compacta([[une([chapa(silueta(id, r, 36), g, { b: .012 }), lugar(0, 0, -g / 2)]), mat.tela(c)], ...(id === 'nube' ? [] : [[une(...[-1, 1].map(s => [esfera(.0042, 8), lugar(id === 'pez' ? -r * .55 : id === 'luna' ? -r * .6 : r * .0, id === 'pez' ? r * .12 : 0, s * (g / 2 + .001))])), mat.liso('#2e2c38')]])]);
+  const g = .034; return compacta([[une([chapa(silueta(id, r, 36), g, { b: .012 }), lugar(0, 0, -g / 2)]), mat.tela(c)], [une(...[-1, 1].map(s => [esfera(.0042, 8), lugar(id === 'pez' ? -r * .55 : id === 'luna' ? -r * .6 : r * .0, id === 'pez' ? r * .12 : 0, s * (g / 2 + .001))])), mat.liso('#2e2c38')]]);
 }
 
 /* ------------------------------------------- radio, lamparilla y consola */

@@ -203,7 +203,7 @@ const SOL = [-.5, .55, .67];
 export async function construir(S) {
   const est = S.estado; est.cable ??= 0; est.puerta ??= 0; const F = sueltos(S);
   S.progreso(.05, 'Buscando el camino más largo'); casco(S, S.azar('rodeo')); await S.respiro(); S.progreso(.3, 'Dando la vuelta'); salas(S, S.azar('rodeo-salas')); await S.respiro();
-  S.progreso(.55, 'Tachando atajos'); const T = papeles(S); await S.respiro(); const H = amueblar(S, T); await S.respiro(); S.progreso(.8, 'Soltando amarras, pero poco'); fuera(S, T, F); await S.respiro(); dentro(S, F); const E = puerta(S, T, est);
+  S.progreso(.55, 'Tachando atajos'); const T = papeles(S); await S.respiro(); const H = amueblar(S, T); await S.respiro(); S.progreso(.8, 'Soltando amarras, pero poco'); fuera(S, T, F); await S.respiro(); dentro(S, F, T); const E = puerta(S, T, est);
   S.propio(crearCielo({ ventana: ficha.ventana, arriba: '#06101f', horizonte: '#10263f', abajo: '#071320', caida: 1.4, estrellas: 2600, semilla: 208, nebulosa: { a: '#1f5f74', b: '#7a5fd0', eje: [-.4, .8, .45], fuerza: .5 }, sol: { dir: SOL, color: '#fff0d0', fuerza: .5 }, planetas: [{ dir: [-.62, .16, -1], radio: 4.2, a: '#2c6e7a', b: '#8cc4bd', eje: [.2, 1, .1], brillo: .7 }] }, S.uniformes).grupo, { cubre: true });
   const C0 = VP(-44, 12.4, BOCA.y + .05), agujero = crearAgujero(S, { centro: C0.toArray(), radio: 3 }); luces(S, C0);
   let encendida = !!est.encendida; const corriente = () => encendida, volante = S.movil(M.volanteBoca(), { en: H.valvula, zona: 'proa' }), boca = ojo(S, est, corriente, volante), tob = atajo(S, T, est), { pasos, cajon } = tocar(S, T, H, F, est, corriente); zonas(S, { calle: () => E.k > .01, boca: () => boca.k > .02 });
@@ -249,10 +249,10 @@ export async function construir(S) {
 }
 
 /** Lo que flota por dentro: cada cosa, cerca de su sitio. */
-function dentro(S, F) {
+function dentro(S, F, T) {
   const cerca = (p, q = .6) => cajaDe(p.map(v => v - q), p.map(v => v + q)), pon = (s, id, partes, casa, aire, op) => { const a = P(aire[0], aire[1], S5[s].y + aire[2]); F.pon(id, partes, sitio(casa[0], casa[1], S5[s].y + casa[2], ...casa.slice(3)), a, { zona: s, r: .16, caja: cerca(a), ...op }); };
   pon('recibidor', 'sombrero', M.sombrero('#e8a94f'), [17, 6.08, 1.6, PI, 1.25], [4, 4.6, 1.95], { suena: 'tela', r: .2 }); pon('mapas', 'rollo', M.rollo(.62, .034, '#dfe9dc'), [109, 5.72, .876, PI + .5], [72, 4.0, 1.5], { suena: 'tela', r: .3 }); pon('mapas', 'taburete', C.taburete(.5, .17, '#3f8f94'), [72.5, 4.85, 0, .4], [97, 4.5, .7], { r: .3 });
-  pon('cambusa', 'tetera', C.tetera('#c4674a', 1.05), [170.75, 5.89, 1.085, 2.2], [165, 4.7, 1.5], { suena: 'metal' }); pon('cambusa', 'taza', C.taza('#5aa9a6'), [175.6, 5.72, .9125, 1.1], [157, 4.4, 1.2], { suena: 'vidrio', r: .1, ficha: { texto: 'Coger la taza', titulo: 'Una taza', nota: 'Pone: «Recuerdo de ningún sitio en particular».' } }); pon('taller', 'bombilla', [[K.une([K.esfera(.03, 14), lugar(0, .03, 0)]), mat.liso('#ffe3b0', { rugosidad: .15 })], [K.une([K.cilindro(.014, .03, 10), lugar(0, .03, .024, PI / 2)]), mat.laton()]], [209, 5.66, .89, .3], [214, 4.6, 1.5], { suena: 'vidrio', r: .1 });
+  pon('cambusa', 'tetera', C.tetera('#c4674a', 1.05), [170.75, 5.89, 1.085, 2.2], [165, 4.7, 1.5], { suena: 'metal' }); pon('cambusa', 'taza', [...C.taza('#5aa9a6'), ...C.estampa(T.recuerdo)], [175.6, 5.72, .9125, 1.1], [157, 4.4, 1.2], { suena: 'vidrio', r: .1, ficha: { texto: 'Coger la taza', titulo: 'Una taza', nota: 'Pone: «Recuerdo de ningún sitio en particular».' } }); pon('taller', 'bombilla', [[K.une([K.esfera(.03, 14), lugar(0, .03, 0)]), mat.liso('#ffe3b0', { rugosidad: .15 })], [K.une([K.cilindro(.014, .03, 10), lugar(0, .03, .024, PI / 2)]), mat.laton()]], [209, 5.66, .89, .3], [214, 4.6, 1.5], { suena: 'vidrio', r: .1 });
   pon('proa', 'cojin', [[K.cojin(.38, .12, .38), mat.tela('#8d6fd6')]], [276.6, 2.76, .52, 0], [268, 3.6, 1.4], { suena: 'tela', r: .24 });
 }
 function zonas(S, abre) {

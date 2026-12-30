@@ -89,10 +89,27 @@ export function oso(c = '#b9916c', e = 1) {
     [une([esfera(.0062, 10), lugar(-.024, .228, .053)], [esfera(.0062, 10), lugar(.024, .228, .053)], [elipsoide(.009, .006, .006, 10), lugar(0, .212, .073)]), n]];
   return e === 1 ? p : mueve(p, 0, 0, 0, 0, 0, 0, e);
 }
+/** Los dos parches del oso, pegados a su barriga: el segundo pisa al primero. `m1` y `m2`, sus telas dibujadas; `e`, el tamaño del oso. */
+export function parches(m1, m2, e = 1) {
+  const trozo = (cx, cy, w, h, gira, alto) => K.superficie((u, v) => { const p = (u - .5) * w, q = (v - .5) * h, x = cx + p * cos(gira) - q * sin(gira), y = cy + p * sin(gira) + q * cos(gira); return [x, y, .043 + alto + .03 * sqrt(max(0, 1 - (x / .05) ** 2 - ((y - .092) / .058) ** 2))]; }, 8, 8);
+  return mueve([[trozo(-.0065, .085, .045, .041, .1, .0009), m1], [trozo(.0085, .1, .027, .025, -.24, .0019), m2]], 0, 0, 0, 0, 0, 0, e);
+}
 /** Calcetín suelto, tumbado en XZ. Siempre falta el otro. */
 export function calcetin(c = '#ecaabb', l = .11, puno = '#f3e9dc') { const f = (u, v) => { const a = -TAU * u, q = v * 1.0, x = q < .5 ? 0 : (q - .5) * l * 1.5, z = q < .5 ? l * (.5 - q) * 1.3 : 0, r = l * .19 * (v > .86 ? sqrt(max(0, 1 - ((v - .86) / .14) ** 2)) : 1), k = K.suave(.36, .62, q) * PI / 2; return [x + cos(k) * cos(a) * r - sin(k) * 0, max(.002, .012 + .55 * r * sin(a) + .004), z + sin(k) * cos(a) * r]; }; return [[K.derecha(K.superficie(f, 14, 20)), mat.tela(c, { dosCaras: true })], [K.derecha(K.superficie((u, v) => { const a = TAU * u, r = l * .205; return [cos(a) * r, max(.001, .012 + .56 * r * sin(a) + .004), l * .5 * 1.3 + (v - .75) * l * .2]; }, 14, 2)), mat.tela(puno, { dosCaras: true })]]; }
 export function bota(c = '#e3bd77', e = 1) { const p = [[une(torno([[.03, .05], [.034, .06], [.037, .12], [.04, .165], [.043, .168], [.043, .176], [.038, .177], [.034, .12], [.031, .075], [0, .075]], 20), [bloque(.074, .062, .15, .03, 3, { apoyado: true }), lugar(0, .008, .032)]), mat.liso(c, { rugosidad: .3 })], [une([bloque(.08, .014, .158, .006, 1, { apoyado: true }), lugar(0, 0, .032)], torno([[.0405, .145], [.0445, .147], [.0445, .156], [.0415, .158]], 20)), mat.liso(tono(c, -.35))]]; return e === 1 ? p : mueve(p, 0, 0, 0, 0, 0, 0, e); }
 export function locomotora(c = '#8467c4', d = '#e3bd77') { const r = (x, z, q = .018) => [K.cilindro(q, .012, 16), K.por(lugar(x, q, z), lugar(0, 0, 0, z > 0 ? PI / 2 : -PI / 2))]; return [[une([caja(.13, .018, .05, .004), lugar(0, .032, 0)], [caja(.045, .06, .052, .006), lugar(-.04, .07, 0)]), mat.madera(c)], [une([cilindro(.023, .075, 18), lugar(-.018, .064, 0, 0, 0, -PI / 2)], [cilindro(.008, .035, 12, .002, .012), lugar(.038, .082, 0)], [caja(.056, .009, .062, .003), lugar(-.04, .104, 0)]), mat.madera(d)], [une(r(-.042, .026), r(-.042, -.026), r(.005, .026), r(.005, -.026), r(.045, .026, .014), r(.045, -.026, .014)), mat.madera('#d49674')]]; }
+/** Lo que la locomotora lleva por debajo, y los mordiscos en el canto del techo: pequeños y de dos en dos. */
+export function locoDetalles(nombre, d = '#e3bd77') {
+  // cada marca dobla con el canto: un poco por arriba, la vuelta y un poco por el lado
+  const a = .003, R = .003, A = R * PI / 2, e = .0003, marca = (x, s) => K.superficie((u, v) => { const q = v * (2 * a + A), f = K.topa((q - a) / R, 0, PI / 2); return [x + (u - .5) * .0038 * sqrt(max(0, 1 - (2 * v - 1) ** 2)), .1055 + (R + e) * cos(f) - max(0, q - a - A), s * (.028 + (R + e) * sin(f) - max(0, a - q))]; }, 2, 10, { gira: s > 0 });
+  return [[une([new THREE.PlaneGeometry(.112, .026), lugar(0, .0226, 0, PI / 2)]), nombre], [une(...[[-.0575, 1], [-.0335, 1], [-.0455, -1]].flatMap(([x, s]) => [marca(x - .0026, s), marca(x + .0026, s)])), mat.madera(tono(d, -.45))]];
+}
+/** Un dibujo ovalado impreso en la pared de una taza de radio `r`, del lado que mira a +Z. */
+export function estampa(m, { r = .04, h = .078, ancho = .056, alto = .047 } = {}) {
+  const g = new THREE.RingGeometry(1e-4, 1, 40, 7), p = g.attributes.position, n = g.attributes.normal, R = y => r * mezcla(1, 1.02, K.topa((y / h - .3) / .7)) + .0005;
+  for (let i = 0; i < p.count; i++) { const y = h * .56 + p.getY(i) * alto / 2, a = p.getX(i) * ancho / 2 / r; p.setXYZ(i, sin(a) * R(y), y, cos(a) * R(y)); n.setXYZ(i, sin(a), 0, cos(a)); }
+  return [[g, m]];
+}
 export { une, TAU };
 void barrido; void chapa; void silueta; void cojin;
 /** Las suelas de las seis patas de la Libélula: el motor las deja abiertas porque siempre se posa en algo, y aquí cuelga del vacío y se la mira desde abajo. `en`, el mismo de S.libelula. */
