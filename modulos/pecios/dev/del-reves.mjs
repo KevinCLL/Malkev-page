@@ -1,9 +1,11 @@
 // Piezas construidas del revés: con las caras mirando hacia dentro. Lo de fuera no se dibuja y se ve el fondo por dentro, con la luz cambiada; a primera vista parece una pieza rara, no un fallo.
 // Uso: node dev/del-reves.mjs mecedora.js rodeo.js … Parte cada pieza en trozos sueltos y mira el signo de su volumen. Los agujeros se tapan con un abanico antes de medir; un trozo solo se cuenta si esas tapas son una parte pequeña de él, así que una lámina suelta o el forro de una sala no salen.
+// Dice de qué línea sale cada una. El motor lo coge de la carpeta que diga TALLER (la que tiene dentro modulos/ y malkevnia-unificada/) y, si no, de la común.
 // Con ABIERTAS=1 salen además las cáscaras pequeñas muy abiertas (una pantalla de lámpara, un cuenco): ahí sí hay avisos falsos, y se miran con la foto delante.
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-const ABIERTAS = !!process.env.ABIERTAS, T = process.env.TALLER || '/tmp/taller'; process.env.MALKEVNIA_THREE ||= T + '/malkevnia-unificada/three';
+const ABIERTAS = !!process.env.ABIERTAS, T = [process.env.TALLER, '/tmp/taller', '/mnt/project-files'].find(c => c && existsSync(c + '/modulos/historia/motor/sitio.js')); process.env.MALKEVNIA_THREE ||= T + '/malkevnia-unificada/three';
 await import(T + '/modulos/historia/horno/tres.mjs'); const { crearS } = await import(T + '/modulos/historia/motor/sitio.js');
 for (const f of process.argv.slice(2)) {
   const m = await import(pathToFileURL(resolve(f)).href), { S, R } = crearS({ ficha: m.ficha }), sueltas = [], movil = S.movil, pieza = S.pieza, dedonde = () => new Error().stack.split('\n').slice(3).map(l => l.match(/([^/]+\.m?js:\d+)/)?.[1]).filter(l => l && !l.startsWith('del-reves')).slice(0, 3).join(' ← ');

@@ -142,7 +142,7 @@ await R.hasta(() => H.C.enPaso === 'parte', 40); await R.corre(1); return R.dich
 await otra('parte'); await R.hasta(() => R.dicho.some(d => d.includes('Aún hay cosas cerradas')), 60); await R.corre(1.6); return [H.C.cosas.linterna.raiz.position.toArray().map(v => +v.toFixed(2)), R.dicho.slice(-7)];
 ---
 // cuaderno
-await R.hasta(() => /cuaderno/.test(R.paso().rumbo || ''), 60); await va([0.6, -14.2], [1.2, -13.0]); { const g = H.C.cosas.recuerdo.grupo.position; R.mira(g.x, g.y, g.z); } await R.corre(0.8); return [yo(), R.dicho.slice(-4)];
+await R.hasta(() => /cuaderno/.test(R.paso().rumbo || ''), 60); await va([0.6, -14.2], [1.05, -13.0]); { const g = H.C.cosas.recuerdo.grupo.position; R.mira(g.x, g.y, g.z); } await R.corre(0.8); return [yo(), R.dicho.slice(-4)];
 ---
 // coge
 await R.usa('Coger el cuaderno'); await R.corre(1.6); return yo();
