@@ -1,6 +1,6 @@
 // El agua de la Corona: la gota del depósito, que hace de lente, y los chorros de las fuentes, que aquí caen despacio.
 import * as THREE from 'three';
-import { V, TAU, bola, tubo, disco, unir } from '../comun/formas.js';
+import { V, TAU, bola } from '../comun/formas.js';
 import { ruidoComun, texturaRizos, alSalir } from '../comun/texturas.js';
 
 /** La gota: una bola de vidrio llena hasta dos tercios. El rayo se tuerce al entrar, cruza el agua y sale por el otro lado, donde a veces está el sol. */

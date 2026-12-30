@@ -1,6 +1,6 @@
 // Azulejos, letreros y tablillas de la Corona, pintados una vez en el papel del sitio.
 import * as THREE from 'three';
-import { V, TAU, caja, matriz } from '../comun/formas.js';
+import { TAU, caja, matriz, mover, unir } from '../comun/formas.js';
 import { M } from './materiales.js';
 import { ZC } from './obra.js';
 import { azarDe } from '../comun/texturas.js';
@@ -19,7 +19,10 @@ export function ceramicas(S) {
 }
 const LETRA = '700 {}px "Exo 2", system-ui, sans-serif';
 /** Letrero de madera con letras claras. Mira hacia +z de su sitio. */
-export function letrero(S, en, texto, { ancho = 1, alto = 0.2, zona = ZC, px = 240, color = '#f6e6c4', fondo = '#5b3a63', tam = 0.62, flecha = 0 } = {}) { S.pieza(caja(ancho + 0.05, alto + 0.05, 0.035, 0.012), M.madera, { en, zona, choca: false, fino: 2 }); const m = matriz(en).clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.0225)); S.rotulo({ texto, ancho, alto, en: m, color, fondo, px, tam, zona, letra: LETRA }); }
+export function letrero(S, en, texto, { ancho = 1, alto = 0.2, zona = ZC, px = 240, color = '#f6e6c4', fondo = '#5b3a63', tam = 0.62, tacos = 0, al = [-0.4, 0.4] } = {}) {
+  // `tacos`: lo que asoman por detrás los que la sujetan a la pared o al poste, en metros; `al`, dónde van, en anchos de letrero
+  const tabla = caja(ancho + 0.05, alto + 0.05, 0.035, 0.012); S.pieza(tacos ? unir(tabla, ...al.map((x) => mover(caja(0.045, Math.min(0.07, alto * 0.6), tacos + 0.01, 0.006), { x: x * ancho, z: -0.0125 - tacos / 2 }))) : tabla, M.madera, { en, zona, choca: false, fino: 2 });
+  const m = matriz(en).clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.0225)); S.rotulo({ texto, ancho, alto, en: m, color, fondo, px, tam, zona, letra: LETRA }); }
 /** Pizarra con título y varias líneas. */
 export function tablilla(S, en, lineas, { ancho = 0.9, alto = 1.1, zona = ZC, fondo = '#2c2244' } = {}) { S.pieza(caja(ancho + 0.08, alto + 0.08, 0.05, 0.015), M.madera, { en, zona, choca: false, fino: 1 }); const w = Math.round(ancho * 230), h = Math.round(alto * 230), m = S.lamina(w, h, (g) => { g.fillStyle = fondo; g.fillRect(-2, -2, w + 4, h + 4); g.textAlign = 'center'; g.textBaseline = 'middle'; lineas.forEach((l, i) => { if (!l) { g.strokeStyle = '#d9a648'; g.lineWidth = 2; g.beginPath(); g.moveTo(w * 0.2, h * (i + 0.6) / lineas.length); g.lineTo(w * 0.8, h * (i + 0.6) / lineas.length); g.stroke(); return; } let t = h / lineas.length * (i ? 0.50 : 0.66); g.font = `${i ? 500 : 700} ${t}px "Exo 2",sans-serif`; const k = g.measureText(l).width; if (k > w * 0.9) g.font = `${i ? 500 : 700} ${t * w * 0.9 / k}px "Exo 2",sans-serif`; g.fillStyle = i ? '#f0e4ff' : '#ffd98a'; g.fillText(l, w / 2, h * (i + 0.55) / lineas.length); }); }, { rugosidad: 0.85 }); const q = matriz(en).clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.030)); S.pieza(new THREE.PlaneGeometry(ancho, alto), m, { en: q, zona, choca: false, fino: 9, sombra: false }); }
 

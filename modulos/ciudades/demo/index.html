@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Tres ciudades a pie</title>
+<meta name="claude:search" content="Paseo en 3D y en primera persona, en español, por tres ciudades inventadas que se recorren por dentro en el navegador: unas cúpulas de espuma que flotan en el mar, una calle de cristal habitada por árboles que caminan y un campamento de tela alrededor de una hoguera. Se elige una ciudad, o un sitio concreto de ella, y se entra andando, sin misión ni reloj. La portada es oscura, en violeta, con tres puertas grandes, una por ciudad, y una foto del sitio en cada una.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#07050f">
+<link rel="stylesheet" href="/letras/letras.css">
+<style>
+:root{--void:#07050f;--hull:#151026;--line:#46386f;--text:#e9e2ff;--muted:#b3a7dc;--accent:#b59bff;--glow:#7fd6ff;--iz:env(safe-area-inset-left,0px);--de:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--void);color:var(--text);overflow:hidden}[hidden]{display:none!important}
+body{font:400 17px/1.5 "Exo 2",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+#caja{position:fixed;inset:0;visibility:hidden}#caja.on{visibility:visible}#caja canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+
+/* ——— la portada: tres puertas ——— */
+#portada{position:fixed;inset:0;z-index:10;overflow:auto;display:flex;flex-direction:column;background:var(--void);transition:opacity .5s}
+#portada.fuera{opacity:0;pointer-events:none}
+#portada::before{content:"";position:absolute;inset:0 0 auto;height:420px;pointer-events:none;opacity:.8;background:radial-gradient(1.2px 1.2px at 7% 22%,#e4dcff,transparent),radial-gradient(1px 1px at 15% 58%,#a99cd6,transparent),radial-gradient(1.4px 1.4px at 26% 12%,#fff,transparent),radial-gradient(1px 1px at 34.5% 40%,#a99cd6,transparent),radial-gradient(1.2px 1.2px at 47% 20%,#cfc2ff,transparent),radial-gradient(1px 1px at 58% 9%,#e4dcff,transparent),radial-gradient(1.5px 1.5px at 66.3% 46%,#ffe2bd,transparent),radial-gradient(1px 1px at 74% 17%,#a99cd6,transparent),radial-gradient(1.3px 1.3px at 85% 31%,#e4dcff,transparent),radial-gradient(1px 1px at 96% 14%,#cfc2ff,transparent)}
+.cabeza{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 48px;padding:max(26px,env(safe-area-inset-top,0px)) calc(40px + var(--de)) 20px calc(40px + var(--iz))}
+h1{margin:0;font:500 clamp(32px,3.3vw,50px)/1.05 "Exo 2",system-ui,sans-serif;letter-spacing:-.012em;text-wrap:balance}
+.cabeza p{margin:8px 0 0;color:var(--muted);text-wrap:pretty}#mal{color:#ffd9a8}
+.mandos{display:flex;flex-wrap:wrap;gap:7px 18px;margin:0 0 3px;font-size:15.5px;color:#d3c9f2}.mandos span{white-space:nowrap}
+kbd{display:inline-block;min-width:25px;padding:3px 7px;margin-right:4px;border:1px solid var(--line);border-radius:6px;background:#1a1330;color:var(--glow);font:600 13px/1.3 "JetBrains Mono",ui-monospace,monospace;text-align:center}
+#puertas{position:relative;flex:1 0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(210px,1fr) repeat(4,auto);gap:0 30px;padding:0 calc(40px + var(--de)) 0 calc(40px + var(--iz))}
+.puerta{position:relative;display:grid;grid-row:1/-1;grid-template-rows:subgrid;padding:0 clamp(18px,1.9vw,34px) max(26px,env(safe-area-inset-bottom,0px))}
+.vano{position:absolute;inset:0;overflow:hidden;background:#120c24}
+.vano img{position:absolute;inset:-12px;width:calc(100% + 24px);height:calc(100% + 24px);object-fit:cover;object-position:50% 42%;opacity:0;transform:translate(calc(var(--mx,0)*-9px),calc(var(--my,0)*-7px)) scale(var(--z,1));transition:opacity .45s,transform .9s cubic-bezier(.2,.7,.2,1)}.vano img.on{opacity:1}
+.vano::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,5,15,0) calc(100% - var(--t,330px) - 90px),rgba(7,5,15,.72) calc(100% - var(--t,330px) + 26px),rgba(7,5,15,.93) calc(100% - var(--t,330px)*.45))}
+.marco{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.marco path{fill:none;stroke:var(--c);stroke-width:1.5;opacity:.5;transition:opacity .3s,stroke-width .3s}
+.puerta>:not(.vano,.marco){position:relative}
+.puerta h2{grid-row:2;align-self:end;margin:0;font:500 clamp(25px,2.05vw,34px)/1.12 "Exo 2",system-ui,sans-serif;letter-spacing:-.008em;text-wrap:balance}.puerta h2 span{display:block;margin-top:5px;font-size:17px;font-weight:400;letter-spacing:0;color:var(--c)}
+.puerta p{grid-row:3;margin:10px 0 0;max-width:34em;color:#ded6f8;text-wrap:pretty}
+.puerta .pri{grid-row:4;justify-self:start;margin-top:18px}
+.sitios{grid-row:5;list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0}
+button{font:600 17px/1.2 "Exo 2",system-ui,sans-serif;color:var(--text);min-height:48px;padding:11px 26px;border-radius:999px;border:1px solid var(--line);background:var(--hull);cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--glow);outline-offset:3px}button[disabled]{opacity:.55;cursor:default}
+button.pri{background:var(--c,var(--accent));border-color:var(--c,var(--accent));color:#0c0718;min-width:150px}
+.sitios button{min-height:38px;padding:7px 14px;font-size:15px;font-weight:500;color:#ded6f8;background:rgba(21,16,38,.82);transition:border-color .2s,color .2s}
+@media(hover:hover){.puerta:hover .marco path{opacity:1;stroke-width:2}.puerta:hover .vano img{--z:1.035}button.pri:hover:not([disabled]){filter:brightness(1.12)}.sitios button:hover:not([disabled]){border-color:var(--c);color:#fff}}
+.puerta:focus-within .marco path{opacity:1}
+
+/* ——— lo que se ve mientras se carga: la vista en la que se va a despertar ——— */
+#paso{position:fixed;inset:0;z-index:20;overflow:hidden;background:#07050f}
+#paso .foto{position:absolute;inset:0;background-size:cover;background-position:center;transition:opacity .9s}#paso .foto::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,5,15,.66),rgba(7,5,15,.34) 46%,rgba(7,5,15,.78));transition:opacity .9s}
+#paso .rotulo{position:absolute;left:0;right:0;top:22%;padding:0 20px;text-align:center;text-shadow:0 1px 14px rgba(5,3,14,.85)}
+#paso .rotulo b{display:block;font:500 clamp(22px,3.4vw,38px)/1.15 "Orbitron","Exo 2",system-ui,sans-serif;letter-spacing:.02em;text-wrap:balance}#paso .rotulo span{display:block;margin-top:8px;color:#d3c8f5;font-size:16px;line-height:1.5}
+#paso .marcha{position:absolute;left:0;right:0;bottom:calc(9% + env(safe-area-inset-bottom,0px));display:grid;justify-items:center;gap:12px;padding:0 20px;text-align:center;transition:opacity .3s}#paso .marcha i{display:block;width:min(340px,70vw);height:3px;border-radius:3px;background:rgba(233,226,255,.22);overflow:hidden}#paso .marcha i::after{content:"";display:block;height:100%;background:var(--c,var(--accent));transform:scaleX(var(--k,0));transform-origin:0 50%;transition:transform .35s}
+#paso .marcha span{min-height:1.5em;color:#ded6f8;font-size:16px}#paso .marcha button{min-height:42px;padding:8px 20px;font-size:15px;background:rgba(21,16,38,.82)}
+#paso.fuera{pointer-events:none;background:none}#paso.fuera .foto,#paso.fuera .marcha{opacity:0}#paso.fuera .rotulo{opacity:0;transition:opacity .5s .5s}
+@media(pointer:coarse){#paso .rotulo{top:33%}}@media(max-height:430px){#paso .rotulo{top:40%}#paso .marcha{gap:8px}}
+
+/* ——— dentro: «Ir a otra parte» ——— */
+.otros{width:min(980px,100%);max-height:calc(100dvh - 40px);overflow:auto;padding:24px 26px;border:1px solid var(--line);border-radius:18px;background:#120c24}
+.otros h2{margin:0 0 16px;font:500 24px/1.2 "Orbitron","Exo 2",system-ui,sans-serif}.otros ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin:0;padding:0}
+.otros li button{display:block;width:100%;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#1c1436;text-align:left;font-size:15.5px;font-weight:500}.otros li button:hover{border-color:var(--accent)}.otros img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}.otros li span{display:block;padding:9px 12px 10px;line-height:1.3}
+
+/* de pie: una puerta detrás de otra */
+@media(max-width:899px){.cabeza{padding:max(26px,env(safe-area-inset-top,0px)) 20px 18px}#puertas{display:flex;flex-direction:column;gap:38px;padding:0 16px 34px;flex:none}.puerta{display:flex;flex-direction:column;justify-content:flex-end;min-height:min(88svh,700px);padding:200px 20px 22px}.puerta .pri{align-self:flex-start}.sitios button{min-height:42px}}
+/* tumbado y bajo: en fila, y se pasa de una a otra con el dedo */
+@media(max-height:520px) and (orientation:landscape){#portada{flex-direction:row;overflow:auto hidden;scroll-snap-type:x proximity}#portada::before{display:none}.cabeza{flex:0 0 min(290px,42vw);flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:center;gap:12px;padding:14px 22px 14px calc(20px + var(--iz))}h1{font-size:30px}.cabeza p{font-size:15.5px;line-height:1.4}.mandos{font-size:14.5px}
+#puertas{flex:none;display:flex;flex-direction:row;gap:16px;height:100%;padding:12px calc(18px + var(--de)) 0 0}.puerta{display:flex;flex-direction:column;justify-content:flex-end;width:min(68vw,520px);height:100%;min-height:0;padding:0 18px 14px;scroll-snap-align:center}.puerta h2{font-size:23px}.puerta h2 span{display:inline;margin:0 0 0 8px;font-size:15px}.puerta p{margin-top:5px;font-size:14.5px;line-height:1.35}.puerta .pri{align-self:flex-start;margin-top:9px;min-height:42px;padding-block:8px}
+.sitios{flex-wrap:nowrap;margin:9px -18px 0;padding:0 18px;overflow-x:auto;scrollbar-width:none}.sitios button{white-space:nowrap}}
+@media(min-width:900px) and (max-height:720px){.cabeza{padding-block:18px 14px}.puerta{padding-bottom:18px}.puerta p{margin-top:7px;font-size:16px;line-height:1.42}.puerta .pri{margin-top:12px;min-height:44px;padding-block:9px}.sitios{margin-top:11px;gap:7px}.sitios button{min-height:34px;padding:5px 12px;font-size:14.5px}#puertas{grid-template-rows:minmax(150px,1fr) repeat(4,auto)}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation-duration:.01s!important}}
+</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script></head>
+<body>
+<main id="portada">
+<header class="cabeza"><div><h1>Tres ciudades a pie</h1><p>Se recorren enteras por dentro, sin misión y sin reloj. Elige por dónde entrar.</p><p id="mal" role="alert" hidden></p></div><div class="mandos" id="mandos"></div></header>
+<div id="puertas"></div>
+</main>
+<div id="caja"></div>
+<div id="paso" role="status" hidden><div class="foto"></div><div class="rotulo"><b></b><span></span></div><div class="marcha"><i></i><span></span><button type="button">Volver</button></div></div>
+<script>
+{ const mal = document.getElementById('mal'); window.avisaPortada = t => { mal.textContent = t; mal.hidden = !t; };
+  // si falta una pieza, ningún módulo llega a correr: esto lo cuenta igual
+  addEventListener('error', e => { if (e.target instanceof HTMLScriptElement || (!window.portadaLista && e.message)) window.avisaPortada('Falta una pieza por llegar. Mira la conexión y vuelve a cargar la página.'); }, true);
+  if (!HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) window.avisaPortada('Este navegador es demasiado antiguo para el 3D. Con un Chrome, Firefox o Safari al día funciona.'); }
+</script>
+<script type="module" src="./pagina.js"></script>
+</body></html>

@@ -1,8 +1,8 @@
 // El tramo de anillo: bóveda de hierro y vidrio, muros, fachadas, camino de cristal con Verdalia debajo, y el vientre de la obra.
 import * as THREE from 'three';
-import { V, TAU, Bloque, caja, barrido, torno, rejilla, mover, unir, bola, aro, tubo, derecha } from '../comun/formas.js';
+import { V, caja, barrido, torno, rejilla, mover, unir, bola, tubo, derecha } from '../comun/formas.js';
 import { M } from './materiales.js';
-import { TUBO, CAMINO, BORDE, ARRIATE, MURO, BOCA, BOCAS, PORTON, ASAMBLEA, PASOS, PASO, enBoca, enPaso } from './plano.js';
+import { TUBO, CAMINO, BORDE, BOCA, BOCAS, enBoca } from './plano.js';
 import { ZC, NO, ponedor, arcada, arco, contornoPuerta, viga, pasadizo, liston, recta } from './obra.js';
 
 const { R, y0, z0, z1, paso, gajo } = TUBO, NG = 12, punto = (a, r = R) => [Math.cos(a) * r, y0 + Math.sin(a) * r];
@@ -14,7 +14,7 @@ export function boveda(S, v) {
   for (let k = 1; k < NG; k++) { const [x, y] = punto(k * gajo, R + 0.06); largo.push(mover(liston(0.13, 0.2, z0 - z1, 4, { tapas: false }), { x, y, z: z0, rz: k * gajo - Math.PI / 2 })); }
   pon(unir(largo), M.hierroHondo, null, { fino: 4.5 }); pon(unir(junta.map(([z, x, y]) => mover(bola(0.10, 0.10, 0.10, 7, 5), { x, y, z }))), M.laton, null, { fino: 3 });
   // cumbrera calada: una crestería por fuera que se ve a contraluz
-  { const g = [], y = y0 + R + 0.42; for (let z = z0 - 1; z > z1; z -= 2) g.push(mover(torno([[0.05, 0], [0.03, 0.2], [0.10, 0.34], [0.03, 0.5], [0, 0.85]], 6), { y, z })); g.push(mover(liston(0.08, 0.08, z0 - z1, 8), { y: y + 0.22, z: z0 })); pon(unir(g), M.latonViejo, null, { fino: 9 }); }
+  { const g = [], y = y0 + R + 0.42; for (let z = z0 - 1; z > z1; z -= 2) g.push(mover(torno([[0.05, -0.27], [0.03, 0.2], [0.10, 0.34], [0.03, 0.5], [0, 0.85]], 6), { y, z })); g.push(mover(liston(0.08, 0.08, z0 - z1, 8), { y: y + 0.22, z: z0 })); pon(unir(g), M.latonViejo, null, { fino: 9 }); }
   // paños: uno por gajo y tramo; donde hay boca, se recortan
   for (let k = 0; k < NG; k++) { const [xa, ya] = punto(k * gajo), [xb, yb] = punto((k + 1) * gajo), lado = xa + xb > 0 ? 1 : -1, bajo = k === 0 || k === NG - 1; for (let z = z0; z > z1; z -= paso) { let za = z, zb = z - paso; if (bajo) for (const b of BOCAS) if (b.lado === lado) { const h = BOCA.ancho / 2 + BOCA.marco, m0 = b.z + h, m1 = b.z - h; if (zb < m0 && za > m0) zb = m0; else if (za > m1 && zb < m1) za = m1; else if (za <= m0 && zb >= m1) { za = zb; } } if (za - zb > 0.05) v.pano(V(xa, ya, zb), V(xa, ya, za), V(xb, yb, za), V(xb, yb, zb)); } }
   // las dos enjutas de cada boca: el vidrio que queda entre su arco y el larguero
@@ -66,7 +66,7 @@ export function boca(S, b, { hasta = 1.9, zona = ZC, dentro = M.madera } = {}) {
   pon(mover(pasadizo(ancho + 0.10, alto + 0.05, L - 1.2, { m: 4 }), { z: -1.2 }), dentro, en, { fino: b.lado > 0 ? 0.4 : 1.0 }); pon(mover(pasadizo(ancho + 0.5, alto + 0.25, L - 1.2, { m: 3, dentro: false }), { z: -1.2 }), M.cardenillo, en, { zona: 'fuera', fino: 2.5 }); for (let i = 1; i < 3; i++) pon(mover(arcada(contornoPuerta(ancho - 0.12, alto - 0.06, 20), 0.12, 0.16), { z: -1.2 - (L - 1.2) * i / 3 }), M.maderaOscura, en, { fino: 1 });
   pon(caja(ancho + 0.3, 0.12, L, 0), M.maderaOscura, { x: x + b.lado * L / 2, y: -0.066, z: b.z, ry }, { fino: 1.1 }); S.choque(new THREE.BoxGeometry(L + 1, 0.3, ancho + 0.4), { en: { x: x + b.lado * (L / 2 + 0.2), y: -0.15, z: b.z } }); const J = Math.abs(b.x) - b.jamba - 12.2; for (const s of [-1, 1]) S.choque(new THREE.BoxGeometry(J + 0.75, alto, 0.5), { en: { x: x + b.lado * (J - 0.75) / 2, y: alto / 2, z: b.z + s * (ancho / 2 + 0.25) } });
   // una fruta encendida a medio camino, para que nadie entre a oscuras
-  { const q = V(b.lado * (12.2 + L * 0.52), alto - 1.35, b.z), F = { choca: false, fino: 2 }; pon(tubo([V(q.x, alto - 0.05, q.z), V(q.x, q.y + 0.2, q.z)], 0.016, 5), M.laton, null, { ...F, sombra: false }); pon(bola(0.19, 0.23, 0.19, 12, 8), M.lampara, q, { ...F, sombra: false }); pon(torno([[0, 0.21], [0.17, 0.12], [0.21, 0.06], [0.18, 0.16], [0.07, 0.26], [0.02, 0.30]], 10, { pliegue: 1.4 }), M.cardenillo, q, { ...F, sombra: false }); S.luz({ x: q.x, y: q.y - 0.35, z: q.z, color: '#ffd98a', fuerza: 6.5, alcance: 11, radio: 0.3 }); b.farol = q; }
+  { const q = V(b.lado * (12.2 + L * 0.52), alto - 1.35, b.z), F = { choca: false, fino: 2 }; pon(tubo([V(q.x, alto + 0.055, q.z), V(q.x, q.y + 0.2, q.z)], 0.016, 5), M.laton, null, { ...F, sombra: false }); pon(bola(0.19, 0.23, 0.19, 12, 8), M.lampara, q, { ...F, sombra: false }); pon(torno([[0, 0.21], [0.17, 0.12], [0.21, 0.06], [0.18, 0.16], [0.07, 0.26], [0.02, 0.30]], 10, { pliegue: 1.4 }), M.cardenillo, q, { ...F, sombra: false }); S.luz({ x: q.x, y: q.y - 0.35, z: q.z, color: '#ffd98a', fuerza: 6.5, alcance: 11, radio: 0.3 }); b.farol = q; }
   return { en, L };
 }
 
