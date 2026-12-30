@@ -121,7 +121,7 @@ function base(S, { hacia = [0, 0, -1], alza = 9, gira = 0, dista = 15, borde = 8
 }
 export function crearAbismo(S, op = {}) {
   const A = base(S, op), { comun } = A;
-  const boveda = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2, 6, 6, 6), new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: F, uniforms: comun, side: THREE.BackSide, depthWrite: false, toneMapped: false })); boveda.frustumCulled = false; boveda.renderOrder = -100;
+  const boveda = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2, 6, 6, 6).rotateX(.3711).rotateY(.6173), new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: F, uniforms: comun, side: THREE.BackSide, depthWrite: false, toneMapped: false })); boveda.frustumCulled = false; boveda.renderOrder = -100;
   return { boveda, ...A };
 }
 /** El Abismo suelto, en un cuadro de lado 2 que siempre mira a la cámara: para verlo crecer desde la cabina. `abre`: cuánto abarca de centro a borde, en radianes. */

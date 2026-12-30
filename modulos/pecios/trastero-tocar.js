@@ -83,7 +83,7 @@ export function medias(S, O, T, H, est) {
 
 /* ------------------------------------------------------------ el catalejo */
 export function catalejo(S, A, H, est, puede) {
-  const at = atlas(S), Lz = crearLente(S, A, at, numeros(S)); S.propio(Lz.malla); Lz.malla.renderOrder = 60; const [cx, , cz] = H.catalejo, cab = S.movil(Q.cabezaCatalejo(), { en: { x: cx, y: Q.OJOS.y, z: cz }, zona: 'mirador', id: 'catalejo' }), ojos = V3(cx, Q.OJOS.y + .05, cz + .24), q = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ');
+  const at = atlas(S), Lz = crearLente(S, A, at, numeros(S)); S.propio(Lz.malla); Lz.malla.renderOrder = 60; const [cx, , cz] = H.catalejo, cab = S.movil(Q.cabezaCatalejo(), { en: { x: cx, y: Q.OJOS.y, z: cz }, zona: 'mirador', id: 'catalejo' }), horq = S.movil(Q.horquilla(), { en: { x: cx, y: Q.OJOS.y, z: cz }, zona: 'mirador' }), ojos = V3(cx, Q.OJOS.y + .05, cz + .24), q = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ');
   const INICIO = [[-.105, .062, .021], [.088, -.085, .026]], ojo = [{ x: 0, y: 0 }, { x: 0, y: 0 }], TOPE = .15, cerca = [0, 0]; let mira = false, abre = 0, junta = 0, fijo = 0, yaw = 0, pitch = 0, dicho = 0, quieto = 0, hora = 0, cual = null; const giro0 = Math.atan2(-A.hacia.x, -A.hacia.z), alto0 = Math.asin(A.hacia.y), dedo = !S.horno && !!globalThis.matchMedia?.('(pointer:coarse)').matches;
   // lo que está a punto de caer, y ahí sigue: alrededor del borde, donde nada se mueve
   const DONDE = [[-.205, .105], [.16, .185], [.235, -.03], [-.05, -.225], [-.262, -.06], [.03, .262]], dir = (a, b) => A.hacia.clone().addScaledVector(A.dcha, a).addScaledVector(A.sube, b).normalize(), D = DONDE.map(([a, b]) => dir(a, b)); const TAM = D.map((d, i) => i === 5 ? 0 : .034), crece = D.map(() => 1); D.forEach((d, i) => Lz.cosas[i].set(d.x, d.y, d.z, TAM[i])); est.vistas ??= {};
@@ -113,7 +113,7 @@ export function catalejo(S, A, H, est, puede) {
     D.forEach((d, i) => { const k = mira && quieto > 0 && VISTAS[i] === cual ? 1.75 : 1; if (abs(k - crece[i]) < .001) return; crece[i] += (k - crece[i]) * min(1, dt * 3.2); Lz.cosas[i].w = TAM[i] * crece[i]; });
     abre = topa(abre + (mira ? dt * 2.4 : -dt * 3.4)); Lz.visible = abre > 0; if (abre > 0) { q.setFromEuler(eu.set(alto0 + pitch, giro0 + yaw, 0)); Lz.pon(q, .16, suave(0, 1, junta), suave(0, 1, abre)); }
     // la cabeza apunta a donde se mira; suelta, se queda donde la dejaron
-    const g = cab, ty = mira ? yaw : 0, tx = mira ? pitch : -.07; g.rotation.order = 'YXZ'; g.rotation.y += (ty - g.rotation.y) * min(1, dt * 6); g.rotation.x += (tx - g.rotation.x) * min(1, dt * 6); void s; void t;
+    const g = cab, ty = mira ? yaw : 0, tx = mira ? pitch : -.07; g.rotation.order = 'YXZ'; g.rotation.y += (ty - g.rotation.y) * min(1, dt * 6); horq.rotation.y = g.rotation.y; g.rotation.x += (tx - g.rotation.x) * min(1, dt * 6); void s; void t;
   }; return c;
 }
 
