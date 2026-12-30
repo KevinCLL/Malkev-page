@@ -84,6 +84,7 @@ Con `humo/visita.cjs` de la nave, desde la carpeta de `malkevnia-unificada/`, y 
     … --antes $P/antes-trece.js --guion $P/trece.cjs      con las trece hechas, lo que queda, entero (cuenta el final; DESDE=vuelta, como si se cerrara la página al acabar)
     … --guion $P/entera.cjs                       la partida completa, seguida y sin recargar, con los robots de modulos/historia/pruebas/: unos 13 minutos (CADA=3 sale a la nave cada tres capítulos; DESDE=, HASTA=, solo un tramo)
     NAVEGADOR=webkit node -r $P/otro-navegador.cjs … --guion $P/sonidos.cjs      que Safari no cierre la página con los sonidos de la nave (con `--antes $P/antes-sin-cuidado.js`, sin el arreglo: se tiene que cerrar)
+    MIN=12 … --antes $P/antes-cuenta.js --guion $P/uso.cjs      un rato largo de uso normal y con sonido, sin entrar en la historia: si la página sigue abierta y cuántos sonidos tiemblan en cada sitio (también para la 1.9.9)
     … --guion $P/criba.cjs                        lo que cuesta dibujar el panel desde toda la nave, y si se nota cuando se quita
     CARPETAS=dist-1.9.9,dist-2.0 node $P/arranque.cjs URL_1.9.9 URL_2.0 12      lo que tarda en dejar embarcar, lo que pide y lo que pesa (MOVIL=1 CPU=4 RED=20, como en un móvil lento)
     QUE=parejas node $P/fluidez.cjs URL_2.0       lo que cuesta el panel en cada mirada de un paseo por la nave (NIVEL=bajo MOVIL=1)
