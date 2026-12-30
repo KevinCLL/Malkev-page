@@ -45,7 +45,7 @@ export async function ciudad(S, solo = null) {
   const az = S.azar('calle'), hacia = (c) => Math.hypot(c.x - PLAZA.x, c.z - PLAZA.z); S.progreso(0.10, 'Tendiendo pasarelas'); balsa(S, EMBARCADERO, [{ az: -Math.PI / 2, ancho: 3 }], { n: 48 });
   balsa(S, PLAZA, [{ az: Math.PI / 2, ancho: 2.8 }, { az: -Math.PI / 2, ancho: 4.6 }, ...[CONCHAS, TALLER, MIRADOR, DESPENSA].map((c) => ({ az: c.az, ancho: 2.4 })), { az: 0, ancho: 2.2 }, { az: Math.PI, ancho: 2.2 }]); balsa(S, TERRAZA, [{ az: Math.PI / 2, ancho: 2.4 }, { az: -Math.PI / 2, ancho: 2.2 }], { n: 36 });
   pasarela(S, V(0, 0, 4.4), V(0, 0, -14.3), { ancho: 2.8, sube: 0.85, az, seg: 14 }); pasarela(S, V(0, 0, -41.7), V(0, 0, -48.6), { ancho: 4.6, az, luces: true, mete: 1 /* hasta el suelo de la sala, que acaba en −49,35 */ }); pasarela(S, V(0, 0, -82.55), V(0, 0, -85.9), { ancho: 2.2, az: S.azar('puerta norte'), baranda: false });
-  for (const c of [CONCHAS, TALLER, MIRADOR, DESPENSA]) { const d = hacia(c); pasarela(S, polar(PLAZA, c.az, PLAZA.R - 0.35), polar(PLAZA, c.az, d - c.R + 0.3), { ancho: 2.4, az, baranda: d - c.R - PLAZA.R > 1.5 }); }
+  for (const c of [CONCHAS, TALLER, MIRADOR, DESPENSA]) { const d = hacia(c); pasarela(S, polar(PLAZA, c.az, PLAZA.R - 0.35), polar(PLAZA, c.az, d - c.R + 0.3), { ancho: 2.4, az, baranda: d - c.R - PLAZA.R > 1.5, casa: true }); }
   await S.respiro(); embarcadero(S, K); await S.respiro(); S.progreso(0.16, 'Tendiendo las películas'); calle(S, K); await S.respiro(); terraza(S, K); await S.respiro();
   }
   // --- cúpulas
