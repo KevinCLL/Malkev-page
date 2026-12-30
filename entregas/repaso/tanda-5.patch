@@ -1,6 +1,6 @@
-diff -ruN a/capitulos/05-polilla.js b/capitulos/05-polilla.js
---- a/capitulos/05-polilla.js	2026-12-29 06:55:15.406418000 +0000
-+++ b/capitulos/05-polilla.js	2026-12-30 03:33:44.016706156 +0000
+diff -ruN '--exclude=node_modules' a/capitulos/05-polilla.js b/capitulos/05-polilla.js
+--- a/capitulos/05-polilla.js
++++ b/capitulos/05-polilla.js
 @@ -92,7 +92,7 @@
      const baja = async (i, seg = 1.15) => { const p = persianas[i], en = p.centro; p.meta = 2; let n = 0; S.sonido.golpe({ tipo: 'madera', en, fuerza: 0.35, hz: 1.6 }); await C.anima(seg, k => { const q = k < 0.72 ? Math.pow(k / 0.72, 1.7) : 1 + (k - 0.72) / 0.28; p.pon(q); const m = q * 15 | 0; if (m > n) { n = m; S.sonido.golpe({ tipo: 'madera', en, fuerza: 0.13 + 0.05 * Math.min(1, q), hz: 2.1 + (m % 3) * 0.17 }); } }, k => k); S.sonido.golpe({ tipo: 'metal', en, fuerza: 0.3, hz: 0.8 }); };
      const sube = async (i, seg = 1.5) => { const p = persianas[i], en = p.centro; p.meta = 0; let n = 0; await C.anima(seg, k => { const e = k * 4, t = (Math.floor(e) + Math.min(1, (e % 1) * 1.6)) / 4; p.pon(2 * (1 - (k >= 1 ? 1 : t))); const m = k * 13 | 0; if (m > n) { n = m; S.sonido.golpe({ tipo: 'madera', en, fuerza: 0.14, hz: 1.8 + (m % 2) * 0.2 }); } }, k => k); S.sonido.golpe({ tipo: 'metal', en, fuerza: 0.25, hz: 1.4 }); };
@@ -19,9 +19,9 @@ diff -ruN a/capitulos/05-polilla.js b/capitulos/05-polilla.js
        }, { hecho: () => dejo(p.i) }).then(di)));
        const g = F.en(centro(3), 2.52, H + 0.02); C.aparte(async () => { await gato.ve({ x: g.x, y: g.y, z: g.z }); gato.tumba(); await C.radio([['sputnik', 'Prrr. «Por fin alguien apaga el día.»']]); }); await C.espera(1.2);
      }, { hecho: () => { persianas.forEach(p => dejo(p.i)); const g = F.en(centro(3), 2.52, H + 0.02); gato.en({ x: g.x, y: g.y, z: g.z, ry: centro(3) + 1.2 }); gato.sigue(false); gato.tumba(); }, en: balcon(centro(4), 2.5) });
-diff -ruN a/historia/cuarto.js b/historia/cuarto.js
---- a/historia/cuarto.js	2026-12-30 03:28:04.136272000 +0000
-+++ b/historia/cuarto.js	2026-12-30 03:33:44.016476538 +0000
+diff -ruN '--exclude=node_modules' a/historia/cuarto.js b/historia/cuarto.js
+--- a/historia/cuarto.js
++++ b/historia/cuarto.js
 @@ -23,7 +23,7 @@
    lejos: 'La del setenta y nueve va y viene. Espera a que vuelva.', corrige: 'La última es muy fina. Afina tú también.',
  };
@@ -31,10 +31,111 @@ diff -ruN a/historia/cuarto.js b/historia/cuarto.js
    ada: ['Perdona, estaba en el ciclo 304. Una ficha entera sobre una nube. Tres adjetivos. Los tres, «precioso».', 'El cajón de 212 a 400 son casi todo piedras. Paciencia las numeraba.', 'En los márgenes del Atlas hay cuarenta letras distintas y ninguna firma. Se ve que les daba apuro.', 'Las fichas se acaban en el 989. Ese día se plegó la última hoja. Y luego, un hueco.', 'Cada una contaba las cosas a su manera. No busques un informe. Busca a alguien.'],
    tuerca: ['Hmpf. ¿Se oye bien? El interfono es mío. La pared, no.', 'He medido ese cuarto por fuera. No está. Por dentro, cinco metros con veinte.', 'La Libélula está como siempre. Arranca a la segunda.', 'Si necesitas una llave del once, pídemela. No sé para qué. Pero pídemela.', '¿Has tocado algo? Hmpf. Pues suena mejor.'],
    pulcro: ['¡Bip! ¡Esa alfombra tiene veintiséis rombos! ¡Los he peinado todos en el mismo sentido!', '¡Bip! ¡He encontrado un pelo morado en el sillón! ¡Otro! ¡Ya van once!', '¡No pises la tarima! ¡O písala entera, pero por igual!', '¡Bip! ¡He quitado el polvo de doce luces! ¡La trece me ha mirado!'],
-diff -ruN a/motor/motor.js b/motor/motor.js
---- a/motor/motor.js	2026-12-30 03:28:04.526375000 +0000
-+++ b/motor/motor.js	2026-12-30 03:33:44.073697042 +0000
-@@ -217,7 +217,8 @@
+diff -ruN '--exclude=node_modules' a/motor/cuida.js b/motor/cuida.js
+--- a/motor/cuida.js
++++ b/motor/cuida.js
+@@ -1,26 +1,46 @@
+-// cuida.js · La resolución que aguanta cada aparato. Mide lo que tarda cada imagen y la ajusta: cuanto más lejos está de sesenta por segundo, más baja de golpe.
++// cuida.js · La resolución que aguanta cada aparato. Mide lo que tarda cada imagen y la ajusta para ir a sesenta por segundo sin saltos: cuanto más lejos está, más baja de golpe.
++//   Cambiarla a la vista cuesta un tirón, porque la tarjeta rehace todos sus lienzos. Por eso cambia poco: recuerda lo que aguantó cada sitio, y lo que haya que probar lo prueba, si puede, al entrar en uno, detrás de la cortina.
+ //   Sin three ni navegador, para probarlo con node: pruebas/cuida.mjs
+-export function crearCuida({ min = 0.55, alLento = () => {} } = {}) {
+-  const JUSTO = 1 / 47, LEJOS = 1 / 30, META = 1 / 56; let escala = 1, v = [], t = 0, malos = 0, buenos = 0, aguanta = 12, subida = 0, antes = null, mudo = 0, tope = false, dicho = false;
++export function crearCuida({ min = 0.55, alLento = () => {}, sabido = new Map() } = {}) {
++  // a 56 de media, en una pantalla de sesenta ya salta una imagen de cada catorce, y se nota al mirar alrededor. Lo demás son ratos de 1,2 s seguidos yendo bien antes de volver a subir: PRONTO, si no se sabe nada; UN_RATO, en un sitio nuevo cuando ya se conocen otros; TARDE, si ya se ha visto que ahí no aguanta más
++  const BIEN = 1 / 56, LENTO = 1 / 47, LEJOS = 1 / 30, META = 1 / 66, CALMA = 1.2, PRONTO = 8, UN_RATO = 60, TARDE = 200;
++  let escala = 1, v = [], t = 0, malos = 0, buenos = 0, llevaba = 0, aguanta = PRONTO, seguro = 0, previa = 0, mejor = 0, paso = 1.25, antes = null, mudo = 0, tope = false, dicho = false, calma = CALMA, baja = null, vueltas = 0, ritmo = 1, sitio = '';
+   const olvida = () => { v.length = 0; t = 0; };
+-  /** La media sin el diez por ciento peor: un parón suelto no es ir lento. */
+-  const media = () => { v.sort((a, b) => a - b); const n = Math.max(1, Math.floor(v.length * 0.9)); let s = 0; for (let i = 0; i < n; i++) s += v[i]; return s / n; };
+-  const avisa = m => { if (!dicho && malos >= 4 && !(tope && Math.abs(m - 1 / 30) < 0.0012)) { dicho = true; alLento(); } return false; };
++  /**
++   * Lo que tarda una imagen de media, y si van todas iguales, que entonces no salta ninguna y es el ritmo de la pantalla.
++   * Lo que falta por píxeles se nota en muchas imágenes y de una en una: a sesenta, unas a 16,7 y otras a 33,3. Si unas cuantas tardan más del doble y medio que las demás, es que algo ha parado un momento (un sombreador nuevo, el equipo con otra faena), y con menos píxeles pararía igual: no cuentan.
++   */
++  const mide = () => { v.sort((a, b) => a - b); const n = v.length, q = v[n >> 1]; let k = n, s = 0; while (v[k - 1] > q * 2.5) k--; if (k < n * 0.67) k = n; for (let i = 0; i < k; i++) s += Math.min(v[i], q * 3); return [s / k, v[Math.floor(n * 0.94)] - v[Math.floor(n * 0.06)] < q * 0.3]; };
++  const avisa = m => { if (!dicho && malos >= 4 && m > LENTO && !(tope && Math.abs(m - 1 / 30) < 0.0012)) { dicho = true; alLento(); } return false; };
++  const sube = a => { previa = escala; escala = Math.min(1, a); buenos = llevaba = 0; seguro = 4; return true; };
+   return {
+     get escala() { return escala; }, pon(x) { escala = x; olvida(); }, olvida,
+-    /** Otro sitio: lo que no servía en el anterior puede servir en este. */
+-    nuevo() { olvida(); malos = buenos = mudo = subida = 0; antes = null; tope = false; },
++    /** Se va de un sitio: apunta lo que aguantaba. Lo que no servía en él puede servir en el siguiente, menos en un aparato que no pasa de treinta haga lo que haga. */
++    nuevo() { if (sitio) sabido.set(sitio, { e: seguro > 0 ? previa : escala, aguanta, buenos: seguro > 0 ? 0 : buenos }); sitio = ''; olvida(); malos = buenos = llevaba = mejor = mudo = seguro = vueltas = 0; antes = baja = null; tope = tope && ritmo > 1 / 40; aguanta = PRONTO; paso = 1.25; calma = CALMA; },
++    /** Entra en otro, aún detrás de la cortina. Si ya se ha estado, con lo que aguantaba, o con algo más si lleva un buen rato yendo bien; si no, con lo más que haya aguantado en alguno. Devuelve la escala. */
++    entra(id) { const s = sabido.get(id); sitio = id; olvida(); if (tope) return escala; if (s) { escala = s.e; aguanta = s.aguanta; buenos = s.buenos; if (escala < 1 && buenos >= aguanta / 2) sube(escala * 1.12); } else if (sabido.size) { for (const x of sabido.values()) escala = Math.max(escala, x.e); aguanta = UN_RATO; paso = 1.12; } return escala; },
+     /** `dt`: segundos de verdad desde la imagen anterior. Devuelve true si la escala ha cambiado. */
+     paso(dt) {
+-      if (dt > 4) { olvida(); return false; } v.push(dt); t += dt; if (t < 1.2 || v.length < 4) return false; const m = media(); olvida();
+-      if (m > JUSTO) {
+-        buenos = 0; malos++; if (tope) return avisa(m); if (malos < 2 && m < LEJOS) return false;
++      // recién abierto, la tarjeta aún anda subiendo cosas: ese primer rato no dice cómo va a ir
++      if (calma > 0) { calma -= dt; return false; }
++      if (dt > 4) { olvida(); return false; } v.push(dt); t += dt; if (t < 1.2 || v.length < 4) return false; const [m, iguales] = mide(); olvida(); if (iguales) ritmo = Math.min(ritmo, m);
++      if (m > (iguales ? LENTO : BIEN)) {
++        buenos = 0; malos++; if (baja && ++baja.n > 3) baja = null; if (tope) return avisa(m); if (malos < 2 && m < LEJOS) return false;
++        // se acaba de subir y no lo aguanta: a la de antes, que sí, y se tarda más en volver a probar
++        if (seguro > 0) { seguro = malos = llevaba = mejor = 0; paso = 1.12; aguanta = Math.max(TARDE, Math.min(aguanta * 3, 600)); if (m < LEJOS) { escala = previa; return true; } }
+         // si bajar no arregla nada (un móvil que ahorra batería y se queda en treinta, o que va justo de procesador), se vuelve a la imagen buena
+-        const abajo = escala <= min + 1e-3; if (antes && m > antes.m * 0.93) { if ((++mudo >= 2 || abajo) && antes.desde > escala + 0.02) { escala = antes.desde; tope = true; malos = mudo = 0; antes = null; return true; } } else mudo = 0;
+-        if (abajo) { antes = null; return avisa(m); } if (subida > 0) { aguanta = Math.min(aguanta * 3, 400); subida = 0; }
+-        antes = { m, desde: mudo ? antes.desde : escala }; escala = Math.max(min, escala * Math.min(0.9, Math.max(0.66, Math.sqrt(META / m)))); malos = 0; return true;
++        const abajo = escala <= min + 1e-3; if (antes && m > antes.m * 0.93) { if ((++mudo >= 2 || abajo) && antes.desde > escala + 0.02) { escala = antes.desde; tope = true; malos = mudo = 0; antes = baja = null; return true; } } else mudo = 0;
++        if (abajo) { antes = null; return avisa(m); }
++        // Si llevaba un buen rato yendo bien así, puede ser algo de paso: se vuelve a probar en medio minuto, y con la misma. Si no, es que este sitio no da para más
++        if (llevaba >= 20) mejor = escala; else if (mejor && llevaba) mejor = 0; llevaba = 0; aguanta = mejor ? 30 : Math.max(aguanta, TARDE); paso = 1.12;
++        // casi una tercera parte de lo que cuesta una imagen no depende de cuántos píxeles tenga
++        antes = { m, desde: mudo ? antes.desde : escala }; baja = { m, e: escala, desde: baja?.desde ?? escala, n: 0 }; escala = Math.max(min, escala * Math.min(0.94, Math.max(0.66, Math.sqrt(Math.max(0, (META / m - 0.3) / 0.7))))); malos = 0; return true;
+       }
+-      malos = mudo = 0; antes = null; if (subida > 0) subida--; if (m < 1 / 57 && escala < 1 && ++buenos >= aguanta) { escala = Math.min(1, escala * 1.1); buenos = 0; subida = 8; return true; } return false;
++      malos = mudo = 0; antes = null; llevaba++; const b = baja; baja = null;
++      // ha mejorado mucho más de lo que se gana quitando píxeles: era algo de paso, y se vuelve a la imagen de antes
++      if (b && vueltas < 2 && m < 0.7 * b.m * (escala / b.e) ** 2) { vueltas++; aguanta = PRONTO; mejor = 0; return sube(b.desde); }
++      // y si aguanta lo que se subió, la siguiente vez se sube más
++      if (seguro > 0 && --seguro === 0) paso = Math.min(1.4, paso + 0.15); if ((m < 1 / 57 || iguales && m < ritmo * 1.03) && escala < 1 && ++buenos >= aguanta) { const a = mejor || escala * paso; mejor = 0; return sube(a); } return false;
+     },
+   };
+ }
+diff -ruN '--exclude=node_modules' a/motor/motor.js b/motor/motor.js
+--- a/motor/motor.js
++++ b/motor/motor.js
+@@ -28,12 +28,15 @@
+ /** Las letras de la casa, antes de pintar el primer cartel: un lienzo que pide una que aún no ha llegado pone la del sistema, y ya no se repinta. Sin red no se espera más de dos segundos y medio. */
+ let letras = null; const esperaLetras = () => letras ||= Promise.race([dormir(2500), Promise.allSettled(['300', '400', '600', 'italic 300', 'italic 400'].map(f => f + ' 20px "Exo 2"').concat('500 20px Orbitron', '700 20px Orbitron', ['400', '500', '600'].map(f => f + ' 20px "JetBrains Mono"')).map(async f => document.fonts.load(f, 'Aáñ¿')))]);
+ 
++/** La resolución que aguantó cada sitio, por calidades: vale aunque la nave cierre la historia y la vuelva a abrir. */
++const AGUANTA = {};
++
+ export function crearMotor({ lienzo, contenedor, audio = null, calidad = 'alto', tactil = matchMedia('(pointer:coarse)').matches, salir = () => {}, avisar = null, prueba = false, renderer = null, alPausar = null, calma = matchMedia('(prefers-reduced-motion: reduce)').matches, alCambiarAjuste = null }) {
+   esperaLetras(); const N = NIVELES[calidad] || NIVELES.alto, propio = !renderer; renderer ||= new THREE.WebGLRenderer({ canvas: lienzo, antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false }); renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = false; renderer.info.autoReset = false; renderer.autoClear = true;
+   const escena = new THREE.Scene(), camara = new THREE.PerspectiveCamera(68, 1, 0.05, 6000), uniformes = crearUniformes(), ruido = ruidoTex(256), revelado = new Revelado(renderer, calidad), capitan = new Capitan(camara), oyentes = new Map(), sonido = new Sonido({ ctx: audio?.ctx, salida: audio?.salida, crear: audio?.crear }), hud = new Hud(contenedor, { sonido, tactil, avisar });
+   camara.rotation.order = 'YXZ'; capitan.calma = calma; const hemi = new THREE.HemisphereLight('#ffffff', '#444466', 0), dirl = new THREE.DirectionalLight('#ffffff', 0); hemi.position.set(0, 1, 0); escena.add(hemi, dirl, dirl.target);
+   const quien = { pos: capitan.pos, vel: capitan.vel, mira: capitan.mira, cabeza: capitan.cabeza, get sentado() { return capitan.sentado; }, get modo() { return capitan.modo; }, get enSuelo() { return capitan.enSuelo; } };
+-  let sitio = null, detalle = null, capas = new Set(), w = 0, h = 0, escala = 1, corriendo = false, raf = 0, antes = 0, tiempo = 0, linterna = false, kLin = 0, mirando = null, enMano = null, vivoYa = true, girar = null, velo = { a: 1, v: 1, s: 0.6 }, expo = { v: 1, obj: 1 }, zona = null, cubos = new Map(), cambioLuz = 0, sucio = false, pausado = null, bloqueo = 0, gObj = null, faro = null, yendo = 0, nombrada = '', cuida = crearCuida({ alLento: () => M.emite('lento') }), ajustar = !prueba, relojPropio = null;
++  let sitio = null, detalle = null, capas = new Set(), w = 0, h = 0, escala = 1, corriendo = false, raf = 0, antes = 0, tiempo = 0, linterna = false, kLin = 0, mirando = null, enMano = null, vivoYa = true, girar = null, velo = { a: 1, v: 1, s: 0.6 }, expo = { v: 1, obj: 1 }, zona = null, cubos = new Map(), cambioLuz = 0, sucio = false, pausado = null, bloqueo = 0, gObj = null, faro = null, yendo = 0, nombrada = '', cuida = crearCuida({ alLento: () => M.emite('lento'), sabido: AGUANTA[calidad] ||= new Map() }), ajustar = !prueba, relojPropio = null;
+   const M = { renderer, escena, camara, uniformes, capitan, quien, hud, sonido, revelado, ruido, tactil, calidad, THREE };
+   M.on = (t, f) => { let s = oyentes.get(t); if (!s) oyentes.set(t, s = new Set()); s.add(f); return () => s.delete(f); };
+   M.emite = (t, d) => { for (const f of [...(oyentes.get(t) || [])]) try { f(d); } catch (e) { console.error(`[historia] ${t}:`, e); } }; M.aviso = t => hud.aviso(t); M.salir = () => { M.emite('sitio', { sitio: sitio?.ficha.id, evento: 'salir' }); if (M.alSalir) M.alSalir(); else salir(); };
+@@ -103,7 +106,7 @@
+     for (const f of R.figuras) { f.hueso = texturaHuesos(f.huesos.length); f.mallas = f.piel.map(({ geometria, vidrio }) => { const x = new THREE.Mesh(geometria, materia.figura(vidrio, f.hueso)); x.matrixAutoUpdate = false; x.userData.zona = f.zona; x.userData.delMotor = true; x.renderOrder = vidrio ? 9 : 0; raiz.add(x); return x; }); }
+     for (const o of R.propios) if (!o.parent) raiz.add(o); if (N.polvo && ficha.polvo !== 0) { R.polvo = crearPolvo({ cantidad: Math.round(N.polvo * (ficha.polvo ?? 1)), lado: ficha.ladoPolvo ?? 9, faro: ficha.faro }, uniformes); raiz.add(R.polvo); R.propios.push(R.polvo); }
+     escena.add(raiz); tapado = true; sitio = M.sitio = { ficha, S, R, raiz, materia, laminas, luz: L, choques, cosa, estado, puntos: cosa.puntos || {}, piezas: cosa.piezas || {} }; const e = entrada || ficha.entrada || {}; capitan.g = 1; capitan.modo = 'andar'; capitan.andar = ficha.andar ?? 3.1; capitan.correr = ficha.correr ?? 5.4; capitan.fondo = ficha.fondo ?? -60; M.gravedad(ficha.gravedad ?? 1); capitan.quieto = false; choques.refresca(); capitan.coloca(e.x || 0, e.y || 0, e.z || 0, e.yaw || 0, e.pitch || 0); if (capitan.modo === 'andar') capitan.enSuelo = true;
+-    if (R.niebla) M.niebla(R.niebla); medir(true); progreso(0.82, 'Afinando la imagen'); antesDeMostrar?.(sitio); for (const g of Object.values(R.grupos)) g.v = g.a; alFinal(raiz); await compilar(sigo); if (!sigo()) return null; tiraViejas(); await estrenar(respiro); if (!sigo()) return null; zona = null; pasoZonas(true); fotosDeReflejo(true); expo.v = expo.obj = medirLuz(); tapado = false; progreso(1, 'Listo'); M.emite('sitio', { sitio: ficha.id, evento: 'entrar' }); if (mostrar) M.velo(0, 1.1); return sitio;
++    if (R.niebla) M.niebla(R.niebla); if (ajustar) escala = cuida.entra(ficha.id); medir(true); progreso(0.82, 'Afinando la imagen'); antesDeMostrar?.(sitio); for (const g of Object.values(R.grupos)) g.v = g.a; alFinal(raiz); await compilar(sigo); if (!sigo()) return null; tiraViejas(); await estrenar(respiro); if (!sigo()) return null; zona = null; pasoZonas(true); fotosDeReflejo(true); await alDia(); if (!sigo()) return null; expo.v = expo.obj = medirLuz(); tapado = false; progreso(1, 'Listo'); M.emite('sitio', { sitio: ficha.id, evento: 'entrar' }); if (mostrar) M.velo(0, 1.1); return sitio;
+   };
+   /** Encarga los programas de unos objetos y no espera por ellos. */
+   const sinForma = new THREE.BufferGeometry(); function encarga(l) { renderer.setRenderTarget(revelado.rt); for (const o of l) if (o.isObject3D) renderer.compile(o, camara, escena); renderer.setRenderTarget(null); }
+@@ -116,6 +119,9 @@
+   /** Dibuja todo una vez, también lo que aún no se ve, para que nada se estrene a medio paseo. */
+   async function estrenar(respiro) { const v = []; sitio.raiz.traverse(o => { v.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); subirUniformes(0); renderer.setRenderTarget(revelado.rt); renderer.render(escena, camara); renderer.setRenderTarget(null); for (const [o, a, b] of v) { o.visible = a; o.frustumCulled = b; } revelado.velo = 1; revelado.pinta(); await respiro(); }
+ 
++  /** Espera a que la tarjeta acabe lo que tiene en cola, `tope` segundos como mucho. Dibujarlo todo una vez y las fotos de los reflejos se piden de golpe, y ella va detrás: sin esperar, la cortina se quitaba con medio sitio aún por subir y los primeros segundos iban a tirones. */
++  const alDia = (tope = 3) => new Promise(ok => { const gl = renderer.getContext(), s = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), fin = performance.now() + tope * 1000; if (!s) return ok(); gl.flush(); const mira = () => { if (gl.isContextLost() || performance.now() > fin || gl.clientWaitSync(s, gl.SYNC_FLUSH_COMMANDS_BIT, 0) !== gl.TIMEOUT_EXPIRED) { gl.deleteSync(s); ok(); } else setTimeout(mira, 12); }; setTimeout(mira, 0); });
++
+   // ——— luz de lo que se mueve, exposición y reflejos ———
+   const amb = Array.from({ length: 6 }, () => V3()), dir4 = new THREE.Vector4(), grupos4 = [1, 1, 1, 1], tmp = V3(), tq = new THREE.Quaternion();
+   const luzEn = M.luzEn = (p, a = amb, d = dir4) => { if (sitio?.R.alumbra?.(p, a, d)) return a; if (!sitio || !leerSondas(sitio.luz, p.x, p.y, p.z, grupos4, a, d)) { for (const x of a) x.set(0.25, 0.24, 0.3); d.set(0, 1, 0, 0.2); } return a; };
+@@ -220,7 +226,8 @@
    /** Mientras un sitio se prepara no se dibuja: está el telón echado, y dibujarlo obliga a la página a esperar por cada sombreador. */
    let tapado = false;
    function bucle(t) { if (!corriendo) return; raf = requestAnimationFrame(bucle); const real = antes ? (t - antes) / 1000 : 1 / 60; antes = t; cuidar(real); M.avanzar(Math.min(0.1, real)); } M.start = () => { if (corriendo) return; corriendo = true; antes = 0; raf = requestAnimationFrame(bucle); }; M.stop = () => { corriendo = false; cancelAnimationFrame(raf); mandos.suelta(); }; Object.defineProperty(M, 'enMarcha', { get: () => corriendo });
@@ -44,46 +145,125 @@ diff -ruN a/motor/motor.js b/motor/motor.js
    M.medidas = () => ({ triangulos: renderer.info.render.triangles, llamadas: renderer.info.render.calls, programas: renderer.info.programs.length, piezas: sitio?.R.obra.piezas.length, vertices: sitio?.R.obra.tejido.pos.length / 3, choques: sitio?.R.obra.choques.length / 9, texturas: renderer.info.memory.textures, geometrias: renderer.info.memory.geometries, escala, w, h, expo: +expo.v.toFixed(2) });
    if (prueba) window.sitio = { motor: M, poner(x, y, z, yaw = 0, pitch = 0) { capitan.coloca(x, y, z, yaw, pitch); capitan.enSuelo = true; }, tecla(c, q = 'pulsar') { const e = t => window.dispatchEvent(new KeyboardEvent(t, { code: c, key: c, bubbles: true })); if (q !== 'subir') e('keydown'); if (q === 'pulsar') { M.avanzar(1 / 60, false); } if (q !== 'bajar') e('keyup'); }, async avanzar(s, paso = 1 / 60) { for (let t = 0; t < s; t += paso) { M.avanzar(paso, false); if (((t / paso) | 0) % 6 === 0) await dormir(0); } }, usables: M.usables, usar: M.usarId, estado: () => ({ pos: capitan.pos.toArray().map(v => +v.toFixed(3)), yaw: +capitan.yaw.toFixed(3), pitch: +capitan.pitch.toFixed(3), modo: capitan.modo, suelo: capitan.enSuelo, zona: zona?.id, mirando: mirando?.u.texto ?? null, habla: hud.habla && { quien: hud.habla.quien.nombre, texto: hud.habla.texto, opciones: hud.habla.opciones }, guardado: sitio?.estado }), pintar() { M.avanzar(1e-4); }, medidas: M.medidas };
    medir(true); return M;
-diff -ruN a/motor/sonido.js b/motor/sonido.js
---- a/motor/sonido.js	2026-12-30 03:28:04.574093000 +0000
-+++ b/motor/sonido.js	2026-12-30 03:36:58.084674197 +0000
-@@ -5,16 +5,22 @@
- const PISADAS = ['suela', 'piedra', 'metal', 'madera', 'tela', 'espuma', 'hielo', 'papel', 'arena', 'vidrio', 'hierba', 'metal', 'arena', 'piedra', 'nieve', 'papel', 'tela'];
+diff -ruN '--exclude=node_modules' a/motor/revelado.js b/motor/revelado.js
+--- a/motor/revelado.js
++++ b/motor/revelado.js
+@@ -40,6 +40,9 @@
+   gl_FragColor = vec4(lb < lo || lb > hi ? A : B, 1.);
+ }`;
  
- /** Safari (y todo lo del iPhone) cierra la página él solo si limpia de la memoria un parámetro de sonido, la frecuencia de un tono o un volumen, justo después de que se suelte lo que lo hacía temblar: el hilo del sonido aún lo tiene apuntado. Así que cada parámetro al que se conecta algo se guarda unos segundos más que ese algo, y para entonces ya no lo mira nadie. No cambia nada de lo que se oye. La prueba, en pruebas/sonido-safari.mjs. */
--let cuidados = false;
- export function cuidaParametros() {
--  const P = globalThis.AudioNode?.prototype, ua = navigator.userAgent; if (cuidados || !P || !globalThis.AudioParam || !globalThis.FinalizationRegistry || !/AppleWebKit/.test(ua) || /Chrom(e|ium)\//.test(ua)) return cuidados; cuidados = true;
--  const conecta = P.connect, luego = new FinalizationRegistry(p => setTimeout(() => p, 20000)); P.connect = function (a, ...r) { if (a instanceof AudioParam) luego.register(this, a); return conecta.call(this, a, ...r); }; return true;
-+  const P = globalThis.AudioNode?.prototype, ua = navigator.userAgent; if (P?.connect.cuida) return true;   // ya lo ha hecho la nave, que lleva el suyo (unificada/audio.js)
-+  if (!P || !globalThis.AudioParam || !globalThis.FinalizationRegistry || !/AppleWebKit/.test(ua) || /Chrom(e|ium)\//.test(ua)) return false;
-+  const conecta = P.connect, luego = new FinalizationRegistry(p => setTimeout(() => p, 20000)); P.connect = function (a, ...r) { if (a instanceof AudioParam) luego.register(this, a); return conecta.call(this, a, ...r); }; P.connect.cuida = true; return true;
- }
- 
++/** three junta las muestras de la imagen y también las de su profundidad, que aquí no lee nadie. Con 1, solo las de la imagen. Con true, además le dice a la tarjeta que esa profundidad no hace falta ni guardarla: es lo que más ahorra en Safari, pero el 18.0 y el 18.1 se quedaban en negro (bugs.webkit.org, 280799), así que solo desde el 26. */
++const SIN_FONDO = /Version\/(2[6-9]|[3-9]\d)[\d.]* (Mobile\/\w+ )?Safari/.test(globalThis.navigator?.userAgent) || 1;
++
+ export class Revelado {
+   /** nivel: 'bajo' (sin halo, pero con los bordes suavizados: es una pasada corta y sin ella un teléfono enseña los dientes) | 'medio' | 'alto' | 'ultra' */
+   constructor(renderer, nivel = 'alto') {
+@@ -53,7 +56,8 @@
+   get materiales() { return this.halo ? [this.mBaja, this.mSube, this.mTono, this.mBordes] : [this.mTono, this.mBordes]; }
+   medida(w, h) {
+     w = Math.max(4, w | 0); h = Math.max(4, h | 0); if (w === this.w && h === this.h) return; this.w = w; this.h = h; const H = THREE.HalfFloatType, fl = { type: H, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
+-    this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { type: H, samples: this.muestras, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); this.ldr?.dispose(); this.ldr = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
++    this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { type: H, samples: this.muestras, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
++    this.r.properties.get(this.rt).__ignoreDepthValues = SIN_FONDO; this.ldr?.dispose(); this.ldr = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+     for (const n of this.niveles) { n.a.dispose(); n.b?.dispose(); } this.niveles = []; if (this.halo) { let x = w, y = h; for (let i = 0; i < 6 && Math.min(x, y) > 8; i++) { x = Math.max(2, x >> 1); y = Math.max(2, y >> 1); this.niveles.push({ a: new THREE.WebGLRenderTarget(x, y, fl), b: null, x, y }); } this.niveles.forEach((n, i) => { if (i < this.niveles.length - 1) n.b = new THREE.WebGLRenderTarget(n.x, n.y, fl); }); }
+   }
+   _pinta(mat, a) { this.malla.material = mat; this.r.setRenderTarget(a); this.r.render(this.escena, this.cam); }
+diff -ruN '--exclude=node_modules' a/motor/sonido.js b/motor/sonido.js
+--- a/motor/sonido.js
++++ b/motor/sonido.js
+@@ -17,7 +17,14 @@
  export class Sonido {
-   constructor({ ctx = null, salida = null, crear = null } = {}) { this.crear = crear; this.fuera = salida; this.fuentes = new Set(); this.oido = { x: 0, y: 0, z: 0, yaw: 0 }; this.volumen = 1; this.mudo = false; this.t = 0; this._tarde = 0; if (ctx) this._monta(ctx, salida); }
+   constructor({ ctx = null, salida = null, crear = null } = {}) { this.crear = crear; this.fuera = salida; this.fuentes = new Set(); this.oido = { x: 0, y: 0, z: 0, yaw: 0 }; this.volumen = 1; this.mudo = false; this.t = 0; this._tarde = 0; this._k = MEZCLA.suelto; if (ctx) this._monta(ctx, salida); }
    /** En una página suelta el sonido solo puede nacer de un toque: llámalo en el primero. */
 -  despierta() { if (!this.ctx && this.crear) { try { const c = this.crear(); if (c) this._monta(c.ctx || c, c.salida); } catch { /* sin sonido */ } } if (this.ctx?.state === 'suspended') this.ctx.resume?.().catch(() => {}); }
 +  despierta() { if (!this.ctx && this.crear) { try { const c = this.crear(); if (c) this._monta(c.ctx || c, c.salida); } catch { /* sin sonido */ } } if (/^(suspended|interrupted)$/.test(this.ctx?.state)) this.ctx.resume?.().catch(() => {}); }
 +  /** La página se esconde o vuelve a verse. El sonido propio calla mientras no se ve, como el de la nave: el juego también está parado. Y un iPhone corta el de quien se va a otra pestaña, bloquea la pantalla o coge una llamada, y al volver lo deja «interrupted», o en marcha pero sin avanzar: se pide otra vez y, si ni así, se para antes. Lo que se paró a propósito no se toca. `sigue()`: si aún hace falta. */
 +  pagina(seVe, sigue = () => true) {
 +    const c = this.ctx; clearTimeout(this._mira); if (!c || c.state === 'closed') return; if (!seVe) { if (this.crear && c.state === 'running') { this._oculto = true; c.suspend().catch(() => {}); } return; }
-+    const mio = this._oculto; this._oculto = false; if (c.state === 'suspended' && !mio) return; const t = c.currentTime; if (c.state !== 'running') c.resume().catch(() => {});
-+    this._mira = setTimeout(() => { if (c !== this.ctx || !sigue() || c.state === 'closed' || c.state === 'running' && c.currentTime > t) return; c.suspend().then(() => c.resume()).catch(() => {}); }, 700);
++    const mio = this._oculto; this._oculto = false; if (c.state === 'suspended' && !mio) return; const t = c.currentTime; if (mio || c.state !== 'running') c.resume().catch(() => {});   // recién parado aún dice «running»
++    // un «suspended» puede ser solo que el aparato tarda en abrir el sonido: a ese se le da más tiempo antes de insistir
++    const mira = n => { this._mira = setTimeout(() => { if (c !== this.ctx || !sigue() || c.state === 'closed' || c.state === 'running' && c.currentTime > t) return; if (c.state === 'suspended' && n < 3) return mira(n + 1); c.suspend().then(() => c.resume()).catch(() => {}); }, 700); }; mira(0);
 +  }
    _monta(ctx, salida) {
      cuidaParametros(); this.ctx = ctx; const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
-     this.master = g(this.mudo ? 0 : this.volumen); this.master.connect(salida || ctx.destination); this.seco = g(1); this.seco.connect(this.master); this.eco = g(0.15); this.musicaBus = g(0.5); this.musicaBus.connect(this.master);
-@@ -117,5 +123,5 @@
+     this.master = g(this.mudo ? 0 : this.volumen); const todo = this._todo = g(MEZCLA.todo * (salida ? 1 : 0.59)); this.master.connect(todo);
+@@ -126,5 +133,5 @@
      Object.assign(this.oido, oido); if (!this.ctx) return; this._compone(); this.t += dt; if (this.t < 0.05) return; const d = this.t; this.t = 0; if (this.sinAire) this._respira(d);
-     for (const f of this.fuentes) { if (!f.nodos) continue; f.k += (f.v - f.k) * (1 - Math.exp(-d * 2.4 / (f.vel || 1))); const [v, p] = this._donde(f.en, f.alcance), c = this.ctx.currentTime; f.nodos.g.gain.setTargetAtTime(f.k * v, c, 0.08); f.nodos.l.pan.setTargetAtTime(p, c, 0.08); if (f.chispa && Math.random() < 0.16 * f.k) this.ruido({ hz: azar(1800, 5200), q: 3, dura: 0.03, fuerza: azar(0.02, 0.09), en: f.en }); }
+     for (const f of this.fuentes) { if (!f.nodos) continue; f.k += (f.v - f.k) * (1 - Math.exp(-d * 2.4 / (f.vel || 1))); const [v, p] = this._donde(f.en, f.alcance), c = this.ctx.currentTime; f.nodos.g.gain.setTargetAtTime(f.k * v * (MEZCLA[f.tipo] ?? MEZCLA.fondo), c, 0.08); f.nodos.l.pan.setTargetAtTime(p, c, 0.08); if (f.chispa && Math.random() < 0.16 * f.k) this.ruido({ hz: azar(1800, 5200), q: 3, dura: 0.03, fuerza: azar(0.02, 0.09), en: f.en }); }
    }
--  dispose() { for (const f of [...this.fuentes]) f.para(); this._m?.g.disconnect(); this._m = null; if (this.ctx) { const m = this.master; m.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); setTimeout(() => m.disconnect(), 800); } }
-+  dispose() { clearTimeout(this._mira); for (const f of [...this.fuentes]) f.para(); this._m?.g.disconnect(); this._m = null; if (this.ctx) { const m = this.master; m.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); setTimeout(() => m.disconnect(), 800); } }
+-  dispose() { for (const f of [...this.fuentes]) f.para(); this._m?.g.disconnect(); this._m = null; if (this.ctx) { const m = this.master, t = this._todo; m.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); setTimeout(() => { m.disconnect(); t.disconnect(); }, 800); } }
++  dispose() { clearTimeout(this._mira); for (const f of [...this.fuentes]) f.para(); this._m?.g.disconnect(); this._m = null; if (this.ctx) { const m = this.master, t = this._todo; m.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); setTimeout(() => { m.disconnect(); t.disconnect(); }, 800); } }
  }
-diff -ruN a/pruebas/fluidez.js b/pruebas/fluidez.js
---- a/pruebas/fluidez.js	1970-01-01 00:00:00.000000000 +0000
-+++ b/pruebas/fluidez.js	2026-12-30 03:42:27.135680558 +0000
+diff -ruN '--exclude=node_modules' a/pruebas/cuida.mjs b/pruebas/cuida.mjs
+--- a/pruebas/cuida.mjs
++++ b/pruebas/cuida.mjs
+@@ -1,14 +1,18 @@
+ // cuida.mjs · Cómo se ajusta la resolución en aparatos de mentira: node pruebas/cuida.mjs
+ import { crearCuida } from '../motor/cuida.js';
+ let mal = 0; const di = (ok, que, x) => { if (!ok) mal++; console.log(ok ? 'bien' : 'MAL ', que, x); };
+-/** coste(escala) en milisegundos por imagen; hz: lo que refresca la pantalla; tope: lo que deja el sistema. */
+-function juega({ coste, hz = 60, seg = 60, baches = 0 }) {
+-  let t = 0, lento = null, r = 1; const azar = () => (r = (r * 16807) % 2147483647) / 2147483647, c = crearCuida({ alLento: () => { lento = +t.toFixed(1); } }), pasos = []; let ult = 0;
+-  while (t < seg) { const ms = Math.max(1000 / hz, coste(c.escala)) * (0.97 + 0.06 * azar()) + (baches && azar() < baches ? 260 : 0); t += ms / 1000; if (c.paso(ms / 1000)) { pasos.push([+t.toFixed(1), +c.escala.toFixed(2)]); ult = t; } } return { escala: +c.escala.toFixed(2), fps: Math.round(1000 / Math.max(1000 / hz, coste(c.escala))), pasos, lento, ult: +ult.toFixed(1) };
++/** coste(escala, segundo): lo que tarda en hacerse una imagen, en milisegundos; hz: lo que refresca la pantalla. Una imagen sale siempre en un refresco: a sesenta, una de 19 ms es una mezcla de 16,7 y 33,3, y eso son los saltos que se notan. otro: el segundo en que se pasa a otro sitio. */
++function juega({ coste, hz = 60, seg = 60, baches = 0, otro = 0 }) {
++  let t = 0, listo = 0, lento = null, r = 1, ult = 0; const azar = () => (r = (r * 16807) % 2147483647) / 2147483647, P = 1000 / hz, c = crearCuida({ alLento: () => { lento = +t.toFixed(1); } }), pasos = [], fin = [];
++  while (t < seg) {
++    if (otro && t > otro) { otro = 0; c.nuevo(); } const de = t * 1000; listo = Math.max(listo, de - P) + coste(c.escala, t) * (0.97 + 0.06 * azar()) + (baches && azar() < baches ? 260 : 0); const ms = Math.max(1, Math.ceil((listo - de) / P - 1e-6)) * P;
++    t += ms / 1000; if (t > seg * 0.6) fin.push(ms); if (c.paso(ms / 1000)) { pasos.push([+t.toFixed(1), +c.escala.toFixed(2)]); ult = t; }
++  }
++  return { escala: +c.escala.toFixed(2), fps: +(1000 * fin.length / fin.reduce((a, b) => a + b, 0)).toFixed(1), saltos: Math.round(100 * fin.filter(x => x > P * 1.5).length / fin.length), pasos, lento, ult: +ult.toFixed(1) };
+ }
+ let x = juega({ coste: () => 9 }); di(x.escala === 1 && !x.pasos.length, 'uno que llega: ni se toca', JSON.stringify(x));
+ x = juega({ coste: () => 9, baches: 0.01 }); di(x.escala === 1, 'con algún parón suelto, tampoco', JSON.stringify(x));
+-x = juega({ coste: e => 2 + 48 * e * e }); di(x.fps >= 47 && x.pasos[0][0] < 1.6 && x.pasos.filter(p => p[0] < 8).at(-1)[1] < 0.66, 'uno a veinte por segundo: arreglado en pocos segundos', JSON.stringify(x));
++x = juega({ coste: e => 2 + 48 * e * e }); di(x.fps >= 47 && x.pasos[0][0] < 2.8 && x.pasos.filter(p => p[0] < 8).at(-1)[1] < 0.66, 'uno a veinte por segundo: arreglado en pocos segundos', JSON.stringify(x));
+ x = juega({ coste: e => 1000 / 30 }); di(x.escala === 1 && x.lento === null && x.ult < 8, 'móvil que ahorra batería, a treinta fijos: se queda con la imagen buena y no dice nada', JSON.stringify(x));
+ x = juega({ coste: e => 24 + 2 * e * e }); di(x.escala > 0.9 && x.lento, 'justo de procesador: no se emborrona por nada, y lo dice', JSON.stringify(x));
+ x = juega({ coste: e => 15 + 60 * e * e }); di(x.escala < 0.7 && x.lento, 'muy lento: baja lo que puede y lo dice', JSON.stringify(x));
+@@ -16,4 +20,39 @@
+ x = juega({ coste: e => 2 + 17.5 * e * e, seg: 600 }); di(x.pasos.length < 14, 'uno que va al límite: no sube y baja sin parar', JSON.stringify(x));
+ x = juega({ coste: e => 2 + 19.6 * e * e, seg: 900 }); di(x.pasos.length < 14, 'otro al límite, un poco peor', JSON.stringify(x));
+ x = juega({ coste: e => 1 + 11 * e * e, hz: 144, seg: 60 }); di(x.escala === 1, 'pantalla de 144', JSON.stringify(x));
++// del que casi llega al que va a menos de treinta: a sesenta y sin saltos, y sin andar cambiando la imagen a cada rato
++for (const c of [18, 20, 24, 30, 33]) { x = juega({ coste: e => c * (0.3 + 0.7 * e * e), seg: 180 }); di(x.fps >= 56 && x.saltos <= 7 && x.pasos.length <= 11, `${c} ms a tamaño completo`, JSON.stringify(x)); }
++x = juega({ coste: (e, t) => 20 * (0.3 + 0.7 * e * e) * (1 + 0.25 * Math.sin(t / 4)), seg: 180 }); di(x.fps >= 57 && x.pasos.length <= 14, 'igual, mirando a sitios que cuestan más y menos', JSON.stringify(x));
++x = juega({ coste: e => 22 * (0.3 + 0.7 * e * e), hz: 50, seg: 180 }); di(x.fps >= 49 && x.escala > 0.7, 'pantalla de 50', JSON.stringify(x));
++// un rato malo que no es del aparato: la tarjeta anda subiendo cosas, o el equipo está con otra faena
++x = juega({ coste: (e, t) => t < 1 ? 170 : 9 }); di(x.escala === 1 && !x.pasos.length, 'un segundo malo al abrir un sitio: ni se toca', JSON.stringify(x));
++x = juega({ coste: (e, t) => t < 2.6 ? 170 : 9 }); di(x.escala === 1 && x.ult < 6 && x.lento === null, 'casi tres segundos malos al abrir: baja y vuelve enseguida', JSON.stringify(x));
++x = juega({ coste: (e, t) => t > 20 && t < 21.6 ? 120 : 9 }); di(x.escala === 1 && x.ult < 26, 'segundo y medio malo a mitad: igual', JSON.stringify(x));
++// los tirones de verdad, como los de un Mac: el resto de las imágenes va bien, y con menos píxeles seguirían ahí
++const tiron = (t, a, z, cada, ms) => t > a && t < z && ((t - a) * 1000 | 0) % cada < 17 ? ms : 0;
++x = juega({ coste: (e, t) => 9 + tiron(t, 20, 21, 150, 60) }); di(x.escala === 1 && !x.pasos.length, 'seis tirones en un segundo: ni se toca', JSON.stringify(x));
++x = juega({ coste: (e, t) => 9 + tiron(t % 9, 3, 3.9, 200, 330), seg: 120 }); di(x.escala === 1 && !x.pasos.length, 'al llegar a cada vista, cuatro tirones de los largos: ni se toca', JSON.stringify(x));
++x = juega({ coste: (e, t) => 9 + tiron(t, 20, 22.4, 80, 50) }); di(x.escala === 1 && !x.pasos.length, 'dos segundos y medio a tirones seguidos: tampoco', JSON.stringify(x));
++// un equipo ocupado con otra cosa, que se lleva la tarjeta de cuando en cuando: unas veces más y otras menos
++const robo = seg => { let r = 7; const azar = () => (r = (r * 16807) % 2147483647) / 2147483647, L = []; for (let t = 0; t < seg; t += -Math.log(azar()) / (Math.sin(t / 7) > 0 ? 3 : 0.4)) L.push([t, 40 + 70 * azar()]); let i = 0; return t => { let s = 0; while (i < L.length && L[i][0] <= t) s += L[i++][1]; return s; }; };
++let q = robo(180); x = juega({ coste: (e, t) => 9 + q(t), seg: 180 }); di(x.escala === 1 && x.pasos.length <= 2, 'un equipo ocupado, a tirones a ratos: la imagen, entera', JSON.stringify(x));
++q = robo(180); x = juega({ coste: (e, t) => 24 * (0.3 + 0.7 * e * e) + q(t), seg: 180 }); di(x.pasos.length <= 12 && x.escala > 0.65 && x.escala < 0.9, 'igual, y además le cuesta: baja lo suyo y no anda cambiando', JSON.stringify(x));
++const solo = juega({ coste: e => 2 + 34 * e * e }).escala; x = juega({ coste: (e, t) => 2 + 34 * e * e + (t < 2.6 ? 130 : 0) }); di(Math.abs(x.escala - solo) < 0.12 && x.fps >= 47, 'lento de verdad, y además con un mal arranque: acaba donde debe', JSON.stringify(x));
++x = juega({ coste: (e, t) => t % 20 < 14 ? 15 + 60 * e * e : 12, seg: 300 }); di(x.pasos.filter(p => p[1] < 0.6).length < 6, 'muy lento, y a ratos mira al cielo: no se pone a subir y bajar', JSON.stringify(x));
++x = juega({ coste: (e, t) => t < 40 ? 2 + 34 * e * e : 9, otro: 40, seg: 75 }); di(x.escala === 1, 'de un sitio pesado a uno ligero: la imagen buena, en medio minuto', JSON.stringify(x));
++// una racha mala de verdad, con otro programa llevándose la tarjeta veinte segundos: la imagen de antes vuelve en menos de un minuto
++x = juega({ coste: (e, t) => (t > 40 && t < 60 ? 35 : 10) * (0.3 + 0.7 * e * e), seg: 150 }); di(x.escala === 1 && x.ult < 115 && x.pasos.length <= 5, 'otro programa se lleva la tarjeta veinte segundos: vuelve a la imagen de antes', JSON.stringify(x));
++/** La historia entera: cuarto, viaje, sitio y vuelta, con lo que cuesta cada uno en un Mac y vistas que cuestan más y menos. Cada cambio a la vista cuesta un tirón. */
++function historia(c0, { fijo = 0, semilla = 5 } = {}) {
++  const CUESTA = { cuarto: 8.4, viaje: 11.3, 1: 8.4, 2: 7.7, 3: 9.3, 4: 8.7, 5: 9, 6: 8.5, 7: 9.8, 8: 7.8, 9: 7.5, 10: 9.2, 11: 6.9, 12: 7.7, 13: 9.4 }, P = 1000 / 60, c = crearCuida(); let r = semilla, n = 0, tarde = 0, nitida = 0, minutos = 0; const azar = () => (r = (r * 16807) % 2147483647) / 2147483647, cambios = {};
++  for (let i = 1; i <= 13; i++) for (const [id, seg] of [['cuarto', 90], ['viaje', 60], [i, 260]]) {
++    c.nuevo(); c.entra(id); let t = 0, listo = 0, extra = 0, k = 0; const f = azar() * 6; minutos += seg / 60;
++    while (t < seg) { const de = t * 1000; listo = Math.max(listo, de - P) + extra + (fijo || c0 * CUESTA[id] / 8.4 * (1 + 0.13 * Math.sin(t / 7 + f)) * (0.97 + 0.06 * azar()) * (0.3 + 0.7 * c.escala ** 2)) + (azar() < 0.001 ? 40 + 70 * azar() : 0); extra = 0; const ms = Math.max(1, Math.ceil((listo - de) / P - 1e-6)) * P; t += ms / 1000; n++; tarde += ms > P * 1.5; nitida += c.escala; if (c.paso(ms / 1000)) { k++; extra = 110; } }
++    (cambios[id] ||= []).push(k);
++  }
++  const l = Object.values(cambios).flat(); return { cambios: l.reduce((a, b) => a + b, 0), minutos: Math.round(minutos), 'como mucho, en una visita': Math.max(...l), cuarto: cambios.cuarto.join(' '), 'a destiempo, %': +(100 * tarde / n).toFixed(2), 'resolución media': +(nitida / n).toFixed(2) };
++}
++x = historia(10); di(x.cambios === 0, 'la historia entera en un equipo que llega: ni se toca', JSON.stringify(x));
++for (const c of [15, 19, 24]) { x = historia(c); di(x.cambios <= 50 && x['a destiempo, %'] < 1.3 && x['como mucho, en una visita'] <= 6, `la historia entera, ${c} ms en el cuarto: cambia poco`, JSON.stringify(x)); }
++x = historia(0, { fijo: 1000 / 30 }); di(x.cambios <= 4 && x['resolución media'] > 0.99, 'la historia entera en un móvil que ahorra batería: solo lo intenta en el primer sitio', JSON.stringify(x));
+ console.log(mal ? `${mal} mal` : 'todo bien'); process.exit(mal ? 1 : 0);
+diff -ruN '--exclude=node_modules' a/pruebas/fluidez.js b/pruebas/fluidez.js
+--- a/pruebas/fluidez.js
++++ b/pruebas/fluidez.js
 @@ -0,0 +1,44 @@
 +// fluidez.js · Lo que cuesta cada imagen por donde se pasa jugando. Va dentro de la página: lo mete partida-entera.cjs (con FLUIDEZ=1) antes de que empiece, y lo que apunta lo resume fluidez.mjs.
 +//   Cada CADA segundos de juego mide la imagen que se está viendo; cada VUELTA medidas, también las de alrededor. De la que más cuesta en cada sitio mira en qué se va: lo que hay siempre, los píxeles, cada material y las piezas mayores.
@@ -129,14 +309,15 @@ diff -ruN a/pruebas/fluidez.js b/pruebas/fluidez.js
 +    };
 +  }
 +})();
-diff -ruN a/pruebas/fluidez.mjs b/pruebas/fluidez.mjs
---- a/pruebas/fluidez.mjs	1970-01-01 00:00:00.000000000 +0000
-+++ b/pruebas/fluidez.mjs	2026-12-30 03:41:04.857723243 +0000
-@@ -0,0 +1,38 @@
+diff -ruN '--exclude=node_modules' a/pruebas/fluidez.mjs b/pruebas/fluidez.mjs
+--- a/pruebas/fluidez.mjs
++++ b/pruebas/fluidez.mjs
+@@ -0,0 +1,51 @@
 +#!/usr/bin/env node
 +// fluidez.mjs · Lo que cuesta cada imagen en una tarjeta gráfica de verdad, y a qué resolución lo deja la calidad automática. Dos partes:
 +//   node …/fluidez.mjs resume SALIDA            resume lo que apuntó FLUIDEZ=1 partida-entera.cjs … SALIDA: por sitio, lo normal, lo peor y en qué se va. Deja SALIDA/puntos.json, con la vista más cara de cada uno
-+//   NAVEGADOR=chrome CON_VENTANA=1 node …/fluidez.mjs viva PAGINA SALIDA PUNTOS.json calidad=alto [px=1] [LIENZO=1600x900 delante]     se pone en esas vistas con el juego en marcha, y mira doce segundos: imágenes por segundo y resolución
++//   NAVEGADOR=chrome CON_VENTANA=1 node …/fluidez.mjs viva PAGINA SALIDA PUNTOS.json calidad=alto [px=1] [LIENZO=1600x900 y LUGARES=2,7,13 delante]     abre cada sitio, mira los cuatro primeros segundos y cuánto trabajo le quedaba a la tarjeta al quitarse la cortina, se pone en su vista más cara con el juego en marcha y mira otros doce: imágenes por segundo y resolución
++//   TRAZA=1 delante, con los de Google: de cada tirón al llegar a esa vista cuenta qué estaba haciendo el navegador entonces, hilo por hilo. Con TRAZA=carpeta guarda además la traza entera
 +//   `px`: cuántos puntos de la pantalla hay en cada píxel de la página. 1 en un PC corriente, 2 en un Mac
 +import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 +const [, , que, ...resto] = process.argv, di = (...x) => console.log(...x), num = (x, n = 1) => x === undefined || Number.isNaN(x) ? '-' : (+x).toFixed(n), col = (x, n) => String(x).padStart(n);
@@ -157,23 +338,35 @@ diff -ruN a/pruebas/fluidez.mjs b/pruebas/fluidez.mjs
 +const [PAG, SAL, puntos, ...op] = resto, { calidad = 'alto', px = '1' } = Object.fromEntries(op.map(x => x.split('='))), [W, A] = (process.env.LIENZO || '1600x900').split('x').map(Number), { chromium, firefox, webkit } = createRequire(import.meta.url)('playwright'), NAV = process.env.NAVEGADOR || 'chromium';
 +const T = { '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' }, srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]).slice(1) || 'index.html', f = path.join(PAG, u); if (u.includes('..') || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream', 'cache-control': 'max-age=600' }); fs.createReadStream(f).pipe(r); }); await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
 +const SIN = ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'], b = await ({ webkit: () => webkit.launch({ headless: !process.env.CON_VENTANA }), firefox: () => firefox.launch({ headless: !process.env.CON_VENTANA }), chrome: () => chromium.launch({ channel: 'chrome', headless: !process.env.CON_VENTANA, args: process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', ...SIN.slice(1)] : SIN }), chromium: () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', ...SIN] }) })[NAV]();
-+fs.mkdirSync(SAL, { recursive: true }); const c = await b.newContext({ viewport: { width: W, height: A }, deviceScaleFactor: +px }), p = await c.newPage(), S = JSON.parse(fs.readFileSync(puntos, 'utf8')).sitios, sale = []; p.on('pageerror', e => di('   [ERROR]', String(e.stack || e).slice(0, 300))); await p.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
++fs.mkdirSync(SAL, { recursive: true }); const c = await b.newContext({ viewport: { width: W, height: A }, deviceScaleFactor: +px }), p = await c.newPage(), S = JSON.parse(fs.readFileSync(puntos, 'utf8')).sitios.filter(x => !process.env.LUGARES || process.env.LUGARES.split(',').includes(x.lugar)), sale = []; p.on('pageerror', e => di('   [ERROR]', String(e.stack || e).slice(0, 300))); await p.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
 +await p.goto(`http://127.0.0.1:${srv.address().port}/index.html?calidad=${calidad}`); await p.waitForFunction(() => window.portadaLista && !document.getElementById('entra').disabled, null, { timeout: 90000 });
++// qué hacía el navegador en cada tirón: de cada hilo, lo que más duró dentro de ese rato, y lo de dentro de eso
++const CATS = ['toplevel', 'benchmark', 'gpu', 'viz', 'cc', 'skia', 'skia.gpu', 'skia.gpu.graphite', 'gpu.dawn', 'gpu.angle', 'ui', 'views', 'blink', 'devtools.timeline', 'v8', 'media', 'webaudio', 'loading', 'disabled-by-default-gpu.service', 'disabled-by-default-gpu.dawn', 'disabled-by-default-skia', 'disabled-by-default-skia.gpu', 'disabled-by-default-devtools.timeline'];
++const culpables = (buf, tirones, nombre) => {
++  const E = JSON.parse(buf.toString()).traceEvents, proc = {}, hilo = {}; if (process.env.TRAZA !== '1') { fs.mkdirSync(process.env.TRAZA, { recursive: true }); fs.writeFileSync(path.join(process.env.TRAZA, `${nombre}.json`), buf); }
++  for (const e of E) if (e.ph === 'M') { if (e.name === 'process_name') proc[e.pid] = e.args.name; if (e.name === 'thread_name') hilo[e.pid + '/' + e.tid] = e.args.name; } const cero = E.find(e => /llega-a-la-vista/.test(e.name) || /llega-a-la-vista/.test(e.args?.data?.message ?? ''))?.ts; if (!cero) { di('           (la traza no trae la marca)'); return; }
++  // los sucesos vienen enteros (X) o en dos mitades (B y E): se casan por hilo
++  const L = [], pila = {}; for (const e of E.filter(e => e.ts).sort((a, b) => a.ts - b.ts)) { const h = e.pid + '/' + e.tid; if (e.ph === 'X') L.push({ h, n: e.name, a: (e.ts - cero) / 1000, d: (e.dur || 0) / 1000, x: e.args }); else if (e.ph === 'B') (pila[h] ||= []).push(e); else if (e.ph === 'E') { const b = (pila[h] || []).pop(); if (b) L.push({ h, n: b.name, a: (b.ts - cero) / 1000, d: (e.ts - b.ts) / 1000, x: b.args }); } }
++  for (const [a, d] of tirones.filter(x => x[1] > 90).slice(0, 5)) { di(`           — ${d} ms a los ${(a / 1000).toFixed(2)}:`); const D = L.filter(e => e.d > 12 && e.a < a + d && e.a + e.d > a - 30), H = new Map(); for (const e of D) { const k = `${proc[e.h.split('/')[0]] ?? '?'} · ${hilo[e.h] ?? e.h}`; if (!H.has(k)) H.set(k, new Map()); const m = H.get(k), c = e.n + ' ' + JSON.stringify(e.x?.data?.url ?? e.x?.src_func ?? e.x?.data?.functionName ?? e.x?.label ?? '').slice(0, 60), v = m.get(c) || { n: 0, d: 0, mas: 0, a: e.a }; v.n++; v.d += e.d; v.mas = Math.max(v.mas, e.d); m.set(c, v); }
++    for (const [k, m] of H) di(`             ${k}: ${[...m].sort((p, q) => q[1].mas - p[1].mas).slice(0, 9).map(([c, v]) => `${c.replace(' ""', '')} ${v.mas.toFixed(0)}${v.n > 1 ? ` (${v.n} veces, ${v.d.toFixed(0)})` : ''}`).join(' · ')}`); }
++};
 +// lo más que da la pantalla, con la página quieta
-+const mira = (seg, sitio = null) => p.evaluate(async ([seg, u]) => { const M = window.H?.M, D = [], C = []; let antes = 0, fin = performance.now() + seg * 1000; const pon = () => { if (!u) return; const c = M.capitan, q = c.pos; if (Math.hypot(q.x - u.en[0], q.y - u.en[1], q.z - u.en[2]) > 0.4) c.coloca(u.en[0], u.en[1], u.en[2], u.yaw, u.pitch); c.yaw = u.yaw; c.pitch = u.pitch; }; await new Promise(ok => { const f = t => { pon(); if (antes) D.push([t, t - antes]); antes = t; if (M && u) C.push([t, +M.escala().toFixed(3)]); if (performance.now() > fin) ok(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
++const mira = (seg, sitio = null) => p.evaluate(async ([seg, u]) => { const M = window.H?.M, D = [], C = []; let antes = 0, fin = performance.now() + seg * 1000; const pon = () => { if (!u) return; const c = M.capitan, q = c.pos; if (Math.hypot(q.x - u.en[0], q.y - u.en[1], q.z - u.en[2]) > 0.4) c.coloca(u.en[0], u.en[1], u.en[2], u.yaw, u.pitch); c.yaw = u.yaw; c.pitch = u.pitch; }; await new Promise(ok => { const f = t => { pon(); if (antes) D.push([t, t - antes]); antes = t; if (M) C.push([t, +M.escala().toFixed(3)]); if (performance.now() > fin) ok(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
 +  const t0 = D[0][0], tramo = (a, z) => { const l = D.filter(x => x[0] - t0 >= a * 1000 && x[0] - t0 < z * 1000).map(x => x[1]).sort((x, y) => x - y); return l.length ? { ips: +(1000 * l.length / l.reduce((x, y) => x + y, 0)).toFixed(1), normal: +l[l.length >> 1].toFixed(1), p95: +l[Math.floor(l.length * 0.95)].toFixed(1) } : null; }; const E = []; for (const [t, e] of C) if (E.at(-1)?.[1] !== e) E.push([+((t - t0) / 1000).toFixed(1), e]);
-+  return { alEntrar: tramo(0.3, 2), alFinal: tramo(seg - 3, seg), escalas: E, ...(M && u ? { medidas: M.medidas(), donde: window.H.donde } : {}) }; }, [seg, sitio]);
++  return { tirones: D.filter(x => x[1] > 50).map(x => [Math.round(x[0] - x[1] - t0), Math.round(x[1])]), ips: tramo(0, seg)?.ips, alEntrar: tramo(0.3, 2), alFinal: tramo(seg - 3, seg), escalas: E, ...(M && u ? { medidas: M.medidas(), donde: window.H.donde } : {}) }; }, [seg, sitio]);
 +const techo = (await mira(2)).alFinal; di(`${NAV} ${b.version()} · ${calidad} · ${W}×${A} con ${px} por píxel · vacía, ${techo.ips} imágenes por segundo`); await p.click('#entra'); await p.waitForFunction(() => window.H?.donde === 'cuarto' && H.M.sitio && !document.querySelector('.hs-carga:not(.fuera)'), null, { timeout: 90000 });
-+di(`${'sitio'.padEnd(8)}${['al entrar', 'al final', 'normal', '95 %', 'escala', 'lienzo'].map(x => col(x, 11)).join('')}`);
++await p.evaluate(() => { const M = H.M, L = window.linea = { I: [], C: [], entra: performance.now(), cola: 0 }; M.on('sitio', d => { if (d.evento !== 'entrar') return; const gl = M.renderer.getContext(), s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); Object.assign(L, { I: [], C: [], entra: t0, cola: null }); gl.flush(); const f = () => { if (L.entra !== t0) return; if (gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED) L.cola = Math.round(performance.now() - t0); else setTimeout(f, 4); }; setTimeout(f, 0); }); let a = 0; const f = () => { const t = performance.now(); if (a) L.I.push([t, t - a]); a = t; const e = +M.escala().toFixed(3); if (L.C.at(-1)?.[1] !== e) L.C.push([t, e]); requestAnimationFrame(f); }; requestAnimationFrame(f); });
++const alAbrir = () => p.evaluate(async () => { const L = window.linea; while (performance.now() < L.entra + 4000 || L.cola === null && performance.now() < L.entra + 9000) await new Promise(r => setTimeout(r, 50)); const l = L.I.filter(x => x[0] > L.entra && x[0] < L.entra + 4000); return { cola: L.cola, ips: +(l.length / 4).toFixed(1), tirones: l.filter(x => x[1] > 40).map(x => [Math.round(x[0] - x[1] - L.entra), Math.round(x[1])]), escalas: L.C.filter(x => x[0] < L.entra + 4000).map(([t, e]) => [+((t - L.entra) / 1000).toFixed(1), e]) }; });
++di(`${'sitio'.padEnd(8)}${['cola, ms', 'al abrirse', 'al llegar', 'al final', 'normal', '95 %', 'escala', 'lienzo'].map(x => col(x, 11)).join('')}`);
 +for (const s of S) { if (s.lugar === 'viaje') continue; const u = s.puntos[0]; try {
 +    const id = await p.evaluate(async l => { const H = window.H; if (l === 'cuarto') return null; if (/^\d+$/.test(l)) return H.capitulos[l - 1].id; const m = await import('./historia/capitulos/indice.js'); return m.ULTIMO?.id ?? Object.values(m).flat().find(x => x?.n === 14)?.id ?? false; }, s.lugar); if (id === false) { di(`${s.lugar}: no sé abrirlo suelto`); continue; }
-+    await p.evaluate(x => { const H = window.H; if (H.donde !== 'cuarto' || x) H.abre(x ? { cap: x } : {}); }, id); await p.waitForFunction(x => H.donde === (x ? 'sitio' : 'cuarto') && (!x || H.C?.enPaso) && H.M.sitio && !document.querySelector('.hs-carga:not(.fuera)'), id, { timeout: 90000 }); await p.waitForTimeout(1500);
-+    const r = await mira(12, u), m = r.medidas; sale.push({ lugar: s.lugar, vista: u, ...r }); di(`${s.lugar.padEnd(8)}${[num(r.alEntrar?.ips), num(r.alFinal?.ips), num(r.alFinal?.normal), num(r.alFinal?.p95), num(m.escala, 2), `${m.w}×${m.h}`].map(x => col(x, 11)).join('')}${r.escalas.length > 1 ? '   ' + r.escalas.map(([t, e]) => `${e} a los ${t} s`).join(', ') : ''}`);
++    const de = await p.evaluate(x => { const H = window.H, t = performance.now(); if (H.donde !== 'cuarto' || x) H.abre(x ? { cap: x } : {}); return x ? t : 0; }, id); await p.waitForFunction(([x, de]) => window.linea.entra > de && H.donde === (x ? 'sitio' : 'cuarto') && (!x || H.C?.enPaso) && H.M.sitio && !document.querySelector('.hs-carga:not(.fuera)'), [id, de], { timeout: 90000 });
++    const a = await alAbrir(); if (process.env.TRAZA) { await b.startTracing(p, { categories: CATS }); await p.evaluate(() => { performance.mark('llega-a-la-vista'); console.timeStamp('llega-a-la-vista'); }); } const r = await mira(process.env.TRAZA ? 6 : 12, u), m = r.medidas, traza = process.env.TRAZA ? await b.stopTracing() : null, lista = l => l.slice(0, 6).map(([t, d]) => `${d} ms a los ${(t / 1000).toFixed(1)}`).join(', '); sale.push({ lugar: s.lugar, vista: u, abre: a, ...r }); di(`${s.lugar.padEnd(8)}${[a.cola ?? '>9000', num(a.ips), num(r.alEntrar?.ips), num(r.alFinal?.ips), num(r.alFinal?.normal), num(r.alFinal?.p95), num(m.escala, 2), `${m.w}×${m.h}`].map(x => col(x, 11)).join('')}${a.escalas.length + r.escalas.length > 2 || a.escalas[0]?.[1] !== r.escalas[0]?.[1] ? `   resolución: ${[...a.escalas, ...r.escalas.map(([t, e]) => [+(t + 4).toFixed(1), e])].map(([t, e]) => `${e} a los ${t} s`).join(', ')}` : ''}${a.tirones.length ? `\n${''.padEnd(11)}tirones al abrirse: ${lista(a.tirones)}` : ''}${r.tirones.length ? `\n${''.padEnd(11)}al llegar a esa vista: ${lista(r.tirones)}` : ''}`); if (traza) culpables(traza, r.tirones, s.lugar);
 +  } catch (e) { di(`${s.lugar}: FALLO ${e.message.slice(0, 200)}`); } }
 +fs.writeFileSync(path.join(SAL, `viva-${calidad}-${px}.json`), JSON.stringify({ navegador: NAV, version: b.version(), calidad, px: +px, lienzo: [W, A], techo, sitios: sale }, null, 1)); await b.close(); srv.close(); process.exit(0);
-diff -ruN a/pruebas/parones.mjs b/pruebas/parones.mjs
---- a/pruebas/parones.mjs	2026-12-30 03:28:04.757991000 +0000
-+++ b/pruebas/parones.mjs	2026-12-30 03:42:27.136237917 +0000
+diff -ruN '--exclude=node_modules' a/pruebas/parones.mjs b/pruebas/parones.mjs
+--- a/pruebas/parones.mjs
++++ b/pruebas/parones.mjs
 @@ -1,13 +1,13 @@
  #!/usr/bin/env node
  // parones.mjs · El viaje entero, imagen a imagen y con el bucle de verdad: cuánto dura cada una y en qué momento se para. Para saber si algo nuevo de la cabina, el hangar o la salida da tirones.
@@ -190,16 +383,16 @@ diff -ruN a/pruebas/parones.mjs b/pruebas/parones.mjs
  const b = await abre[NAV](), p = await (await b.newContext({ viewport: { width: +ancho, height: +alto } })).newPage(); p.on('pageerror', e => di('   [ERROR]', String(e.stack || e).slice(0, 400))); const cdp = process.env.DETALLE && /^chrom/.test(NAV) ? await p.context().newCDPSession(p) : null; await p.addInitScript(() => performance.setResourceTimingBufferSize(4000));
  await p.goto(`http://127.0.0.1:${srv.address().port}/modulos/historia/capitulo.html?limpio=1&calidad=${calidad}&cuarto=1`); await p.waitForFunction(() => window.fallo || (window.H?.donde === 'cuarto' && H.M.sitio?.ficha.id === 'cuarto' && !document.querySelector('.hs-carga:not(.fuera)')), null, { timeout: 170000 }); await p.waitForTimeout(4000); if (process.env.CHARLA) { await p.evaluate(x => H.adelanta?.(x), cap); await p.waitForTimeout(process.env.CHARLA * 1000); } if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start'); }
  const r = await p.evaluate(async ([cap, sinHilos, soloAbrir]) => {
-diff -ruN a/pruebas/partida-entera.cjs b/pruebas/partida-entera.cjs
---- a/pruebas/partida-entera.cjs	2026-12-30 03:28:04.798731000 +0000
-+++ b/pruebas/partida-entera.cjs	2026-12-30 03:38:15.179971950 +0000
+diff -ruN '--exclude=node_modules' a/pruebas/partida-entera.cjs b/pruebas/partida-entera.cjs
+--- a/pruebas/partida-entera.cjs
++++ b/pruebas/partida-entera.cjs
 @@ -5,12 +5,13 @@
  //   ritmo=10|144|240    todo a esas imágenes por segundo, en vez de a treinta: lo que solo funciona a treinta se atasca
  //   LISTA=marea,cometa   solo esos (los demás se dan por hechos)     RAPIDO=1   no juega lo de en medio: entra, da el capítulo por hecho y vuelve     MONTON=x.heapsnapshot   guarda al final la memoria entera, para buscar quién sujeta lo que no se suelta
  //   NAVEGADOR=chrome|firefox|webkit   en otro navegador (lo que sigue vivo solo lo cuentan los de Google)     TOPE=400   segundos que se espera a cada paso (150), para máquinas lentas
 -//   DETRAS=robot,otro   cuando están todos los capítulos, juega además esos robots, que siguen a partir del cuarto     (LISTA, RAPIDO, MONTON, NAVEGADOR, TOPE y DETRAS van delante de la orden; lo demás, detrás)
 +//   DETRAS=robot,otro   cuando están todos los capítulos, juega además esos robots, que siguen a partir del cuarto     SIN_FOTOS=1   no guarda ninguna
-+//   FLUIDEZ=1 CON_VENTANA=1   mide por el camino lo que cuesta cada imagen (pruebas/fluidez.js) y lo deja en SALIDA/fluidez.jsonl     (LISTA, RAPIDO, MONTON, NAVEGADOR, TOPE, DETRAS y estas van delante de la orden; lo demás, detrás)
++//   FLUIDEZ=1 CON_VENTANA=1   mide por el camino lo que cuesta cada imagen (pruebas/fluidez.js) y lo deja en SALIDA/fluidez.jsonl; para medir menos, ANTES='FLUIDEZ_CADA = 15; FLUIDEZ_PEORES = 1'     (LISTA, RAPIDO, MONTON, NAVEGADOR, TOPE, DETRAS y estas van delante de la orden; lo demás, detrás)
  const { chromium, firefox, webkit } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
  const [, , PAG, SAL, calidad = 'medio', W = 960, H = 540, tac = '0', ...mas] = process.argv, op = Object.fromEntries(mas.map(x => x.split('='))), AQUI = __dirname, T = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
  const N = { farolillo: 1, paciencia: 2, marea: 3, cometa: 4, polilla: 5, lirio: 6, errante: 7, duermevela: 8, nana: 9, grulla: 10, linterna: 11, vigia: 12, sextante: 13 }, faltan = new Set(), cero = Date.now(), di = (...x) => { const t = x.join(' '); console.log(t); fs.appendFileSync(path.join(SAL, 'diario.txt'), `${((Date.now() - cero) / 1000).toFixed(0).padStart(5)} s  ${t}\n`); };
@@ -209,7 +402,7 @@ diff -ruN a/pruebas/partida-entera.cjs b/pruebas/partida-entera.cjs
  fs.mkdirSync(SAL, { recursive: true }); fs.writeFileSync(path.join(SAL, 'diario.txt'), '');
  // la página construida cuelga de /modulos/, para que lo que importa cada robot sea el mismo módulo que usa la página y no otro igual
  const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]).replace(/^\/modulos\//, ''); if (/favicon/.test(u)) { r.writeHead(204); return r.end(); } const f = u.includes('..') ? null : [path.join(PAG, u), u.startsWith('historia/pruebas/') ? path.join(AQUI, u.slice(17)) : null].find(x => x && fs.existsSync(x) && fs.statSync(x).isFile()); if (!f) { faltan.add(u); r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream', 'cache-control': 'max-age=600' }); fs.createReadStream(f).pipe(r); });
-@@ -18,12 +19,13 @@
+@@ -18,13 +19,14 @@
    await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const b = await abre(), c = await b.newContext({ viewport: { width: +W, height: +H }, ...(tac === '1' ? { hasTouch: true, ...(NAV !== 'firefox' && { isMobile: true }) } : {}) }), p = await c.newPage(), cdp = GOOGLE ? await c.newCDPSession(p) : null; di(NAV, b.version(), process.platform); let mal = 0, donde = 'portada'; const apunta = [], L = (process.env.LISTA || '').split(',').filter(Boolean);
    p.on('console', m => { const t = m.text(); if (/GPU stall|GL Driver|ReadPixels|WEBGL_debug_renderer_info|was preloaded using link preload|Layout was forced|AudioContext was prevented|InstallTrigger|onmozfullscreen|glyf: |downloadable font/i.test(t)) return; if (/error|warn/.test(m.type())) { mal++; di(`   [${m.type()}] ${donde}: ${t.slice(0, 500)}`); } }); p.on('pageerror', e => { mal++; di(`   [ERROR] ${donde}: ${String(e.stack || e).slice(0, 700)}`); });
    await p.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; window._oyen = new Map(); for (const [n, o] of [['window', window], ['document', document]]) { const a = o.addEventListener, q = o.removeEventListener, s = new Map(); window._oyen.set(n, s); o.addEventListener = function (t, f, x) { s.set(t, (s.get(t) || 0) + 1); return a.call(this, t, f, x); }; o.removeEventListener = function (t, f, x) { s.set(t, (s.get(t) || 0) - 1); return q.call(this, t, f, x); }; } });
@@ -220,55 +413,145 @@ diff -ruN a/pruebas/partida-entera.cjs b/pruebas/partida-entera.cjs
    await cdp?.send('HeapProfiler.enable');
    const mide = async que => { const lee = () => p.evaluate(() => { const i = window.H.M.renderer.info; return { tex: i.memory.textures, geo: i.memory.geometries, prog: i.programs.length, oyen: [...window._oyen].map(([n, s]) => n[0] + ':' + [...s.values()].reduce((a, v) => a + v, 0)).join(' ') }; }); if (!cdp) { const x = { que, ...await lee() }; apunta.push(x); di('   vivo', JSON.stringify(x)); return x; } for (let i = 0; i < 3; i++) await cdp.send('HeapProfiler.collectGarbage'); const h = await cdp.send('Runtime.getHeapUsage'), o = await cdp.send('Memory.getDOMCounters'), i = await lee(), x = { que, js: +(h.usedSize / 1e6).toFixed(1), matrices: +((h.backingStorageSize || 0) / 1e6).toFixed(1), nodos: o.nodes, oyentes: o.jsEventListeners, ...i, sonido: await cuenta('AudioNode.prototype'), promesas: await cuenta('Promise.prototype'), o3d: await cuenta('window._T.Object3D.prototype'), mat: await cuenta('window._T.Material.prototype') }; apunta.push(x); di('   vivo', JSON.stringify(x)); return x; };
  
-+  if (process.env.FLUIDEZ) { const f = path.join(SAL, 'fluidez.jsonl'); fs.writeFileSync(f, ''); await p.exposeFunction('_fluidez', x => fs.appendFileSync(f, x + '\n')); await p.addInitScript({ path: path.join(AQUI, 'fluidez.js') }); }
    if (process.env.ANTES) await p.addInitScript(process.env.ANTES);   // lo que haga falta quitar o cambiar antes de que la página empiece: ANTES='window.Worker = undefined'
++  if (process.env.FLUIDEZ) { const f = path.join(SAL, 'fluidez.jsonl'); fs.writeFileSync(f, ''); await p.exposeFunction('_fluidez', x => fs.appendFileSync(f, x + '\n')); await p.addInitScript({ path: path.join(AQUI, 'fluidez.js') }); }
    const partida = L.length ? { v: 1, empezada: true, prologo: 2, caps: Object.fromEntries(Object.keys(N).filter(k => !L.includes(k)).map(k => [k, { fin: true, vuelta: 1 }])), ...Object.fromEntries(['pliegues', 'recuerdos'].map(q => [q, Object.keys(N).filter(k => !L.includes(k))])) } : null; if (partida) await p.addInitScript(t => { if (!localStorage.getItem('malkevnia.historia.v1')) localStorage.setItem('malkevnia.historia.v1', t); }, JSON.stringify(partida));
    await p.goto(`http://127.0.0.1:${srv.address().port}/modulos/index.html?prueba=1&calidad=${calidad}`); await p.waitForFunction(() => window.portadaLista && !document.getElementById('entra').disabled, null, { timeout: Math.max(30, TOPE * 0.3) * 1000 }); await p.screenshot({ path: path.join(SAL, '00-portada.png') });
-diff -ruN a/pruebas/sonido-vuelve.mjs b/pruebas/sonido-vuelve.mjs
---- a/pruebas/sonido-vuelve.mjs	1970-01-01 00:00:00.000000000 +0000
-+++ b/pruebas/sonido-vuelve.mjs	2026-12-30 03:33:44.018686951 +0000
-@@ -0,0 +1,37 @@
+   const t00 = Date.now(); if (tac === '1') await p.tap('#entra'); else await p.click('#entra'); await p.evaluate(async () => { window._T = await import('three'); });
+diff -ruN '--exclude=node_modules' a/pruebas/revelado.mjs b/pruebas/revelado.mjs
+--- a/pruebas/revelado.mjs
++++ b/pruebas/revelado.mjs
+@@ -0,0 +1,33 @@
++#!/usr/bin/env node
++// revelado.mjs · Qué cuesta cada pasada de motor/revelado.js, que es lo que paga toda imagen haya o no algo a la vista. Quita una cada vez y la compara con la imagen entera de justo antes y justo después.
++//   NAVEGADOR=chrome CON_VENTANA=1 node modulos/historia/pruebas/revelado.mjs PAGINA [calidad=alto] [ancho=1600] [alto=900] [imágenes seguidas=20]      PAGINA: la que deja construir.mjs
++//   Antes de nada mira que la imagen salga igual, píxel a píxel, de las tres maneras de tratar la profundidad. IGUAL=1 delante: solo eso, que es lo que se puede hacer sin tarjeta gráfica
++import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
++const [, , PAG, calidad = 'alto', W = '1600', A = '900', SEGUIDAS = '20'] = process.argv, { chromium, firefox, webkit } = createRequire(import.meta.url)('playwright'), NAV = process.env.NAVEGADOR || 'chromium', headless = !process.env.CON_VENTANA, SIN = ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
++const T = { '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' }, srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]).slice(1) || 'index.html', f = path.join(PAG, u); if (u.includes('..') || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }); await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
++const b = await ({ webkit: () => webkit.launch({ headless }), firefox: () => firefox.launch({ headless, firefoxUserPrefs: { 'webgl.force-enabled': true, 'media.autoplay.default': 0, ...(process.platform === 'win32' && { 'webgl.angle.force-warp': true }) } }), chrome: () => chromium.launch({ channel: 'chrome', headless, args: process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', ...SIN.slice(1)] : [...(process.platform === 'win32' ? ['--use-angle=d3d11-warp'] : ['--use-angle=swiftshader']), ...SIN] }), chromium: () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', ...SIN] }) })[NAV]();
++const p = await b.newPage({ viewport: { width: +W, height: +A } }); p.on('pageerror', e => console.log('   [ERROR]', String(e.stack || e).slice(0, 300))); p.on('console', m => { if (/error|warn/.test(m.type()) && !/GPU stall|ReadPixels|preload/i.test(m.text())) console.log('   [consola]', m.text().slice(0, 200)); });
++await p.goto(`http://127.0.0.1:${srv.address().port}/index.html?prueba=1&calidad=${calidad}`); await p.waitForFunction(() => window.portadaLista && !document.getElementById('entra').disabled, null, { timeout: 90000 }); await p.click('#entra');
++const r = await p.evaluate(async ([seguidas, soloIgual]) => {
++  const D = ms => new Promise(r => setTimeout(r, ms)); while (!(window.H?.donde === 'cuarto' && H.C?.cap?.id === 'cuarto' && H.M.sitio)) { await D(20); if (window.H?.M.sitio) H.M.avanzar(1 / 30, false); } const M = H.M, V = M.revelado, R = M.renderer, gl = R.getContext(), px = new Uint8Array(4), ya = () => performance.now(); for (let i = 0; i < 90; i++) { M.avanzar(1 / 30, false); if (i % 10 === 0) await D(0); }
++  const acaba = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), una = () => M.avanzar(1e-4), serie = k => { una(); una(); acaba(); const a = ya(); for (let i = 0; i < k; i++) una(); acaba(); return (ya() - a) / k; }, P = () => R.properties.get(V.rt);
++  const muestras = n => { const m = V.muestras; V.muestras = n; V.w = 0; V.medida(M.medidas().w, M.medidas().h); return () => { V.muestras = m; V.w = 0; V.medida(M.medidas().w, M.medidas().h); }; }, pinta = Object.getPrototypeOf(V).pinta, olvida = () => { const f = P().__webglMultisampledFramebuffer; if (!f) return; R.state.bindFramebuffer(gl.READ_FRAMEBUFFER, f); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); R.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); };
++  // false: junta las muestras de la profundidad, como hace three; 1: no las junta; true: además pide descartarla, y eso dejaba en negro los Safari 18.0 y 18.1 (bugs.webkit.org, 280799). La página lleva true en un Safari del 26 en adelante, y 1 en los demás
++  const puesto = P().__ignoreDepthValues, W = gl.drawingBufferWidth, A = gl.drawingBufferHeight, foto = v => { P().__ignoreDepthValues = v; let q; for (let i = 0; i < 3; i++) { R.setRenderTarget(V.rt); R.render(M.escena, M.camara); V.t = 7; V.pinta(); q = new Uint8Array(W * A * 4); gl.readPixels(0, 0, W, A, gl.RGBA, gl.UNSIGNED_BYTE, q); } return q; }, dif = (a, b) => { let n = 0, m = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { n++; m = Math.max(m, Math.abs(a[i] - b[i])); } return n ? `${n} valores distintos, hasta ${m}` : 'igual'; };
++  const f = foto(false), g = foto(false), h = foto(1), k = foto(true), hay = new Set(); let suma = 0; for (let i = 0; i < f.length; i += 4) { suma += f[i]; hay.add(f[i] << 16 | f[i + 1] << 8 | f[i + 2]); } P().__ignoreDepthValues = puesto; const igual = { puesto, 'dos veces lo mismo': dif(f, g), 'sin juntarla': dif(f, h), 'y descartada': dif(f, k), 'media del rojo': +(suma / (W * A)).toFixed(1), colores: hay.size, error: gl.getError() }; if (soloIgual) return { igual, lienzo: [W, A], muestras: V.muestras, tarjeta: '' };
++  const hondo = v => { const de = P().__ignoreDepthValues; P().__ignoreDepthValues = v; return () => { P().__ignoreDepthValues = de; }; };
++  const QUITA = {
++    'nada, dos veces': () => () => {},
++    '… juntando la profundidad': () => hondo(false), '… sin juntarla, pero guardada': () => hondo(1), '… y descartada': () => hondo(true),
++    'y el color, sin guardar': () => { const v = hondo(true); V.pinta = d => { olvida(); pinta.call(V, d); }; return () => { v(); delete V.pinta; }; },
++    'el halo': () => { V.halo = false; return () => { V.halo = true; }; },
++    'los bordes': () => { const q = V._pinta; V._pinta = (m, a) => { if (m === V.mBordes) return; q.call(V, m, m === V.mTono ? null : a); }; return () => { delete V._pinta; }; },
++    'el halo y los bordes': () => { V.halo = false; const q = V._pinta; V._pinta = (m, a) => { if (m === V.mBordes) return; q.call(V, m, m === V.mTono ? null : a); }; return () => { V.halo = true; delete V._pinta; }; },
++    'la mitad de las muestras': () => muestras(V.muestras / 2), 'todas las muestras': () => muestras(0),
++  };
++  const mide = n => { serie(20); const s = []; for (const [que, f] of Object.entries(QUITA)) { let a = 0, e = 0; for (let i = 0; i < 6; i++) { e += serie(n); const v = f(); serie(4); a += serie(n); v(); serie(4); e += serie(n); } s.push([que, +(e / 12).toFixed(2), +(a / 6).toFixed(2)]); } return s; };
++  await D(500); const con = mide(seguidas); M.escena.visible = false; const sin = mide(seguidas); M.escena.visible = true; return { igual, tarjeta: (d => d && gl.getParameter(d.UNMASKED_RENDERER_WEBGL))(gl.getExtension('WEBGL_debug_renderer_info')), lienzo: [M.medidas().w, M.medidas().h], muestras: V.muestras, con, sin };
++}, [+SEGUIDAS, !!process.env.IGUAL]);
++const ig = r.igual, bien = [ig['sin juntarla'], ig['y descartada']].every(x => x === 'igual') && ig.colores > 200 && !ig.error; console.log(`${bien ? '✓' : '✗'} ${NAV} ${b.version()} ${process.platform} · ${calidad} · la imagen, según se trate la profundidad: ${Object.entries(ig).map(([k, v]) => `${k}: ${v}`).join(' · ')}`); if (process.env.IGUAL) { await b.close(); srv.close(); process.exit(bien ? 0 : 1); }
++console.log(`${NAV} ${b.version()} ${process.platform} · ${r.tarjeta} · ${calidad} · ${r.lienzo.join('×')} · ${r.muestras} muestras\n${'sin'.padEnd(32)}${'cuarto entero'.padStart(16)}${'ahorra'.padStart(9)}${'nada a la vista'.padStart(18)}${'ahorra'.padStart(9)}   milisegundos por imagen`);
++r.con.forEach(([q, e, a], i) => console.log(`${q.padEnd(32)}${`${e} → ${a}`.padStart(16)}${(e - a).toFixed(2).padStart(9)}${`${r.sin[i][1]} → ${r.sin[i][2]}`.padStart(18)}${(r.sin[i][1] - r.sin[i][2]).toFixed(2).padStart(9)}`)); await b.close(); srv.close(); process.exit(0);
+diff -ruN '--exclude=node_modules' a/pruebas/reves/tapados.mjs b/pruebas/reves/tapados.mjs
+--- a/pruebas/reves/tapados.mjs
++++ b/pruebas/reves/tapados.mjs
+@@ -0,0 +1,25 @@
++#!/usr/bin/env node
++// tapados.mjs · Carteles, rótulos y papeles metidos en parte dentro de otra pieza: la pared, el hielo o el marco se comen un trozo de lo que hay escrito. Sin abrir el navegador.
++//   node pruebas/reves/tapados.mjs sitios/casa.js ../ciudades/coro.js …     [DESDE=2] [LISTA=40] [TODO=1] [GUION=/tmp/guion-%.js]
++// Desde muchos puntos de cada lámina se mira hacia fuera: si lo primero que se encuentra es el revés de una cara, ese punto está dentro de algo y no se ve. Lo que solo está delante (una lámpara, una cuerda) enseña su cara y no cuenta.
++// Dice qué tanto por ciento queda tapado y en qué trozo de la lámina: de izquierda a derecha y de abajo arriba, de 0 a 100. DESDE: el tanto por ciento desde el que se nota; TODO=1 saca también las que quedan tapadas del todo, que suelen ser cosas que aún no se han descubierto. GUION deja escritos los pasos para que foto.cjs saque una foto de cada una, de frente.
++import { construye, THREE } from './taller.mjs'; import fs from 'node:fs'; import { fileURLToPath, pathToFileURL } from 'node:url'; import path from 'node:path';
++const { Bvh } = await import(pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../motor/bvh.js')).href), DESDE = +process.env.DESDE || 2, LISTA = +process.env.LISTA || 40, TODO = !!process.env.TODO, V = THREE.Vector3; let mal = 0;
++const linea = p => p.de.map(x => x.replace(/^historia\//, '').replace(/:\d+$/, '')).filter((x, i, l) => l.indexOf(x) === i).slice(0, 3).join(' < '), seVe = r => { for (let o = r; o; o = o.parent) if (o.visible === false) return false; return true; };
++for (const f of process.argv.slice(2)) {
++  const { id, piezas } = await construye(f), a = new V(), b = new V(), c = new V(), n = new V(), u = new V(), tri = [], de = [];
++  /** Los triángulos de una pieza en su sitio, con el dibujo que les toca. */
++  const cadaTri = (p, g, hace) => { const P = g.attributes.position, U = g.attributes.uv, I = g.index?.array, N = I ? I.length : P.count, da = p.M.determinant() < 0; for (let j = 0; j < N; j += 3) { const q = [0, 1, 2].map(k => I ? I[j + k] : j + k); if (da) [q[0], q[1]] = [q[1], q[0]]; a.fromBufferAttribute(P, q[0]).applyMatrix4(p.M); b.fromBufferAttribute(P, q[1]).applyMatrix4(p.M); c.fromBufferAttribute(P, q[2]).applyMatrix4(p.M); hace(q.map(i => U ? [U.getX(i), U.getY(i)] : [0, 0])); } };
++  piezas.forEach((p, k) => { if (!p.geo?.attributes?.position || p.doble || (p.r && !seVe(p.r)) || (p.mt.opacidad ?? 1) < 1) return; cadaTri(p, p.geo, () => { tri.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); de.push(k); }); });
++  const bvh = new Bvh(new Float32Array(tri)), sale = []; let laminas = 0;
++  piezas.forEach((p, k) => {
++    if (!p.mt?.lamina || !p.geo?.attributes?.position || p.doble || (p.r && !seVe(p.r))) return; laminas++; let area = 0, tapada = 0, x0 = 1, x1 = 0, y0 = 1, y1 = 0; const quien = new Map(), l = []; let r = 7; const azar = () => (r = (r * 16807) % 2147483647) / 2147483647; cadaTri(p, p.geo, uv => { n.subVectors(b, a).cross(u.subVectors(c, a)); const s = n.length() / 2; if (s > 1e-8) l.push({ v: [a.toArray(), b.toArray(), c.toArray()], n: n.clone().normalize().toArray(), uv, s }); area += s; });
++    if (area < 0.004) return; const us = l.flatMap(t => t.uv), lim = k => [Math.min(...us.map(v => v[k])), Math.max(...us.map(v => v[k]))], [U0, U1] = lim(0), [V0, V1] = lim(1);
++    for (const t of l) { const cuantos = Math.max(1, Math.round(900 * t.s / area)); for (let i = 0; i < cuantos; i++) { let q = azar(), w = azar(); if (q + w > 1) { q = 1 - q; w = 1 - w; } const e = 1 - q - w, P = [0, 1, 2].map(k => t.v[0][k] * e + t.v[1][k] * q + t.v[2][k] * w + t.n[k] * 0.0015), d = bvh.rayo(...P, ...t.n, 0.8); if (d < 0 || bvh.cara > 0) continue; const o = de[bvh.i]; if (o === k) continue; tapada += t.s / cuantos; quien.set(o, (quien.get(o) || 0) + 1); const x = ((t.uv[0][0] * e + t.uv[1][0] * q + t.uv[2][0] * w) - U0) / (U1 - U0 || 1), y = ((t.uv[0][1] * e + t.uv[1][1] * q + t.uv[2][1] * w) - V0) / (V1 - V0 || 1); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
++    const parte = 100 * tapada / area; if (parte >= DESDE && (parte < 97 || TODO)) { const [o] = [...quien].sort((x, y) => y[1] - x[1])[0], m = l[0]; sale.push({ parte, area, p, o: piezas[o], caja: [x0, x1, y0, y1], en: [0, 1, 2].map(k => l.reduce((s, t) => s + t.s * (t.v[0][k] + t.v[1][k] + t.v[2][k]) / 3, 0) / area), n: m.n }); }
++  });
++  sale.sort((x, y) => y.parte * y.area - x.parte * x.area); mal += sale.length; console.log(`${id}: ${laminas} láminas, ${sale.length} tapadas en parte`);
++  for (const s of sale.slice(0, LISTA)) console.log(`  ${s.parte.toFixed(0).padStart(3)} % de ${(s.area * 1e4).toFixed(0)} cm² · de ${(s.caja[0] * 100).toFixed(0)} a ${(s.caja[1] * 100).toFixed(0)} por ${(s.caja[2] * 100).toFixed(0)} a ${(s.caja[3] * 100).toFixed(0)} · en ${s.en.map(v => v.toFixed(2)).join(' ')} mira ${s.n.map(v => v.toFixed(1)).join(' ')} · [${linea(s.p)}] la tapa ${s.o.id} ${s.o.mt.tipo || s.o.mt.base || (typeof s.o.mt === 'string' ? s.o.mt : '')} [${linea(s.o)}]`);
++  if (process.env.GUION && sale.length) fs.writeFileSync(process.env.GUION.replace('%', id), sale.slice(0, LISTA).map((s, i) => { const libre = bvh.rayo(...s.en.map((v, k) => v + s.n[k] * 0.12), ...s.n, 6), d = Math.min(Math.max(0.55, 1.15 * Math.sqrt(s.area)), (libre < 0 ? 6 : libre) - 0.05), o = s.en.map((v, k) => v + s.n[k] * d); return `// ${String(i + 1).padStart(2, '0')}\nsitio.poner(${o[0].toFixed(3)}, ${(o[1] - 1.65).toFixed(3)}, ${o[2].toFixed(3)}, ${Math.atan2(s.n[0], s.n[2]).toFixed(3)}, ${(-Math.asin(s.n[1])).toFixed(3)});`; }).join('\n---\n'));
++}
++process.exitCode = mal ? 1 : 0;
+diff -ruN '--exclude=node_modules' a/pruebas/senal.mjs b/pruebas/senal.mjs
+--- a/pruebas/senal.mjs
++++ b/pruebas/senal.mjs
+@@ -0,0 +1,14 @@
++#!/usr/bin/env node
++// senal.mjs · La cortina espera a que la tarjeta acabe con una señal de WebGL (`alDia`, en motor/motor.js). Mira en cada navegador si esa señal llega cuando debe: pide unas imágenes, espera la señal y mide lo que aún faltaba, porque leer un píxel espera a que acabe todo.
++//   NAVEGADOR=firefox|webkit|chrome|chromium node modulos/historia/pruebas/senal.mjs PAGINA      PAGINA: la que deja construir.mjs. «nada» no espera, y enseña lo que falta si no se espera; «pregunta» y «espera» son las dos maneras de preguntar por la señal
++import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
++const [, , PAG] = process.argv, { chromium, firefox, webkit } = createRequire(import.meta.url)('playwright'), NAV = process.env.NAVEGADOR, headless = !process.env.CON_VENTANA;
++const T = { '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' }, srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]).slice(1) || 'index.html', f = path.join(PAG, u); if (u.includes('..') || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }); await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
++const b = await ({ webkit: () => webkit.launch({ headless }), firefox: () => firefox.launch({ headless, firefoxUserPrefs: { 'webgl.force-enabled': true, ...(process.platform === 'win32' && { 'webgl.angle.force-warp': true }) } }), chrome: () => chromium.launch({ channel: 'chrome', headless, args: ['--use-angle=d3d11-warp', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] }), chromium: () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }) })[NAV]();
++const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on('pageerror', e => console.log('   [ERROR]', String(e.stack || e).slice(0, 300))); p.on('console', m => { if (/Sync/.test(m.text())) console.log('   [consola]', m.text().slice(0, 260)); });
++await p.goto(`http://127.0.0.1:${srv.address().port}/index.html?prueba=1&calidad=medio`); await p.waitForFunction(() => window.portadaLista && !document.getElementById('entra').disabled, null, { timeout: 90000 }); const a = Date.now(); await p.click('#entra');
++const r = await p.evaluate(async () => {
++  const D = ms => new Promise(r => setTimeout(r, ms)), ya = () => performance.now(); while (!(window.H?.donde === 'cuarto' && H.C?.cap?.id === 'cuarto' && H.M.sitio)) { await D(20); if (window.H?.M.sitio) H.M.avanzar(1 / 30, false); } const M = H.M, gl = M.renderer.getContext(), px = new Uint8Array(4), s = []; await D(500);
++  const una = async (modo, k) => { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const a0 = ya(); for (let i = 0; i < k; i++) M.avanzar(1e-3); const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); const a = ya(); let n = 0; for (;;) { await D(n ? 12 : 0); n++; if (modo === 'espera' ? gl.clientWaitSync(f, gl.SYNC_FLUSH_COMMANDS_BIT, 0) !== gl.TIMEOUT_EXPIRED : modo === 'pregunta' ? gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED : true) break; if (ya() - a > 15000) { n = -n; break; } } const b = ya(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); s.push(`${modo} (${k} imágenes): pedirlas ${(a - a0).toFixed(0)} ms, la señal ${(b - a).toFixed(0)} ms y ${n} vueltas, y aún faltaban ${(ya() - b).toFixed(0)} ms`); gl.deleteSync(f); };
++  for (const k of [2, 10]) for (const m of ['nada', 'pregunta', 'espera', 'pregunta', 'espera', 'nada']) await una(m, k); return s;
++}); console.log(`${NAV} ${b.version()} ${process.platform}\n   ${r.join('\n   ')}`); await b.close(); srv.close(); process.exit(0);
+diff -ruN '--exclude=node_modules' a/pruebas/sonido-vuelve.mjs b/pruebas/sonido-vuelve.mjs
+--- a/pruebas/sonido-vuelve.mjs
++++ b/pruebas/sonido-vuelve.mjs
+@@ -0,0 +1,42 @@
 +#!/usr/bin/env node
 +// sonido-vuelve.mjs · Que el sonido vuelva cuando vuelve la página. Un iPhone lo corta al irse a otra pestaña, bloquear la pantalla o coger una llamada, y después lo deja «interrupted», o en marcha pero sin avanzar. Aquí se hace pasar un navegador cualquiera por uno así.
-+//   NAVEGADOR=webkit node modulos/historia/pruebas/sonido-vuelve.mjs [http://…/index.html]      con la dirección de la página construida, además entra en ella y lo prueba con el motor en marcha
++//   NAVEGADOR=webkit node modulos/historia/pruebas/sonido-vuelve.mjs [http://…/index.html]      con la dirección de la página construida, además entra en ella y lo prueba con el motor en marcha. Firefox en Linux necesita CON_VENTANA=1 (con xvfb-run) y algo que haga de altavoz (pulseaudio con un module-null-sink)
 +import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 +const AQUI = path.dirname(fileURLToPath(import.meta.url)), NAV = process.env.NAVEGADOR || 'chromium', { [NAV]: motor } = createRequire(import.meta.url)('playwright'), dir = process.argv[2];
 +const srv = http.createServer((q, r) => { if (q.url.startsWith('/sonido.js')) { r.writeHead(200, { 'content-type': 'text/javascript' }); return r.end(fs.readFileSync(path.join(AQUI, '../motor/sonido.js'))); } r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end('<!doctype html><button id="b">suena</button>'); });
-+await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const b = await motor.launch(NAV === 'chromium' ? { args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {}); let mal = 0; const dice = (ok, t) => { if (!ok) mal++; console.log(ok ? '✓' : '✗', t); };
++await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const b = await motor.launch(NAV === 'chromium' ? { args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : NAV === 'firefox' ? { headless: !process.env.CON_VENTANA, firefoxUserPrefs: { 'webgl.force-enabled': true, ...(process.platform === 'win32' && { 'webgl.angle.force-warp': true }) } } : {}); let mal = 0; const dice = (ok, t) => { if (ok !== true) mal++; console.log(ok === true ? '✓' : '✗', t, typeof ok === 'string' ? `(${ok})` : ''); };
 +/** Va dentro de la página: `corta` deja el sonido como lo deja un iPhone. `terco`: no basta con pedirlo, hay que pararlo antes. `finge`: dice que está en marcha, y no avanza. */
 +const falso = () => { const de = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state').get; window.espera = s => new Promise(r => setTimeout(r, s * 1000));
 +  window.corta = async (c, { terco = false, finge = false } = {}) => { const R = AudioContext.prototype.resume, P = AudioContext.prototype.suspend; let roto = true, parado = false; await P.call(c); Object.defineProperty(c, 'state', { configurable: true, get: () => roto ? finge ? 'running' : 'interrupted' : de.call(c) }); c.suspend = () => { parado = true; return P.call(c); }; c.resume = () => { if (terco && !parado) return Promise.resolve(); roto = false; return R.call(c); }; };
 +  window.avanza = async c => { const t = c.currentTime; await espera(0.4); return de.call(c) === 'running' && c.currentTime > t + 0.1; };
++  /** Espera a que vuelva a avanzar. Hay máquinas que tardan un segundo en abrir otra vez el sonido: lo que se tarda se apunta. */
++  window.vuelve = async (c, tope = 5) => { const t0 = performance.now(), t = c.currentTime; for (;;) { await espera(0.05); const s = (performance.now() - t0) / 1000; if (de.call(c) === 'running' && c.currentTime > t + 0.05) { (window.tardan ||= []).push(+s.toFixed(2)); return true; } if (s > tope) return `no ha vuelto en ${tope} s, y dice ${de.call(c)}`; } };
 +  let oculta = false; Object.defineProperty(document, 'hidden', { configurable: true, get: () => oculta }); window.esconde = si => { oculta = si; document.dispatchEvent(new Event('visibilitychange')); }; };
 +const p = await b.newPage(); await p.goto(`http://127.0.0.1:${srv.address().port}/`); await p.evaluate(falso);
-+await p.evaluate(() => { document.getElementById('b').onclick = async () => { const { Sonido } = await import('/sonido.js'), AC = window.AudioContext, nuevo = propio => { const c = new AC(), S = new Sonido(propio ? { crear: () => c } : { ctx: c }); S.despierta(); return [S, c]; }, sale = {};
-+  const caso = async (n, propio, f) => { const [S, c] = nuevo(propio); await c.resume(); await espera(0.2); sale[n] = await f(S, c); await c.close().catch(() => {}); };
-+  await caso('propio, al esconderse calla', true, async (S, c) => { S.pagina(false); await espera(0.4); return !(await avanza(c)); });
-+  await caso('propio, al volver suena', true, async (S, c) => { S.pagina(false); await espera(0.4); S.pagina(true); await espera(0.4); return avanza(c); });
-+  await caso('propio, ida y vuelta en un suspiro', true, async (S, c) => { S.pagina(false); S.pagina(true); await espera(1.4); return avanza(c); });
-+  await caso('el de la nave no se calla desde aquí', false, async (S, c) => { S.pagina(false); await espera(0.3); return avanza(c); });
++// Safari solo deja empezar a sonar justo después de un toque: cada caso lleva el suyo
++await p.evaluate(async () => { const { Sonido } = await import('/sonido.js'), AC = window.AudioContext, nuevo = propio => { const c = new AC(), S = new Sonido(propio ? { crear: () => c } : { ctx: c }); S.despierta(); return [S, c]; }, sale = window.sale = {}, casos = window.casos = []; document.getElementById('b').onclick = () => casos.shift()();
++  const tope = (p, s) => Promise.race([p, espera(s).then(() => { throw new Error('se queda esperando'); })]);
++  const caso = (n, propio, f) => casos.push(async () => { const [S, c] = nuevo(propio); let en = 'al arrancar'; try { await tope(c.resume(), 6); en = 'en marcha'; await espera(0.2); if (!await avanza(c)) throw new Error('no llega a sonar'); en = 'en la prueba'; sale[n] = await tope(f(S, c), 9); } catch (e) { sale[n] = `${e.message}, ${en}: ${c.state}`; } c.close().catch(() => {}); });
++  caso('el navegador solo, parar y seguir', true, async (S, c) => { await c.suspend(); await espera(0.4); c.resume(); return vuelve(c); });
++  caso('propio, al esconderse calla', true, async (S, c) => { S.pagina(false); await espera(0.4); return !(await avanza(c)); });
++  caso('propio, al volver suena', true, async (S, c) => { S.pagina(false); await espera(0.4); S.pagina(true); return vuelve(c); });
++  caso('propio, ida y vuelta en un suspiro', true, async (S, c) => { S.pagina(false); S.pagina(true); await espera(0.3); return vuelve(c); });
++  caso('el de la nave no se calla desde aquí', false, async (S, c) => { S.pagina(false); await espera(0.3); return avanza(c); });
 +  for (const [n, propio] of [['propio', true], ['el de la nave', false]]) {
-+    await caso(`${n}, cortado: vuelve al verse`, propio, async (S, c) => { await corta(c); S.pagina(true); await espera(0.3); return avanza(c); });
-+    await caso(`${n}, cortado y terco: vuelve al verse`, propio, async (S, c) => { await corta(c, { terco: true }); S.pagina(true); await espera(1.3); return avanza(c); });
-+    await caso(`${n}, dice que suena y está parado: vuelve al verse`, propio, async (S, c) => { await corta(c, { terco: true, finge: true }); S.pagina(true); await espera(1.3); return avanza(c); });
-+    await caso(`${n}, cortado: vuelve con un toque`, propio, async (S, c) => { await corta(c); S.despierta(); await espera(0.3); return avanza(c); });
++    caso(`${n}, cortado: vuelve al verse`, propio, async (S, c) => { await corta(c); S.pagina(true); return vuelve(c); });
++    caso(`${n}, cortado y terco: vuelve al verse`, propio, async (S, c) => { await corta(c, { terco: true }); S.pagina(true); return vuelve(c); });
++    caso(`${n}, dice que suena y está parado: vuelve al verse`, propio, async (S, c) => { await corta(c, { terco: true, finge: true }); S.pagina(true); return vuelve(c); });
++    caso(`${n}, cortado: vuelve con un toque`, propio, async (S, c) => { await corta(c); S.despierta(); return vuelve(c); });
 +  }
-+  await caso('lo parado a propósito sigue parado', true, async (S, c) => { await c.suspend(); S.pagina(true); await espera(1); return !(await avanza(c)); });
-+  await caso('si ya no hace falta, no insiste', true, async (S, c) => { await corta(c, { terco: true }); S.pagina(true, () => false); await espera(1.2); return !(await avanza(c)); });
-+  window.sale = sale; }; });
-+await p.click('#b'); await p.waitForFunction(() => window.sale, null, { timeout: 60000 }); for (const [n, ok] of Object.entries(await p.evaluate(() => window.sale))) dice(ok, n); await p.close();
++  caso('lo parado a propósito sigue parado', true, async (S, c) => { await c.suspend(); S.pagina(true); await espera(1); return !(await avanza(c)); });
++  caso('si ya no hace falta, no insiste', true, async (S, c) => { await corta(c, { terco: true }); S.pagina(true, () => false); await espera(1.2); return !(await avanza(c)); });
++});
++for (let n = await p.evaluate(() => window.casos.length), i = 1; i <= n; i++) { await p.click('#b'); await p.waitForFunction(i => Object.keys(window.sale).length === i, i, { timeout: 60000 }); } for (const [n, ok] of Object.entries(await p.evaluate(() => window.sale))) dice(ok, n); console.log('  tarda en volver, en segundos:', (await p.evaluate(() => window.tardan || [])).join(' ')); await p.close();
 +if (dir) {
 +  const q = await b.newPage({ viewport: { width: 640, height: 360 } }); q.on('pageerror', e => dice(false, `error en la página: ${e.message}`)); await q.goto(dir); await q.evaluate(falso); await q.waitForFunction(() => { const e = document.getElementById('entra'); return e && !e.disabled; }, null, { timeout: 60000 }); await q.click('#entra');
 +  await q.waitForFunction(() => window.H?.M.enMarcha && window.H.M.sonido.ctx?.state === 'running', null, { timeout: 120000 }); await q.waitForFunction(() => window.H.M.sitio, null, { timeout: 120000 });
-+  dice(await q.evaluate(async () => { const c = H.M.sonido.ctx; esconde(true); await espera(0.6); const callado = !(await avanza(c)); esconde(false); await espera(0.6); return callado && await avanza(c); }), 'en la página: calla al esconderse y suena al volver');
-+  dice(await q.evaluate(async () => { const c = H.M.sonido.ctx; await corta(c, { terco: true }); esconde(false); await espera(1.6); return avanza(c); }), 'en la página: cortado y terco, vuelve al verse');
-+  dice(await q.evaluate(async () => { const c = H.M.sonido.ctx; esconde(true); await espera(0.4); H.M.stop(); esconde(false); await espera(1.2); const quieto = !(await avanza(c)); H.M.start(); H.M.sonido.despierta(); await espera(0.4); return quieto && await avanza(c); }), 'en la página: con el motor parado no se toca, y un toque lo despierta');
++  dice(await q.evaluate(async () => { const c = H.M.sonido.ctx; esconde(true); await espera(0.6); const callado = !(await avanza(c)); esconde(false); return callado && await vuelve(c); }), 'en la página: calla al esconderse y suena al volver');
++  dice(await q.evaluate(async () => { const c = H.M.sonido.ctx; await corta(c, { terco: true }); esconde(false); return vuelve(c); }), 'en la página: cortado y terco, vuelve al verse');
++  dice(await q.evaluate(async () => { const c = H.M.sonido.ctx; esconde(true); await espera(0.4); H.M.stop(); esconde(false); await espera(1.2); const quieto = !(await avanza(c)); H.M.start(); H.M.sonido.despierta(); return quieto && await vuelve(c); }), 'en la página: con el motor parado no se toca, y un toque lo despierta');
 +}
 +console.log(`${NAV} ${b.version()} ${process.platform} · ${mal ? `${mal} MAL` : 'todo bien'}`); await b.close(); srv.close(); process.exit(mal ? 1 : 0);
-diff -ruN a/sitios/gelida/sala.js b/sitios/gelida/sala.js
---- a/sitios/gelida/sala.js	2026-12-29 06:55:16.671777000 +0000
-+++ b/sitios/gelida/sala.js	2026-12-30 03:33:44.016853894 +0000
-@@ -31,7 +31,7 @@
+diff -ruN '--exclude=node_modules' a/sitios/gelida/sala.js b/sitios/gelida/sala.js
+--- a/sitios/gelida/sala.js
++++ b/sitios/gelida/sala.js
+@@ -31,13 +31,13 @@
      for (let r = 0; r < 3; r++) for (let i = 1; i < n; i++) arco[i].z = (arco[i - 1].z + arco[i].z * 2 + arco[i + 1].z) / 4; pon(tubo(arco, 0.17, { trozos: 60, lados: 8 }), PULIDO, null, Z, { fino: 1 }); pon(tubo(arco.map(p => V(p.x * 1.02, p.y + 0.01, p.z + 0.165)), 0.028, { trozos: 60, lados: 5 }), 'latón', null, Z, { choca: false, sombra: false, fino: 2 });
      const zc = Math.max(...[-2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4].flatMap(x => [paredFuera(x, 6.0), paredFuera(x, 6.7)])) + 0.16; pon(cajaRedonda(4.7, 0.74, 0.16, 0.05, 1), { ...PULIDO, color: '#1b3f63' }, { x: 0, y: 6.35, z: zc }, Z, { choca: false }); S.rotulo({ texto: 'BIBLIOTECA DE HIELO', ancho: 4.4, alto: 0.52, tam: 0.66, en: { x: 0, y: 6.35, z: zc + 0.092 }, color: '#dff4ff', fondo: '#173a5c', letra: '700 {}px "Orbitron", sans-serif', px: 150, zona: Z, brillo: 0.55 }); for (const s of [-1, 1]) pon(tubo([[s * 1.9, 6.72, zc], [s * 1.9, 7.2, zc - 0.1], [s * 1.9, 7.3, zc - 1.6]], 0.03, { lados: 6 }), 'latón', null, Z, { choca: false, fino: 2 });
      for (const s of [-1, 1]) { const x = s * 2.75, z = paredFuera(s * 2.75, 1.2) + 1.15, y = nevada(x, z); pon(junta([[cil(0.032, 0.04, 2.5, 8), T(0, 1.25, 0)], [cil(0.15, 0.2, 0.08, 10), T(0, 0.02, 0)], [tubo([[0, 2.42, 0], [0, 2.62, 0.1], [0, 2.6, 0.32], [0, 2.5, 0.4]], 0.02, { lados: 6 }), null]]), 'latón', { x, y, z }, Z, { fino: 1 }); farol(x, y + 2.26, z + 0.4, Z, 5.2); }
@@ -277,3 +560,19 @@ diff -ruN a/sitios/gelida/sala.js b/sitios/gelida/sala.js
      const zn = paredFuera(2.2, 1.35) + 0.5, yn = nevada(2.35, zn); junto([[caja(0.05, 1.5, 0.05), T(-0.3, 0.75, 0)], [caja(0.05, 1.5, 0.05), T(0.3, 0.75, 0)], [caja(0.78, 0.56, 0.04), T(0, 1.32, 0.02)]], MADERA, { x: 2.35, y: yn, z: zn }, Z); S.rotulo({ texto: 'NORMAS DE LA CASA\nHabla bajito.\nEl hielo lo repite todo\ny hay gente leyendo.', ancho: 0.68, alto: 0.46, en: { x: 2.35, y: yn + 1.32, z: zn + 0.047 }, color: '#2c2440', fondo: '#eee6d6', zona: Z, tam: 0.62, px: 300 });
    }
    // el trineo de los pedidos y el poste de las flechas
+   { const Z = 'fuera', x = 5.0, z = 6.4, M = T(x, nevada(x, z) + 0.02, z, 0.5), r = S.azar('trineo'); junto([-1, 1].map(s => [tubo([[s * 0.36, 0.05, 1.05], [s * 0.36, 0.05, -0.85], [s * 0.36, 0.13, -1.12], [s * 0.36, 0.34, -1.2], [s * 0.36, 0.44, -1.08]], 0.026, { lados: 6 }), null]).concat([-0.7, 0, 0.7].flatMap(q => [-1, 1].map(s => [cil(0.018, 0.018, 0.24, 6), T(s * 0.36, 0.16, q)]))), 'latón', M, Z, { choca: false, fino: 2 }); junto([-0.3, -0.1, 0.1, 0.3].map(q => [caja(0.185, 0.03, 2.0), T(q, 0.29, 0)]), { base: 'madera', color: '#c99c6c' }, M, Z, { choca: false, fino: 1 });
+     const cajon = (px, py, pz, a, h, b, g) => { const q = por(M, T(px, py, pz, g)), l = []; for (const s of [-1, 1]) { l.push([caja(a, h, 0.022), T(0, h / 2, s * b / 2)], [caja(0.022, h, b), T(s * a / 2, h / 2, 0)]); } l.push([caja(a, 0.022, b), T(0, 0.02, 0)]); junto(l, { base: 'madera', color: '#b98658' }, q, Z, { choca: false, fino: 1 }); let u = -a / 2 + 0.03; const col = ['#8c3b2e', '#3a5f86', '#b98a3a', '#4f7a55', '#6a4a8a', '#c9bda6']; while (u < a / 2 - 0.05) { const w = r.entre(0.022, 0.05), t = r.entre(h * 0.72, h * 1.08); pon(caja(w * 0.92, t, b * 0.7), { base: 'tela', color: r.uno(col) }, por(q, T(u + w / 2, 0.03 + t / 2, 0, 0, 0, r.entre(-0.04, 0.04))), Z, { choca: false, sombra: false, fino: 2 }); u += w; } };
+-    cajon(0, 0.305, -0.5, 0.62, 0.3, 0.42, 0.04); cajon(-0.02, 0.305, 0.1, 0.6, 0.3, 0.42, -0.06); cajon(0.02, 0.305, 0.68, 0.62, 0.3, 0.42, 0.02); S.choque(caja(0.9, 0.9, 2.2), { en: por(M, T(0, 0.45, 0)) }); S.rotulo({ texto: 'PEDIDOS\nque nadie ha pedido', ancho: 0.42, alto: 0.15, en: por(M, T(-0.325, 0.47, 0.1, -Math.PI / 2)), color: '#3b2629', fondo: '#e8dcc2', zona: Z, px: 420, tam: 0.66 });
++    cajon(0, 0.305, -0.5, 0.62, 0.3, 0.42, 0.04); cajon(-0.02, 0.305, 0.1, 0.6, 0.3, 0.42, -0.06); cajon(0.02, 0.305, 0.68, 0.62, 0.3, 0.42, 0.02); S.choque(caja(0.9, 0.9, 2.2), { en: por(M, T(0, 0.45, 0)) }); S.rotulo({ texto: 'PEDIDOS\nque nadie ha pedido', ancho: 0.36, alto: 0.13, en: por(por(M, T(-0.02, 0.305, 0.1, -0.06)), T(-0.314, 0.165, 0, -Math.PI / 2)), color: '#3b2629', fondo: '#e8dcc2', zona: Z, px: 420, tam: 0.66 });
+     const px = -3.1, pz = 8.9, py = nevada(px, pz); pon(cil(0.045, 0.06, 2.5, 8), MADERA, { x: px, y: py + 1.2, z: pz }, Z, { fino: 1 }); pon(new THREE.SphereGeometry(0.075, 12, 8), 'latón', { x: px, y: py + 2.48, z: pz }, Z, { choca: false }); for (const [t, y, g, s] of [['BIBLIOTECA', 2.18, 0.34, 1], ['EL MAR (NO SE MUEVE)', 1.88, 0.52, -1], ['TODO LO DEMÁS', 1.58, -0.24, 1]]) { const f = new THREE.Shape(); f.moveTo(-0.62, -0.12); f.lineTo(0.5, -0.12); f.lineTo(0.68, 0); f.lineTo(0.5, 0.12); f.lineTo(-0.62, 0.12); f.closePath(); const E = T(px + Math.sin(g) * 0.075, py + y, pz + Math.cos(g) * 0.075, g), gg = new THREE.ExtrudeGeometry(f, { depth: 0.03, bevelEnabled: false }).translate(0.12, 0, -0.03); if (s < 0) gg.rotateY(Math.PI).translate(0, 0, -0.03); pon(gg, { base: 'madera', color: '#e6edf4', grano: 0.5 }, E, Z, { choca: false, fino: 1 }); S.rotulo({ texto: t, ancho: 1.0, alto: 0.17, en: por(E, T(s * 0.06, 0, 0.006)), color: '#243050', fondo: '#dfe7ef', zona: Z, px: 300, tam: 0.7, mate: { color: '#e6edf4' } }); } }
+   function farol(x, y, z, zona, f = 2.2) { junto([[cil(0.10, 0.10, 0.018, 6), T(0, -0.15, 0)], [cil(0.03, 0.12, 0.07, 6), T(0, 0.17, 0)], [new THREE.TorusGeometry(0.03, 0.007, 5, 12), T(0, 0.23, 0)], ...[0, 1, 2, 3, 4, 5].map(i => [caja(0.012, 0.28, 0.012), T(Math.sin(i * 1.0472) * 0.095, 0, Math.cos(i * 1.0472) * 0.095)])], 'latón', { x, y, z }, zona, { choca: false, sombra: false, fino: 2 }); luz(x, y - 0.03, z, f, { zona, r: 0.05, brillo: 3.6 }); }
+ 
+@@ -106,7 +106,7 @@
+   { const x = 13.15, marco = rectangulo(-1.75, -0.2, 1.75, 5.7), h = new THREE.Path(); h.moveTo(-0.7, -0.04); h.lineTo(0.7, -0.04); h.lineTo(0.7, 2.4); h.lineTo(-0.7, 2.4); h.closePath(); marco.holes.push(h); pon(plancha(marco, { grueso: 0.16, fino: 0.6 }), { ...PULIDO, color: '#4d86b4' }, { x: x - 0.08, y: 0, z: CZ, ry: -Math.PI / 2 }, Z, { fino: 0.7 }); solido(plancha(marco, { grueso: 0.16, fino: 3 }), T(x - 0.08, 0, CZ, -Math.PI / 2)); solido(caja(1.05, 0.07, 2.0), T(x - 0.58, 2.62, CZ)); junto([[caja(0.24, 2.5, 0.14), T(0, 1.25, -0.764)], [caja(0.24, 2.5, 0.14), T(0, 1.25, 0.764)], [caja(0.26, 0.16, 1.72), T(0, 2.49, 0)]], OSCURA, { x: x - 0.02, y: 0, z: CZ }, Z, { fino: 0.6 }); junto([[caja(1.05, 0.07, 2.0), T(-0.58, 2.62, 0)], [caja(1.09, 0.025, 2.04), T(-0.58, 2.668, 0)]], MADERA, { x, y: 0, z: CZ }, Z, { choca: false, fino: 0.6 }); for (const s of [-1, 1]) pon(tubo([[-0.12, 1.95, s * 0.86], [-0.3, 2.35, s * 0.86], [-0.85, 2.58, s * 0.86]], 0.03, { lados: 6 }), 'latón', { x, y: 0, z: CZ }, Z, { choca: false, fino: 2 });
+     junto([[HEX(0.05, 0.09, 0.05), T(0, -0.27, 0)], ...[0, 1, 2].map(i => { const a = i * 2.0944 + Math.PI / 2; return [tubo([[Math.sin(a) * 0.06, -0.26, Math.cos(a) * 0.06], [Math.sin(a) * 0.2, -0.16, Math.cos(a) * 0.2], [Math.sin(a) * 0.19, 0.06, Math.cos(a) * 0.19]], 0.012, { lados: 5 }), null]; })], 'latón', { x: OJO[0], y: OJO[1], z: OJO[2] }, Z, { choca: false, sombra: false, fino: 2 }); luz(x - 0.55, 2.42, CZ - 0.0, 1.3, { zona: Z, r: 0.04, alcance: 6 });
+     piezas.puerta = S.puerta({ id: 'dos-tintas', en: { x: x + 0.02, y: 0, z: CZ, ry: Math.PI / 2 }, ancho: 1.4, alto: 2.4, grueso: 0.06, tipo: 'doble', material: { ...PULIDO, color: '#2f5f96', translucido: 0.7 }, cerrada: 'Cerrada con tinta. Falta luz azul en el cristal de arriba.', zona: Z, sonido: 'vidrio', velocidad: 0.9 });
+-    S.pieza(new THREE.PlaneGeometry(0.62, 0.34), S.lamina(240, 132, (g, w, h) => { g.fillStyle = '#e8eef5'; g.fillRect(-2, -2, w + 4, h + 4); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#c481ff'; g.beginPath(); g.arc(w * 0.36, h * 0.40, 34, 0, 7); g.fill(); g.fillStyle = '#6fe6ff'; g.beginPath(); g.arc(w * 0.60, h * 0.40, 34, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; g.save(); g.beginPath(); g.arc(w * 0.36, h * 0.40, 34, 0, 7); g.clip(); g.fillStyle = '#3d5cff'; g.beginPath(); g.arc(w * 0.60, h * 0.40, 34, 0, 7); g.fill(); g.restore(); g.fillStyle = '#26304a'; g.font = '600 17px "Exo 2", sans-serif'; g.textAlign = 'center'; g.fillText('Puerta de dos tintas', w / 2, h * 0.88); }, { rugosidad: 0.8 }), { en: { x: x - 0.175, y: 1.5, z: CZ + 1.18, ry: -Math.PI / 2 }, zona: Z, choca: false, sombra: false, fino: 9 }); puntos.puerta = V(x - 1, 0, CZ); const RO = T(x - 0.205, 4.33, CZ, -Math.PI / 2), casilla = (r, a) => T(Math.sin(a) * r, Math.cos(a) * r, 0); piezas.roseton = [0, 1, 2, 3, 4, 5, 6].map(i => { const Q = por(RO, i < 6 ? casilla(0.66, i * Math.PI / 3) : T(0, 0, 0)); pon(new THREE.TorusGeometry(0.335, 0.026, 6, 6).rotateZ(Math.PI / 6), 'latón', Q, Z, { choca: false, sombra: false, fino: 2 }); return S.movil(new THREE.CylinderGeometry(0.325, 0.325, 0.03, 6).rotateX(Math.PI / 2), { tipo: 'liso', color: '#ffffff', brillo: 1, rugosidad: 0.15 }, { en: Q, zona: Z }); }); }
++    S.pieza(new THREE.PlaneGeometry(0.46, 0.2523), S.lamina(240, 132, (g, w, h) => { g.fillStyle = '#e8eef5'; g.fillRect(-2, -2, w + 4, h + 4); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#c481ff'; g.beginPath(); g.arc(w * 0.36, h * 0.40, 34, 0, 7); g.fill(); g.fillStyle = '#6fe6ff'; g.beginPath(); g.arc(w * 0.60, h * 0.40, 34, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; g.save(); g.beginPath(); g.arc(w * 0.36, h * 0.40, 34, 0, 7); g.clip(); g.fillStyle = '#3d5cff'; g.beginPath(); g.arc(w * 0.60, h * 0.40, 34, 0, 7); g.fill(); g.restore(); g.fillStyle = '#26304a'; g.font = '600 17px "Exo 2", sans-serif'; g.textAlign = 'center'; g.fillText('Puerta de dos tintas', w / 2, h * 0.88); }, { rugosidad: 0.8 }), { en: { x: x - 0.175, y: 1.5, z: CZ + 1.09, ry: -Math.PI / 2 }, zona: Z, choca: false, sombra: false, fino: 9 }); puntos.puerta = V(x - 1, 0, CZ); const RO = T(x - 0.205, 4.33, CZ, -Math.PI / 2), casilla = (r, a) => T(Math.sin(a) * r, Math.cos(a) * r, 0); piezas.roseton = [0, 1, 2, 3, 4, 5, 6].map(i => { const Q = por(RO, i < 6 ? casilla(0.66, i * Math.PI / 3) : T(0, 0, 0)); pon(new THREE.TorusGeometry(0.335, 0.026, 6, 6).rotateZ(Math.PI / 6), 'latón', Q, Z, { choca: false, sombra: false, fino: 2 }); return S.movil(new THREE.CylinderGeometry(0.325, 0.325, 0.03, 6).rotateX(Math.PI / 2), { tipo: 'liso', color: '#ffffff', brillo: 1, rugosidad: 0.15 }, { en: Q, zona: Z }); }); }
+ 
+   // ——— el ventanal ———
+   { const z = -63.7, g = [], t = []; for (const [x, h] of [[-3.1, 6.4], [-1.25, 6.6], [1.25, 6.6], [3.1, 6.4]]) g.push([HEX(0.10, 0.12, h), T(x, h / 2 - 0.1, 0)]); g.push([HEX(0.08, 0.08, 9.6).rotateZ(Math.PI / 2), T(0, 2.85, 0)], [HEX(0.07, 0.07, 9.6).rotateZ(Math.PI / 2), T(0, 5.6, 0)]); for (const s of [-1, 1]) g.push([HEX(0.05, 0.05, 1.9).rotateZ(Math.PI / 2), T(s * 2.18, 1.35, 0)], [HEX(0.05, 0.05, 1.9).rotateZ(Math.PI / 2), T(s * 4.0, 1.35, 0)]); junto(g, CLARO, { x: 0, y: 0, z }, Z, { fino: 3 });

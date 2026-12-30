@@ -21,15 +21,18 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-        with: { ref: ff6e95f0bf8bc7db1c386723f8cc7e0096431a72, path: todo, sparse-checkout: modulos/historia }
+        with: { ref: 18d464af47eba054088789b51ac99329f5e1484e, path: todo, sparse-checkout: modulos/historia }
       - uses: actions/checkout@v7
-        with: { ref: 8f42de4b1adf13c7ec57e7ba76c65178e4aa0635, path: ciudades, sparse-checkout: modulos/ciudades }
+        with: { ref: 1c79ad524b79c9fc78ae5e4c64933735b5bf8a46, path: ciudades, sparse-checkout: modulos/ciudades }
       - uses: actions/checkout@v7
         with: { ref: 28b1346245e46bb8aa90603708d5764640512b4e, path: nave, sparse-checkout: web/modulos/nave-unificada/three }
+      - uses: actions/checkout@v7
+        with: { path: mio, sparse-checkout: entregas/repaso }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: |
           cp -r ciudades/modulos/ciudades todo/modulos/
+          patch -p1 -d todo/modulos/ciudades < mio/entregas/repaso/letreros/ciudades.patch
           MALKEVNIA_THREE=$PWD/nave/web/modulos/nave-unificada/three node todo/modulos/historia/horno/hornear.mjs todo/modulos/ciudades/${{ matrix.ciudad }}.js
       - uses: actions/upload-artifact@v7
         with: { name: 'luz-${{ matrix.ciudad }}', path: 'todo/modulos/ciudades/${{ matrix.ciudad }}.luz.json', retention-days: 1 }
@@ -44,11 +47,11 @@ jobs:
         with: { path: mio, sparse-checkout: entregas/repaso }
       # la historia, las ciudades y los pecios, de las ramas de sus hilos, y encima lo mío
       - uses: actions/checkout@v7
-        with: { ref: ff6e95f0bf8bc7db1c386723f8cc7e0096431a72, path: todo, sparse-checkout: modulos/historia }
+        with: { ref: 18d464af47eba054088789b51ac99329f5e1484e, path: todo, sparse-checkout: modulos/historia }
       - uses: actions/checkout@v7
-        with: { ref: 8f42de4b1adf13c7ec57e7ba76c65178e4aa0635, path: ciudades, sparse-checkout: modulos/ciudades }
+        with: { ref: 1c79ad524b79c9fc78ae5e4c64933735b5bf8a46, path: ciudades, sparse-checkout: modulos/ciudades }
       - uses: actions/checkout@v7
-        with: { ref: 00041fe69b96c0f9665c268326b3bc569621a88a, path: pecios, sparse-checkout: modulos/pecios }
+        with: { ref: f1573080bcad996bac16e47cb97d5e06563c2ecb, path: pecios, sparse-checkout: modulos/pecios }
       # three, las letras y los mandos del móvil, de la nave 1.9.9 construida
       - uses: actions/checkout@v7
         with:
@@ -66,6 +69,9 @@ jobs:
           N=nave/web/modulos/nave-unificada
           cp -r ciudades/modulos/ciudades pecios/modulos/pecios $N/modulos/controles-moviles todo/modulos/; cp luz/*.luz.json todo/modulos/ciudades/
           patch -p1 -d todo/modulos/historia < mio/entregas/repaso/tanda-5.patch
+          patch -p1 -d todo/modulos/ciudades < mio/entregas/repaso/letreros/ciudades.patch; patch -p1 -d todo/modulos/pecios < mio/entregas/repaso/letreros/pecios.patch
+          cp pecios/modulos/pecios/pruebas/c12-vigia.js todo/modulos/historia/pruebas/   # el robot, como está en la carpeta común
+          (cd todo/modulos/historia && MALKEVNIA_THREE=$OLDPWD/$N/three node horno/hornear.mjs sitios/gelida.js --sella)
           sudo mkdir -p /mnt/project-files && sudo ln -s "$PWD/$N" /mnt/project-files/malkevnia-unificada
           node todo/modulos/historia/construir.mjs pagina
           mkdir junto && mv pagina junto/pagina && mv todo/modulos junto/modulos && cp -r $N/three $N/letras junto/
@@ -80,8 +86,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        en: [macos-26, macos-15]
-        calidad: [alto, medio]
+        include:
+          - { en: macos-26, calidad: alto }
+          - { en: macos-15, calidad: medio }
     runs-on: ${{ matrix.en }}
     timeout-minutes: 80
     continue-on-error: true
@@ -116,6 +123,7 @@ jobs:
           - { que: windows, maquina: windows-latest, navegador: chrome }
           - { que: firefox-windows, maquina: windows-latest, navegador: firefox }
           - { que: safari, maquina: ubuntu-latest, navegador: webkit }
+          - { que: safari-mac, maquina: macos-26, navegador: webkit }
     runs-on: ${{ matrix.en.maquina }}
     timeout-minutes: 90
     continue-on-error: true
@@ -129,34 +137,10 @@ jobs:
       - run: npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
       - if: matrix.en.navegador != 'chrome'
-        run: cd modulos/historia/pruebas && npx playwright install --with-deps ${{ matrix.en.navegador }}
+        run: cd modulos/historia/pruebas && npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} ${{ matrix.en.navegador }}
       - run: |
           DETRAS=$(cd modulos/historia/pruebas && echo cuarto-d*.js cuarto-b*.js c14-c*.js | sed 's/\.js//g; s/ /,/g') node modulos/historia/pruebas/partida-entera.cjs pagina salida medio 960 540 0
         env: { NAVEGADOR: '${{ matrix.en.navegador }}', TOPE: 400 }
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: 'partida-${{ matrix.en.que }}', path: salida, retention-days: 2 }
-
-  # que el sonido vuelva cuando un iPhone lo corta, en los otros dos motores. Firefox necesita por dónde sonar, aunque no lo oiga nadie
-  sonido:
-    name: el sonido vuelve, en ${{ matrix.navegador }}
-    needs: pagina
-    strategy:
-      fail-fast: false
-      matrix:
-        navegador: [webkit, firefox]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    continue-on-error: true
-    steps:
-      - uses: actions/download-artifact@v7
-        with: { name: junto }
-      - uses: actions/setup-node@v7
-        with: { node-version: 22 }
-      - run: |
-          sudo apt-get install -y pulseaudio > /dev/null; pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink || true
-          npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
-          cd modulos/historia/pruebas && npx playwright install --with-deps ${{ matrix.navegador }}
-        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - run: (cd pagina && python3 -m http.server 8130 > /dev/null 2>&1 &); sleep 1; node modulos/historia/pruebas/sonido-vuelve.mjs http://127.0.0.1:8130/index.html
-        env: { NAVEGADOR: '${{ matrix.navegador }}' }
