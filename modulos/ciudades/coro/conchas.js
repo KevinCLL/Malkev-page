@@ -1,7 +1,7 @@
 // La casa de las conchas: el archivo de voces del Coro. Por fuera, vieiras clavadas en la espuma; dentro, baldas llenas de caracolas,
 // la grande en medio, y detrás una sala a oscuras donde se guardan los silencios.
 import * as THREE from 'three';
-import { V, TAU, torno, rejilla, tubo, bola, casquete, aro, mover, unir, curva, hacia, colgada, pinta } from '../comun/formas.js';
+import { V, TAU, torno, rejilla, tubo, bola, casquete, aro, caja, mover, unir, curva, hacia, colgada, pinta } from '../comun/formas.js';
 import { vieira, ESPECIES } from '../comun/caracolas.js';
 import { M } from './materiales.js';
 import { MAR, G, CONCHAS } from './plano.js';
@@ -64,7 +64,7 @@ function nueva(esp, co) {
 
 /** Donde se guardan los silencios: a oscuras, con las conchas que lucen solas. */
 function silencios(S, K, s, cs, az) {
-  const Zs = 'silencios', pon = (g, m, q, op) => S.pieza(g, m, { en: q, zona: Zs, choca: false, fino: 1.2, ...op }), atras = CONCHAS.az; suelo(S, s, s.R + 0.05, { zona: 'piel-silencios', mat: { ...M.estera2, color: '#4a3a70' } }); { const u = CONCHAS.R + 0.18; pon(rejilla(4, 2, (i, k) => V((i - 0.5) * 1.5, 0.004, (k - 0.5) * 0.9), { alReves: true }), M.espumaSuelo, { x: CONCHAS.x + Math.cos(atras) * u, z: CONCHAS.z + Math.sin(atras) * u, ry: Math.PI / 2 - atras }, { zona: 'piel-silencios' }); } pon(torno([[1.5, 0], [1.48, 0.016], [0, 0.016]], 28), M.cojin, { x: s.x, z: s.z });
+  const Zs = 'silencios', pon = (g, m, q, op) => S.pieza(g, m, { en: q, zona: Zs, choca: false, fino: 1.2, ...op }), atras = CONCHAS.az; suelo(S, s, s.R + 0.05, { zona: 'piel-silencios', mat: { ...M.estera2, color: '#4a3a70' } }); { const u = CONCHAS.R + 0.18; S.choque(caja(1.5, 0.3, 0.9), { en: { x: CONCHAS.x + Math.cos(atras) * u, y: -0.15, z: CONCHAS.z + Math.sin(atras) * u, ry: Math.PI / 2 - atras } }); pon(rejilla(4, 2, (i, k) => V((i - 0.5) * 1.5, 0.004, (k - 0.5) * 0.9), { alReves: true }), M.espumaSuelo, { x: CONCHAS.x + Math.cos(atras) * u, z: CONCHAS.z + Math.sin(atras) * u, ry: Math.PI / 2 - atras }, { zona: 'piel-silencios' }); } pon(torno([[1.5, 0], [1.48, 0.016], [0, 0.016]], 28), M.cojin, { x: s.x, z: s.z });
   balda(S, s, { az: atras, abre: 4.0, r: cs.Ri - 0.05, fondo: 0.45, y: 1.05, zona: Zs, n: 26, mat: { ...M.espumaSuelo, color: '#8f86b8' } }); S.choque(torno([[cs.Ri, 0], [cs.Ri, 1.3], [cs.Ri - 0.5, 1.3], [cs.Ri - 0.5, 0]], 20, { desde: atras - 2.0, hasta: atras + 2.0, tapas: true }), { en: { x: s.x, z: s.z } });
   const tonos = ['#6fd7ff', '#b28cff', '#ff9ae0', '#7dffe0', '#ffd9a0', '#9ab4ff', '#ff9ae0', '#6fd7ff', '#b28cff']; // hasta dónde hay sitio libre desde el centro, a una altura: las pompas de la pared se echan encima de la balda y se tragaban media concha
   const libre = (a, y) => { const d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), o = new THREE.Vector3(), ot = new THREE.Vector3(), dt = new THREE.Vector3(); let r = cs.Ri; for (const h of cs.hojas) { o.set(0, y, 0).sub(h.c); const on = o.dot(h.n), dn = d.dot(h.n), k2 = h.k ** 2, q2 = h.q ** 2; ot.copy(o).addScaledVector(h.n, -on); dt.copy(d).addScaledVector(h.n, -dn); const A = dn * dn / k2 + dt.lengthSq() / q2, B = on * dn / k2 + ot.dot(dt) / q2, D = B * B - A * (on * on / k2 + ot.lengthSq() / q2 - 1); if (D > 0) { const t = (-B - Math.sqrt(D)) / A; if (t > 0.6 && t < r) r = t; } } return r; };

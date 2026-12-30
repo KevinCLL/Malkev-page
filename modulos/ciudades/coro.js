@@ -44,12 +44,12 @@ export async function ciudad(S, solo = null) {
   if (si('calle')) {
   const az = S.azar('calle'), hacia = (c) => Math.hypot(c.x - PLAZA.x, c.z - PLAZA.z); S.progreso(0.10, 'Tendiendo pasarelas'); balsa(S, EMBARCADERO, [{ az: -Math.PI / 2, ancho: 3 }], { n: 48 });
   balsa(S, PLAZA, [{ az: Math.PI / 2, ancho: 2.8 }, { az: -Math.PI / 2, ancho: 4.6 }, ...[CONCHAS, TALLER, MIRADOR, DESPENSA].map((c) => ({ az: c.az, ancho: 2.4 })), { az: 0, ancho: 2.2 }, { az: Math.PI, ancho: 2.2 }]); balsa(S, TERRAZA, [{ az: Math.PI / 2, ancho: 2.4 }, { az: -Math.PI / 2, ancho: 2.2 }], { n: 36 });
-  pasarela(S, V(0, 0, 4.4), V(0, 0, -14.3), { ancho: 2.8, sube: 0.85, az, seg: 14 }); pasarela(S, V(0, 0, -41.7), V(0, 0, -48.6), { ancho: 4.6, az, luces: true }); pasarela(S, V(0, 0, -82.55), V(0, 0, -85.9), { ancho: 2.2, az: S.azar('puerta norte'), baranda: false });
+  pasarela(S, V(0, 0, 4.4), V(0, 0, -14.3), { ancho: 2.8, sube: 0.85, az, seg: 14 }); pasarela(S, V(0, 0, -41.7), V(0, 0, -48.6), { ancho: 4.6, az, luces: true, mete: 1 /* hasta el suelo de la sala, que acaba en −49,35 */ }); pasarela(S, V(0, 0, -82.55), V(0, 0, -85.9), { ancho: 2.2, az: S.azar('puerta norte'), baranda: false });
   for (const c of [CONCHAS, TALLER, MIRADOR, DESPENSA]) { const d = hacia(c); pasarela(S, polar(PLAZA, c.az, PLAZA.R - 0.35), polar(PLAZA, c.az, d - c.R + 0.3), { ancho: 2.4, az, baranda: d - c.R - PLAZA.R > 1.5 }); }
   await S.respiro(); embarcadero(S, K); await S.respiro(); S.progreso(0.16, 'Tendiendo las películas'); calle(S, K); await S.respiro(); terraza(S, K); await S.respiro();
   }
   // --- cúpulas
-  if (si('sala')) { S.progreso(0.2, 'Inflando la sala de ensayo'); const cuSala = levantar(S, 'sala', SALA, { puertas: SALA.puertas, molde: { pompas: 150, grosor: 0.6, paso: 0.3 }, cabos: 14, giro: 0.55, grosorCabo: 0.12, nCabo: 40, largo: 2.2, fino: 4, finoDentro: 1.8 }); await S.respiro(); sala(S, SALA, cuSala, K); await S.respiro(); }
+  if (si('sala')) { S.progreso(0.2, 'Inflando la sala de ensayo'); const cuSala = levantar(S, 'sala', SALA, { puertas: SALA.puertas, molde: { pompas: 150, grosor: 0.6, paso: 0.3, cabeza: 3.5 /* la de quien está en la grada de arriba */ }, cabos: 14, giro: 0.55, grosorCabo: 0.12, nCabo: 40, largo: 2.2, fino: 4, finoDentro: 1.8 }); await S.respiro(); sala(S, SALA, cuSala, K); await S.respiro(); }
   for (const [n, k, t, f] of [['conchas', 0.3, 'Colgando las conchas', conchas], ['taller', 0.34, 'Batiendo la espuma', taller], ['mirador', 0.37, 'Abriendo el mirador', mirador], ['despensa', 0.4, 'Bajando a la despensa', despensa]]) if (si(n)) { S.progreso(k, t); f(S, K); await S.respiro(); }
   if (si('sueltas')) { S.progreso(0.43, 'Llamando a las cúpulas sueltas'); cupulasSueltas(S, K); await S.respiro(); }
   // --- lo que no lleva luz del horno
