@@ -19,7 +19,8 @@ export class Sonido {
   pagina(seVe, sigue = () => true) {
     const c = this.ctx; clearTimeout(this._mira); if (!c || c.state === 'closed') return; if (!seVe) { if (this.crear && c.state === 'running') { this._oculto = true; c.suspend().catch(() => {}); } return; }
     const mio = this._oculto; this._oculto = false; if (c.state === 'suspended' && !mio) return; const t = c.currentTime; if (c.state !== 'running') c.resume().catch(() => {});
-    this._mira = setTimeout(() => { if (c !== this.ctx || !sigue() || c.state === 'closed' || c.state === 'running' && c.currentTime > t) return; c.suspend().then(() => c.resume()).catch(() => {}); }, 700);
+    // un «suspended» puede ser solo que el aparato tarda en abrir el sonido: a ese se le da más tiempo antes de insistir
+    const mira = n => { this._mira = setTimeout(() => { if (c !== this.ctx || !sigue() || c.state === 'closed' || c.state === 'running' && c.currentTime > t) return; if (c.state === 'suspended' && n < 3) return mira(n + 1); c.suspend().then(() => c.resume()).catch(() => {}); }, 700); }; mira(0);
   }
   _monta(ctx, salida) {
     cuidaParametros(); this.ctx = ctx; const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };

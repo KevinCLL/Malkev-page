@@ -1,6 +1,6 @@
-# Dos cosas de cerca, con la página que construye «La historia en una sola partida»: que el sonido vuelva cuando un iPhone lo corta, en los motores de Safari y de Firefox, y lo que cuesta cada pasada del revelado en un Mac, que tiene tarjeta gráfica.
+# Que el sonido vuelva cuando un iPhone lo corta, en los motores de Safari y de Firefox, con la página que construye «La historia en una sola partida».
 # Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
-name: Dos cosas de cerca
+name: El sonido vuelve
 on:
   push:
     branches: [claude/project-thread-cgqpwa]
@@ -9,40 +9,21 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: mirar-navegadores
+  group: mirar-navegadores-sonido
   cancel-in-progress: false
 jobs:
-  # Firefox necesita por dónde sonar, aunque no lo oiga nadie
+  # sin tarjeta de sonido: el motor de Safari en Linux suena igual, y Firefox solo en Windows
   sonido:
-    name: el sonido vuelve, en ${{ matrix.navegador }}
+    name: el sonido vuelve, en ${{ matrix.en.navegador }}
     strategy:
       fail-fast: false
       matrix:
-        navegador: [webkit, firefox]
-    runs-on: ubuntu-latest
+        en:
+          - { navegador: webkit, maquina: ubuntu-latest }
+          - { navegador: firefox, maquina: windows-latest }
+          - { navegador: webkit, maquina: macos-latest }
+    runs-on: ${{ matrix.en.maquina }}
     timeout-minutes: 15
-    continue-on-error: true
-    steps:
-      - uses: actions/download-artifact@v7
-        with: { name: junto, run-id: 52673346158, github-token: '${{ github.token }}' }
-      - uses: actions/setup-node@v7
-        with: { node-version: 22 }
-      - run: |
-          sudo apt-get update > /dev/null; sudo apt-get install -y pulseaudio pulseaudio-utils > /dev/null; pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink || true
-          npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
-          cd modulos/historia/pruebas && npx playwright install --with-deps ${{ matrix.navegador }}
-        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - run: (cd pagina && python3 -m http.server 8130 > /dev/null 2>&1 &); sleep 1; node modulos/historia/pruebas/sonido-vuelve.mjs http://127.0.0.1:8130/index.html
-        env: { NAVEGADOR: '${{ matrix.navegador }}' }
-
-  revelado:
-    name: el revelado, en ${{ matrix.en }}
-    strategy:
-      fail-fast: false
-      matrix:
-        en: [macos-26, macos-15, windows-latest]
-    runs-on: ${{ matrix.en }}
-    timeout-minutes: 30
     continue-on-error: true
     defaults:
       run: { shell: bash }
@@ -50,16 +31,15 @@ jobs:
       - uses: actions/download-artifact@v7
         with: { name: junto, run-id: 52673346158, github-token: '${{ github.token }}' }
       - uses: actions/checkout@v7
-        with: { path: mio, sparse-checkout: modulos/historia/pruebas }
+        with: { path: mio, sparse-checkout: modulos/historia }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: |
-          cp mio/modulos/historia/pruebas/revelado.mjs modulos/historia/pruebas/; npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
-          if [ ${{ runner.os }} = macOS ]; then cd modulos/historia/pruebas && npx playwright install webkit; fi
+          cp mio/modulos/historia/pruebas/sonido-vuelve.mjs modulos/historia/pruebas/; cp mio/modulos/historia/motor/sonido.js modulos/historia/motor/; cp mio/modulos/historia/motor/sonido.js pagina/historia/motor/
+          npm install --no-save --no-package-lock --no-audit --no-fund --prefix modulos/historia/pruebas playwright@1.63.0
+          cd modulos/historia/pruebas && npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} ${{ matrix.en.navegador }}
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - if: runner.os == 'macOS'
-        run: |
-          P=modulos/historia/pruebas/revelado.mjs; for c in alto medio alto; do NAVEGADOR=chrome CON_VENTANA=1 node $P pagina $c 1600 900 20 || true; done
-          for c in alto medio; do NAVEGADOR=webkit node $P pagina $c 1600 900 20 || true; done
-      - if: runner.os == 'Windows'
-        run: NAVEGADOR=chrome node modulos/historia/pruebas/revelado.mjs pagina alto 960 540 3 || true
+      - run: |
+          node -e "const h=require('http'),f=require('fs'),p=require('path'),T={'.js':'text/javascript','.html':'text/html; charset=utf-8','.json':'application/json','.css':'text/css','.woff2':'font/woff2','.jpg':'image/jpeg'};h.createServer((q,r)=>{const x=p.join('pagina',decodeURIComponent(q.url.split('?')[0]));f.readFile(x,(e,d)=>{r.writeHead(e?404:200,{'content-type':T[p.extname(x)]||'application/octet-stream'});r.end(d)})}).listen(8130)" & sleep 2
+          node modulos/historia/pruebas/sonido-vuelve.mjs http://127.0.0.1:8130/index.html
+        env: { NAVEGADOR: '${{ matrix.en.navegador }}' }
