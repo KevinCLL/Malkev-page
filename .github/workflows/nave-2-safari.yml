@@ -1,0 +1,126 @@
+# La partida entera desde a bordo en Safari: en su motor para Linux (ordenador e iPhone) y en un Mac. Y antes, si Safari cierra la página él solo con los sonidos de la nave, sin el cuidado de unificada/audio.js y con él.
+# Monta aquí la nave con los trece capítulos, las ciudades y los pecios, de las ramas de sus hilos. Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
+name: La partida entera desde la nave, en Safari
+on:
+  push:
+    branches: [claude/project-thread-e9eanr]
+    paths: ['.github/workflows/nave-2-safari.yml']
+permissions:
+  contents: read
+concurrency:
+  group: nave-2-safari
+  cancel-in-progress: true
+jobs:
+  # la luz guardada de las tres ciudades pesa mucho y no está en ninguna rama: se hace aquí, con el horno de siempre
+  luz:
+    name: luz de ${{ matrix.ciudad }}
+    strategy:
+      matrix:
+        ciudad: [caravana, corona, coro]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: 86acb4b176f6bd7d27790897a6c9d99a66f65971, path: todo, sparse-checkout: modulos/historia }
+      - uses: actions/checkout@v7
+        with: { ref: cbfb265ab04a7d560c5e9ba386e8e7e5ac954228, path: ciudades, sparse-checkout: modulos/ciudades }
+      - uses: actions/checkout@v7
+        with: { ref: 28b1346245e46bb8aa90603708d5764640512b4e, path: nave, sparse-checkout: web/modulos/nave-unificada/three }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: |
+          cp -r ciudades/modulos/ciudades todo/modulos/
+          MALKEVNIA_THREE=$PWD/nave/web/modulos/nave-unificada/three node todo/modulos/historia/horno/hornear.mjs todo/modulos/ciudades/${{ matrix.ciudad }}.js
+      - uses: actions/upload-artifact@v7
+        with: { name: 'luz-${{ matrix.ciudad }}', path: 'todo/modulos/ciudades/${{ matrix.ciudad }}.luz.json', retention-days: 1 }
+
+  nave:
+    name: montar la nave
+    needs: luz
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            modulos/nave-2.0
+            modulos/historia
+      - uses: actions/checkout@v7
+        with: { ref: 86acb4b176f6bd7d27790897a6c9d99a66f65971, path: historia, sparse-checkout: modulos/historia }
+      - uses: actions/checkout@v7
+        with: { ref: cbfb265ab04a7d560c5e9ba386e8e7e5ac954228, path: ciudades, sparse-checkout: modulos/ciudades }
+      - uses: actions/checkout@v7
+        with: { ref: c1681298ae2c0b7cfe691df2930590f4680ac3d1, path: pecios, sparse-checkout: modulos/pecios }
+      # la nave 1.9.9 ya construida
+      - uses: actions/checkout@v7
+        with: { ref: 28b1346245e46bb8aa90603708d5764640512b4e, path: nave, sparse-checkout: web/modulos/nave-unificada }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v7
+        with: { pattern: luz-*, path: ciudades/modulos/ciudades, merge-multiple: true }
+      - run: |
+          ls -la ciudades/modulos/ciudades/*.luz.json
+          node modulos/nave-2.0/pruebas/monta-suelta.mjs nave/web/modulos/nave-unificada modulos/nave-2.0 historia/modulos/historia modulos/historia montada pecios/modulos/pecios ciudades/modulos/ciudades
+          python3 modulos/nave-2.0/empaqueta.py montada | tail -3; find montada -type f | wc -l; du -sh montada
+      - uses: actions/upload-artifact@v7
+        with: { name: nave, path: montada, retention-days: 2 }
+
+  jugar:
+    name: ${{ matrix.en.que }}
+    needs: nave
+    strategy:
+      fail-fast: false
+      matrix:
+        en:
+          - { que: safari, maquina: ubuntu-latest }
+          - { que: iphone, maquina: ubuntu-latest, mas: '--movil --ancho 844 --alto 390' }
+          - { que: mac, maquina: macos-26 }
+          - { que: mac-otro, maquina: macos-15 }
+          # sin el cuidado: aquí se tiene que cerrar
+          - { que: safari-sin, maquina: ubuntu-latest, sin: 1 }
+          - { que: mac-sin, maquina: macos-26, sin: 1 }
+    runs-on: ${{ matrix.en.maquina }}
+    timeout-minutes: 75
+    continue-on-error: true
+    env:
+      NAVEGADOR: webkit
+      LENTO: 4
+      TAM: ${{ matrix.en.mas || '--ancho 960 --alto 540' }}
+      ANTES: ${{ matrix.en.sin && 'antes-sin-cuidado.js' || 'antes.js' }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { sparse-checkout: modulos/nave-2.0 }
+      - uses: actions/checkout@v7
+        with: { ref: 86acb4b176f6bd7d27790897a6c9d99a66f65971, path: historia, sparse-checkout: modulos/historia/pruebas }
+      # el robot que recorre la nave
+      - uses: actions/checkout@v7
+        with: { ref: 5e6d79aa8e77ad51a16d13f5385a7b6beca901ae, path: capa, sparse-checkout: malkevnia-unificada/humo }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v7
+        with: { name: nave, path: montada }
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - run: |   # a veces el servidor de Ubuntu se queda callado: se le da poco plazo, y si aun así se para, se corta y se vuelve a pedir
+          if [ -d /etc/apt/apt.conf.d ]; then echo 'Acquire::http::Timeout "20"; Acquire::https::Timeout "20"; Acquire::Retries "6";' | sudo tee /etc/apt/apt.conf.d/99plazo; fi
+          T=$(command -v timeout || true); for i in 1 2 3; do ${T:+$T -k 10 240} npx playwright install --with-deps webkit && exit 0; sudo pkill -9 apt-get || true; sleep 3; done; npx playwright install webkit
+      - run: |
+          mkdir -p modulos/historia salida; cp -r historia/modulos/historia/pruebas modulos/historia/; nohup node modulos/nave-2.0/pruebas/servidor.mjs montada 8850 > salida/servidor.txt 2>&1 &
+          sleep 2; curl -sI http://127.0.0.1:8850/index.html | head -1
+      - name: los sonidos de la nave, sin el cuidado y con él
+        timeout-minutes: 12
+        continue-on-error: true
+        run: |
+          P=modulos/nave-2.0/pruebas; pasa() { node -r ./$P/otro-navegador.cjs capa/malkevnia-unificada/humo/visita.cjs http://127.0.0.1:8850/index.html --preset bajo --gpu SwiftShader $TAM --out salida/$1 --antes $P/$2 --guion $P/sonidos.cjs 2> salida/$1-navegador.txt | tee salida/$1.txt || true; }
+          for i in 1 2; do SEG=60 pasa sonidos-sin-$i antes-sin-cuidado.js; done
+          SEG=90 pasa sonidos-con antes.js
+        env: { DEBUG: 'pw:browser' }
+      - name: la partida entera
+        timeout-minutes: 55
+        continue-on-error: true
+        run: |
+          P=modulos/nave-2.0/pruebas; node -r ./$P/otro-navegador.cjs capa/malkevnia-unificada/humo/visita.cjs http://127.0.0.1:8850/index.html --preset bajo --gpu SwiftShader $TAM --out salida/entera --antes $P/$ANTES --guion $P/entera.cjs 2> salida/entera-navegador.txt | tee salida/entera.txt || true
+        env: { DEBUG: 'pw:browser' }
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'safari-${{ matrix.en.que }}', path: salida, retention-days: 2 }

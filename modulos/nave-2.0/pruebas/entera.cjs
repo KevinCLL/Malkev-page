@@ -6,6 +6,7 @@ const fs = require('fs'), { trozos, pon } = require('./robots.cjs');
 const N = { farolillo: 1, paciencia: 2, marea: 3, cometa: 4, polilla: 5, lirio: 6, errante: 7, duermevela: 8, nana: 9, grulla: 10, linterna: 11, vigia: 12, sextante: 13 }, ids = Object.keys(N), CADA = +process.env.CADA || 1, SIN = (process.env.SIN ?? '').split(','), LENTO = +process.env.LENTO || 1;
 module.exports = async ctx => {
   const { page, foto, pasos, espera, seg, movil } = ctx, fallos = [], mem = [], T0 = Date.now(), cdp = await page.context().newCDPSession(page).catch(() => null);
+  page.on('crash', () => console.log(seg(), 'LA PÁGINA SE HA CERRADO SOLA'));
   const di = (...a) => console.log(seg(), ...a), bien = (ok, que, mas = '') => { console.log(ok ? '   ✓' : '   ✗ FALLA', que, mas); if (!ok) fallos.push(que); };
   const hasta = async (f, tope, que) => { const t = Date.now(); while (!await page.evaluate(f)) { if (Date.now() - t > tope * 1000 * LENTO) { await foto('atasco'); throw new Error('no llega: ' + que); } await pasos(1); await espera(40); } };
   const tecla = async c => { await page.keyboard.down(c); await espera(60); await page.keyboard.up(c); }, anda = async ms => { const t = Date.now(); while (Date.now() - t < ms) { await pasos(1); await espera(30); } };
