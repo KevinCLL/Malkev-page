@@ -1,0 +1,60 @@
+# Lo que ahorra a la tarjeta gráfica un cambio de dibujo que no se ve: puesto y quitado en la misma página y en el mismo instante (pruebas/alterna.cjs). En los Mac de GitHub, con tarjeta de verdad (Metal), y en Windows, con Direct3D por software.
+# Solo corre en esta rama, y solo al tocar este fichero. No publica nada. A veces GitHub no tiene un Mac libre y el trabajo se cancela solo: no es un fallo.
+name: La nave 2.0, un cambio puesto y quitado
+on:
+  push:
+    branches: [claude/project-thread-e9eanr]
+    paths: ['.github/workflows/nave-2-alterna.yml']
+permissions:
+  contents: read
+concurrency:
+  group: nave-2-alterna
+  cancel-in-progress: true
+jobs:
+  alterna:
+    name: ${{ matrix.en.que }}
+    strategy:
+      fail-fast: false
+      matrix:
+        en:
+          - { que: mac-chrome, maquina: macos-26, navegador: chrome }
+          - { que: mac-chrome-otro, maquina: macos-15, navegador: chrome }
+          - { que: mac-safari, maquina: macos-26, navegador: webkit }
+          - { que: windows-chrome, maquina: windows-latest, navegador: chrome, ancho: 960, alto: 540 }
+    runs-on: ${{ matrix.en.maquina }}
+    timeout-minutes: 40
+    continue-on-error: true
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            modulos/nave-2.0
+            modulos/historia
+      - uses: actions/checkout@v7
+        with: { ref: 466c88f87aee068ee0f165f70e491a0fd6a69211, path: historia, sparse-checkout: modulos/historia }
+      # la nave 1.9.9 ya construida
+      - uses: actions/checkout@v7
+        with: { ref: 28b1346245e46bb8aa90603708d5764640512b4e, path: nave, sparse-checkout: web/modulos/nave-unificada }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - if: matrix.en.navegador == 'webkit'
+        run: npx playwright install webkit
+      - run: |
+          node modulos/nave-2.0/pruebas/monta-suelta.mjs nave/web/modulos/nave-unificada modulos/nave-2.0 historia/modulos/historia modulos/historia montada
+          node -e "const fs=require('fs'),p='montada/three/build/three.module.js',t=fs.readFileSync(p,'utf8'),a='if ( renderTarget.depthBuffer ) mask |= _gl.DEPTH_BUFFER_BIT;';if(t.split(a).length!==2)throw 'no está';fs.writeFileSync(p,t.replace(a,'if ( renderTarget.depthBuffer && ( renderTarget.depthTexture || window.__junta ) ) mask |= _gl.DEPTH_BUFFER_BIT;'))"
+          P=modulos/nave-2.0/pruebas; node $P/servidor.mjs montada 8850 & S=$!; mkdir -p salida; sleep 2
+          for v in 1 2; do node -r ./$P/otro-navegador.cjs $P/alterna.cjs http://127.0.0.1:8850/index.html 2>&1 | tee salida/alterna-$v.txt || true; done; kill $S; true
+        env:
+          NAVEGADOR: ${{ matrix.en.navegador }}
+          CON_VENTANA: 1
+          NIVEL: alto
+          VECES: 24
+          SITIOS: puente,biblioteca,pasillo,maquinas,superficie,vuelo,paseo,sistema-duna
+          ANCHO: ${{ matrix.en.ancho || 1600 }}
+          ALTO: ${{ matrix.en.alto || 900 }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'alterna-${{ matrix.en.que }}', path: salida, retention-days: 2 }

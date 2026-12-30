@@ -39,6 +39,9 @@ A_PEDIDO = {'historia', 'pecios', 'ciudades'}
 # arreglos de una línea que ya se han pedido al hilo del módulo: (fichero de la build, texto roto, texto bueno, motivo).
 # En cuanto el módulo trae el suyo, el texto roto deja de aparecer y el parche no hace nada (se puede borrar).
 PARCHES = [
+    ('three/build/three.module.js', "if ( renderTarget.depthBuffer ) mask |= _gl.DEPTH_BUFFER_BIT;",
+     "if ( renderTarget.depthBuffer && ( renderTarget.depthTexture || window.__junta ) ) mask |= _gl.DEPTH_BUFFER_BIT;",
+     'con bordes suaves, three juntaba en cada imagen también las muestras de la profundidad, aunque nadie las leyera (window.__junta lo devuelve, para compararlo con pruebas/alterna.cjs)'),
     ('integracion.js', "ctx.onFrame((t, dt) => { cine.update(dt);",
      "ctx.onFrame((t, dt) => { if (cine.mode !== 'proyeccion' && window.Malkevnia.visibilidad?.ve('proyeccion') === false) return; cine.update(dt);",
      'la pantalla del cine se redibujaba y se subía entera (2,7 MB) 30 veces por segundo desde cualquier sala'),

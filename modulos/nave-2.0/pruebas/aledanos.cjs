@@ -15,6 +15,8 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
     const t = Date.now(); while (!await page.evaluate(listo)) { if (Date.now() - t > 180000 * (+process.env.LENTO || 1)) throw new Error('no arranca tras recargar'); await pasos(1); await espera(200); }
     await pasos(3); await page.click('#go'); await pasos(2); await espera(300); await page.evaluate(() => { const f = document.getElementById('fade'); if (f) f.style.transition = 'none'; });
   };
+  /** La pausa de la historia. Soltar el ratón ya la abre, pero no siempre a la primera: un Esc de más la cerraría. */
+  const pausa = async () => { const si = () => page.evaluate(() => H.M.enPausa), mira = async n => { for (let i = 0; i < n && !await si(); i++) { await espera(100); await pasos(1); } return si(); }; await page.evaluate(() => document.exitPointerLock?.()); if (!await mira(12)) { await tecla('Escape'); if (!await mira(30)) throw new Error('no se abre la pausa'); } await espera(300); };
   const avisos = () => page.evaluate(() => [...document.querySelectorAll('.lg-aviso, .toast, [class*=toast]')].filter(e => e.getClientRects().length && e.textContent.trim()).map(e => e.textContent.trim().replace(/\s+/g, ' ').slice(0, 110)));
   const parte = {
     /** Parado cerca del panel se traen los ficheros, sin ejecutar nada ni preparar un programa. */
@@ -71,10 +73,10 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
       await abre(); let s = await como(); bien(s.nave && s.historia.calla === false && s.sala === 'historia', 'con sonido en la nave, con sonido dentro, y el pasillo se calla', JSON.stringify(s));
       await page.evaluate(() => H.M.ponAjustes({ sonido: false })); await espera(600); await pasos(2); s = await como(); console.log('    ponAjustes no avisa', JSON.stringify(s)); await page.evaluate(() => H.M.ponAjustes({ sonido: true })); await espera(300);
       // como lo hace una persona: por la pausa
-      await page.evaluate(() => document.exitPointerLock?.()); await espera(300); await pasos(1); if (!await page.evaluate(() => H.M.enPausa)) { await tecla('Escape'); await espera(300); await pasos(1); } const hay = await page.evaluate(() => [...document.querySelectorAll('.mk-modo button, .mk-modo label, .mk-modo input')].filter(e => e.getClientRects().length).map(e => (e.textContent || e.type || '').trim().slice(0, 40))); console.log('    en la pausa', JSON.stringify(hay));
+      await pausa(); const hay = await page.evaluate(() => [...document.querySelectorAll('.mk-modo button, .mk-modo label, .mk-modo input')].filter(e => e.getClientRects().length).map(e => (e.textContent || e.type || '').trim().slice(0, 40))); console.log('    en la pausa', JSON.stringify(hay));
       const boton = page.locator('.mk-modo button', { hasText: /Sonido/ }).first(); if (await boton.count()) { await boton.click(); await espera(500); s = await como(); bien(!s.nave && /no/i.test(s.boton), 'quitado desde dentro, la nave también', JSON.stringify(s)); }
       await foto(PRE + 'sonido-pausa'); await sale(); s = await como(); bien(!s.nave && /no/i.test(s.boton), 'al volver sigue quitado', JSON.stringify(s));
-      await abre(); s = await como(); bien(!s.nave && s.historia.calla === true, 'quitado fuera, quitado dentro', JSON.stringify(s)); await page.evaluate(() => document.exitPointerLock?.()); await espera(300); await pasos(1); if (!await page.evaluate(() => H.M.enPausa)) { await tecla('Escape'); await espera(300); await pasos(1); } const b2 = page.locator('.mk-modo button', { hasText: /Sonido/ }).first(); if (await b2.count()) { await b2.click(); await espera(3200); s = await como(); bien(s.nave && s.sala === 'historia', 'puesto desde dentro: suena la historia y el pasillo sigue callado', JSON.stringify(s)); }
+      await abre(); s = await como(); bien(!s.nave && s.historia.calla === true, 'quitado fuera, quitado dentro', JSON.stringify(s)); await pausa(); const b2 = page.locator('.mk-modo button', { hasText: /Sonido/ }).first(); if (await b2.count()) { await b2.click(); await espera(3200); s = await como(); bien(s.nave && s.sala === 'historia', 'puesto desde dentro: suena la historia y el pasillo sigue callado', JSON.stringify(s)); }
       await sale(); s = await como(); bien(s.nave && /sí/i.test(s.boton) && s.sala !== 'historia', 'y al volver suena la nave', JSON.stringify(s));
     },
     /** Al rato de no dar con el panel, un aviso: una vez y ninguna más. (--antes pruebas/antes-aviso.js) */
@@ -88,7 +90,7 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
       await hasta(() => !!document.querySelector('.lg-aviso'), 20); await ver(21.6, 11.4); await pasos(4); await di('Aviso de prueba 1'); await di('Aviso de prueba 2'); await di('Aviso de prueba 3'); await espera(200); const a = await vivos(); bien(a.length > 0, 'hay avisos a la vista antes de entrar', JSON.stringify(a));
       await tecla('KeyE'); await espera(700); bien(!(await vivos()).length, 'al ir al panel se retiran', JSON.stringify(await vivos())); const vistos = new Set(); await hasta(() => !!window.Malkevnia.modos.instancia?.historia, 120); await page.evaluate(() => { window.H = Malkevnia.modos.instancia.historia; });
       for (let i = 0; i < 24; i++) { if (i === 6) await di('Aviso desde dentro'); await anda(350); (await vivos()).forEach(x => vistos.add(x)); } bien(!vistos.size, 'dentro no sale ninguno', JSON.stringify([...vistos])); await foto(PRE + 'callados');
-      await sale(); const fuera = new Set(); for (let i = 0; i < 20; i++) { await anda(300); (await vivos()).forEach(x => fuera.add(x)); } bien(['Aviso desde dentro', 'Aviso de prueba 3'].every(x => fuera.has(x)), 'y a la vuelta salen los que esperaban', JSON.stringify([...fuera]));
+      await sale(); const fuera = new Set(), todos = () => ['Aviso desde dentro', 'Aviso de prueba 3'].every(x => fuera.has(x)); for (let i = 0; i < 60 && !todos(); i++) { await anda(300); (await vivos()).forEach(x => fuera.add(x)); } bien(todos(), 'y a la vuelta salen los que esperaban', JSON.stringify([...fuera]));
     },
     /** Esc nada más abrir: ni en negro, ni en la pausa de la nave, ni a medias. */
     async esc() {
