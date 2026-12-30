@@ -1,0 +1,85 @@
+# Por qué se cierra sola la página en un Mac: una prueba que toca y suelta miles de sonidos de la historia, y la partida entera varias veces. De cada cierre se guarda el parte que escribe el propio Mac, que dice dónde ha sido.
+# La nave ya montada sale de la tanda de nave-2-safari.yml que se dice abajo. Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
+name: Por qué se cierra en un Mac
+on:
+  push:
+    branches: [claude/project-thread-e9eanr]
+    paths: ['.github/workflows/nave-2-cierre.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: nave-2-cierre
+  cancel-in-progress: true
+env:
+  NAVEGADOR: webkit
+jobs:
+  temblor:
+    name: sonidos en ${{ matrix.maquina }}
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: [macos-26, macos-15, ubuntu-latest]
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with: { sparse-checkout: modulos/nave-2.0 }
+      - uses: actions/checkout@v7
+        with: { ref: 48d6ce41b69673aa39bd35814ce736f1a021aa80, path: historia, sparse-checkout: modulos/historia/motor }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - run: |
+          if [ -d /etc/apt/apt.conf.d ]; then echo 'Acquire::http::Timeout "20"; Acquire::https::Timeout "20"; Acquire::Retries "6";' | sudo tee /etc/apt/apt.conf.d/99plazo; fi
+          T=$(command -v timeout || true); for t in 240 600 1200; do ${T:+$T -k 10 $t} npx playwright install --with-deps webkit && break; sudo pkill -9 apt-get || true; sleep 3; done
+      - run: |
+          mkdir -p salida; H=historia/modulos/historia/motor/sonido.js A=modulos/nave-2.0/unificada/audio.js
+          node modulos/nave-2.0/pruebas/temblor.mjs $H $A 45 sin:20000:corto sin:20000:fondo ahora:20000:todo ahora:20000:cierra ahora:500:corto ahora:500:fondo ahora:500:todo ahora:500:pausa ahora:500:cierra 2>&1 | tee salida/temblor.txt
+      - if: ${{ !cancelled() }}
+        run: sleep 25; mkdir -p salida/partes; cp ~/Library/Logs/DiagnosticReports/* /Library/Logs/DiagnosticReports/* salida/partes/ 2>/dev/null || true; ls -la salida/partes | head -40
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'temblor-${{ matrix.maquina }}', path: salida, retention-days: 2 }
+
+  partida:
+    name: partida ${{ matrix.n }}
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3]
+    runs-on: macos-26
+    timeout-minutes: 60
+    continue-on-error: true
+    env:
+      LENTO: 4
+    steps:
+      - uses: actions/checkout@v7
+        with: { sparse-checkout: modulos/nave-2.0 }
+      - uses: actions/checkout@v7
+        with: { ref: 48d6ce41b69673aa39bd35814ce736f1a021aa80, path: historia, sparse-checkout: modulos/historia/pruebas }
+      - uses: actions/checkout@v7
+        with: { ref: 5e6d79aa8e77ad51a16d13f5385a7b6beca901ae, path: capa, sparse-checkout: malkevnia-unificada/humo }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v7
+        with: { name: nave, path: montada, run-id: 52714174737, github-token: '${{ github.token }}' }
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - run: npx playwright install webkit
+      - run: |
+          mkdir -p modulos/historia salida; cp -r historia/modulos/historia/pruebas modulos/historia/; nohup node modulos/nave-2.0/pruebas/servidor.mjs montada 8850 > salida/servidor.txt 2>&1 &
+          sleep 2; curl -sI http://127.0.0.1:8850/index.html | head -1
+      - name: la partida entera
+        timeout-minutes: 45
+        continue-on-error: true
+        run: |
+          P=modulos/nave-2.0/pruebas; node -r ./$P/otro-navegador.cjs capa/malkevnia-unificada/humo/visita.cjs http://127.0.0.1:8850/index.html --preset bajo --gpu SwiftShader --ancho 960 --alto 540 --out salida/entera --antes $P/antes.js --guion $P/entera.cjs 2> salida/entera-navegador.txt | tee salida/entera.txt || true
+        env: { DEBUG: 'pw:browser' }
+      - if: ${{ !cancelled() }}
+        run: sleep 25; mkdir -p salida/partes; cp ~/Library/Logs/DiagnosticReports/* /Library/Logs/DiagnosticReports/* salida/partes/ 2>/dev/null || true; ls -la salida/partes | head -40; rm -rf salida/entera
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'partida-${{ matrix.n }}', path: salida, retention-days: 2 }
