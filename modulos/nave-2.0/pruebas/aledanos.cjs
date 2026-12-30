@@ -1,4 +1,4 @@
-// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|tropiezo|sonido|vuelve|aviso|callados|esc|arranque|roto|tarjeta|capitulo … --guion pruebas/aledanos.cjs
+// aledanos.cjs · Lo de alrededor de la historia. Para humo/visita.cjs:  PARTE=adelanto|tropiezo|sonido|vuelve|pestana|aviso|callados|esc|arranque|roto|tarjeta|capitulo … --guion pruebas/aledanos.cjs
 const { trozos, pon } = require('./robots.cjs');
 module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   let mal = 0; const bien = (si, que, mas = '') => { if (!si) mal++; console.log(seg(), si ? '✓' : '✗ FALLA', que, mas); }, PRE = process.env.PRE || '';
@@ -38,7 +38,7 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
         const de = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state').get, D = s => new Promise(r => setTimeout(r, s * 1000)), P = BaseAudioContext.prototype, N = Object.getPrototypeOf(AudioContext.prototype); window.__D = D; void P;
         window.__corta = async (c, { terco = false, finge = false } = {}) => { let roto = true, parado = false; await N.suspend.call(c); Object.defineProperty(c, 'state', { configurable: true, get: () => roto ? finge ? 'running' : 'interrupted' : de.call(c) }); c.suspend = () => { parado = true; return N.suspend.call(c); }; c.resume = () => { if (terco && !parado) return Promise.resolve(); roto = false; return N.resume.call(c); }; };
         window.__avanza = async c => { const t = c.currentTime; await D(0.4); return de.call(c) === 'running' && c.currentTime > t + 0.1; }; window.__limpia = c => { for (const k of ['state', 'suspend', 'resume']) delete c[k]; };
-        let oculta = false; Object.defineProperty(document, 'hidden', { configurable: true, get: () => oculta }); window.__esconde = si => { oculta = si; document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); };
+        let oculta = false; const suyo = Object.getOwnPropertyDescriptor(document, 'hidden'); window.__devuelve = () => Object.defineProperty(document, 'hidden', suyo); Object.defineProperty(document, 'hidden', { configurable: true, get: () => oculta }); window.__esconde = si => { oculta = si; document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); };
       });
       const caso = async (que, f) => bien(await page.evaluate(`(async () => { const c = Malkevnia.audio.context(), D = __D; try { ${f} } finally { __limpia(c); await c.resume(); await D(0.3); } })()`), que);
       await caso('la nave suena', 'return await __avanza(c);');
@@ -48,7 +48,23 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
       if (await page.evaluate(() => !/Chrom(e|ium)\//.test(navigator.userAgent) && /AppleWebKit/.test(navigator.userAgent))) await caso('dice que suena y no avanza: vuelve al verse', 'await __corta(c, { terco: true, finge: true }); __esconde(false); await D(1.6); return await __avanza(c);');
       await caso('cortada sin irse de la página: vuelve con un toque', "await __corta(c, { terco: true }); document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); await D(1.6); return await __avanza(c);");
       await caso('lo parado a propósito sigue parado', 'await c.suspend(); __esconde(true); await D(0.3); __esconde(false); await D(1.4); return !(await __avanza(c));');
-      await page.evaluate(() => { delete document.hidden; });
+      await page.evaluate(() => __devuelve());
+    },
+    /** Que nada suene de fondo en otra pestaña, ni en la nave ni en un viaje, aunque algo pida sonido entonces (la campanita de un logro), y que al volver suene lo de antes. VIAJES=vuelo,atlas… */
+    async pestana() {
+      await page.evaluate(() => {
+        let oculta = false; const suyo = Object.getOwnPropertyDescriptor(document, 'hidden'); window.__devuelve = () => Object.defineProperty(document, 'hidden', suyo); Object.defineProperty(document, 'hidden', { configurable: true, get: () => oculta }); window.__D = s => new Promise(r => setTimeout(r, s * 1000)); window.__esconde = si => { oculta = si; document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); };
+        window.__suenan = async () => { const l = [...Malkevnia.audio.contextos].map(c => [c, c.currentTime]); await __D(0.4); return l.filter(([c, t]) => c.state === 'running' && c.currentTime > t + 0.1).map(([c]) => c === Malkevnia.audio.context() ? 'nave' : 'propio'); };
+      });
+      for (const v of (process.env.VIAJES || 'nave,universo-izaro,vuelo,museo-thalassa,superficie,paseo,sistema-duna,orbitas,atlas').split(',')) {
+        if (v !== 'nave') { await page.evaluate(v => { if (v === 'superficie') Malkevnia.bus.emit('destino', { modo: v, id: null }); else Malkevnia.ir(v); }, v); await hasta(() => Malkevnia.modos.actual !== 'nave', 120); await anda(6000); }
+        const r = await page.evaluate(async () => { const antes = await __suenan(); __esconde(true); await __D(0.8); const dentro = await __suenan(); Malkevnia.audio.context().resume(); await __D(0.8); const campana = await __suenan(); __esconde(false); await __D(1.4); return { modo: Malkevnia.modos.actual, antes, dentro, campana, luego: await __suenan() }; });
+        bien(r.antes.length > 0 && !r.dentro.length && !r.campana.length && r.luego.join() === r.antes.join(), `${v}: calla en otra pestaña y vuelve`, JSON.stringify(r));
+        if (v !== 'nave') { await page.evaluate(() => { Malkevnia.ir('puente'); }); await hasta(() => Malkevnia.modos.actual === 'nave', 60); await anda(1500); }
+      }
+      // y la nave dormida (la web la deja cargada mientras se lee otra página), que además se vuelve a dormir con la pestaña escondida
+      const d = await page.evaluate(async () => { const M = Malkevnia, r = {}; __devuelve(); M.dormir(true); await __D(0.8); M.audio.context().resume(); await __D(0.6); r.dormida = await __suenan(); M.dormir(false); await __D(1.2); r.despierta = await __suenan(); return r; });
+      bien(!d.dormida.length && d.despierta.join() === 'nave', 'dormida no suena, y al despertar sí', JSON.stringify(d));
     },
     async sonido() {
       const como = () => page.evaluate(() => ({ boton: document.getElementById('sound').textContent.trim(), nave: Malkevnia.audio.on, sala: window.AudioNave?.getState?.().room, historia: window.H ? { ajuste: H.M.ajustes?.sonido, calla: H.M.sonido?.callado ?? H.M.sonido?.mudo ?? null, vol: H.M.sonido?.maestro?.gain?.value ?? H.M.sonido?.salida?.gain?.value ?? null } : null }));

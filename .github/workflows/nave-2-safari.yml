@@ -1,5 +1,4 @@
-# La partida entera desde a bordo en Safari: en su motor para Linux (ordenador e iPhone) y en un Mac, para ver que no cierra la página él solo. Aparte, los sonidos de la nave sin el cuidado de unificada/audio.js y con él,
-# y que el sonido vuelva tras una llamada (esto, con el audio.js de esta rama; lo demás, con el que lleva la nave publicada).
+# La partida entera desde a bordo en Safari, para ver que no cierra la página él solo: en su motor para Linux (ordenador e iPhone) y en dos Mac. Aparte, que el sonido calle en otra pestaña y vuelva tras una llamada.
 # Monta aquí la nave con los trece capítulos, las ciudades y los pecios, de las ramas de sus hilos. Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
 name: La partida entera desde la nave, en Safari
 on:
@@ -41,10 +40,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # la unión, como está en la 2.0.1 publicada
       - uses: actions/checkout@v7
         with:
-          ref: dbdc5452bc0160c4491da6f7c569a3c461cc8bc6
           sparse-checkout: |
             modulos/nave-2.0
             modulos/historia
@@ -79,8 +76,8 @@ jobs:
           - { que: iphone, maquina: ubuntu-latest, pasa: entera, mas: '--movil --ancho 844 --alto 390' }
           - { que: mac, maquina: macos-26, pasa: entera }
           - { que: mac-otro, maquina: macos-15, pasa: entera }
-          - { que: sonidos, maquina: ubuntu-latest, pasa: sonidos }
-          - { que: vuelve, maquina: ubuntu-latest, pasa: vuelve, mas: '--movil --ancho 844 --alto 390' }
+          - { que: sonido, maquina: ubuntu-latest, pasa: sonido }
+          - { que: sonido-mac, maquina: macos-26, pasa: sonido }
     runs-on: ${{ matrix.en.maquina }}
     timeout-minutes: 75
     continue-on-error: true
@@ -105,26 +102,15 @@ jobs:
       - run: |   # a veces el servidor de Ubuntu se queda callado: se le da poco plazo, y si aun así se para, se corta y se vuelve a pedir
           if [ -d /etc/apt/apt.conf.d ]; then echo 'Acquire::http::Timeout "20"; Acquire::https::Timeout "20"; Acquire::Retries "6";' | sudo tee /etc/apt/apt.conf.d/99plazo; fi
           T=$(command -v timeout || true); for i in 1 2 3; do ${T:+$T -k 10 240} npx playwright install --with-deps webkit && exit 0; sudo pkill -9 apt-get || true; sleep 3; done; npx playwright install webkit
-      - if: matrix.en.pasa == 'vuelve'
-        run: cp modulos/nave-2.0/unificada/audio.js montada/unificada/audio.js
       - run: |
           mkdir -p modulos/historia salida; cp -r historia/modulos/historia/pruebas modulos/historia/; nohup node modulos/nave-2.0/pruebas/servidor.mjs montada 8850 > salida/servidor.txt 2>&1 &
           sleep 2; curl -sI http://127.0.0.1:8850/index.html | head -1
-      - name: los sonidos de la nave, sin el cuidado y con él
-        if: matrix.en.pasa == 'sonidos'
-        timeout-minutes: 15
+      - name: que el sonido calle en otra pestaña y vuelva tras una llamada
+        if: matrix.en.pasa == 'sonido'
+        timeout-minutes: 25
         continue-on-error: true
         run: |
-          P=modulos/nave-2.0/pruebas; pasa() { node -r ./$P/otro-navegador.cjs capa/malkevnia-unificada/humo/visita.cjs http://127.0.0.1:8850/index.html --preset bajo --gpu SwiftShader $TAM --out salida/$1 --antes $P/$2 --guion $P/sonidos.cjs 2> salida/$1-navegador.txt | tee salida/$1.txt || true; }
-          for i in 1 2 3; do SEG=60 pasa sonidos-sin-$i antes-sin-cuidado.js; done
-          SEG=90 pasa sonidos-con antes.js
-        env: { DEBUG: 'pw:browser' }
-      - name: que el sonido vuelva tras una llamada
-        if: matrix.en.pasa == 'vuelve'
-        timeout-minutes: 10
-        continue-on-error: true
-        run: |
-          P=modulos/nave-2.0/pruebas; PARTE=vuelve node -r ./$P/otro-navegador.cjs capa/malkevnia-unificada/humo/visita.cjs http://127.0.0.1:8850/index.html --preset bajo --gpu SwiftShader $TAM --out salida/vuelve --antes $P/antes.js --guion $P/aledanos.cjs 2> salida/vuelve-navegador.txt | tee salida/vuelve.txt || true
+          P=modulos/nave-2.0/pruebas; for q in vuelve pestana sonido callados; do PARTE=$q node -r ./$P/otro-navegador.cjs capa/malkevnia-unificada/humo/visita.cjs http://127.0.0.1:8850/index.html --preset bajo --gpu SwiftShader $TAM --out salida/$q --antes $P/antes.js --guion $P/aledanos.cjs 2> salida/$q-navegador.txt | tee salida/$q.txt || true; done
       - name: la partida entera
         if: matrix.en.pasa == 'entera'
         timeout-minutes: 60
