@@ -6,7 +6,7 @@ Tres sitios que se recorren a pie, por fuera y por dentro, con el motor de `modu
 |---|---|---|
 | `coro.js` | Coro de Thalassa: plaza, cinco interiores y tres cúpulas sueltas que se acercan a torno | `coro.luz.json` |
 | `corona.js` | Corona de Vidrio, sobre Verdalia: muelle, 108 m de calle bajo cristal, sala de juegos, vivero, mirador con tres visores y asamblea | `corona.luz.json` |
-| `caravana.js` | Campamento de la Caravana, en Duna Violeta: doce casas de tela, siete con cosas dentro, una hoguera, once vecinos, quince faroles en fila y dunas que se repiten cada 288 m | `caravana.luz.json` |
+| `caravana.js` | Campamento de la Caravana, en Duna Violeta: doce casas de tela, siete con cosas dentro, una hoguera, once vecinos, un teatro de sombras, una cometa, una barca de arena, quince faroles en fila y dunas que se repiten cada 288 m | `caravana.luz.json` |
 
 ## Verlo
 
@@ -57,6 +57,7 @@ Tarda unos dos minutos y medio. Hay que repetirlo si cambia la geometría, un co
 - `piezas.gente.<nombre>` (haceMucho, erase, resulta, mientras, yEntonces, total, paraEmpezar, deRepente, porCierto, alFinal, colorin): `habla(seg)`, `mira(punto | true | null)`, `gesto(cuál)`, `papada(k, seg)`, `ve([puntos], { v })`, `gira(ry)`, `sienta(alto | null)`, `saluda()`, `rie(k)`. `punto` es su cara y sirve para `mira` o para la voz. Los gestos: abre, senala, grande, chico, pecho, arco, calla, calienta, sirve, remueve, sostiene y tira.
 - `piezas.faroles`: los quince de la fila, el primero delante. Van por la cresta y bajan a saludar. `pon({ x, z, yaw })` coloca la fila con el último ahí; `guia = (dt, cabeza) => ({ yaw, v, giro })` lleva al primero y los demás pisan donde él pisó; `sal()` los devuelve a su vuelta y `marcha` va de 0 a 3.
 - `piezas.alto(x, z)`: la altura de la arena. `piezas.arena.pisada(x, z, yaw, tipo, fuerza)` deja una huella (1 y 2 botas, 3 gato, 4 y 5 los de aquí, 6 cola).
+- `piezas.teatro.T`: la sábana. `T.nave` y las demás figuras se ponen en metros sobre la tela (`caravana/teatro.js`). Con `T.libre = true` es del campamento: gira la rueda de papel y, cada noche, salen las figuras del cuento. Con `false` la lleva quien la pide, y la rueda se aparta.
 - `piezas.pifia.pasa(seg)`: la luna pequeña cruza el cielo. `piezas.cuerpos.push(() => ({ x, y, z, r, x2, y2, z2, r2 }))`: para que alguien más eche sombra.
 - Lo que esté en las dunas y se tenga que ver desde el campamento va en la zona `''`; en la zona `dunas` solo se dibuja desde ellas.
 
@@ -73,6 +74,8 @@ Lo que son solo números se hace mientras dura el viaje, sin parar la página: c
 - En un mundo que se repite, todo lo que ondula o se sortea por el suelo tiene que tener un periodo que quepa justo en el lado, o se nota la costura. Lo suelto se dibuja en su copia más cercana: `x − 288·round((x − cámara.x) / 288)`.
 
 - Todo lo que se ponga con `S.pieza` tiene que estar igual en el horno y en el navegador. Con un `if (S.horno)` de por medio, los vértices no cuadran, la luz guardada se descarta y la ciudad abre con una provisional; solo lo dice un aviso de la consola («la luz de … no casa»). Lo que solo sirve para dar luz va en una zona que no se enseña nunca, como la `gota` de la Corona.
+- Una pared que se quita porque la tapa otra cosa (`sinTapados`, en `comun/espuma.js`) deja un hueco si esa otra cosa está cortada por algún lado, como las pompas a ras del agua.
+- `campana` y `tono` con más de 0,2 de `fuerza` suenan por encima de todo lo demás. Lo que se toca va bien entre 0,08 y 0,16.
 - Un disco hecho con un anillo interior de radio casi cero deja rayas en el suelo: el centro tiene que ser un punto.
 - Una cuerda que se estira escalando el móvil sale plana. Para eso está `comun/cabos.js`.
 - Con la espuma blanca, la luz rebota tanto que los interiores quedan planos: paredes a 0,45 y lámparas a la mitad.
