@@ -7,11 +7,11 @@ const PISADAS = ['suela', 'piedra', 'metal', 'madera', 'tela', 'espuma', 'hielo'
 /** Cuánto pesa cada cosa. Con esto, un sitio de la historia suena tan alto como una sala de la nave, y lo que dicen queda por encima del viento y de la música. Se mide, no se adivina: PARTES=1 node pruebas/oido.cjs … */
 const MEZCLA = { todo: 1.25, suelto: 1.6, golpe: 2.6, voz: 8, musica: 6, fondo: 1, garganta: 1.2, pasos: 5, pasosSinAire: 1.4, respira: 6, campana: 1.2, gato: 2.6 };
 
-/** Safari (y todo lo del iPhone) cierra la página él solo si limpia de la memoria un parámetro de sonido, la frecuencia de un tono o un volumen, justo después de que se suelte lo que lo hacía temblar: el hilo del sonido aún lo tiene apuntado. Así que cada parámetro al que se conecta algo se guarda unos segundos más que ese algo, y para entonces ya no lo mira nadie. No cambia nada de lo que se oye. La nave trae lo mismo (unificada/audio.js) y lo pone antes: con la marca `cuida`, la segunda en llegar no hace nada. La prueba, en pruebas/sonido-safari.mjs. */
+/** Safari (y todo lo del iPhone) cierra la página él solo cuando un sonido que tiembla acaba y ya nadie más tiene el parámetro que temblaba (la frecuencia de un tono, un volumen): lo borra mientras su hilo del sonido aún lo tiene apuntado. Así que un parámetro al que se conecta algo ya no se suelta: se guardan los últimos 4096, unos pocos megas como mucho; la historia entera usa menos de mil. Guardarlos veinte segundos no bastaba: con el sonido parado más tiempo que eso, se cerraba igual. No cambia nada de lo que se oye. La nave trae lo mismo (unificada/audio.js) y lo pone antes: con la marca `cuida`, la segunda en llegar no hace nada. La prueba, en modulos/nave-2.0/pruebas/temblor.mjs. Y además, aquí, lo que hace temblar acaba siempre antes que lo que tiembla. */
 let cuidados = false;
 export function cuidaParametros() {
-  const P = globalThis.AudioNode?.prototype, ua = navigator.userAgent; if (cuidados || P?.connect.cuida || !P || !globalThis.AudioParam || !globalThis.FinalizationRegistry || !/AppleWebKit/.test(ua) || /Chrom(e|ium)\//.test(ua)) return cuidados || !!P?.connect.cuida; cuidados = true;
-  const conecta = P.connect, luego = new FinalizationRegistry(p => setTimeout(() => p, 20000)); P.connect = function (a, ...r) { if (a instanceof AudioParam) luego.register(this, a); return conecta.call(this, a, ...r); }; P.connect.cuida = true; return true;
+  const P = globalThis.AudioNode?.prototype, ua = navigator.userAgent; if (cuidados || P?.connect.cuida || !P || !globalThis.AudioParam || !/AppleWebKit/.test(ua) || /Chrom(e|ium)\//.test(ua)) return cuidados || !!P?.connect.cuida; cuidados = true;
+  const conecta = P.connect, guardados = []; let n = 0; P.connect = function (a, ...r) { if (a instanceof AudioParam) guardados[n++ % 4096] = a; return conecta.call(this, a, ...r); }; P.connect.cuida = true; return true;
 }
 
 export class Sonido {
@@ -52,7 +52,7 @@ export class Sonido {
 
   tono({ hz = 440, a = null, dura = 0.4, forma = 'sine', fuerza = 0.2, en = null, ataque = 0.012, eco = 1, retraso = 0, alcance, vibra = 0 } = {}) {
     if (!this.vivo) return; const s = this._salida(en, fuerza, eco, alcance); if (!s) return; const c = this.ctx, t = c.currentTime + retraso + this._tarde, o = c.createOscillator(), g = c.createGain(); o.type = forma; o.frequency.setValueAtTime(hz, t); if (a) o.frequency.exponentialRampToValueAtTime(a, t + dura);
-    if (vibra) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 5.2; lg.gain.value = hz * vibra; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dura + 0.1); }
+    if (vibra) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 5.2; lg.gain.value = hz * vibra; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dura); }
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + ataque); g.gain.exponentialRampToValueAtTime(0.0008, t + dura); o.connect(g); g.connect(s); o.start(t); o.stop(t + dura + 0.05);
   }
   /** Campana: un tono con sus parciales. Es la voz de los faros. */
@@ -95,7 +95,7 @@ export class Sonido {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.55, t + 0.05); g.gain.linearRampToValueAtTime(1, t + dura * 0.4); g.gain.exponentialRampToValueAtTime(0.001, fin); g.connect(s); o.start(t); o.stop(fin + 0.03);
   }
   ronroneo({ dura = 3, fuerza = 0.2, en = null } = {}) {
-    if (!this.vivo) return; const s = this._pesa(MEZCLA.gato, () => this._salida(en, fuerza, 0.2, 6)); if (!s) return; const c = this.ctx, t = c.currentTime, b = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), am = c.createGain(), l = c.createOscillator(), lg = c.createGain(); b.buffer = this.pardo; b.loop = true; f.type = 'lowpass'; f.frequency.value = 260; am.gain.value = 0.5; l.type = 'triangle'; l.frequency.value = 25; lg.gain.value = 0.5; l.connect(lg); lg.connect(am.gain); g.gain.setValueAtTime(0, t); for (let i = 0; i * 0.75 < dura; i++) { g.gain.linearRampToValueAtTime(1, t + i * 0.75 + 0.2); g.gain.linearRampToValueAtTime(0.45, t + i * 0.75 + 0.7); } g.gain.linearRampToValueAtTime(0, t + dura + 0.3); b.connect(f); f.connect(am); am.connect(g); g.connect(s); b.start(t); l.start(t); b.stop(t + dura + 0.4); l.stop(t + dura + 0.4);
+    if (!this.vivo) return; const s = this._pesa(MEZCLA.gato, () => this._salida(en, fuerza, 0.2, 6)); if (!s) return; const c = this.ctx, t = c.currentTime, b = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), am = c.createGain(), l = c.createOscillator(), lg = c.createGain(); b.buffer = this.pardo; b.loop = true; f.type = 'lowpass'; f.frequency.value = 260; am.gain.value = 0.5; l.type = 'triangle'; l.frequency.value = 25; lg.gain.value = 0.5; l.connect(lg); lg.connect(am.gain); g.gain.setValueAtTime(0, t); for (let i = 0; i * 0.75 < dura; i++) { g.gain.linearRampToValueAtTime(1, t + i * 0.75 + 0.2); g.gain.linearRampToValueAtTime(0.45, t + i * 0.75 + 0.7); } g.gain.linearRampToValueAtTime(0, t + dura + 0.3); b.connect(f); f.connect(am); am.connect(g); g.connect(s); b.start(t); l.start(t); b.stop(t + dura + 0.4); l.stop(t + dura + 0.3);
   }
 
   /** Fondo que no para: mar, viento, máquina, fuego, hielo, voces, lluvia, radio o faro. Devuelve { fuerza(v, segundos), para(), en }. */

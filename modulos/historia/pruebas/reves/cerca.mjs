@@ -1,0 +1,8 @@
+// cerca.mjs (de paso) · qué piezas hay más cerca de un punto, a cuánto y por dónde:  node cerca.mjs sitio.js 'x,y,z' …
+import { construye, THREE } from './taller.mjs';
+const [f, ...li] = process.argv.slice(2), { piezas } = await construye(f), v = new THREE.Vector3(), T = new THREE.Triangle(), q = new THREE.Vector3(), linea = p => p.de.map(x => x.replace(/^historia\//, '')).filter((x, i, l) => l.indexOf(x) === i).slice(0, 3).join(' < ').replace(/ciudades\/\w+\//g, '');
+const pts = li.map(s => new THREE.Vector3(...s.split(',').map(Number))), R = pts.map(() => []), N = +(process.env.N || 7);
+for (const p of piezas) { const P = p.geo?.attributes?.position; if (!P || p.doble) continue; const I = p.geo.index?.array, n = I ? I.length : P.count, W = []; const caja = new THREE.Box3(); for (let i = 0; i < P.count; i++) { const w = new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(p.M); W.push(w); caja.expandByPoint(w); }
+  pts.forEach((o, k) => { if (caja.distanceToPoint(o) > 3) return; let m = 1e9, c = null; for (let j = 0; j < n; j += 3) { T.set(W[I ? I[j] : j], W[I ? I[j + 1] : j + 1], W[I ? I[j + 2] : j + 2]); T.closestPointToPoint(o, q); const d = q.distanceTo(o); if (d < m) { m = d; c = q.clone(); } } if (c) R[k].push([m, c, p]); }); }
+R.forEach((l, k) => { console.log(li[k]); for (const [m, c, p] of l.sort((a, b) => a[0] - b[0]).slice(0, N)) console.log(`   ${(m * 100).toFixed(1)} cm · (${c.toArray().map(x => x.toFixed(3)).join(' ')}) · ${p.id || p.zona || ''} ${p.mt?.tipo || ''} ${p.mt?.color?.call ? 'f' : p.mt?.color || ''} · ${linea(p).slice(0, 70)}`); });
+process.exit(0);

@@ -90,7 +90,7 @@ function estaca(E, S, n, x, y, z, [fx, fz]) {
 
 /** Lo pone todo. `E`: la S que apunta (sombra.js); devuelve asideros. */
 export function ponerCosas(E, S, puntos, alto) {
-  const lib = ponerLibelula(E, { en: { x: puntos.libelula.x, y: puntos.libelula.y, z: puntos.libelula.z, ry: -0.42 }, salida: { texto: 'Subir a la Libélula' } }), par = paraguas(E, S, puntos.paraguas), mesa = taburete(E, puntos.vaso), esc = escalera(E, puntos.escalera), cam = cama(E, puntos.cama);
+  const lib = ponerLibelula(E, { en: { x: puntos.libelula.x, y: puntos.libelula.y - 0.045, z: puntos.libelula.z, ry: -0.42 }, salida: { texto: 'Subir a la Libélula' } }), par = paraguas(E, S, puntos.paraguas), mesa = taburete(E, puntos.vaso), esc = escalera(E, puntos.escalera), cam = cama(E, puntos.cama);
   // cada ficha, donde al leerla su cosa quede de lado: hacia dónde se mira, a qué lado cae la cosa y a cuánto
   const U = (a, b) => { const l = Math.hypot(a, b); return [a / l, b / l]; }, fichas = [estaca(E, S, 0, 0.55, alto(0.55, 4.5), 4.5, U(-0.05, -1))], P = [['farola', U(0.32, -0.95), -1, 2.5], ['paraguas', U(-0.84, -0.54), 1, 2.6], ['puerta', U(0.92, -0.39), 1, 2.7], ['vaso', U(-0.91, -0.41), -1, 2.0], ['escalera', U(-0.93, -0.30), 1, 2.6], ['telefono', U(0.95, -0.30), -1, 2.3], ['cama', U(-0.72, -0.70), 1, 2.8]];
   P.forEach(([id, [fx, fz], lado, d], i) => { const c = puntos[id], a = lado * 0.52, gx = fx * Math.cos(a) - fz * Math.sin(a), gz = fx * Math.sin(a) + fz * Math.cos(a), x = c.x - gx * d + fx * 0.78, z = c.z - gz * d + fz * 0.78; fichas.push(estaca(E, S, i + 1, x, alto(x, z), z, [fx, fz])); }); return { lib, etiqueta: par.etiqueta, mesa, escalera: esc, cama: cam, fichas };

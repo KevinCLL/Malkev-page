@@ -6,7 +6,7 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url)), [, , seg = '60', sin 
 const srv = http.createServer((q, r) => { if (q.url.startsWith('/sonido.js')) { r.writeHead(200, { 'content-type': 'text/javascript' }); return r.end(fs.readFileSync(path.join(AQUI, '../motor/sonido.js'))); } r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end('<!doctype html><button id="b">suena</button>'); });
 await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const b = await motor.launch(), p = await b.newPage(); let cerrada = 0, van = 0; const t0 = Date.now(), ya = () => (Date.now() - t0) / 1000; for (const o of [p, b]) for (const e of ['crash', 'close', 'disconnected']) o.on(e, () => { cerrada ||= ya(); });
 p.on('console', m => { const n = /^van (\d+)/.exec(m.text()); if (n) van = +n[1]; }); await p.goto(`http://127.0.0.1:${srv.address().port}/`);
-await p.evaluate(sin => { if (sin) globalThis.FinalizationRegistry = undefined; document.getElementById('b').onclick = async () => {
+await p.evaluate(sin => { if (sin) AudioNode.prototype.connect.cuida = true; document.getElementById('b').onclick = async () => {
   const { Sonido } = await import('/sonido.js'), ctx = new (window.AudioContext || window.webkitAudioContext)(), S = new Sonido({ ctx }); await ctx.resume(); let n = 0, k = 0;
   setInterval(() => { for (let i = 0; i < 10; i++) { S.tono({ hz: 300 + i * 40, dura: 0.1, fuerza: 0.01, vibra: 0.01 }); n++; } S.maullido({ dura: 0.12, fuerza: 0.01, trino: true }); n++; if (++k % 9 === 0) { S.ronroneo({ dura: 0.1, fuerza: 0.01 }); n++; } window.basura = Array.from({ length: 2e4 }, (_, i) => ({ i, l: [i] })); if (k % 60 === 0) console.log('van', n, ctx.state); }, 8);
 }; }, !!sin); await p.click('#b');

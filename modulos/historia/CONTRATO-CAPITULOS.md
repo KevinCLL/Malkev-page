@@ -130,7 +130,7 @@ node modulos/historia/pruebas/foto.cjs "…&prueba=1" "/tmp/p-%.png" 960 540 gui
 `pruebas/robot.js` juega solo y mucho más deprisa que de verdad: camina con las teclas, usa cosas por su `id`, contesta y apunta todo lo que se dice. `pruebas/c1-farolillo.js` es el del capítulo 1. Antes de darlo por bueno:
 
 1. El robot lo juega entero, de la llegada al último paso, sin un solo error en la consola.
-2. **Retomado en cada paso** con `&hechos=…`: el capitán aparece en un sitio con sentido y todo está como se dejó.
+2. **Retomado en cada paso** con `&hechos=…`: el capitán aparece en un sitio con sentido y todo está como se dejó. Lo compara `node pruebas/a-medias.cjs http://localhost:8123 /tmp/medias farolillo:c1-farolillo.js`: juega el capítulo, se apunta cómo está todo al empezar cada paso, vuelve a cada uno y deja una lámina con el antes, el después y lo que ve quien vuelve. Lo que gira solo sale como diferencia y no lo es.
 3. Alguien que corre, alguien que se para y alguien que va primero a lo último: ninguno se queda sin poder seguir.
 4. Leído del tirón (`R.dicho`): se entiende, ningún texto pasa de su medida y nadie cuenta lo que aún no toca.
 5. Con `&calidad=bajo` y en 844 × 390, con el dedo.
@@ -163,6 +163,7 @@ Copia a `/mnt/project-files/modulos/historia/` tu capítulo y lo que toque de tu
 
 - **Un capítulo terminado se vuelve a abrir por su primer sitio**, aunque se acabara en otro.
 - **`donde: '…'` en cada sitio de `sitios`**: el renglón que sale bajo el nombre al llegar o al retomar allí. Sin él sale el de `mundo.donde`, que suele hablar del primero.
-- **`C.paso(id, f, { en })`**: ponlo siempre que el paso empiece lejos de la entrada. Sin `en`, quien retome justo ahí aparece en la puerta del sitio.
+- **`C.paso(id, f, { en })`**: ponlo siempre que el paso empiece lejos de la entrada. Sin `en`, quien retome justo ahí aparece en la puerta del sitio. `en` es `{ x, y, z, yaw, pitch }`, un nombre de `puntos` o una función; en vez de `yaw` y `pitch` admite **`mira`** (`'sonda'`, la sonda, un punto, un nombre o una función), y se aparece de cara a eso: es lo que conviene si el paso empieza hablando con alguien.
+- **Lo que un paso deja sonando o encendido lo repone su `hecho`**: un fondo, la música que tocaba, un interruptor de la nave. Quien juega de seguido no lo echa en falta, y quien vuelve otro día, sí. `C.saltado` dice si se está retomando. La linterna no hay que apuntarla: vuelve como se dejó.
 - **`viaje.visita`**: lo que se habla de camino cuando el capítulo ya está hecho y se vuelve a ver a la sonda. Si no se pone, sale una frase suelta de alguien de a bordo.
 - **`pagina-capitulos.cjs` va por partes**: `SOLO=marea,linterna node pruebas/pagina-capitulos.cjs …`. En tres a la vez tarda un minuto.

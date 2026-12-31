@@ -8,7 +8,7 @@ import { RAYAS } from './trazos.js';
 const TAU = Math.PI * 2, f = x => { const s = (+x).toFixed(5); return s.includes('.') ? s : s + '.'; }, v2 = p => new THREE.Vector2(p[0], p[1]);
 export const SUELTA = 31, MAXC = 512;
 /** Papeles de color, en lineal. El 0 es la propia hoja, con lo que tenga dibujado. */
-const TINTES = [[1, 1, 1], [.105, .05, .352], [.78, .44, .12], [.115, .29, .31], [.50, .17, .15], [.36, .26, .66], [1.04, 1.0, .95], [.74, .66, .50], [.20, .34, .17], [.70, .30, .34], [.12, .12, .16], [.93, .66, .28]];
+const TINTES = [[1, 1, 1], [.105, .05, .352], [.78, .44, .12], [.115, .29, .31], [.50, .17, .15], [.36, .26, .66], [1.04, 1.0, .95], [.74, .66, .50], [.20, .34, .17], [.70, .30, .34], [.12, .12, .16], [.93, .66, .28], [.80, .74, .68]];
 
 const VERT = sombra => /* glsl */`
 attribute vec4 aBis, aDat; attribute vec3 aEje; uniform mat4 uPanel[${NP}]; uniform highp sampler2D uCosas;
@@ -100,7 +100,7 @@ export function vallas(C, huecos = [], sueltas = [], bajas = []) {
   const paso = 0.62, am = 0.17, cosas = [C.cosa(), C.cosa()];
   const una = (i, a, b, lados, m0 = 0.25) => {
     const dx = b[0] - a[0], ds = b[1] - a[1], L = Math.hypot(dx, ds); if (L < 2.4) return; const ux = dx / L, us = ds / L, nx = -us, ns = ux, n = Math.max(2, Math.round((L - m0 * 2) / paso)), pt = j => { const d = m0 + (L - m0 * 2) * j / n, q = 0.24 + (j % 2 ? am : -am * 0.4); return [a[0] + ux * d + nx * q, a[1] + us * d + ns * q]; };
-    for (const lado of lados) for (let j = 0; j < n; j++) { const p = pt(j), q = pt(j + 1), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (huecos.some(h => h.panel === i && Math.hypot(h.x - m[0], h.s - m[1]) < h.r)) continue; const al = bajas.includes(i) && lado > 0 ? 0.2 : 1, y0 = lado * GRUESO * 0.2, y1 = lado * (al + (j % 2 ? 0.05 : 0)), z1 = lado * (al + (j % 2 ? 0 : 0.05)), A = [p[0], y0, -p[1]], B = [q[0], y0, -q[1]], Cc = [q[0], z1, -q[1]], D = [p[0], y1, -p[1]]; C.tri([A, B, Cc, A, Cc, D], { panel: i, cosa: cosas[lado > 0 ? 0 : 1], tinte: 6, sombra: lado < 0 }); }
+    for (const lado of lados) for (let j = 0; j < n; j++) { const p = pt(j), q = pt(j + 1), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (huecos.some(h => h.panel === i && Math.hypot(h.x - m[0], h.s - m[1]) < h.r)) continue; const al = bajas.includes(i) && lado > 0 ? 0.2 : 1, y0 = lado * GRUESO * 0.2, y1 = lado * (al + (j % 2 ? 0.05 : 0)), z1 = lado * (al + (j % 2 ? 0 : 0.05)), A = [p[0], y0, -p[1]], B = [q[0], y0, -q[1]], Cc = [q[0], z1, -q[1]], D = [p[0], y1, -p[1]]; C.tri([A, B, Cc, A, Cc, D], { panel: i, cosa: cosas[lado > 0 ? 0 : 1], tinte: j % 2 ? 6 : 12, sombra: lado < 0 }); }
   };
   for (let i = 0; i < NP; i++) for (const [a, b] of BORDES[i]) una(i, a, b, [1, -1]); for (const [i, a, b, l] of sueltas) una(i, a, b, l, 0.1); return cosas;
 }
@@ -123,5 +123,5 @@ export function puntaDe(C, { panel, l = 2.9 }) { const cosa = C.cosa(), y = GRUE
   const n = [a[0] + b[0], a[1] + b[1]], q = Math.hypot(n[0], n[1]), f = [n[0] / q, n[1] / q], e = [-f[1], f[0]], c = [T[0] + f[0] * 0.75, T[1] + f[1] * 0.75], P = (u, v) => [c[0] + e[0] * u + f[0] * v, c[1] + e[1] * u + f[1] * v], fl = [P(-0.13, 0), P(0.13, 0), P(0.13, 0.55), P(0.42, 0.55), P(0, 1.02), P(-0.42, 0.55), P(-0.13, 0.55)]; for (const w of [0.018, -0.018]) C.recorte(fl, [], (u, v, x) => pt(u, v, x + w), { ...o, tinte: 11, grueso: 0 }); return cosa; }
 /** Un mundo de papel de abanico: medias lunas alrededor de un eje, que se abren del todo. */
 export function bola(C, { panel, x, s, y, R, tinte, tinte2 = tinte, n = 26, lado = -1 }) { const cosa = C.cosa(); for (let i = 0; i < n; i++) { const m = 12, t = i % 2 ? tinte : tinte2; for (let j = 0; j < m; j++) { const a = -Math.PI / 2 + Math.PI * j / m, b = -Math.PI / 2 + Math.PI * (j + 1) / m, P = q => [x + Math.cos(q) * R, lado * (y + Math.sin(q) * R), -s]; C.tri([[x, lado * y, -s], P(a), P(b)], { panel, cosa, tinte: t, bis: [x, lado * y, -s], eje: [0, 1, 0], fr: i / n }); } } return { cosa, x, s, panel, k: 0, v: 0, R, bola: true, lado }; }
-export const TINTE = { hoja: 0, tinta: 1, ocre: 2, mar: 3, teja: 4, malva: 5, hueso: 6, arena: 7, musgo: 8, rosa: 9, grafito: 10, ambar: 11 };
+export const TINTE = { hoja: 0, tinta: 1, ocre: 2, mar: 3, teja: 4, malva: 5, hueso: 6, arena: 7, musgo: 8, rosa: 9, grafito: 10, ambar: 11, doblez: 12 };
 void PANEL; void aPliegue;

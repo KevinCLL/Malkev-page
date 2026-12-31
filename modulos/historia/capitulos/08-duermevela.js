@@ -161,7 +161,7 @@ export const capitulo = {
     }, { hecho: () => { S.estado.tintero = true; sueno.vaso.volcado(true); if (!ya('antifaz')) est.vela = 1; nido(); }, en: { x: CAMA.x - 2.1, y: alto(CAMA.x - 2.1, CAMA.z + 2.2), z: CAMA.z + 2.2, yaw: -0.76 } });
 
     // 4 · despierta, más o menos
-    const DELANTE = { x: NIDO.x + 1.62, y: alto(NIDO.x + 1.62, NIDO.z + 1.40), z: NIDO.z + 1.40, yaw: Math.atan2(1.62, 1.40) }, alSitio = async () => { casa = 'nido'; est.gatoEnNido = 1; enCama = false; const o = ++orden; await C.vivo(gato.ve(SITIO, { v: 1.6 })); if (o !== orden) return; await C.vivo(gato.encara(capi.pos, 0.5)); if (o === orden) gato.sienta(); };
+    const DELANTE = { x: NIDO.x + 1.62, y: alto(NIDO.x + 1.62, NIDO.z + 1.40), z: NIDO.z + 1.40, mira: sonda }, alSitio = async () => { casa = 'nido'; est.gatoEnNido = 1; enCama = false; const o = ++orden; await C.vivo(gato.ve(SITIO, { v: 1.6 })); if (o !== orden) return; await C.vivo(gato.encara(capi.pos, 0.5)); if (o === orden) gato.sienta(); };
     await C.paso('encuentro', async () => {
       plan('Sigue el rastro de la manta.', [[50, 'vega', 'Sale de los pies de la cama y acaba detrás de la última duna.'], [110, 'vega', 'La luz dorada, al fondo a la izquierda. Es ahí.']]); await junto(2.5); conElla = true; hud.callar(); plan(null); C.aparte(alSitio); S.sonido.golpe({ tipo: 'tela', en: sonda.raiz.position, fuerza: 0.4 }); C.aparte(() => C.vivo(sonda.encara(capi.pos, 1.6)));
       await C.charla([async () => { await C.anima(1.8, k => { sonda.antifaz = k; sonda.tumba = 1 - k; sonda.abierto = 0.12 + 0.5 * k * k; }); est.alzado = 1; C.guarda(); }, 0.6, ['sonda', 'Cinco minutos. Ya está. Ya me he… buenas.', { gesto: 'saludo' }]]);

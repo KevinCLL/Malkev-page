@@ -21,7 +21,7 @@ export async function construir(S) {
   const p = PUERTA, W = VENTANA_C, c = S.camara?.position, resplandor = ponResplandor(S, fachada.puerta), dentro = () => c.z < -0.2 && c.z > CASA.z0 && c.x > CASA.x0 && c.x < CASA.x1; S.hueco({ entre: ['fuera', 'cocina'], en: { x: 0, y: p.alto / 2, z: -0.2 }, ancho: p.w, alto: p.alto, abierto: resplandor.abierto }); S.hueco({ entre: ['cocina', 'fuera'], en: { x: W.x, y: (W.y0 + W.y1) / 2, z: CASA.z0 + 0.2 }, ancho: W.w, alto: W.y1 - W.y0, abierto: () => !dentro() || c.y > 3.9 }); cocina.zona.con = () => c.z > -4.6 && Math.abs(c.x) < 4 ? ['fachada'] : null;
   // la hierba de los pies solo hace falta si se ve
   S.cada(() => { const cerca = colina.hierba.children[0]; if (cerca) cerca.visible = !(dentro() && Math.hypot(c.x, c.z) > 6.6); }); { const t = TRASERA, g = GATERA; S.hueco({ entre: ['cocina', 'pasillo'], en: { x: t.x, y: t.alto / 2, z: CASA.z0 + 0.4 }, ancho: t.w, alto: t.alto }); S.hueco({ entre: ['cocina', 'pasillo'], en: { x: g.x, y: g.alto / 2, z: CASA.z0 + 0.4 }, ancho: g.w, alto: g.alto }); }
-  const lib = S.libelula({ en: { x: LLEGADA.x, y: LLEGADA_Y, z: LLEGADA.z, ry: 0.5 }, zona: 'fuera', salida: {} });
+  const lib = S.libelula({ en: { x: LLEGADA.x, y: LLEGADA_Y - 0.03, z: LLEGADA.z, ry: 0.5 }, zona: 'fuera', salida: {} });
   // ——— luz ———  la de la noche es la de una galaxia entera
   S.ambiente({ cielo: '#5648a6', suelo: '#221a3e', fuerza: 0.3, minimo: 0.03 }); S.sol({ dir: [0.12, 0.8, -0.35], color: '#b3a6ff', fuerza: 0.4, grosor: 28 });
   S.ambiente({ cielo: '#c9a6b4', suelo: '#7c6a58', fuerza: 0.42, grupo: 'tarde' }); S.sol({ dir: SOL, color: '#ffc069', fuerza: 6, grosor: 1.6, grupo: 'tarde' });

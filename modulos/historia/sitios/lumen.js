@@ -40,7 +40,7 @@ vec3 aro(vec3 d, float w, sampler2D ruido){ float b = min(dot(uEje, d), -1e-3), 
 function anillo(ruido) {
   const m = new THREE.ShaderMaterial({ ...ADITIVO, side: THREE.BackSide, depthTest: true, uniforms: { ...aroU, uRuido: { value: ruido } }, vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix*mat4(mat3(viewMatrix))*vec4(position, 1.); gl_Position = p.xyww; }',
     fragmentShader: ARO + 'varying vec3 vD; uniform sampler2D uRuido; void main(){ vec3 d = normalize(vD); float w = length(fwidth(d))*1.1 + 1e-4; gl_FragColor = vec4(min(aro(d, w, uRuido)*smoothstep(-.004, .07, d.y), 4.), 1.); }' });
-  const o = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), m); o.frustumCulled = false; o.renderOrder = 2; return o;
+  const o = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2).rotateX(.3711).rotateY(.6173), m); o.frustumCulled = false; o.renderOrder = 2; return o;
 }
 /** Placas de hielo que casan por los bordes. R: lo lejos que queda la grieta · G: el tono de la placa · B: la red de grietas finas · A: el tono de cada esquirla. */
 function placas(r, L = 384) {
