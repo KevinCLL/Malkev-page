@@ -71,6 +71,8 @@ function cortina(c, s) {
   if (de && !calma && !prueba) paso.animate([{ clipPath: `inset(${Math.max(0, de.top)}px ${Math.max(0, innerWidth - de.right)}px ${Math.max(0, innerHeight - de.bottom)}px ${Math.max(0, de.left)}px round 90px 90px 0 0)`, opacity: 0 }, { opacity: 1, offset: 0.3 }, { clipPath: 'inset(0px 0px 0px 0px round 0px 0px 0 0)', opacity: 1 }], { duration: 640, easing: 'cubic-bezier(.35,0,.1,1)' });
   return { pon(v, t) { m.children[0].style.setProperty('--k', v); if (t) m.children[1].textContent = t; }, async quita() { paso.classList.add('fuera'); await dormir(1050); if (paso.classList.contains('fuera')) paso.hidden = true; } };
 }
+/** Espera a que la ciudad se haya pintado de verdad: en un equipo lento, la primera imagen tarda, y la foto y el nombre del sitio se irían antes de que hubiera algo detrás. */
+const pintados = (n = 2) => prueba ? null : new Promise(ok => { const f = () => { if (n-- > 0) requestAnimationFrame(f); else ok(); }; f(); });
 /** `s` sin poner: seguir donde se estaba. */
 async function entra(c, s) {
   if (!propia) return; const yo = ++turno, d = CIUDADES[c], sigue = !s, T = sigue ? null : cortina(c, s); window.avisaPortada('');
@@ -82,12 +84,13 @@ async function entra(c, s) {
       const r = await m.ir({ modulo: conGato(mod, partes.ponerGato), luz, estado: {}, entrada: { ...s.pose, y: s.pose.y ?? 0 }, mostrar: false, progreso: (k, t) => { if (yo === turno) T.pon(k, t); } }); if (!r) return; listas.delete(c); if (yo !== turno) { m.stop(); return; }
       abierta = c; m.subtitulo = d.mundo; d.alLlegar?.(r); pone(s); await dormir(prueba ? 0 : 260); if (yo !== turno) return;
     }
+    await pintados(); if (yo !== turno) return;
     dentro = true; m.velo(0, 0); if (!sigue) ultimo = s; portada.classList.add('fuera'); setTimeout(() => { if (dentro) portada.hidden = true; }, 500); caja.firstChild.focus({ preventScroll: true }); T?.quita(); m.hud.lugar(s?.nombre || d.nombre, s?.nombre ? `${d.nombre} · ${d.mundo}` : d.mundo, 3800);
     if (!contado) { contado = true; m.hud.pistas(tactil ? [['Izquierda', 'andar'], ['Derecha', 'mirar'], ['Pausa', 'ir a otra parte']] : [[['W', 'A', 'S', 'D'], 'andar'], ['E', 'usar'], ['M', 'ir a otra parte'], ['Esc', 'pausa']]); }
   } catch (e) { if (yo !== turno) return; console.error('[ciudades]', e?.stack || e); sale(); window.avisaPortada(M ? 'No se ha podido abrir. Prueba otra vez.' : 'No se ha podido encender el 3D. Mira que el navegador tenga activada la aceleración por hardware.'); }
 }
 /** Un salto dentro de la misma ciudad. */
-async function ve(s) { const m = M, yo = turno; await m.velo(1, 0.35); if (yo !== turno || m !== M) return; pone(s); ultimo = s; await dormir(prueba ? 0 : 180); m.velo(0, 0.7); m.hud.lugar(s.nombre, '', 3000); }
+async function ve(s) { const m = M, yo = turno; await m.velo(1, 0.35); if (yo !== turno || m !== M) return; pone(s); ultimo = s; await dormir(prueba ? 0 : 180); await pintados(); if (yo !== turno || m !== M) return; m.velo(0, 0.7); m.hud.lugar(s.nombre, '', 3000); }
 function sale() {
   turno++; const c = abierta; dentro = false; M?.stop(); audio?.suspend?.().catch(() => {}); if (document.pointerLockElement) document.exitPointerLock(); paso.classList.add('fuera'); setTimeout(() => { if (paso.classList.contains('fuera')) paso.hidden = true; }, 950);
   portada.hidden = false; portada.inert = false; void portada.offsetWidth; portada.classList.remove('fuera'); setTimeout(() => { if (!dentro && paso.hidden) caja.classList.remove('on'); }, 1000); pinta(); if (c) puertas[c].pri.focus({ preventScroll: true });
