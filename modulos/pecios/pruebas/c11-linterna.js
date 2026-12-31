@@ -44,7 +44,7 @@ R.calla = false; await vuela([K(160, 4.1, 0.8), K(178, 4.2, 0.8)]); await R.usa(
 R.calla = false; await R.usa('cajon-2'); await R.corre(3.5); return [yo(), R.dicho.slice(-8)];
 ---
 // tramo4
-R.calla = false; await vuela([K(225, 3.8, 1.1), K(243, 4.2, 1.1)]); await R.usa('gancho-4'); await R.corre(1.5); await vuela([K(252, 4.25, 1.3), K(266, 4.0, 1.5), K(285, 3.6, 1.4)]); R.mira(...K(300, 5.6, 2.2)); await R.corre(4); return yo();
+R.calla = false; await otra('vuelta'); if (!P().carrete.lleva) { await vuela([K(205, 3.9, 1.1), K(188, 4.1, 0.9)]); await R.usa('cable'); await R.corre(0.5); await vuela([K(205, 3.9, 1.1)]); } await vuela([K(225, 3.8, 1.1), K(243, 4.2, 1.1)]); await R.usa('gancho-4'); await R.corre(1.5); await vuela([K(252, 4.25, 1.3), K(266, 4.0, 1.5), K(285, 3.6, 1.4)]); R.mira(...K(300, 5.6, 2.2)); await R.corre(4); return yo();
 ---
 // enchufa
 R.calla = false; await vuela([K(312, 3.5, 1.4), K(322, 3.3, 1.4)]); await R.usa('enchufe'); await R.corre(1.2); R.mira(...K(300, 4.6, 1.8)); await R.corre(2.6); return [yo(), H.C.gato.modo, H.C.gato.pos.toArray().map(v => +v.toFixed(2))];
