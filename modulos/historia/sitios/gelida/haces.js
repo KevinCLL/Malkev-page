@@ -9,13 +9,13 @@ import { CZ } from './glaciar.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ARR = V(0, 1, 0), MAXS = 64, SUMA = { transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 // tipo (aC.w): 0 rayo · 1 columna que baja del pozo · 2 mancha pegada a una pared · 3 resplandor que mira a la cámara
-const VERT = /* glsl */`attribute vec4 aA, aB, aC; uniform vec3 uCam; varying vec2 vU; varying vec3 vC, vW; varying float vL, vT, vF; void main(){
-  float x = position.x, y = position.y; vec3 A = aA.xyz, B = aB.xyz, w; vT = aC.w; vC = aC.rgb; vF = 1.; vU = vec2(x, y); vL = 1.;
-  if (vT < 1.5) { vec3 e = B - A; vL = max(length(e), 1e-3); e /= vL; vec3 P = mix(A, B, x), v = P - uCam, s = cross(e, v); float d = length(v), l = length(s); vF = min(d/max(l, 1e-3), 3.5); s = l > 1e-3 ? s/l : vec3(0., 1., 0.); w = P + s*(y*mix(aA.w, aB.w, x)); }
+const VERT = /* glsl */`attribute vec4 aA, aB, aC; uniform vec3 uCam; varying vec2 vU; varying vec3 vC, vW; varying float vL, vT, vF, vR; void main(){
+  float x = position.x, y = position.y; vec3 A = aA.xyz, B = aB.xyz, w; vT = aC.w; vC = aC.rgb; vF = 1.; vU = vec2(x, y); vL = vR = 1.;
+  if (vT < 1.5) { vec3 e = B - A; vL = max(length(e), 1e-3); e /= vL; vec3 P = mix(A, B, x), v = P - uCam, s = cross(e, v); float d = length(v), l = length(s); vF = min(d/max(l, 1e-3), 3.5); s = l > 1e-3 ? s/l : vec3(0., 1., 0.); vR = mix(aA.w, aB.w, x); vU.y = y*vR; w = P + s*vU.y; }   // pasan metros hacia el lado y el ancho, y divide cada píxel: un −1…1 en un trapecio lo reparte distinto cada triángulo, y el rayo que se abre sale doblado
   else { vec3 n = vT < 2.5 ? normalize(B) : normalize(uCam - A + vec3(1e-4)), t = normalize(cross(abs(n.y) > .95 ? vec3(1., 0., 0.) : vec3(0., 1., 0.), n)), b = cross(n, t); vU = vec2(x*2. - 1., y); w = A + (t*vU.x + b*vU.y)*aA.w + n*(vT < 2.5 ? .035 : .06); }
   vW = w; gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); if (vT < -.5) gl_Position = vec4(2., 2., 2., 1.); }`;
-const FRAG = /* glsl */`varying vec2 vU; varying vec3 vC, vW; varying float vL, vT, vF; uniform sampler2D uRuido; uniform float uTiempo; uniform vec3 uCam; void main(){
-  float b; if (vT < 1.5) { float s = abs(vU.y), z = vU.x*vL, w = clamp(1. - s*s, 0., 1.), p = texture2D(uRuido, vec2(z*.21 - uTiempo*.011, vU.y*.31 + vC.r)).r*.6 + texture2D(uRuido, vec2(z*.83 + uTiempo*.027, vU.y*.9 + vC.g)).r*.4, cerca = smoothstep(.12, 1.3, distance(vW, uCam));
+const FRAG = /* glsl */`varying vec2 vU; varying vec3 vC, vW; varying float vL, vT, vF, vR; uniform sampler2D uRuido; uniform float uTiempo; uniform vec3 uCam; void main(){
+  float b; if (vT < 1.5) { float y = vU.y/max(vR, 1e-4), s = abs(y), z = vU.x*vL, w = clamp(1. - s*s, 0., 1.), p = texture2D(uRuido, vec2(z*.21 - uTiempo*.011, y*.31 + vC.r)).r*.6 + texture2D(uRuido, vec2(z*.83 + uTiempo*.027, y*.9 + vC.g)).r*.4, cerca = smoothstep(.12, 1.3, distance(vW, uCam));
     if (vT < .5) b = (exp(-s*s*26.)*1.25 + exp(-s*s*5.)*.22)*w*(.42 + p*1.15)*vF*cerca; else b = exp(-s*s*3.2)*w*(.30 + p*.9)*min(vF, 1.6)*cerca*smoothstep(0., .25, 1. - vU.x*.75); }
   else { float r2 = dot(vU, vU); if (r2 > 1.) discard; float q = 1. - r2; b = vT < 2.5 ? (exp(-r2*9.)*.9 + q*q*.20) : (exp(-r2*22.)*.8 + q*q*q*.16); }
   gl_FragColor = vec4(min(vC*b, 24.), 1.); }`;
