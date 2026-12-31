@@ -5,7 +5,7 @@
 // Parte cada pieza en sus trozos sueltos, mira cuáles se tocan (a menos de 4 mm) y va juntando. Lo que no acaba unido a lo más grande, flota. Los móviles se miran como están al llegar; para cómo quedan después de jugar, sueltos.js.
 import { construye, THREE } from './taller.mjs'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
 const { Bvh } = await import(pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../motor/bvh.js')).href), { distancia } = await import('./contacto.mjs');
-const TOCA = 0.004, MIN = +process.env.MIN || 0.01, MAX = +process.env.MAX || 1.5, OJO = 1.65, V = THREE.Vector3, seVe = r => { for (let o = r; o; o = o.parent) if (o.visible === false) return false; return true; }, linea = p => p.de.map(x => x.replace(/^historia\//, '')).filter((x, i, l) => l.indexOf(x) === i).slice(0, 3).join(' < ');
+const TOCA = +process.env.TOCA || 0.0105 /* la lámina de un letrero va a 5 mm de su tabla: con menos, se sujetan la una a la otra y no salen */, MIN = +process.env.MIN || 0.01, MAX = +process.env.MAX || 1.5, OJO = 1.65, V = THREE.Vector3, seVe = r => { for (let o = r; o; o = o.parent) if (o.visible === false) return false; return true; }, linea = p => p.de.map(x => x.replace(/^historia\//, '')).filter((x, i, l) => l.indexOf(x) === i).slice(0, 3).join(' < ');
 for (const f of process.argv.slice(2)) {
   const t0 = Date.now(), { id, piezas, S, R } = await construye(f), nombre = f.split('/').pop().replace('.js', ''), tri = [], de = [], partes = [], v = new V();
   piezas.forEach((p, k) => {

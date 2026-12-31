@@ -60,5 +60,5 @@ void main(){
   c = mix(c, vec3(.27, .25, .35), min(t.r*1.25, 1.)*mix(.62, 1., g)); c = mix(c, vec3(.07, .05, .12), smoothstep(.25, .75, t.g)); vec3 q = d - vec3(${v.toArray().map(x => x.toFixed(6)).join(', ')}); float w = dot(q, q); c = mix(c, vec3(1.5, .82, .22), exp(-w*5e4)); c = mix(c, vec3(1., .80, .45), .35*exp(-w*5e3));
   gl_FragColor = vec4(c, s);
 }`, { tAtlas: { value: atlas } }, { ...VELADA, side: THREE.BackSide });
-  const o = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), m); o.frustumCulled = false; o.renderOrder = -30; S.propio(o); return o;
+  const o = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2).rotateX(.3711).rotateY(.6173), m); o.frustumCulled = false; o.renderOrder = -30; S.propio(o); return o;
 }
