@@ -1,0 +1,15 @@
+#!/usr/bin/env node
+// enterradas.mjs · Luces metidas dentro de una pared o de un mueble: su lámpara no se ve y aun así deja una mancha clara. Sin abrir el navegador.
+//   node pruebas/reves/enterradas.mjs sitios/telmo.js …      [MIN=0.3] qué parte de lo que mira la luz a su alrededor tiene que ser revés para que salga
+// Desde cada luz se mira en 90 direcciones. Si lo primero que se encuentra es el revés de una cara, está dentro de algo cerrado. No cuentan su propia pantalla, que queda a menos de 30 cm, ni los cristales, ni lo que da luz.
+// Cerca de una pared ondulada, o debajo de una escalera, puede salir entre un 30 y un 45 % sin estar metida en nada: se mira en foto. De qué línea sale cada luz lo dice luzde.mjs.
+import { construye, THREE } from './taller.mjs'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
+const { Bvh } = await import(pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../motor/bvh.js')).href), MIN = +process.env.MIN || 0.3, V = THREE.Vector3, linea = p => p.de.map(x => x.replace(/^historia\//, '')).filter((x, i, l) => l.indexOf(x) === i).slice(0, 3).join(' < ');
+for (const f of process.argv.slice(2)) {
+  const t0 = Date.now(), { id, piezas, R } = await construye(f), tri = [], de = [], v = new V(), sale = [];
+  piezas.forEach((p, k) => { const P = p.geo?.attributes?.position; if (!P || p.doble || p.mt?.invisible || /vidrio|cristal/.test(p.mt?.tipo || '') || p.mt?.brillo > 0.5) return; const I = p.geo.index?.array, N = I ? I.length : P.count, vira = p.M.determinant() < 0; for (let j = 0; j < N; j += 3) { for (const i of vira ? [0, 2, 1] : [0, 1, 2]) { v.fromBufferAttribute(P, I ? I[j + i] : j + i).applyMatrix4(p.M); tri.push(v.x, v.y, v.z); } de.push(k); } });
+  const b = new Bvh(new Float32Array(tri)), luces = R.obra.luces || R.luces || [];
+  luces.forEach((l, n) => { const p = l.p || l.pos || l.en || l, o = Array.isArray(p) ? p : [p.x, p.y, p.z]; if (!o.every(Number.isFinite)) return; let mal = 0, N = 90; const quien = new Map(); for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + 0.5) / N, q = Math.sqrt(1 - y * y), g = i * 2.399963, d = [Math.cos(g) * q, y, Math.sin(g) * q]; let t = 0, r = -1; for (let k = 0; k < 12; k++) { r = b.rayo(o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t, ...d, 60); if (r < 0) break; if (t + r > 0.3 && !piezas[de[b.i]].mt?.dosCaras) break; t += r + 0.002; } if (r >= 0 && b.cara < 0) { mal++; const k = de[b.i]; quien.set(k, (quien.get(k) || 0) + 1); } } if (mal / N >= MIN) { const [k] = [...quien].sort((x, y) => y[1] - x[1])[0]; sale.push(`  ${(mal / N * 100).toFixed(0)} % · luz ${n} en ${o.map(x => x.toFixed(2)).join(' ')} ${l.color ? (Array.isArray(l.color) ? l.color.map(x => (+x).toFixed(2)).join(',') : l.color) : ''} · dentro de ${piezas[k].id} ${piezas[k].mt.tipo || ''} [${linea(piezas[k])}]`); } });
+  console.log(`${id}: ${luces.length} luces, ${sale.length} metidas en algo · ${((Date.now() - t0) / 1000).toFixed(1)} s`); sale.slice(0, 40).forEach(x => console.log(x));
+}
+process.exit(0);

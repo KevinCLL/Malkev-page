@@ -118,7 +118,7 @@ export const capitulo = {
     };
     let reloj = 0; C.vigila(dt => {
       const s = sonando(); if (s !== dormido) (s ? entra : sale)(sueno.por); const t = cama.tumbado; if (t && !enCama && !dormido && casa !== 'nido' && gato.modo === 'sigue') sube(); else if (!t && enCama && !sueno.ocupado) baja();
-      { const p = sonda.raiz.position, dx = capi.pos.x - p.x, dz = capi.pos.z - p.z, d = Math.hypot(dx, dz) || 1; relleno.fuerza = s ? 0 : Math.max(0, brillo.k - 0.2) * 1.5 * Math.min(1, Math.max(0, (6 - d) / 2)); relleno.x = p.x + dx / d; relleno.z = p.z + dz / d; relleno.y = p.y + 1.15; if (uGato) uGato.activo = fase !== 'cae' && !sueno.tinta.activa; }
+      { const p = sonda.raiz.position, dx = capi.pos.x - p.x, dz = capi.pos.z - p.z, d = Math.hypot(dx, dz) || 1; relleno.fuerza = s ? 0 : Math.max(0.3, (brillo.k - 0.2) * 1.5) * Math.min(1, Math.max(0, (6 - d) / 2)); relleno.x = p.x + dx / d; relleno.z = p.z + dz / d; relleno.y = p.y + 1.15; if (uGato) uGato.activo = fase !== 'cae' && !sueno.tinta.activa; }
       guia(); if ((reloj -= dt) > 0) return; reloj = 0.5; const f = !dormido && C.enPaso === 'repaso' ? falta() : null; gato.interes = f ? { x: puntos[f].x, y: puntos[f].y + 0.8, z: puntos[f].z } : null;
     });
     C.usa({ id: 'aviso', en: fichas[0].en, texto: 'Leer el aviso', radio: 1.8, tol: 0.34, cuando: () => fuera() && ya('aviso'), hacer: () => C.lee({ dibujo: piezas.hojaDe(0), boton: 'Dejar la ficha' }) });
@@ -179,7 +179,7 @@ export const capitulo = {
       await C.hasta(() => fuera() && dosel.visto > 3.4 && dosel.ve > 0.7); ya2 = true; est.dosel = 1; C.guarda(); plan(null); C.musica(CORTINAS); TRES.forEach((hz, i) => S.sonido.campana({ hz: hz / 2, dura: 3.4, fuerza: 0.05, retraso: i * 0.5, eco: 1 })); await C.espera(1.6);
       const r = await C.elige('ada', '¿Y bien? ¿Qué se ve?', ['Cortinas. De lluvia.', 'Una cama para un planeta.', 'Si lo miro, se va.'], { mira: false }); est.dosel = r + 1; C.aparte(() => C.vivo(sonda.encara(capi.pos, 1.2)));
       await C.charla([['ada', ['Cortinas de lluvia. Eso no estaba en la ficha.', 'Eso no sé cómo se pone en una ficha.', 'Pues no lo mires. Cuéntamelo.'][r]], ['sonda', 'No los borréis. El soñado me quedó… mejor.'], 0.5, ['ada', 'No los borro. Les pongo una nota. A lápiz: «Vistos con los ojos cerrados.»'], ['sonda', 'Precioso. Eso lo quiero en mi… almohada.', { gesto: 'salto' }]]);
-    }, { hecho: () => { dosel.k = 1; }, en: DELANTE });
+    }, { hecho: () => { dosel.k = 1; C.musica(CORTINAS); }, en: DELANTE });
 
     // 6 · lo que lleva detrás
     await C.paso('tapa', async () => {
