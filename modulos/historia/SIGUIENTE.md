@@ -13,7 +13,7 @@
 | Las columnas de luz de Gélida, centradas en su lente | `sitios/gelida/haces.js` |
 | La pared de hielo sin muescas negras, y la nieve que asomaba dentro de la boca | `sitios/gelida/forma.js`, `glaciar.js` y `sitios/gelida.luz.json` (217379 vértices), los tres juntos |
 | La nieve que tapa poco a poco el suelo pulido delante de la puerta de Gélida, y las puntas del pretil metidas en la pared (tanda 12) | los mismos `glaciar.js` y `sitios/gelida.luz.json` |
-| Piezas de los pecios que asomaban una por otra, y las tablas del túnel de lona de El Rodeo | `modulos/pecios/{mecedora,rodeo,trastero}-casa.js`, cada uno con su `.luz.json` (`cda36d8` de su rama) |
+| Piezas de los pecios que asomaban una por otra, y las tablas del túnel de lona de El Rodeo | `modulos/pecios/{mecedora,rodeo,trastero}-casa.js`, cada uno con su `.luz.json` (`a20816d` de su rama) |
 | La cara oscura de la luna de día | `modulos/ciudades/cielo.js` (`fe0b20c` de su rama) |
 
 **Sin probar todavía:** un iPhone de verdad, y la partida entera en un Mac con macOS 15.
