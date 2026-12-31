@@ -1,4 +1,4 @@
-# Por qué se cierra sola la página en un Mac, y si lo que lo evita lo evita de verdad: miles de sonidos de la historia que se tocan y se sueltan (pruebas/temblor.mjs), como estaba en la 2.0.3 y como queda. De cada cierre se guarda el parte que escribe el propio Mac, que dice dónde ha sido.
+# Por qué se cierra sola la página en un Mac, y si lo que lo evita lo evita de verdad: miles de sonidos de la historia que se tocan y se sueltan (pruebas/temblor.mjs), como estaba en la 2.0.3 y como queda desde la 2.0.4. De cada cierre se guarda el parte que escribe el propio Mac, que dice dónde ha sido.
 # Solo corre en esta rama, y solo al tocar este fichero. No publica nada.
 name: Por qué se cierra en un Mac
 on:
@@ -25,13 +25,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { sparse-checkout: modulos/nave-2.0 }
+      # la historia de la 2.0.3, que se cerraba, y la de la 2.0.4
       - uses: actions/checkout@v7
-        with:
-          ref: 48d6ce41b69673aa39bd35814ce736f1a021aa80
-          path: historia
-          sparse-checkout: |
-            modulos/historia/motor
-            modulos/historia/pruebas
+        with: { ref: 48d6ce41b69673aa39bd35814ce736f1a021aa80, path: antes, sparse-checkout: modulos/historia/motor }
+      - uses: actions/checkout@v7
+        with: { ref: 26e02d91668340e1e5d1f4c71f5d3227c518548b, path: historia, sparse-checkout: modulos/historia/motor }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
@@ -40,13 +38,12 @@ jobs:
           if [ -d /etc/apt/apt.conf.d ]; then echo 'Acquire::http::Timeout "20"; Acquire::https::Timeout "20"; Acquire::Retries "6";' | sudo tee /etc/apt/apt.conf.d/99plazo; fi
           T=$(command -v timeout || true); for t in 240 600 1200; do ${T:+$T -k 10 $t} npx playwright install --with-deps webkit && break; sudo pkill -9 apt-get || true; sleep 3; done
       - run: |
-          mkdir -p salida; P=modulos/nave-2.0 S=historia/modulos/historia/motor/sonido.js; cp $S antes.js
-          for p in $P/parches/*.patch; do [ -f "$p" ] || continue; if patch -d historia/modulos/historia -p1 -R --dry-run -f < "$p" > /dev/null; then echo "$p: ya está"; else patch -d historia/modulos/historia -p1 -f < "$p"; fi; done
+          mkdir -p salida; P=modulos/nave-2.0 S=historia/modulos/historia/motor/sonido.js A=antes/modulos/historia/motor/sonido.js
           t() { node $P/pruebas/temblor.mjs "$@"; }
-          { echo '== como estaba en la 2.0.3'; t antes.js $P/unificada/audio.js 40 sin:corto historia:pausa:500; t antes.js $P/unificada/audio.js 100 historia:larga
+          { echo '== como estaba en la 2.0.3'; t $A $P/unificada/audio.js 40 sin:corto historia:pausa:500; t $A $P/unificada/audio.js 100 historia:larga
             echo '== sin guardar nada: solo que lo que hace temblar acabe antes'; t $S $P/unificada/audio.js 60 sin:todo sin:pausa
             echo '== como queda, la historia suelta'; t $S $P/unificada/audio.js 90 historia:todo historia:pausa historia:cierra historia:larga
-            echo '== como queda, en la nave, y con la historia de antes'; t antes.js $P/unificada/audio.js 90 nave:todo nave:pausa nave:cierra nave:larga; } 2>&1 | tee salida/temblor.txt
+            echo '== como queda, en la nave, y con la historia de antes'; t $A $P/unificada/audio.js 90 nave:todo nave:pausa nave:cierra nave:larga; } 2>&1 | tee salida/temblor.txt
       - if: ${{ !cancelled() }}
         run: sleep 25; mkdir -p salida/partes; cp ~/Library/Logs/DiagnosticReports/*WebKit* salida/partes/ 2>/dev/null || true; ls -la salida/partes | head -40
       - uses: actions/upload-artifact@v7
