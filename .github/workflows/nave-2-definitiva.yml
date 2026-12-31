@@ -20,7 +20,7 @@ jobs:
             modulos/nave-2.0
             modulos/historia
       - uses: actions/checkout@v7
-        with: { ref: b0a88c9e304a58670abfb7b79ec15def58c5cb7f, path: historia, sparse-checkout: modulos/historia }
+        with: { ref: 26e02d91668340e1e5d1f4c71f5d3227c518548b, path: historia, sparse-checkout: modulos/historia }
       - uses: actions/checkout@v7
         with: { ref: ff3a8251920b7e689beec2ff0abe396dd7e476eb, path: ciudades, sparse-checkout: modulos/ciudades }
       - uses: actions/checkout@v7
@@ -64,7 +64,7 @@ jobs:
       - uses: actions/checkout@v7
         with: { sparse-checkout: modulos/nave-2.0 }
       - uses: actions/checkout@v7
-        with: { ref: b0a88c9e304a58670abfb7b79ec15def58c5cb7f, path: historia, sparse-checkout: modulos/historia/pruebas }
+        with: { ref: 26e02d91668340e1e5d1f4c71f5d3227c518548b, path: historia, sparse-checkout: modulos/historia/pruebas }
       # el robot que recorre la nave
       - uses: actions/checkout@v7
         with: { ref: 5e6d79aa8e77ad51a16d13f5385a7b6beca901ae, path: capa, sparse-checkout: malkevnia-unificada/humo }
