@@ -62,15 +62,15 @@ export function casco(S, azar) {
   const yl = [-1, -.35, .4, 1.2, 1.98], vl = filas(fLAT, yl);
   for (const s of [-1, 1]) {
     lados(cLadoF(s), [2.86, 4.05], vl); 
-    // el lomo del camarote empieza pegado al techo de la cocina: recto, sus esquinas la atravesaban y dentro se veían unos palos cruzados
-    const lomo = K.conNormal((u, v) => { const [x, y] = fLAT.punto(v); return [s * mezcla(max(1.75, .09 - COC.punto(COC.v(y))[0]), 3, (u - 1.75) / 1.25), y, Z.lado + x]; }, centro(null, Z.lado), true); cubre(lomo, [1.75, 3], [vl[4], .5, 1 - vl[4]]); cubre(cLadoF(s), [3, 4.05], [vl[4], .5, 1 - vl[4]]);
+    // el lomo del camarote empieza donde sale del cuerpo, bajo la junta de goma: recto, sus esquinas atravesaban la cocina, y pegado a su techo asomaba a dientes por las chapas de arriba
+    const lomo = K.conNormal((u, v) => { const [x, y] = fLAT.punto(v); return [s * mezcla(max(1.75, .09 - COC.punto(COC.v(y))[0], xCasco(y) - .015), 3, (u - 1.75) / 1.25), y, Z.lado + x]; }, centro(null, Z.lado), true); cubre(lomo, [1.75, 3], [vl[4], .5, 1 - vl[4]]); cubre(cLadoF(s), [3, 4.05], [vl[4], .5, 1 - vl[4]]);
     const f = alto(filas(fLAT, [-1, -.35, .45, .98, 1.92, 3])), a = [0, .62, 1.16, PI - 1.16, PI - .62, PI]; f[0] = 0; cubre(cAbsideF(s), a, f, { hueco: (i, j) => i === 2 && j === 3 ? { hueco: { r: .36, n: 36 } } : null });
     // la junta de goma donde el camarote se mete en el cuerpo
-    const j = []; for (let i = 0; i <= 40; i++) { const v = mezcla(.12, .88, i / 40), [z, y] = fLAT.punto(v); j.push(K.V3(s * (xCasco(y) + .015), y, Z.lado + z)); } O.pon(K.tubo(j, .055, { lados: 7 }), mat.goma('#3a3048'));
+    const j = []; for (let i = 0; i <= 52; i++) { const [z, y] = fLAT.punto(i / 52); j.push(K.V3(s * (xCasco(y) + .03), y, Z.lado + z)); } O.pon(K.tubo(j, .085, { lados: 9 }), mat.goma('#3a3048'));
   }
   // recibidor y marco de la puerta
-  const vr = filas(fREC, [-1, .1, .95, 1.9]); vr[0] = 0; lados(cRecF, [.1, -.72, -1.7], vr); cubre(cRecF, [.1, -.72, -1.7], [vr[3], .5, 1 - vr[3]]);
-  { const j = []; for (let i = 0; i <= 36; i++) { const v = mezcla(.1, .9, i / 36), [x, y] = fREC.punto(v), r = xCasco(y) / 3.03, q = max(0, r * r - (x / 3.03) ** 2); j.push(K.V3(x, y, -2.2 + LTf * Math.sqrt(q) + .02)); } O.pon(K.tubo(j, .055, { lados: 7 }), mat.goma('#3a3048')); }
+  const vr = filas(fREC, [-1, .1, .95, 1.9]); vr[0] = 0; lados(cRecF, [.1, -.72, -1.7], vr); cubre(K.conNormal((u, v) => { const [x, y] = fREC.punto(v), q = max(0, xCasco(y) ** 2 - x * x) ** .5 / 3.03; return [x, y, u > -.72 ? u : mezcla(-.72, min(-.74, LTf * q - 2.2), (-.72 - u) / .98)]; }, centro(0, null), true), [.1, -.72, -1.7], [vr[3], .5, 1 - vr[3]]);   // el techo acaba bajo la junta: más adentro asomaba por la popa
+  { const j = []; for (let i = 0; i <= 46; i++) { const [x, y] = fREC.punto(i / 46), r = xCasco(y) / 3.03, q = max(0, r * r - (x / 3.03) ** 2); j.push(K.V3(x, y, -2.2 + LTf * Math.sqrt(q) + .035)); } O.pon(K.tubo(j, .085, { lados: 9 }), mat.goma('#3a3048')); }
   // por debajo, el casco de cada camarote sigue hasta meterse en el del cuerpo: desde abajo se veía la casa entera por ese hueco. Todo queda por debajo del suelo
   const sigue = (F, u0, u1, y0, y1, c, nu = 3) => { const a = max(0, fLAT.v(y0)), b = fLAT.v(y1); for (const [v0, v1] of [[a, b], [1 - b, 1 - a]]) { O.pon(K.panel(F, { u0, u1, v0, v1, nu, nv: 3, grosor: .045, junta: -.004, bisel: .018 }), mat.chapa(CASCO[c++])); piel.pon(F, u0, u1, v0, v1, nu, 3); } };
   for (const s of [-1, 1]) { const F = cLadoF(s), c = s < 0 ? 2 : 9; sigue(F, 1.55, 2.86, -1, -.35, c); sigue(F, 2.3, 2.86, -.35, -.04, c + 2, 2); sigue(F, 2.73, 2.86, -.04, .16, c + 4, 1); }
