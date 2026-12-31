@@ -21,14 +21,15 @@ kbd{display:inline-block;min-width:25px;padding:3px 7px;margin-right:4px;border:
 #puertas{position:relative;flex:1 0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(210px,1fr) repeat(4,auto);gap:0 30px;padding:0 calc(40px + var(--de)) 0 calc(40px + var(--iz))}
 .puerta{position:relative;display:grid;grid-row:1/-1;grid-template-rows:subgrid;padding:0 clamp(18px,1.9vw,34px) max(26px,env(safe-area-inset-bottom,0px))}
 .vano{position:absolute;inset:0;overflow:hidden;background:#120c24}
-.vano img{position:absolute;inset:-12px;width:calc(100% + 24px);height:calc(100% + 24px);object-fit:cover;object-position:50% 42%;opacity:0;transform:translate(calc(var(--mx,0)*-9px),calc(var(--my,0)*-7px)) scale(var(--z,1));transition:opacity .45s,transform .9s cubic-bezier(.2,.7,.2,1)}.vano img.on{opacity:1}
-.vano::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,5,15,0) calc(100% - var(--t,330px) - 90px),rgba(7,5,15,.72) calc(100% - var(--t,330px) + 26px),rgba(7,5,15,.93) calc(100% - var(--t,330px)*.45))}
+.vano img{position:absolute;inset:-12px -12px auto;width:calc(100% + 24px);height:calc(100% - var(--t,330px) + 128px);object-fit:cover;object-position:50% var(--py,62%);-webkit-mask-image:linear-gradient(#000 calc(100% - 176px),transparent);mask-image:linear-gradient(#000 calc(100% - 176px),transparent);opacity:0;transform:translate(calc(var(--mx,0)*-9px),calc(var(--my,0)*-7px)) scale(var(--z,1));transition:opacity .45s,transform .9s cubic-bezier(.2,.7,.2,1)}.vano img.on{opacity:1}
+.vano::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,8,26,0) calc(100% - var(--t,330px) - 50px),rgba(12,8,26,.5) calc(100% - var(--t,330px) + 40px),rgba(12,8,26,.2))}
 .marco{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.marco path{fill:none;stroke:var(--c);stroke-width:1.5;opacity:.5;transition:opacity .3s,stroke-width .3s}
 .puerta>:not(.vano,.marco){position:relative}
-.puerta h2{grid-row:2;align-self:end;margin:0;font:500 clamp(25px,2.05vw,34px)/1.12 "Exo 2",system-ui,sans-serif;letter-spacing:-.008em;text-wrap:balance}.puerta h2 span{display:block;margin-top:5px;font-size:17px;font-weight:400;letter-spacing:0;color:var(--c)}
+.puerta.espuma{padding-inline:calc(clamp(18px,1.9vw,34px) + 9px)}
+.puerta h2{grid-row:2;align-self:end;text-shadow:0 1px 16px rgba(7,5,15,.75);margin:0;font:500 clamp(25px,2.05vw,34px)/1.12 "Exo 2",system-ui,sans-serif;letter-spacing:-.008em;text-wrap:balance}.puerta h2 span{display:block;margin-top:5px;font-size:17px;font-weight:400;letter-spacing:0;color:var(--c)}
 .puerta p{grid-row:3;margin:10px 0 0;max-width:34em;color:#ded6f8;text-wrap:pretty}
 .puerta .pri{grid-row:4;justify-self:start;margin-top:18px}
-.sitios{grid-row:5;list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0}
+.sitios{grid-row:5;list-style:none;display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px;margin:16px 0 0;padding:0}
 button{font:600 17px/1.2 "Exo 2",system-ui,sans-serif;color:var(--text);min-height:48px;padding:11px 26px;border-radius:999px;border:1px solid var(--line);background:var(--hull);cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:2px solid var(--glow);outline-offset:3px}button[disabled]{opacity:.55;cursor:default}
 button.pri{background:var(--c,var(--accent));border-color:var(--c,var(--accent));color:#0c0718;min-width:150px}
@@ -51,13 +52,18 @@ button.pri{background:var(--c,var(--accent));border-color:var(--c,var(--accent))
 .otros h2{margin:0 0 16px;font:500 24px/1.2 "Orbitron","Exo 2",system-ui,sans-serif}.otros ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin:0;padding:0}
 .otros li button{display:block;width:100%;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#1c1436;text-align:left;font-size:15.5px;font-weight:500}.otros li button:hover{border-color:var(--accent)}.otros img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}.otros li span{display:block;padding:9px 12px 10px;line-height:1.3}
 
+/* el nombre del sitio, legible también encima de una lámpara; y en el móvil, los mandos arriba, al lado de la pausa: abajo están los pulgares y el botón de usar */
+.hs-lugar.hs-lugar b{text-shadow:0 0 2px rgba(5,3,14,.8),0 1px 5px rgba(5,3,14,.75),0 1px 20px rgba(5,3,14,.9)}
+@media(max-height:430px){.hs-lugar.hs-lugar,.hs-tactil .hs-lugar.hs-lugar{top:40%}}
+.hs-tactil .hs-pistas{left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));bottom:auto;transform:none;justify-content:flex-start;max-width:calc(100vw - 88px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}
+
 /* de pie: una puerta detrás de otra */
-@media(max-width:899px){.cabeza{padding:max(26px,env(safe-area-inset-top,0px)) 20px 18px}#puertas{display:flex;flex-direction:column;gap:38px;padding:0 16px 34px;flex:none}.puerta{display:flex;flex-direction:column;justify-content:flex-end;min-height:min(88svh,700px);padding:200px 20px 22px}.puerta .pri{align-self:flex-start}.sitios button{min-height:42px}}
+@media(max-width:899px){.cabeza{padding:max(26px,env(safe-area-inset-top,0px)) 20px 18px}#puertas{display:flex;flex-direction:column;gap:38px;padding:0 16px 34px;flex:none}.puerta{display:flex;flex-direction:column;justify-content:flex-end;min-height:min(88svh,740px);padding:200px 20px 22px}.puerta.espuma{padding-inline:32px}.puerta h2,.puerta .pri{align-self:flex-start}.sitios button{min-height:42px}}
 /* tumbado y bajo: en fila, y se pasa de una a otra con el dedo */
 @media(max-height:520px) and (orientation:landscape){#portada{flex-direction:row;overflow:auto hidden;scroll-snap-type:x proximity}#portada::before{display:none}.cabeza{flex:0 0 min(290px,42vw);flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:center;gap:12px;padding:14px 22px 14px calc(20px + var(--iz))}h1{font-size:30px}.cabeza p{font-size:15.5px;line-height:1.4}.mandos{font-size:14.5px}
-#puertas{flex:none;display:flex;flex-direction:row;gap:16px;height:100%;padding:12px calc(18px + var(--de)) 0 0}.puerta{display:flex;flex-direction:column;justify-content:flex-end;width:min(68vw,520px);height:100%;min-height:0;padding:0 18px 14px;scroll-snap-align:center}.puerta h2{font-size:23px}.puerta h2 span{display:inline;margin:0 0 0 8px;font-size:15px}.puerta p{margin-top:5px;font-size:14.5px;line-height:1.35}.puerta .pri{align-self:flex-start;margin-top:9px;min-height:42px;padding-block:8px}
+#puertas{flex:none;display:flex;flex-direction:row;gap:16px;height:100%;padding:12px calc(18px + var(--de)) 0 0}.puerta{display:flex;flex-direction:column;justify-content:flex-end;width:min(68vw,520px);height:100%;min-height:0;padding:0 18px 14px;scroll-snap-align:center}.puerta.espuma{padding-inline:36px}.puerta h2{align-self:flex-start;font-size:23px}.puerta h2 span{display:inline;margin:0 0 0 8px;font-size:15px}.puerta p{margin-top:5px;font-size:14.5px;line-height:1.35}.puerta .pri{align-self:flex-start;margin-top:9px;min-height:42px;padding-block:8px}
 .sitios{flex-wrap:nowrap;margin:9px -18px 0;padding:0 18px;overflow-x:auto;scrollbar-width:none}.sitios button{white-space:nowrap}}
-@media(min-width:900px) and (max-height:720px){.cabeza{padding-block:18px 14px}.puerta{padding-bottom:18px}.puerta p{margin-top:7px;font-size:16px;line-height:1.42}.puerta .pri{margin-top:12px;min-height:44px;padding-block:9px}.sitios{margin-top:11px;gap:7px}.sitios button{min-height:34px;padding:5px 12px;font-size:14.5px}#puertas{grid-template-rows:minmax(150px,1fr) repeat(4,auto)}}
+@media(min-width:900px) and (max-height:720px){.cabeza{padding-block:18px 14px}.puerta{padding-bottom:18px}.puerta p{margin-top:7px;font-size:16px;line-height:1.42}.puerta .pri{margin-top:12px;min-height:44px;padding-block:9px}.sitios{margin-top:11px;gap:7px}.sitios button{min-height:34px;padding:5px 12px;font-size:14.5px}#puertas{grid-template-rows:minmax(126px,1fr) repeat(4,auto)}}
 @media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation-duration:.01s!important}}
 </style>
 <script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script></head>

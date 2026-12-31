@@ -3,7 +3,7 @@
 const p = (x, y, z, yaw = 0, pitch = 0) => ({ x, y, z, yaw, pitch });
 export const CIUDADES = {
   coro: {
-    nombre: 'Primera Voz', mundo: 'Thalassa', color: '#94e4ea', forma: 'espuma', portada: 'plaza',
+    nombre: 'Primera Voz', mundo: 'Thalassa', color: '#94e4ea', forma: 'espuma', portada: 'plaza', alto: '78%',
     texto: 'Cúpulas de espuma de mar, amarradas con cabos de alga para que los ciclones no se las lleven muy lejos. El Coro ensaya en la grande.',
     alt: 'Una plaza redonda de espuma blanca con agua en medio, bombillas colgadas y una gran cúpula al fondo, al atardecer',
     carga: () => import('../coro.js'), luz: new URL('../coro.luz.json', import.meta.url).href,
@@ -12,13 +12,13 @@ export const CIUDADES = {
       ['plaza', 'La plaza', p(0, 0, -20.5, 0, 0.16)],
       ['sala', 'La sala de ensayo', p(4, 0, -52.5, 0.22, 0.24)],
       ['conchas', 'La casa de las conchas', p(-15, 0, -15.9, 2.26, 0.08)],
-      ['taller', 'El taller de la espuma', p(14.2, 0, -15.6, 4.006, 0.08)],
-      ['mirador', 'El mirador', p(16.5, 4.6, -39.6, 2.5, -0.06)],
+      ['taller', 'El taller de espuma', p(14.2, 0, -15.6, 4.006, 0.08)],
+      ['mirador', 'El mirador', p(15.85, 4.6, -38.85, 2.5, -0.05)],
       ['despensa', 'La despensa, bajo el mar', p(-22.6, -7.2, -47.8, -0.893, 0.06)],
     ],
   },
   corona: {
-    nombre: 'La Corona de Vidrio', mundo: 'Verdalia', color: '#a5dc94', forma: 'hoja', portada: 'asamblea',
+    nombre: 'La Corona de Vidrio', mundo: 'Verdalia', color: '#a5dc94', forma: 'hoja', portada: 'asamblea', alto: '46%',
     texto: 'Ciento ocho metros de calle bajo cristal, en órbita. Los vecinos son árboles que caminan: si uno se inclina, espera a que te inclines tú.',
     alt: 'Una sala redonda de madera con vidrieras altas en forma de hoja, rojas, naranjas y verdes, que tiñen el suelo de colores',
     carga: () => import('../corona.js'), luz: new URL('../corona.luz.json', import.meta.url).href,
@@ -33,14 +33,14 @@ export const CIUDADES = {
     ],
   },
   caravana: {
-    nombre: 'El campamento de la Caravana', mundo: 'Duna Violeta', color: '#ffb86b', forma: 'lona', portada: 'hoguera',
+    nombre: 'El campamento de la Caravana', mundo: 'Duna Violeta', color: '#ffb86b', forma: 'lona', portada: 'hoguera', alto: '96%',
     texto: 'Doce casas de tela alrededor de una hoguera. Mañana el campamento estará en otro sitio y el cuento será un poco más largo.',
     alt: 'Una hoguera encendida entre alfombras, con cuatro vecinos sentados alrededor, tiendas de tela y dunas violetas bajo la luna',
     carga: () => import('../caravana.js'), luz: new URL('../caravana.luz.json', import.meta.url).href,
     // la hoguera ya está encendida y es de noche: encenderla es cosa de su capítulo
     alLlegar({ piezas }) { piezas.hoguera?.enciende?.(0); piezas.ocaso?.pon?.(1, 0); },
     sitios: [
-      ['entrada', 'Junto a la nave', p(4.5, null, 23, 0.12, 0.05)],
+      ['entrada', 'Al borde del campamento', p(-5, null, 22.5, -0.22, 0.06)],
       ['hoguera', 'La hoguera', p(-5, 0, 5, -0.8, 0.1)],
       ['teatro', 'El teatro de sombras', p(3, 0, -3.2, 0.42, 0.08)],
       ['fuelle', 'La cocina', p(-11.6, 0, -0.3, 1.571, 0.02)],

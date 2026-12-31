@@ -2,8 +2,10 @@
 //   ?prueba=1 deja el tiempo parado para los robots (window.demo) · ?calidad=bajo|medio|alto|ultra
 import { CIUDADES, ORDEN, sitio, foto } from './ciudades.js';
 import { FORMAS } from './puertas.js';
+import { acompasar } from '../../historia/motor/compas.js';
 
 const $ = id => document.getElementById(id), E = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; }, dormir = ms => new Promise(r => setTimeout(r, ms)), q = new URLSearchParams(location.search), prueba = q.has('prueba'), AJ = 'malkevnia.ciudades.ajustes', NIV = ['bajo', 'medio', 'alto', 'ultra'], NOMBRE = { bajo: 'Baja', medio: 'Media', alto: 'Alta', ultra: 'Máxima' };
+{ const c = acompasar(window.requestAnimationFrame.bind(window), window.cancelAnimationFrame.bind(window)); window.requestAnimationFrame = c.pedir; window.cancelAnimationFrame = c.cancelar; }   // en una pantalla de 240 Hz o más, unos 120 fotogramas por segundo y siempre al mismo paso
 const portada = $('portada'), caja = $('caja'), paso = $('paso'), tactil = matchMedia('(pointer:coarse)').matches, calma = matchMedia('(prefers-reduced-motion: reduce)').matches, puertas = {};
 let ajustes = (() => { try { return JSON.parse(localStorage.getItem(AJ)) || {}; } catch { return {}; } })(); const guarda = o => { ajustes = { ...ajustes, ...o }; try { localStorage.setItem(AJ, JSON.stringify(ajustes)); } catch { /* vale para esta visita */ } };
 
@@ -17,8 +19,8 @@ const propia = mide(), calidad = () => NIV.includes(q.get('calidad')) ? q.get('c
 // ——— la portada ———
 $('mandos').innerHTML = (tactil ? [['Izquierda', 'andar'], ['Derecha', 'mirar'], ['Usar', 'lo que tengas delante']] : [['W A S D', 'andar'], ['Ratón', 'mirar'], ['E', 'usar'], ['M', 'ir a otra parte'], ['Esc', 'pausa']]).map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('');
 for (const c of ORDEN) {
-  const d = CIUDADES[c], s = E('section', 'puerta', `<div class="vano"><img class="on" src="${foto(c, d.portada)}" alt="${d.alt}" draggable="false"><img alt="" draggable="false"></div><svg class="marco" aria-hidden="true"><path/></svg><h2 id="n-${c}">${d.nombre}<span>${d.mundo}</span></h2><p>${d.texto}</p><button class="pri" type="button">Entrar</button><ul class="sitios" aria-label="Ir directo a un sitio">${d.sitios.slice(1).map(([k, n]) => `<li><button type="button" data-k="${k}">${n}</button></li>`).join('')}</ul>`);
-  s.style.setProperty('--c', d.color); s.setAttribute('aria-labelledby', `n-${c}`); $('puertas').append(s); const [vano, marco] = s.children, [una, otra] = vano.children, p = puertas[c] = { s, vano, imgs: [una, otra], k: d.portada, turno: 0, pri: s.querySelector('.pri') }; p.pri.setAttribute('aria-label', `Entrar en ${d.nombre}`);
+  const d = CIUDADES[c], s = E('section', `puerta ${d.forma}`, `<div class="vano"><img class="on" src="${foto(c, d.portada)}" alt="${d.alt}" draggable="false"><img alt="" draggable="false"></div><svg class="marco" aria-hidden="true"><path/></svg><h2 id="n-${c}">${d.nombre}<span>${d.mundo}</span></h2><p>${d.texto}</p><button class="pri" type="button">Entrar</button><ul class="sitios" aria-label="Ir directo a un sitio">${d.sitios.slice(1).map(([k, n]) => `<li><button type="button" data-k="${k}">${n}</button></li>`).join('')}</ul>`);
+  s.style.setProperty('--c', d.color); if (d.alto) s.style.setProperty('--py', d.alto); s.setAttribute('aria-labelledby', `n-${c}`); $('puertas').append(s); const [vano, marco] = s.children, [una, otra] = vano.children, p = puertas[c] = { s, vano, imgs: [una, otra], k: d.portada, turno: 0, pri: s.querySelector('.pri') }; p.pri.setAttribute('aria-label', `Entrar en ${d.nombre}`);
   // el hueco de cada puerta tiene la forma de su ciudad, y se rehace con su tamaño para que no se deforme
   const ajusta = () => { const w = vano.clientWidth, h = vano.clientHeight; if (!w || !h) return; const f = FORMAS[d.forma](w, h); vano.style.clipPath = `path("${f}")`; marco.firstChild.setAttribute('d', f); vano.style.setProperty('--t', `${Math.round(h - s.querySelector('h2').offsetTop)}px`); }; new ResizeObserver(ajusta).observe(s); ajusta(); document.fonts?.ready.then(ajusta);
   // al señalar un sitio, la puerta lo enseña
@@ -32,7 +34,7 @@ const apaisada = () => innerWidth > innerHeight * 0.95, vistas = new Set(), troz
 function pinta() { for (const c of ORDEN) puertas[c].pri.textContent = abierta === c ? 'Seguir paseando' : 'Entrar'; }
 
 // ——— el motor y las ciudades, que se van trayendo en cuanto se ve por dónde se va a entrar ———
-let motorP = null, M = null, audio = null, sello = 0, abierta = null, dentro = false, turno = 0, gato = null, ultimo = null, pideCambio = false, contado = false; const listas = new Map();
+let motorP = null, M = null, audio = null, sello = 0, abierta = null, dentro = false, turno = 0, gato = null, ultimo = null, pideCambio = false, contado = false, callado = 0; const listas = new Map();
 const trae = () => motorP ||= Promise.all([import('../../historia/motor/motor.js'), import('../../historia/personajes/gato.js'), import('../../historia/motor/telar.js')]).then(([a, b, t]) => ({ crearMotor: a.crearMotor, NIVELES: a.NIVELES, ponerGato: b.ponerGato, adelantaTelar: t.adelantaTelar })).catch(e => { motorP = null; throw e; });
 function prepara(c) {
   if (!propia || abierta === c) return null; let p = listas.get(c); if (p) return p; const d = CIUDADES[c]; window.adelantaCiudad?.(c);
@@ -44,7 +46,7 @@ function crea({ crearMotor }) {
   const m = M = window.motor = crearMotor({ lienzo: l, contenedor: caja, calidad: calidad(), prueba, audio: { crear: () => audio ||= new AC({ latencyHint: 'playback' }) }, salir: sale, alCambiarAjuste: guarda, alPausar: si => { if (!si && pideCambio) setTimeout(rehace); } });
   m.ponAjustes(ajustes); m.textoSalir = () => 'Elegir otra ciudad'; m.alAbandonar = sale; Object.defineProperty(m, 'botonesPausa', { get: () => libre() ? [['Ir a otra parte', () => trasCandado(otros)]] : [] });
   m.ajustes = [['Calidad', () => NOMBRE[calidad()], () => { guarda({ calidad: NIV[(NIV.indexOf(calidad()) + 1) % 4] }); pideCambio = calidad() !== m.calidad; }]];
-  m.on('zona', z => { if (dentro && z.nueva && z.nombre) m.hud.lugar(z.nombre, '', 2000); }); m.on('lento', () => { if (!ajustes.avisado && calidad() !== 'bajo') { guarda({ avisado: true }); m.hud.aviso('Si va a tirones, en la pausa puedes bajar la calidad.'); } });
+  m.on('zona', z => { if (Date.now() < callado) { callado = 0; return; } if (dentro && z.nueva && z.nombre) m.hud.lugar(z.nombre, '', 2000); }); m.on('lento', () => { if (!ajustes.avisado && calidad() !== 'bajo') { guarda({ avisado: true }); m.hud.aviso('Si va a tirones, en la pausa puedes bajar la calidad.'); } });
   // el móvil quita el 3D cuando le parece: lo de antes se tira entero y al volver a entrar se monta otro
   l.addEventListener('webglcontextlost', e => { e.preventDefault(); if (mio !== sello) return; const estaba = dentro || !paso.hidden; M = null; abierta = null; sale(); try { m.dispose(); } catch { /* ya no hay nada que soltar */ } pinta(); if (estaba) window.avisaPortada('La tarjeta gráfica se ha reiniciado. Vuelve a entrar cuando quieras.'); });
 }
@@ -58,6 +60,7 @@ const conGato = (mod, ponerGato) => ({ ficha: mod.ficha, async construir(S) { co
 const suelo = (x, z) => { const r = M.sitio.choques.rayo(x + 0.003, 40, z + 0.002, 0, -1, 0, 80); return r && r.d >= 0 ? 40 - r.d : 0; };
 /** Pone al capitán en un sitio y al gato medio paso por detrás de él, si ahí hay suelo. */
 function pone({ pose: o }) {
+  callado = Date.now() + 2500; // el nombre del sitio al que se llega ya lo dice quien salta: que no lo tape el de la zona
   const cap = M.capitan, y = o.y ?? suelo(o.x, o.z); if (cap.sentado) cap.levanta(); cap.coloca(o.x, y, o.z, o.yaw, o.pitch); cap.enSuelo = true; if (!gato) return;
   const g = { x: o.x + Math.sin(o.yaw + 0.5) * 0.9, y, z: o.z + Math.cos(o.yaw + 0.5) * 0.9 }, s = M.sitio.S.sueloEn(g.x, y + 0.6, g.z, 1.6); if (s?.d !== undefined) g.y = y + 0.6 - s.d; else Object.assign(g, { x: o.x, z: o.z }); gato.en(g).sigue(true);
 }
