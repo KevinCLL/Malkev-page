@@ -20,15 +20,17 @@ const oyentes = new Set();
 
 /**
  * Safari (y todo lo del iPhone) cierra la página él solo si limpia de la memoria un parámetro de sonido (la frecuencia de un tono, un
- * volumen) justo después de soltar lo que lo hacía temblar: su hilo del sonido aún lo tiene apuntado. Aquí, cada parámetro al que se
- * conecta algo se guarda unos segundos más que ese algo, y para entonces ya no lo mira nadie. Lo que se oye no cambia. Va antes del primer
- * sonido y vale para todos los módulos. La historia trae lo mismo en motor/sonido.js; con la marca `cuida`, la segunda en llegar no hace nada.
+ * volumen) justo después de soltar lo que lo hacía temblar: su hilo del sonido aún lo tiene apuntado. Aquí, un parámetro al que se conecta
+ * algo ya no se suelta: se guardan los últimos 4096, unos cinco megas como mucho, y una partida entera usa menos de mil. Antes se guardaban
+ * veinte segundos, y no siempre bastaba, porque Safari limpia cuando puede. Lo que se oye no cambia. Va antes del primer sonido y vale para
+ * todos los módulos. La historia trae lo mismo en motor/sonido.js; con la marca `cuida`, la segunda en llegar no hace nada.
+ * Lo prueba pruebas/temblor.mjs, en un Mac.
  */
 function cuidarParametros() {
-  const P = window.AudioNode?.prototype;
-  if (!SAFARI || !P || P.connect.cuida || !window.AudioParam || !window.FinalizationRegistry) return;
-  const conecta = P.connect, luego = new FinalizationRegistry(p => setTimeout(() => p, 20000));
-  P.connect = function (a, ...r) { if (a instanceof AudioParam) luego.register(this, a); return conecta.call(this, a, ...r); };
+  const P = window.AudioNode?.prototype, guardados = [];
+  if (!SAFARI || !P || P.connect.cuida || !window.AudioParam) return;
+  const conecta = P.connect; let n = 0;
+  P.connect = function (a, ...r) { if (a instanceof AudioParam) guardados[n++ % 4096] = a; return conecta.call(this, a, ...r); };
   P.connect.cuida = true;
 }
 

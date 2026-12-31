@@ -1,2 +1,2 @@
 try { performance.setResourceTimingBufferSize(6000); } catch {}
-window.FinalizationRegistry = undefined;   // sin esto, ni la nave ni la historia cuidan los parámetros de sonido: para ver cómo se cierra Safari (entera.cjs)
+if (window.AudioNode) AudioNode.prototype.connect.cuida = true;   // la marca de «ya lo hace otro»: así ni la nave ni la historia guardan los parámetros de sonido, y se ve cómo se cierra Safari (entera.cjs)
