@@ -96,8 +96,8 @@ function boca(S, O) {
   O.pon(K.torno([[r + .06, -.02], [r + .06, .52], [r, .52], [r, -.02], [r + .06, -.02]], 40), mat.metal('#8795a5'), eje(5.98), { zona: 'proa', choca: true, fino: .3 }); O.pon(K.torno([[r + .02, 0], [r + .34, 0], [r + .34, .05], [r + .28, .09], [r + .02, .09], [r + .02, 0]], 44), mat.metal('#a9b4c0'), eje(6.46), z);
   const n = 9, p = []; for (let i = 0; i <= n * 2; i++) p.push([r + (i % 2 ? .2 : .03), i * 2.75 / (n * 2)]); O.pon(K.torno([...p.map(([a, b]) => [a + .025, b]), ...p.slice().reverse(), [p[0][0] + .025, p[0][1]]], 34, { arista: 20 }), mat.tela('#d98a3a'), eje(6.47), z);
   for (let i = 0; i <= 3; i++) O.pon(K.rosquilla(r + .16, .03, 34, 7), mat.metal('#a9b4c0'), eje(6.47 + i * 2.75 / 3), z); O.pon(K.torno([[r + .0, 0], [r + .3, 0], [r + .3, .1], [r + .22, .16], [r + .04, .16], [r + .0, .1], [r + .0, 0]], 40), mat.laton('#c9a067'), eje(9.2), z);
-  // pasarela: por dentro del fuelle se anda sobre tablas
-  for (let i = 0; i < 13; i++) O.pon(K.caja(1.12, .03, .2, .006), mat.madera(['#a87f5e', '#b68c66', '#94694e'][i % 3]), por(en(fi, 5.72 + i * .272, 1.27), lugar(0, -.005, 0)), { ...z, choca: true }); for (const s of [-1, 1]) O.pon(K.caja(.05, .06, 3.6, .008), mat.madera('#6b4a3a'), por(en(fi, 7.35, 1.22), lugar(s * .5, 0, 0)), z);
+  // pasarela: por dentro del fuelle se anda sobre tablas, una metida en cada pliegue. Más anchas o a otro paso, la lona les asoma por encima y las deja a mordiscos. Se pisa sobre una plancha lisa, para no notar los huecos
+  for (let i = 0; i < n; i++) O.pon(K.caja(.92, .03, .18, .006), mat.madera(['#a87f5e', '#b68c66', '#94694e'][i % 3]), por(en(fi, 6.47 + (i + .5) * 2.75 / n, 1.27)), z); S.choque(K.superficie((u, v) => [mezcla(.66, -.66, u), 0, mezcla(-1.65, 1.65, v)], 1, 3), { en: en(fi, 7.75, 1.283) });
   S.choque(K.superficie((u, v) => { const a = mezcla(-.72 * PI, .72 * PI, u); return [(r + .03) * sin(a), (r + .03) * cos(a), mezcla(-.6, 3.0, v)]; }, 22, 4), { en: por(en(fi, 6.47, y)) });
 }
 
