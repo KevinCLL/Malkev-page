@@ -90,7 +90,7 @@ export async function glaciar(S, solido) {
   await S.respiro();
 
   // ——— fuera, por delante: la nieve donde se posa la nave ———
-  const A = 80, R = 34, Q = [], J = []; for (let r = 0; r <= R; r++) { const t = r / R, d = 26 * t + 84 * t * t * t; for (let a = 0; a < A; a++) { const an = a / A * 6.283185307179586, x = Math.round(Math.cos(an) * d * 256) / 256, z = Math.round((9 + Math.sin(an) * d) * 256) / 256; Q.push(x, nevada(x, z), z); } }
+  const A = 80, R = 34, Q = [], J = []; for (let r = 0; r <= R; r++) { const t = r / R, d = 26 * t + 84 * t * t * t; for (let a = 0; a < A; a++) { const an = a / A * 6.283185307179586, x = Math.round(Math.cos(an) * d * 256) / 256, z = Math.round((9 + Math.sin(an) * d) * 256) / 256; Q.push(x, nevada(x, z) - 0.07 * suave(-2.2, -3, z) * suave(3.2, 2.8, abs(x)), z); } }   // dentro de la boca se hunde: una esquina blanca asomaba en el suelo, al pie de la pared
   for (let r = 0; r < R; r++) for (let a = 0; a < A; a++) { const i = r * A + a, j = r * A + (a + 1) % A, k = i + A, l = j + A, z = (Q[i * 3 + 2] + Q[l * 3 + 2]) / 2, x = (Q[i * 3] + Q[l * 3]) / 2; if (z < -4 && abs(x) < 34) continue; J.push(i, j, k, j, l, k); }
   S.pieza(malla(Q, J), NIEVE, { fino: 0, zona: 'fuera' });
 
