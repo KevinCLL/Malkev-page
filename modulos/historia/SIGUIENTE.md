@@ -11,7 +11,7 @@
 |---|---|
 | El haz del faro de Lumen, sin rayas en los bordes | `sitios/lumen.js` |
 | Las columnas de luz de Gélida, centradas en su lente | `sitios/gelida/haces.js` |
-| La pared de hielo sin muescas negras, y la nieve que asomaba dentro de la boca | `sitios/gelida/forma.js`, `glaciar.js` y `sitios/gelida.luz.json` (216007 vértices), los tres juntos |
+| La pared de hielo sin muescas negras, y la nieve que asomaba dentro de la boca | `sitios/gelida/forma.js`, `glaciar.js` y `sitios/gelida.luz.json` (217379 vértices), los tres juntos |
 | La nieve que tapa poco a poco el suelo pulido delante de la puerta de Gélida, y las puntas del pretil metidas en la pared (tanda 12) | los mismos `glaciar.js` y `sitios/gelida.luz.json` |
 | Piezas de los pecios que asomaban una por otra | `modulos/pecios/{mecedora,rodeo,trastero}-casa.js`, cada uno con su `.luz.json` (`001fa62` de su rama) |
 | La cara oscura de la luna de día | `modulos/ciudades/cielo.js` (`fe0b20c` de su rama) |
