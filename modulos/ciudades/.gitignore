@@ -1,2 +1,3 @@
 node_modules
-*.luz.json
+# las tres ciudades van con su luz; las de probar piezas sueltas, no
+dev/**/*.luz.json
